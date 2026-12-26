@@ -111,6 +111,8 @@ const OCCLUSION_FRAGMENT_SHADER = /* glsl */ `
     float alpha = uMaxAlpha * radialFade * sideEdgeFeather;
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(uColor, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 

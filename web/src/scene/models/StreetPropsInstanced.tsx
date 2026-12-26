@@ -112,8 +112,62 @@ function GlbPropInstancedGroup({
   dimKey?: string;
 }) {
   const count = items.length;
-  const parts = useInstancedGlbParts(modelKey, theme);
+  const rawParts = useInstancedGlbParts(modelKey, theme);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
+
+  // Split multi-material market_stall meshes by geometry.groups so ONLY produce crates
+  // (MAT_CLAY_ACCENT_GREEN) receive per-instance setColorAt variation without tinting tables.
+  const expandedBundle = useMemo(() => {
+    const ownedGeoms: THREE.BufferGeometry[] = [];
+    const expanded: typeof rawParts = [];
+
+    for (const part of rawParts) {
+      if (
+        modelKey === 'market_stall' &&
+        Array.isArray(part.material) &&
+        part.geometry.groups.length > 0
+      ) {
+        const srcIndex = part.geometry.getIndex();
+        for (let gi = 0; gi < part.geometry.groups.length; gi++) {
+          const grp = part.geometry.groups[gi];
+          const matIdx = grp.materialIndex ?? 0;
+          const singleMat = part.material[matIdx] ?? part.material[0];
+          if (!singleMat || grp.count <= 0) continue;
+
+          const subGeom = new THREE.BufferGeometry();
+          for (const attrName of Object.keys(part.geometry.attributes)) {
+            subGeom.setAttribute(attrName, part.geometry.attributes[attrName]);
+          }
+          if (srcIndex) {
+            const sliced = srcIndex.array.slice(grp.start, grp.start + grp.count);
+            subGeom.setIndex(new THREE.BufferAttribute(sliced, 1));
+          } else {
+            subGeom.setDrawRange(grp.start, grp.count);
+          }
+          ownedGeoms.push(subGeom);
+          expanded.push({
+            ...part,
+            name: `${part.name}_g${gi}`,
+            geometry: subGeom,
+            material: singleMat,
+          });
+        }
+      } else {
+        expanded.push(part);
+      }
+    }
+
+    return { parts: expanded, ownedGeoms };
+  }, [rawParts, modelKey]);
+
+  const parts = expandedBundle.parts;
+
+  useEffect(
+    () => () => {
+      for (const g of expandedBundle.ownedGeoms) g.dispose();
+    },
+    [expandedBundle]
+  );
 
   // Clone lantern emissives and market produce crate materials (white base, vertexColors=false for clean instanceColor)
   const resolvedMaterials = useMemo(() => {

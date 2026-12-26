@@ -38,22 +38,22 @@ export function TopNav({
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="max-w-[1440px] h-full mx-auto px-6 lg:px-10 flex items-center justify-between">
+      <div className="max-w-[1440px] h-full mx-auto px-3 sm:px-6 lg:px-10 gap-2 flex items-center justify-between">
         <button
           type="button"
           onClick={onScrollTop}
-          className="font-mono-tech text-[12px] tracking-[0.16em] text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
+          className="font-mono-tech text-[11px] sm:text-[12px] tracking-[0.10em] sm:tracking-[0.16em] text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
           aria-label={t('navScrollTopAria')}
         >
           TAD // TW-40
         </button>
 
-        <nav className="flex items-center gap-4 sm:gap-6 font-mono-tech text-[11px] sm:text-[12px]">
+        <nav className="flex items-center gap-2.5 sm:gap-6 font-mono-tech text-[10.5px] sm:text-[12px] whitespace-nowrap shrink-0">
           <button
             type="button"
             onClick={onOpenCommandPalette}
             data-testid="open-cmdk"
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             aria-label={t('navOpenCmdkAria')}
           >
             [ ⌘K ]
@@ -63,7 +63,7 @@ export function TopNav({
             type="button"
             onClick={onJumpOpenData}
             data-testid="nav-open-data"
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="hidden sm:inline-flex text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navOpenData')}
           </button>
@@ -74,7 +74,7 @@ export function TopNav({
             onClick={() => onToggleTheme(themeBtnRef.current)}
             data-testid="theme-toggle"
             aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
-            className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
+            className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
           >
             {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
           </button>
@@ -84,7 +84,7 @@ export function TopNav({
             onClick={toggleLocale}
             data-testid="lang-toggle"
             aria-label={t('navLangAria')}
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navLangLabel')}
           </button>

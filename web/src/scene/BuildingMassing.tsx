@@ -34,10 +34,10 @@ const THEME_BUILDING_STYLE: Record<
   { fill: string; fillOpacity: number; edge: string; edgeOpacity: number }
 > = {
   dark: {
-    fill: '#1A1D26',
-    fillOpacity: 0.52,
-    edge: '#323848',
-    edgeOpacity: 0.35,
+    fill: '#232836',
+    fillOpacity: 0.44,
+    edge: '#475168',
+    edgeOpacity: 0.46,
   },
   light: {
     fill: '#E9E7E1',
@@ -47,7 +47,7 @@ const THEME_BUILDING_STYLE: Record<
   },
 };
 
-const FADED_OPACITY = 0.15;
+const FADED_OPACITY = 0.14;
 const MIN_SETBACK_M = 2.5;
 const MAX_BUILDINGS = 28;
 
@@ -93,6 +93,8 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
     vec3 col = clamp(uColor * shade, 0.0, 1.0);
     float alpha = clamp(uBaseOpacity * vInstanceAlpha, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -115,6 +117,8 @@ const BUILDING_EDGE_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     float alpha = clamp(uBaseOpacity * vEdgeAlpha, 0.0, 1.0);
     gl_FragColor = vec4(uColor, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -684,7 +688,7 @@ export function BuildingMassing({
         uIsDark: { value: theme === 'dark' ? 1.0 : 0.0 },
       },
       transparent: true,
-      depthWrite: true,
+      depthWrite: false,
       side: THREE.FrontSide,
     });
   }, []);
@@ -730,9 +734,13 @@ export function BuildingMassing({
     currentAlphasRef.current = new Float32Array(count).fill(1.0);
   }, [buildings, count]);
 
-  // Pre-allocated scratch vectors for zero-GC camera->EGO ray fade in useFrame
+  // Pre-allocated scratch vectors for zero-GC foreground camera fade in useFrame
   const egoPosThree = useMemo(() => new THREE.Vector3(), []);
+  const roadCenterThree = useMemo(() => new THREE.Vector3(), []);
   const rayDir = useMemo(() => new THREE.Vector3(), []);
+  const roadRayDir = useMemo(() => new THREE.Vector3(), []);
+  const vehPosThree = useMemo(() => new THREE.Vector3(), []);
+  const vehRayDir = useMemo(() => new THREE.Vector3(), []);
   const bPos = useMemo(() => new THREE.Vector3(), []);
 
   const baseFillOpacityRef = useRef(style.fillOpacity);
@@ -747,7 +755,8 @@ export function BuildingMassing({
     if (count === 0 || !instancedGeom || !edgeBundle) return;
 
     const liveFrame = useSimStore.getState().liveFrame;
-    const ego = liveFrame?.entities.find((e) => e.id === 'EGO');
+    const entities = liveFrame?.entities ?? [];
+    const ego = entities.find((e) => e.id === 'EGO');
     if (ego) {
       const [ex, ey, ez] = physToThree(ego.x, ego.y, 1.2);
       egoPosThree.set(ex, ey, ez);
@@ -755,9 +764,17 @@ export function BuildingMassing({
       egoPosThree.set(fallbackCenter[0], fallbackCenter[1], fallbackCenter[2]);
     }
 
+    roadCenterThree.set(fallbackCenter[0], fallbackCenter[1], fallbackCenter[2]);
+
     rayDir.subVectors(egoPosThree, camera.position);
     const rayLenSq = rayDir.lengthSq();
     if (rayLenSq < 1e-4) return;
+
+    roadRayDir.subVectors(roadCenterThree, camera.position);
+    const roadRayLenSq = roadRayDir.lengthSq();
+
+    // Sample up to 6 non-EGO vehicles for foreground sightline clearance
+    const activeVehCount = Math.min(6, entities.length);
 
     const alphaAttr = instancedGeom.getAttribute(
       'aInstanceAlpha'
@@ -772,7 +789,7 @@ export function BuildingMassing({
 
     const fadedScale = Math.min(
       1.0,
-      FADED_OPACITY / Math.max(0.15, baseFillOpacityRef.current)
+      FADED_OPACITY / Math.max(0.14, baseFillOpacityRef.current)
     );
     const lerpRate = 1 - Math.exp(-Math.min(delta, 0.1) * 9.0);
     let dirty = false;
@@ -782,21 +799,64 @@ export function BuildingMassing({
       const [bx, , bz] = physToThree(b.cx, b.cy, b.height * 0.45);
       bPos.set(bx, b.height * 0.45, bz);
 
-      // Project building center onto camera -> EGO segment
-      const t =
+      let blocking = false;
+
+      // 1) Camera -> EGO cone (widened)
+      const tEgo =
         ((bPos.x - camera.position.x) * rayDir.x +
           (bPos.y - camera.position.y) * rayDir.y +
           (bPos.z - camera.position.z) * rayDir.z) /
         rayLenSq;
-
-      let blocking = false;
-      if (t > 0.04 && t < 0.96) {
-        const rx = camera.position.x + rayDir.x * t;
-        const ry = camera.position.y + rayDir.y * t;
-        const rz = camera.position.z + rayDir.z * t;
-        const horizDist = Math.hypot(bx - rx, bz - rz);
-        if (horizDist < b.boundRadius + 3.2 && ry < b.height + 1.8) {
+      if (tEgo > 0.04 && tEgo < 0.96) {
+        const rx = camera.position.x + rayDir.x * tEgo;
+        const ry = camera.position.y + rayDir.y * tEgo;
+        const rz = camera.position.z + rayDir.z * tEgo;
+        if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 4.5 && ry < b.height + 2.2) {
           blocking = true;
+        }
+      }
+
+      // 2) Camera -> road corridor center foreground sweep
+      if (!blocking && roadRayLenSq > 1e-4) {
+        const tRoad =
+          ((bPos.x - camera.position.x) * roadRayDir.x +
+            (bPos.y - camera.position.y) * roadRayDir.y +
+            (bPos.z - camera.position.z) * roadRayDir.z) /
+          roadRayLenSq;
+        if (tRoad > 0.04 && tRoad < 0.94) {
+          const rx = camera.position.x + roadRayDir.x * tRoad;
+          const ry = camera.position.y + roadRayDir.y * tRoad;
+          const rz = camera.position.z + roadRayDir.z * tRoad;
+          if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 7.5 && ry < b.height + 2.5) {
+            blocking = true;
+          }
+        }
+      }
+
+      // 3) Camera -> active vehicles sightline clearance (up to 6 actors)
+      if (!blocking && activeVehCount > 0) {
+        for (let vi = 0; vi < activeVehCount; vi++) {
+          const ent = entities[vi];
+          if (!ent || ent.id === 'EGO') continue;
+          const [vx, vy, vz] = physToThree(ent.x, ent.y, 1.0);
+          vehPosThree.set(vx, vy, vz);
+          vehRayDir.subVectors(vehPosThree, camera.position);
+          const vLenSq = vehRayDir.lengthSq();
+          if (vLenSq < 1e-4) continue;
+          const tV =
+            ((bPos.x - camera.position.x) * vehRayDir.x +
+              (bPos.y - camera.position.y) * vehRayDir.y +
+              (bPos.z - camera.position.z) * vehRayDir.z) /
+            vLenSq;
+          if (tV > 0.04 && tV < 0.96) {
+            const rx = camera.position.x + vehRayDir.x * tV;
+            const ry = camera.position.y + vehRayDir.y * tV;
+            const rz = camera.position.z + vehRayDir.z * tV;
+            if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 3.2 && ry < b.height + 1.8) {
+              blocking = true;
+              break;
+            }
+          }
         }
       }
 
