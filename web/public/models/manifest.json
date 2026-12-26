@@ -1,0 +1,948 @@
+{
+  "schema_version": "2.0.0",
+  "generator": "scripts/blender_asset_factory.py (Blender 5.1.1 + gltf-transform Draco)",
+  "coordinate_system": {
+    "forward_axis": "+Z",
+    "up_axis": "+Y",
+    "origin": "bottom_ground_center (min_y = 0.000m)",
+    "three_r3f_wrapper_rotation_y": "Math.PI / 2 (maps glTF +Z nose onto local +X heading=0)"
+  },
+  "draco_decoder_path": "draco/",
+  "material_system": "Tesla Studio Clay 5-Slot PBR (sRGB->Linear calibrated)",
+  "total_models": 23,
+  "total_size_kb": 587.24,
+  "models": [
+    {
+      "key": "ego_sedan",
+      "file": "ego_sedan.glb",
+      "entity_types": [
+        "ego"
+      ],
+      "category": "hero_vehicle",
+      "dimensions_m": {
+        "length": 4.75,
+        "width": 1.899,
+        "height": 1.408
+      },
+      "target_dimensions_m": {
+        "length": 4.75,
+        "width": 1.92,
+        "height": 1.44
+      },
+      "min_y_m": 0.0,
+      "tris": 11866,
+      "size_kb": 50.28,
+      "draw_calls": 5,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_EGO",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_EHMI",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_ehmi",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0103,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/ego_sedan.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only ego_sedan"
+    },
+    {
+      "key": "sedan",
+      "file": "sedan.glb",
+      "entity_types": [
+        "sedan"
+      ],
+      "category": "vehicle",
+      "dimensions_m": {
+        "length": 4.55,
+        "width": 1.84,
+        "height": 1.492
+      },
+      "target_dimensions_m": {
+        "length": 4.55,
+        "width": 1.85,
+        "height": 1.5
+      },
+      "min_y_m": 0.0,
+      "tris": 5210,
+      "size_kb": 32.22,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/sedan.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only sedan"
+    },
+    {
+      "key": "suv",
+      "file": "suv.glb",
+      "entity_types": [
+        "suv"
+      ],
+      "category": "vehicle",
+      "dimensions_m": {
+        "length": 4.7,
+        "width": 1.904,
+        "height": 1.656
+      },
+      "target_dimensions_m": {
+        "length": 4.7,
+        "width": 1.92,
+        "height": 1.68
+      },
+      "min_y_m": 0.0,
+      "tris": 5394,
+      "size_kb": 33.2,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/suv.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only suv"
+    },
+    {
+      "key": "taxi_tw",
+      "file": "taxi_tw.glb",
+      "entity_types": [
+        "taxi"
+      ],
+      "category": "vehicle",
+      "dimensions_m": {
+        "length": 4.6,
+        "width": 1.813,
+        "height": 1.521
+      },
+      "target_dimensions_m": {
+        "length": 4.6,
+        "width": 1.82,
+        "height": 1.52
+      },
+      "min_y_m": 0.0,
+      "tris": 5266,
+      "size_kb": 33.62,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_EGO",
+        "MAT_CLAY_TAXI",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/taxi_tw.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only taxi_tw"
+    },
+    {
+      "key": "ambulance_tw",
+      "file": "ambulance_tw.glb",
+      "entity_types": [
+        "ambulance"
+      ],
+      "category": "emergency_vehicle",
+      "dimensions_m": {
+        "length": 5.4,
+        "width": 2.01,
+        "height": 2.391
+      },
+      "target_dimensions_m": {
+        "length": 5.4,
+        "width": 2.0,
+        "height": 2.45
+      },
+      "min_y_m": 0.0,
+      "tris": 5570,
+      "size_kb": 36.71,
+      "draw_calls": 6,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_RED",
+        "MAT_CLAY_AMBULANCE",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_EMISSIVE_SIREN_BLUE",
+        "MAT_EMISSIVE_SIREN_RED",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight",
+        "mesh_siren_blue",
+        "mesh_siren_red"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/ambulance_tw.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only ambulance_tw"
+    },
+    {
+      "key": "fire_truck",
+      "file": "fire_truck.glb",
+      "entity_types": [
+        "fire_truck"
+      ],
+      "category": "emergency_vehicle",
+      "dimensions_m": {
+        "length": 8.2,
+        "width": 2.411,
+        "height": 2.997
+      },
+      "target_dimensions_m": {
+        "length": 8.2,
+        "width": 2.45,
+        "height": 3.1
+      },
+      "min_y_m": 0.0,
+      "tris": 5684,
+      "size_kb": 36.83,
+      "draw_calls": 6,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_FIRE",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_EMISSIVE_SIREN_BLUE",
+        "MAT_EMISSIVE_SIREN_RED",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight",
+        "mesh_siren_blue",
+        "mesh_siren_red"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/fire_truck.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only fire_truck"
+    },
+    {
+      "key": "bus_city",
+      "file": "bus_city.glb",
+      "entity_types": [
+        "bus"
+      ],
+      "category": "heavy_vehicle",
+      "dimensions_m": {
+        "length": 11.5,
+        "width": 2.639,
+        "height": 3.152
+      },
+      "target_dimensions_m": {
+        "length": 11.5,
+        "width": 2.5,
+        "height": 3.15
+      },
+      "min_y_m": 0.0,
+      "tris": 5938,
+      "size_kb": 33.51,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/bus_city.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only bus_city"
+    },
+    {
+      "key": "garbage_truck",
+      "file": "garbage_truck.glb",
+      "entity_types": [
+        "garbage_truck"
+      ],
+      "category": "heavy_vehicle",
+      "dimensions_m": {
+        "length": 6.8,
+        "width": 2.189,
+        "height": 2.755
+      },
+      "target_dimensions_m": {
+        "length": 6.8,
+        "width": 2.2,
+        "height": 2.85
+      },
+      "min_y_m": 0.0,
+      "tris": 5042,
+      "size_kb": 31.05,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_TAXI",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/garbage_truck.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only garbage_truck"
+    },
+    {
+      "key": "work_truck",
+      "file": "work_truck.glb",
+      "entity_types": [
+        "work_truck"
+      ],
+      "category": "heavy_vehicle",
+      "dimensions_m": {
+        "length": 5.1,
+        "width": 1.908,
+        "height": 2.143
+      },
+      "target_dimensions_m": {
+        "length": 5.1,
+        "width": 1.9,
+        "height": 2.2
+      },
+      "min_y_m": 0.0,
+      "tris": 5142,
+      "size_kb": 32.15,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/work_truck.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only work_truck"
+    },
+    {
+      "key": "heavy_truck",
+      "file": "heavy_truck.glb",
+      "entity_types": [
+        "heavy_truck"
+      ],
+      "category": "heavy_vehicle",
+      "dimensions_m": {
+        "length": 8.5,
+        "width": 2.478,
+        "height": 3.172
+      },
+      "target_dimensions_m": {
+        "length": 8.5,
+        "width": 2.5,
+        "height": 3.2
+      },
+      "min_y_m": 0.0,
+      "tris": 5678,
+      "size_kb": 34.23,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/heavy_truck.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only heavy_truck"
+    },
+    {
+      "key": "semi_truck",
+      "file": "semi_truck.glb",
+      "entity_types": [
+        "semi_truck"
+      ],
+      "category": "heavy_vehicle",
+      "dimensions_m": {
+        "length": 12.2,
+        "width": 2.481,
+        "height": 3.525
+      },
+      "target_dimensions_m": {
+        "length": 12.2,
+        "width": 2.5,
+        "height": 3.55
+      },
+      "min_y_m": 0.0,
+      "tris": 5679,
+      "size_kb": 40.38,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0154,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/semi_truck.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only semi_truck"
+    },
+    {
+      "key": "scooter_rider",
+      "file": "scooter_rider.glb",
+      "entity_types": [
+        "scooter"
+      ],
+      "category": "two_wheeler",
+      "dimensions_m": {
+        "length": 1.9,
+        "width": 0.689,
+        "height": 1.481
+      },
+      "target_dimensions_m": {
+        "length": 1.9,
+        "width": 0.72,
+        "height": 1.45
+      },
+      "min_y_m": 0.0,
+      "tris": 4450,
+      "size_kb": 34.95,
+      "draw_calls": 4,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_BLUE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_BRAKELIGHT",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_GLASS_DARK",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_brakelight",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0154,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/scooter_rider.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only scooter_rider"
+    },
+    {
+      "key": "bicycle_rider",
+      "file": "bicycle_rider.glb",
+      "entity_types": [
+        "bicycle"
+      ],
+      "category": "two_wheeler",
+      "dimensions_m": {
+        "length": 1.75,
+        "width": 0.545,
+        "height": 1.511
+      },
+      "target_dimensions_m": {
+        "length": 1.75,
+        "width": 0.6,
+        "height": 1.35
+      },
+      "min_y_m": 0.0,
+      "tris": 3230,
+      "size_kb": 28.06,
+      "draw_calls": 3,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_TAXI",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_HEADLIGHT",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_contact_ao",
+        "mesh_headlight"
+      ],
+      "wheel_aspect_ratio": 1.0,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/bicycle_rider.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only bicycle_rider"
+    },
+    {
+      "key": "pedestrian",
+      "file": "pedestrian.glb",
+      "entity_types": [
+        "pedestrian"
+      ],
+      "category": "vru",
+      "dimensions_m": {
+        "length": 0.538,
+        "width": 0.544,
+        "height": 1.7
+      },
+      "target_dimensions_m": {
+        "length": 0.32,
+        "width": 0.52,
+        "height": 1.7
+      },
+      "min_y_m": 0.0,
+      "tris": 1412,
+      "size_kb": 9.61,
+      "draw_calls": 1,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TRAFFIC"
+      ],
+      "submeshes": [
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/pedestrian.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only pedestrian"
+    },
+    {
+      "key": "stroller_ped",
+      "file": "stroller_ped.glb",
+      "entity_types": [
+        "ped_stroller"
+      ],
+      "category": "vru",
+      "dimensions_m": {
+        "length": 1.144,
+        "width": 0.501,
+        "height": 1.68
+      },
+      "target_dimensions_m": {
+        "length": 1.15,
+        "width": 0.62,
+        "height": 1.68
+      },
+      "min_y_m": 0.0,
+      "tris": 2480,
+      "size_kb": 16.77,
+      "draw_calls": 1,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_BLUE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/stroller_ped.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only stroller_ped"
+    },
+    {
+      "key": "wheelchair_user",
+      "file": "wheelchair_user.glb",
+      "entity_types": [
+        "ped_wheelchair"
+      ],
+      "category": "vru",
+      "dimensions_m": {
+        "length": 0.929,
+        "width": 0.643,
+        "height": 1.32
+      },
+      "target_dimensions_m": {
+        "length": 1.05,
+        "width": 0.68,
+        "height": 1.32
+      },
+      "min_y_m": 0.0,
+      "tris": 2390,
+      "size_kb": 21.83,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_BLUE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TRAFFIC",
+        "MAT_CONTACT_AO",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_contact_ao"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/wheelchair_user.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only wheelchair_user"
+    },
+    {
+      "key": "flagger",
+      "file": "flagger.glb",
+      "entity_types": [
+        "flagger"
+      ],
+      "category": "vru",
+      "dimensions_m": {
+        "length": 0.557,
+        "width": 0.68,
+        "height": 1.7
+      },
+      "target_dimensions_m": {
+        "length": 0.32,
+        "width": 0.52,
+        "height": 1.7
+      },
+      "min_y_m": 0.0,
+      "tris": 1596,
+      "size_kb": 12.54,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_ORANGE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TAXI",
+        "MAT_EMISSIVE_BATON"
+      ],
+      "submeshes": [
+        "mesh_baton",
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/flagger.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only flagger"
+    },
+    {
+      "key": "crossing_guard",
+      "file": "crossing_guard.glb",
+      "entity_types": [
+        "crossing_guard"
+      ],
+      "category": "vru",
+      "dimensions_m": {
+        "length": 0.518,
+        "width": 0.62,
+        "height": 1.7
+      },
+      "target_dimensions_m": {
+        "length": 0.34,
+        "width": 0.54,
+        "height": 1.7
+      },
+      "min_y_m": 0.0,
+      "tris": 1736,
+      "size_kb": 12.86,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_ORANGE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TAXI",
+        "MAT_EMISSIVE_BATON"
+      ],
+      "submeshes": [
+        "mesh_baton",
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/crossing_guard.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only crossing_guard"
+    },
+    {
+      "key": "market_stall",
+      "file": "market_stall.glb",
+      "entity_types": [
+        "stall"
+      ],
+      "category": "prop",
+      "dimensions_m": {
+        "length": 2.5,
+        "width": 1.378,
+        "height": 1.14
+      },
+      "target_dimensions_m": {
+        "length": 2.5,
+        "width": 1.4,
+        "height": 1.1
+      },
+      "min_y_m": 0.0,
+      "tris": 1218,
+      "size_kb": 12.85,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_BLUE",
+        "MAT_CLAY_ACCENT_GREEN",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_contact_ao"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/market_stall.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only market_stall"
+    },
+    {
+      "key": "market_umbrella",
+      "file": "market_umbrella.glb",
+      "entity_types": [
+        "umbrella"
+      ],
+      "category": "prop",
+      "dimensions_m": {
+        "length": 2.33,
+        "width": 2.33,
+        "height": 2.45
+      },
+      "target_dimensions_m": {
+        "length": 2.4,
+        "width": 2.4,
+        "height": 2.45
+      },
+      "min_y_m": 0.0,
+      "tris": 1490,
+      "size_kb": 16.86,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_BLUE",
+        "MAT_CLAY_ACCENT_WARM",
+        "MAT_CONTACT_AO",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_contact_ao"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/market_umbrella.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only market_umbrella"
+    },
+    {
+      "key": "night_stall",
+      "file": "night_stall.glb",
+      "entity_types": [
+        "night_stall"
+      ],
+      "category": "prop",
+      "dimensions_m": {
+        "length": 2.6,
+        "width": 1.451,
+        "height": 2.303
+      },
+      "target_dimensions_m": {
+        "length": 2.6,
+        "width": 1.45,
+        "height": 2.35
+      },
+      "min_y_m": 0.0,
+      "tris": 1170,
+      "size_kb": 12.76,
+      "draw_calls": 2,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_RED",
+        "MAT_CLAY_HEAVY",
+        "MAT_CONTACT_AO",
+        "MAT_EMISSIVE_LANTERN",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body",
+        "mesh_contact_ao"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/night_stall.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only night_stall"
+    },
+    {
+      "key": "traffic_cone",
+      "file": "traffic_cone.glb",
+      "entity_types": [
+        "cone"
+      ],
+      "category": "prop",
+      "dimensions_m": {
+        "length": 0.38,
+        "width": 0.38,
+        "height": 0.7
+      },
+      "target_dimensions_m": {
+        "length": 0.38,
+        "width": 0.38,
+        "height": 0.7
+      },
+      "min_y_m": 0.0,
+      "tris": 526,
+      "size_kb": 5.76,
+      "draw_calls": 1,
+      "material_slots": [
+        "MAT_CLAY_ACCENT_ORANGE",
+        "MAT_CLAY_EGO",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/traffic_cone.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only traffic_cone"
+    },
+    {
+      "key": "utility_pole_box",
+      "file": "utility_pole_box.glb",
+      "entity_types": [
+        "utility_pole_box"
+      ],
+      "category": "prop",
+      "dimensions_m": {
+        "length": 1.25,
+        "width": 0.646,
+        "height": 4.8
+      },
+      "target_dimensions_m": {
+        "length": 1.25,
+        "width": 0.65,
+        "height": 4.8
+      },
+      "min_y_m": 0.0,
+      "tris": 668,
+      "size_kb": 8.21,
+      "draw_calls": 1,
+      "material_slots": [
+        "MAT_ALLOY_RIM",
+        "MAT_CLAY_ACCENT_GREEN",
+        "MAT_CLAY_HEAVY",
+        "MAT_CLAY_TAXI",
+        "MAT_TRIM_MATTE"
+      ],
+      "submeshes": [
+        "mesh_body"
+      ],
+      "wheel_aspect_ratio": null,
+      "draco_compressed": true,
+      "forward_axis": "+Z",
+      "up_axis": "+Y",
+      "replacement_guide": "Drop replacement mesh into assets_raw/tw_sculpted/utility_pole_box.glb (tag parts: body/glass/trim/rim/mesh_headlight/mesh_brakelight/mesh_ehmi/mesh_siren_red/mesh_siren_blue/mesh_baton) and re-run: d:\\TAD\\.venv\\Scripts\\python.exe d:\\TAD\\scripts\\blender_asset_factory.py --only utility_pole_box"
+    }
+  ]
+}

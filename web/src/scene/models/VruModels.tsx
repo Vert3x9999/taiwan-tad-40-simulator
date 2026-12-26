@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import type {
@@ -10,10 +10,15 @@ import type {
   TrajectoryActor,
 } from '../../types/tad';
 import { physToThree } from '../coords';
-import { getMetricDim, hashId, type ScenePalette } from '../themePalette';
+import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
 import { useSimStore } from '../../store/simStore';
+import {
+  getEntityModelKey,
+  useClonedGlbModel,
+  useInstancedGlbParts,
+} from '../ModelLoader';
 
 export interface VruModelsProps {
   actors: TrajectoryActor[];
@@ -24,69 +29,54 @@ export interface VruModelsProps {
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
+const COLOR_BATON_RED = new THREE.Color('#FF3B30');
+
 /**
- * InstancedMesh crowd renderer for all `pedestrian` actors (zero per-pedestrian React meshes).
- * Articulated torso, head, left/right legs, left/right arms & soft ground shadow disc updated in useFrame.
+ * 100% GLB-driven InstancedMesh crowd renderer for all `pedestrian` actors.
+ * Uses pedestrian.glb parts extracted via ModelLoader (baked +PI/2 Y alignment)
+ * with subtle grounded walking stride sway and zero per-frame React re-renders.
  */
-function PedestrianCrowdInstanced({
+function PedestrianCrowdGlbInstanced({
   pedestrians,
   dimensions,
-  palette,
   fallbackFrameRef,
   onHoverEntity,
 }: {
   pedestrians: TrajectoryActor[];
   dimensions: DimensionsConfig | null;
-  palette: ScenePalette;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
   const count = pedestrians.length;
-  const torsoRef = useRef<THREE.InstancedMesh>(null);
-  const headRef = useRef<THREE.InstancedMesh>(null);
-  const legLRef = useRef<THREE.InstancedMesh>(null);
-  const legRRef = useRef<THREE.InstancedMesh>(null);
-  const armLRef = useRef<THREE.InstancedMesh>(null);
-  const armRRef = useRef<THREE.InstancedMesh>(null);
+  const parts = useInstancedGlbParts('pedestrian');
+  const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const shadowRef = useRef<THREE.InstancedMesh>(null);
-
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
+
+  const hasBakedContactAo = useMemo(
+    () => parts.some((p) => p.isContactAo),
+    [parts]
+  );
 
   // Pre-allocated scratch math objects (ZERO per-frame GC allocations)
   const scratch = useMemo(
     () => ({
       parentMat: new THREE.Matrix4(),
-      localMat: new THREE.Matrix4(),
       worldMat: new THREE.Matrix4(),
+      shadowLocal: new THREE.Matrix4().compose(
+        new THREE.Vector3(0, 0.011, 0),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)),
+        new THREE.Vector3(0.68, 0.68, 1)
+      ),
       pos: new THREE.Vector3(),
       quat: new THREE.Quaternion(),
       scl: new THREE.Vector3(1, 1, 1),
       euler: new THREE.Euler(0, 0, 0, 'YXZ'),
-      yAxis: new THREE.Vector3(0, 1, 0),
       hiddenMat: new THREE.Matrix4().makeScale(0, 0, 0),
-      color: new THREE.Color(),
+      entityMap: new Map<string, SimEntityState>(),
     }),
     []
   );
-
-  // Per-instance coat colors
-  useEffect(() => {
-    const torso = torsoRef.current;
-    const armL = armLRef.current;
-    const armR = armRRef.current;
-    if (!torso || count === 0) return;
-
-    for (let i = 0; i < count; i++) {
-      const idx = hashId(pedestrians[i].id) % palette.pedestrianBodies.length;
-      scratch.color.set(palette.pedestrianBodies[idx]);
-      torso.setColorAt(i, scratch.color);
-      armL?.setColorAt(i, scratch.color);
-      armR?.setColorAt(i, scratch.color);
-    }
-    if (torso.instanceColor) torso.instanceColor.needsUpdate = true;
-    if (armL?.instanceColor) armL.instanceColor.needsUpdate = true;
-    if (armR?.instanceColor) armR.instanceColor.needsUpdate = true;
-  }, [pedestrians, count, palette.pedestrianBodies, scratch]);
 
   const defaultH = getMetricDim(dimensions, 'pedestrian', {
     length: 0.32,
@@ -96,125 +86,81 @@ function PedestrianCrowdInstanced({
 
   useFrame((state) => {
     if (count === 0) return;
-    const torso = torsoRef.current;
-    const head = headRef.current;
-    const legL = legLRef.current;
-    const legR = legRRef.current;
-    const armL = armLRef.current;
-    const armR = armRRef.current;
-    const shadow = shadowRef.current;
-    if (!torso || !head || !legL || !legR || !armL || !armR || !shadow) return;
 
     const live = useSimStore.getState().liveFrame ?? fallbackFrameRef.current;
     const t = live?.t ?? state.clock.elapsedTime;
-    const entityMap = new Map<string, SimEntityState>();
+    scratch.entityMap.clear();
     if (live) {
-      for (const e of live.entities) entityMap.set(e.id, e);
+      for (let i = 0; i < live.entities.length; i++) {
+        const e = live.entities[i];
+        scratch.entityMap.set(e.id, e);
+      }
     }
+
+    const shadowMesh = shadowRef.current;
 
     for (let i = 0; i < count; i++) {
       const actor = pedestrians[i];
-      const ent = entityMap.get(actor.id);
+      const ent = scratch.entityMap.get(actor.id);
       if (!ent) {
-        torso.setMatrixAt(i, scratch.hiddenMat);
-        head.setMatrixAt(i, scratch.hiddenMat);
-        legL.setMatrixAt(i, scratch.hiddenMat);
-        legR.setMatrixAt(i, scratch.hiddenMat);
-        armL.setMatrixAt(i, scratch.hiddenMat);
-        armR.setMatrixAt(i, scratch.hiddenMat);
-        shadow.setMatrixAt(i, scratch.hiddenMat);
+        for (let p = 0; p < parts.length; p++) {
+          meshRefs.current[p]?.setMatrixAt(i, scratch.hiddenMat);
+        }
+        shadowMesh?.setMatrixAt(i, scratch.hiddenMat);
         continue;
       }
 
-      const hScale = (actor.height || defaultH) / 1.7;
+      const hScale = THREE.MathUtils.clamp(
+        (actor.height || defaultH) / 1.7,
+        0.85,
+        1.15
+      );
       const [px, py, pz] = physToThree(ent.x, ent.y, 0);
       const speed = Math.max(0, ent.speed);
-      const walkAmp = Math.min(0.55, speed * 0.38);
-      const swing = Math.sin(t * 6.4 + ent.phase) * walkAmp;
-      const bob = Math.abs(Math.sin(t * 6.4 + ent.phase)) * walkAmp * 0.06;
+      const walkAmp = Math.min(1.0, speed * 0.72);
+      const stridePhase = t * 6.2 + ent.phase;
 
-      // Base actor transform
+      // Subtle grounded walking lean & elastic stride scale anchored at y = 0 (never floats!)
+      const rollSway = Math.sin(stridePhase) * walkAmp * 0.048;
+      const pitchLean = walkAmp * 0.032 + Math.cos(stridePhase * 2) * walkAmp * 0.012;
+      const strideStretchY = 1.0 + Math.abs(Math.sin(stridePhase)) * walkAmp * 0.018;
+
       scratch.pos.set(px, py, pz);
-      scratch.quat.setFromAxisAngle(scratch.yAxis, ent.heading);
-      scratch.scl.set(hScale, hScale, hScale);
+      scratch.euler.set(rollSway, ent.heading, -pitchLean, 'YXZ');
+      scratch.quat.setFromEuler(scratch.euler);
+      scratch.scl.set(hScale, hScale * strideStretchY, hScale);
       scratch.parentMat.compose(scratch.pos, scratch.quat, scratch.scl);
 
-      // Ground shadow
-      scratch.euler.set(-Math.PI / 2, 0, 0);
-      scratch.localMat.compose(
-        scratch.pos.set(0, 0.012, 0),
-        scratch.quat.setFromEuler(scratch.euler),
-        scratch.scl.set(0.68, 0.68, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      shadow.setMatrixAt(i, scratch.worldMat);
+      for (let p = 0; p < parts.length; p++) {
+        const instMesh = meshRefs.current[p];
+        if (!instMesh) continue;
+        scratch.worldMat.multiplyMatrices(
+          scratch.parentMat,
+          parts[p].localMatrix
+        );
+        instMesh.setMatrixAt(i, scratch.worldMat);
+      }
 
-      // Torso
-      scratch.localMat.compose(
-        scratch.pos.set(0, 1.06 + bob, 0),
-        scratch.quat.identity(),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      torso.setMatrixAt(i, scratch.worldMat);
-
-      // Head
-      scratch.localMat.compose(
-        scratch.pos.set(0.01, 1.54 + bob, 0),
-        scratch.quat.identity(),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      head.setMatrixAt(i, scratch.worldMat);
-
-      // Left leg (z = -0.095)
-      scratch.euler.set(0, 0, swing);
-      scratch.localMat.compose(
-        scratch.pos.set(Math.sin(swing) * 0.12, 0.39 + bob * 0.3, -0.095),
-        scratch.quat.setFromEuler(scratch.euler),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      legL.setMatrixAt(i, scratch.worldMat);
-
-      // Right leg (z = +0.095)
-      scratch.euler.set(0, 0, -swing);
-      scratch.localMat.compose(
-        scratch.pos.set(-Math.sin(swing) * 0.12, 0.39 + bob * 0.3, 0.095),
-        scratch.quat.setFromEuler(scratch.euler),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      legR.setMatrixAt(i, scratch.worldMat);
-
-      // Left arm (swings opposite to left leg)
-      scratch.euler.set(0, 0, -swing * 0.8);
-      scratch.localMat.compose(
-        scratch.pos.set(-Math.sin(swing) * 0.08, 1.02 + bob, -0.22),
-        scratch.quat.setFromEuler(scratch.euler),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      armL.setMatrixAt(i, scratch.worldMat);
-
-      // Right arm
-      scratch.euler.set(0, 0, swing * 0.8);
-      scratch.localMat.compose(
-        scratch.pos.set(Math.sin(swing) * 0.08, 1.02 + bob, 0.22),
-        scratch.quat.setFromEuler(scratch.euler),
-        scratch.scl.set(1, 1, 1)
-      );
-      scratch.worldMat.multiplyMatrices(scratch.parentMat, scratch.localMat);
-      armR.setMatrixAt(i, scratch.worldMat);
+      if (shadowMesh && !hasBakedContactAo) {
+        scratch.euler.set(0, ent.heading, 0, 'YXZ');
+        scratch.quat.setFromEuler(scratch.euler);
+        scratch.scl.set(hScale, hScale, hScale);
+        scratch.parentMat.compose(scratch.pos, scratch.quat, scratch.scl);
+        scratch.worldMat.multiplyMatrices(
+          scratch.parentMat,
+          scratch.shadowLocal
+        );
+        shadowMesh.setMatrixAt(i, scratch.worldMat);
+      }
     }
 
-    torso.instanceMatrix.needsUpdate = true;
-    head.instanceMatrix.needsUpdate = true;
-    legL.instanceMatrix.needsUpdate = true;
-    legR.instanceMatrix.needsUpdate = true;
-    armL.instanceMatrix.needsUpdate = true;
-    armR.instanceMatrix.needsUpdate = true;
-    shadow.instanceMatrix.needsUpdate = true;
+    for (let p = 0; p < parts.length; p++) {
+      const instMesh = meshRefs.current[p];
+      if (instMesh) instMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (shadowMesh && !hasBakedContactAo) {
+      shadowMesh.instanceMatrix.needsUpdate = true;
+    }
   });
 
   if (count === 0) return null;
@@ -241,79 +187,92 @@ function PedestrianCrowdInstanced({
   };
 
   return (
-    <group name="pedestrian-crowd-instanced">
-      <instancedMesh ref={shadowRef} args={[undefined, undefined, count]} frustumCulled={false}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial
-          map={shadowTex ?? undefined}
-          color="#000000"
-          transparent
-          opacity={0.38}
-          depthWrite={false}
+    <group name="pedestrian-crowd-glb-instanced">
+      {!hasBakedContactAo && (
+        <instancedMesh
+          key={`ped-shadow-${count}`}
+          ref={shadowRef}
+          args={[undefined, undefined, count]}
+          frustumCulled={false}
+        >
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial
+            map={shadowTex ?? undefined}
+            color="#000000"
+            transparent
+            opacity={0.38}
+            depthWrite={false}
+          />
+        </instancedMesh>
+      )}
+      {parts.map((part, idx) => (
+        <instancedMesh
+          key={`${part.name}-${idx}-${count}`}
+          ref={(el) => {
+            meshRefs.current[idx] = el;
+          }}
+          args={[part.geometry, part.material, count]}
+          castShadow={!part.isContactAo}
+          receiveShadow={!part.isContactAo}
+          renderOrder={part.isContactAo ? 1 : 0}
+          frustumCulled={false}
+          onPointerOver={part.isContactAo ? undefined : handleHover}
+          onPointerOut={
+            part.isContactAo
+              ? undefined
+              : (e) => {
+                  e.stopPropagation();
+                  onHoverEntity(null);
+                }
+          }
         />
-      </instancedMesh>
-      <instancedMesh
-        ref={torsoRef}
-        args={[undefined, undefined, count]}
-        castShadow
-        receiveShadow
-        frustumCulled={false}
-        onPointerOver={handleHover}
-        onPointerOut={(e) => {
-          e.stopPropagation();
-          onHoverEntity(null);
-        }}
-      >
-        <capsuleGeometry args={[0.145, 0.34, 6, 10]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.82} />
-      </instancedMesh>
-      <instancedMesh ref={headRef} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <sphereGeometry args={[0.115, 12, 10]} />
-        <meshStandardMaterial color={palette.pedestrianHead} roughness={0.76} />
-      </instancedMesh>
-      <instancedMesh ref={legLRef} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <capsuleGeometry args={[0.055, 0.44, 4, 8]} />
-        <meshStandardMaterial color={palette.pedestrianPants} roughness={0.88} />
-      </instancedMesh>
-      <instancedMesh ref={legRRef} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <capsuleGeometry args={[0.055, 0.44, 4, 8]} />
-        <meshStandardMaterial color={palette.pedestrianPants} roughness={0.88} />
-      </instancedMesh>
-      <instancedMesh ref={armLRef} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <capsuleGeometry args={[0.042, 0.32, 4, 8]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.84} />
-      </instancedMesh>
-      <instancedMesh ref={armRRef} args={[undefined, undefined, count]} castShadow frustumCulled={false}>
-        <capsuleGeometry args={[0.042, 0.32, 4, 8]} />
-        <meshStandardMaterial color="#FFFFFF" roughness={0.84} />
-      </instancedMesh>
+      ))}
     </group>
   );
 }
 
-/** Articulated specialized VRU: ped_stroller, ped_wheelchair, flagger, crossing_guard */
-function SpecialVruActor({
+/**
+ * 100% GLB-driven specialized VRU: ped_stroller, ped_wheelchair, flagger, crossing_guard.
+ * Wraps loaded glTF (+Y up, +Z forward) inside <group rotation={[0, Math.PI / 2, 0]}>
+ * and animates flagger baton glow/swing & subtle grounded gait without ever floating off y = 0.
+ */
+function SpecialVruGlbActor({
   actor,
   dimensions,
-  palette,
   climate,
   fallbackFrameRef,
   onHoverEntity,
 }: {
   actor: TrajectoryActor;
   dimensions: DimensionsConfig | null;
-  palette: ScenePalette;
   climate: ClimateProfile;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
   const rootRef = useRef<THREE.Group>(null);
-  const legLRef = useRef<THREE.Mesh>(null);
-  const legRRef = useRef<THREE.Mesh>(null);
-  const waveArmRef = useRef<THREE.Group>(null);
+  const animRef = useRef<THREE.Group>(null);
   const latestStateRef = useRef<SimEntityState | null>(null);
+  const batonPivotRef = useRef<
+    WeakMap<
+      THREE.Object3D,
+      { pivot: THREE.Vector3; basePos: THREE.Vector3; baseQuat: THREE.Quaternion }
+    >
+  >(new WeakMap());
+  const scratchBaton = useMemo(
+    () => ({
+      swingEuler: new THREE.Euler(),
+      swingQuat: new THREE.Quaternion(),
+      rotatedPivot: new THREE.Vector3(),
+      box: new THREE.Box3(),
+      center: new THREE.Vector3(),
+    }),
+    []
+  );
 
+  const modelKey = getEntityModelKey(actor.type);
+  const model = useClonedGlbModel(modelKey);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
+
   const dim = getMetricDim(dimensions, actor.type, {
     length: actor.length || 0.6,
     width: actor.width || 0.55,
@@ -321,14 +280,15 @@ function SpecialVruActor({
   });
   const L = actor.length || dim.length;
   const W = actor.width || dim.width;
-  const H = actor.height || dim.height;
-  const isLowLight = isHeadlightsOn(climate.time_of_day, climate.weather);
-  const coatColor = palette.pedestrianBodies[hashId(actor.id) % palette.pedestrianBodies.length];
+  const isLowLight =
+    isHeadlightsOn(climate.time_of_day, climate.weather) ||
+    climate.weather === 'light_rain';
 
   useFrame((state) => {
     const live = useSimStore.getState().liveFrame ?? fallbackFrameRef.current;
     const root = rootRef.current;
     if (!root) return;
+
     const ent = live?.entities.find((e) => e.id === actor.id) ?? null;
     latestStateRef.current = ent;
     if (!ent) {
@@ -341,18 +301,89 @@ function SpecialVruActor({
     root.position.set(px, py, pz);
     root.rotation.set(0, ent.heading, 0);
 
-    const t = live?.t ?? state.clock.elapsedTime;
-    const walkAmp = Math.min(0.45, Math.max(0, ent.speed) * 0.36);
-    const swing = Math.sin(t * 6.0 + ent.phase) * walkAmp;
+    const wallT = state.clock.elapsedTime;
+    const speed = Math.max(0, ent.speed);
 
-    if (legLRef.current) legLRef.current.rotation.z = swing;
-    if (legRRef.current) legRRef.current.rotation.z = -swing;
-
-    if (waveArmRef.current) {
+    if (animRef.current) {
       if (actor.type === 'flagger') {
-        waveArmRef.current.rotation.x = Math.sin(t * 5.2 + ent.phase) * 0.68 - 0.35;
+        // Subtle signaling cadence anchored cleanly at y = 0
+        animRef.current.rotation.y =
+          Math.PI / 2 + Math.sin(wallT * 2.8 + ent.phase) * 0.14;
+        animRef.current.rotation.x = Math.sin(wallT * 5.6 + ent.phase) * 0.025;
+        animRef.current.scale.set(1, 1, 1);
       } else if (actor.type === 'crossing_guard') {
-        waveArmRef.current.rotation.x = Math.sin(t * 3.8 + ent.phase) * 0.45 - 0.25;
+        animRef.current.rotation.y =
+          Math.PI / 2 + Math.sin(wallT * 2.2 + ent.phase) * 0.16;
+        animRef.current.rotation.x = Math.sin(wallT * 4.4 + ent.phase) * 0.02;
+        animRef.current.scale.set(1, 1, 1);
+      } else if (actor.type === 'ped_stroller') {
+        const walkAmp = Math.min(1.0, speed * 0.72);
+        animRef.current.rotation.y = Math.PI / 2;
+        animRef.current.rotation.x =
+          Math.sin(wallT * 5.8 + ent.phase) * walkAmp * 0.025;
+        animRef.current.scale.set(
+          1,
+          1 + Math.abs(Math.sin(wallT * 5.8 + ent.phase)) * walkAmp * 0.012,
+          1
+        );
+      } else {
+        // ped_wheelchair stays firmly seated and level on wheels at y = 0
+        animRef.current.rotation.set(0, Math.PI / 2, 0);
+        animRef.current.scale.set(1, 1, 1);
+      }
+    }
+
+    // Drive flagger/guard LED baton glow + subtle local baton swing
+    const batonMats = model.emissives.baton;
+    if (batonMats.length > 0) {
+      const batonIntensity =
+        (isLowLight ? 2.3 : 1.65) + Math.sin(wallT * 6.0 + ent.phase) * 0.25;
+      for (let i = 0; i < batonMats.length; i++) {
+        batonMats[i].color.copy(COLOR_BATON_RED);
+        batonMats[i].emissive.copy(COLOR_BATON_RED);
+        batonMats[i].emissiveIntensity = batonIntensity;
+      }
+    }
+
+    const batonNodes = model.emissives.batonNodes;
+    if (batonNodes.length > 0) {
+      const swing = Math.sin(wallT * 5.2 + ent.phase) * 0.24;
+      for (let i = 0; i < batonNodes.length; i++) {
+        const node = batonNodes[i];
+        let info = batonPivotRef.current.get(node);
+        if (!info) {
+          const pivot = new THREE.Vector3(0, 1.15, 0);
+          if (node instanceof THREE.Mesh && node.geometry) {
+            node.geometry.computeBoundingBox();
+            if (node.geometry.boundingBox) {
+              scratchBaton.box.copy(node.geometry.boundingBox);
+              scratchBaton.box.getCenter(scratchBaton.center);
+              // Pivot at lower grip end of baton so it swings cleanly from the hand
+              pivot.set(
+                scratchBaton.center.x,
+                scratchBaton.box.min.y + 0.06,
+                scratchBaton.center.z
+              );
+            }
+          }
+          info = {
+            pivot,
+            basePos: node.position.clone(),
+            baseQuat: node.quaternion.clone(),
+          };
+          batonPivotRef.current.set(node, info);
+        }
+
+        scratchBaton.swingEuler.set(swing, 0, swing * 0.45);
+        scratchBaton.swingQuat.setFromEuler(scratchBaton.swingEuler);
+        node.quaternion.copy(info.baseQuat).multiply(scratchBaton.swingQuat);
+        scratchBaton.rotatedPivot
+          .copy(info.pivot)
+          .applyQuaternion(scratchBaton.swingQuat);
+        node.position
+          .copy(info.basePos)
+          .add(info.pivot)
+          .sub(scratchBaton.rotatedPivot);
       }
     }
   });
@@ -385,200 +416,24 @@ function SpecialVruActor({
         onHoverEntity(null);
       }}
     >
-      {/* Soft ground shadow */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
-        <planeGeometry args={[Math.max(0.75, L * 1.15), Math.max(0.75, W * 1.3)]} />
-        <meshBasicMaterial
-          map={shadowTex ?? undefined}
-          color="#000000"
-          transparent
-          opacity={0.42}
-          depthWrite={false}
-        />
-      </mesh>
-
-      {actor.type === 'ped_stroller' && (
-        <group>
-          {/* Walking parent behind stroller (local -X) */}
-          <group position={[-L * 0.26, 0, 0]}>
-            <mesh ref={legLRef} position={[0, 0.38, -0.09]} castShadow>
-              <capsuleGeometry args={[0.055, 0.42, 4, 8]} />
-              <meshStandardMaterial color={palette.pedestrianPants} roughness={0.86} />
-            </mesh>
-            <mesh ref={legRRef} position={[0, 0.38, 0.09]} castShadow>
-              <capsuleGeometry args={[0.055, 0.42, 4, 8]} />
-              <meshStandardMaterial color={palette.pedestrianPants} roughness={0.86} />
-            </mesh>
-            <mesh position={[0, 1.05, 0]} castShadow>
-              <capsuleGeometry args={[0.14, 0.34, 6, 10]} />
-              <meshStandardMaterial color={coatColor} roughness={0.8} />
-            </mesh>
-            <mesh position={[0.02, Math.min(H - 0.14, 1.52), 0]} castShadow>
-              <sphereGeometry args={[0.115, 12, 10]} />
-              <meshStandardMaterial color={palette.pedestrianHead} roughness={0.76} />
-            </mesh>
-            {/* Arms pushing stroller handle */}
-            <mesh position={[0.2, 1.02, -0.18]} rotation={[0, 0, 1.15]} castShadow>
-              <capsuleGeometry args={[0.04, 0.34, 4, 8]} />
-              <meshStandardMaterial color={coatColor} roughness={0.82} />
-            </mesh>
-            <mesh position={[0.2, 1.02, 0.18]} rotation={[0, 0, 1.15]} castShadow>
-              <capsuleGeometry args={[0.04, 0.34, 4, 8]} />
-              <meshStandardMaterial color={coatColor} roughness={0.82} />
-            </mesh>
-          </group>
-          {/* Sculpted baby stroller in front (local +X) */}
-          <group position={[L * 0.2, 0, 0]}>
-            {/* Bassinet / seat body */}
-            <mesh position={[0.02, 0.56, 0]} castShadow receiveShadow>
-              <boxGeometry args={[0.56, 0.32, W * 0.78]} />
-              <meshStandardMaterial color={palette.strollerCanopy} roughness={0.72} />
-            </mesh>
-            {/* Rounded sun canopy */}
-            <mesh position={[-0.1, 0.82, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[W * 0.38, W * 0.38, 0.46, 12, 1, false, 0, Math.PI]} />
-              <meshStandardMaterial color={palette.strollerCanopy} roughness={0.74} side={THREE.DoubleSide} />
-            </mesh>
-            {/* Handle bar */}
-            <mesh position={[-0.24, 0.94, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.02, 0.02, W * 0.78, 8]} />
-              <meshStandardMaterial color={palette.strollerFrame} roughness={0.5} metalness={0.5} />
-            </mesh>
-            {/* 4 small stroller wheels */}
-            {[
-              [0.24, -W * 0.36],
-              [0.24, W * 0.36],
-              [-0.2, -W * 0.36],
-              [-0.2, W * 0.36],
-            ].map(([wx, wz], idx) => (
-              <mesh key={idx} position={[wx, 0.11, wz]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-                <cylinderGeometry args={[0.11, 0.11, 0.05, 12]} />
-                <meshStandardMaterial color={palette.tire} roughness={0.9} />
-              </mesh>
-            ))}
-          </group>
-        </group>
+      {/* Fallback ground shadow only if GLB lacks baked mesh_contact_ao */}
+      {!model.hasContactAo && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 0]} renderOrder={1}>
+          <planeGeometry args={[Math.max(0.75, L * 1.12), Math.max(0.75, W * 1.24)]} />
+          <meshBasicMaterial
+            map={shadowTex ?? undefined}
+            color="#000000"
+            transparent
+            opacity={0.4}
+            depthWrite={false}
+          />
+        </mesh>
       )}
 
-      {actor.type === 'ped_wheelchair' && (
-        <group>
-          {/* Large rear spoked wheels */}
-          {[-W * 0.46, W * 0.46].map((wz, idx) => (
-            <group key={idx} position={[-0.12, 0.32, wz]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-                <torusGeometry args={[0.31, 0.028, 8, 20]} />
-                <meshStandardMaterial color={palette.tire} roughness={0.9} />
-              </mesh>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.24, 0.24, 0.02, 12]} />
-                <meshStandardMaterial color={palette.wheelchairFrame} roughness={0.4} metalness={0.6} transparent opacity={0.45} />
-              </mesh>
-            </group>
-          ))}
-          {/* Front small casters */}
-          {[-W * 0.38, W * 0.38].map((wz, idx) => (
-            <mesh key={idx} position={[0.34, 0.1, wz]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.1, 0.1, 0.04, 12]} />
-              <meshStandardMaterial color={palette.tire} roughness={0.9} />
-            </mesh>
-          ))}
-          {/* Wheelchair seat & backrest */}
-          <mesh position={[0, 0.5, 0]} castShadow>
-            <boxGeometry args={[0.48, 0.08, W * 0.72]} />
-            <meshStandardMaterial color={palette.strollerFrame} roughness={0.75} />
-          </mesh>
-          <mesh position={[-0.22, 0.82, 0]} castShadow>
-            <boxGeometry args={[0.08, 0.56, W * 0.72]} />
-            <meshStandardMaterial color={palette.strollerFrame} roughness={0.75} />
-          </mesh>
-          {/* Seated person */}
-          <mesh position={[-0.08, 0.84, 0]} castShadow>
-            <capsuleGeometry args={[0.14, 0.28, 6, 10]} />
-            <meshStandardMaterial color={coatColor} roughness={0.82} />
-          </mesh>
-          <mesh position={[0.14, 0.52, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-            <capsuleGeometry args={[0.09, 0.22, 4, 8]} />
-            <meshStandardMaterial color={palette.pedestrianPants} roughness={0.86} />
-          </mesh>
-          <mesh position={[-0.04, Math.min(H - 0.12, 1.2), 0]} castShadow>
-            <sphereGeometry args={[0.115, 12, 10]} />
-            <meshStandardMaterial color={palette.pedestrianHead} roughness={0.76} />
-          </mesh>
-        </group>
-      )}
-
-      {(actor.type === 'flagger' || actor.type === 'crossing_guard') && (
-        <group>
-          {/* Legs */}
-          <mesh ref={legLRef} position={[0, 0.39, -0.095]} castShadow>
-            <capsuleGeometry args={[0.058, 0.44, 4, 8]} />
-            <meshStandardMaterial color={palette.flaggerPants} roughness={0.86} />
-          </mesh>
-          <mesh ref={legRRef} position={[0, 0.39, 0.095]} castShadow>
-            <capsuleGeometry args={[0.058, 0.44, 4, 8]} />
-            <meshStandardMaterial color={palette.flaggerPants} roughness={0.86} />
-          </mesh>
-          {/* High-vis safety vest torso */}
-          <mesh position={[0, 1.07, 0]} castShadow>
-            <capsuleGeometry args={[0.155, 0.34, 6, 10]} />
-            <meshStandardMaterial
-              color={actor.type === 'flagger' ? palette.flaggerVest : palette.guardVest}
-              roughness={0.62}
-            />
-          </mesh>
-          {/* Reflective silver horizontal vest band */}
-          <mesh position={[0, 1.04, 0]}>
-            <cylinderGeometry args={[0.162, 0.162, 0.08, 12]} />
-            <meshStandardMaterial color="#E8EEF5" roughness={0.3} metalness={0.45} />
-          </mesh>
-          {/* Head + hard hat / cap */}
-          <mesh position={[0.01, 1.52, 0]} castShadow>
-            <sphereGeometry args={[0.115, 12, 10]} />
-            <meshStandardMaterial color={palette.pedestrianHead} roughness={0.76} />
-          </mesh>
-          <mesh position={[0.01, 1.61, 0]} castShadow>
-            <sphereGeometry args={[0.128, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
-            <meshStandardMaterial
-              color={actor.type === 'flagger' ? palette.flaggerHelmet : palette.guardVest}
-              roughness={0.45}
-            />
-          </mesh>
-          {/* Left arm */}
-          <mesh position={[0, 1.02, -0.22]} castShadow>
-            <capsuleGeometry args={[0.044, 0.32, 4, 8]} />
-            <meshStandardMaterial color={palette.flaggerPants} roughness={0.84} />
-          </mesh>
-          {/* Articulated waving right arm + red LED baton / STOP flag */}
-          <group ref={waveArmRef} position={[0.05, 1.24, 0.22]}>
-            <mesh position={[0.1, 0.1, 0.06]} rotation={[0.45, 0, -0.45]} castShadow>
-              <capsuleGeometry args={[0.044, 0.3, 4, 8]} />
-              <meshStandardMaterial color={palette.flaggerPants} roughness={0.84} />
-            </mesh>
-            {actor.type === 'flagger' ? (
-              <mesh position={[0.22, 0.34, 0.16]} rotation={[0.35, 0, -0.35]}>
-                <cylinderGeometry args={[0.024, 0.024, 0.52, 10]} />
-                <meshStandardMaterial
-                  color={palette.flaggerBaton}
-                  emissive={palette.flaggerBaton}
-                  emissiveIntensity={isLowLight ? 1.65 : 1.2}
-                  toneMapped={false}
-                />
-              </mesh>
-            ) : (
-              <group position={[0.2, 0.32, 0.14]} rotation={[0.25, 0, -0.3]}>
-                <mesh>
-                  <cylinderGeometry args={[0.016, 0.016, 0.56, 8]} />
-                  <meshStandardMaterial color={palette.rim} roughness={0.5} metalness={0.4} />
-                </mesh>
-                <mesh position={[0.02, 0.2, 0.12]}>
-                  <boxGeometry args={[0.02, 0.26, 0.28]} />
-                  <meshStandardMaterial color={palette.guardFlag} roughness={0.6} />
-                </mesh>
-              </group>
-            )}
-          </group>
-        </group>
-      )}
+      {/* glTF (+Y up, +Z forward) oriented +PI/2 around +Y so forward maps strictly onto local +X */}
+      <group ref={animRef} rotation={[0, Math.PI / 2, 0]}>
+        <primitive object={model.scene} />
+      </group>
     </group>
   );
 }
@@ -587,7 +442,7 @@ export function VruModels({
   actors,
   frame,
   dimensions,
-  palette,
+  palette: _palette,
   climate,
   onHoverEntity,
 }: VruModelsProps) {
@@ -612,19 +467,19 @@ export function VruModels({
 
   return (
     <group name="vru-models-root">
-      <PedestrianCrowdInstanced
-        pedestrians={pedestrians}
-        dimensions={dimensions}
-        palette={palette}
-        fallbackFrameRef={fallbackFrameRef}
-        onHoverEntity={onHoverEntity}
-      />
+      {pedestrians.length > 0 && (
+        <PedestrianCrowdGlbInstanced
+          pedestrians={pedestrians}
+          dimensions={dimensions}
+          fallbackFrameRef={fallbackFrameRef}
+          onHoverEntity={onHoverEntity}
+        />
+      )}
       {specialVrus.map((actor) => (
-        <SpecialVruActor
+        <SpecialVruGlbActor
           key={actor.id}
           actor={actor}
           dimensions={dimensions}
-          palette={palette}
           climate={climate}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}

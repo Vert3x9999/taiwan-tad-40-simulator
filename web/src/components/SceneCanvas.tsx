@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
-import { EffectComposer, N8AO, Bloom } from '@react-three/postprocessing';
 import { damp, damp3 } from 'maath/easing';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type {
@@ -24,6 +23,8 @@ import {
   resolveClimateProfile,
   WeatherClimateRig,
 } from '../scene/WeatherClimateRig';
+import { LookDevRig } from '../scene/LookDevRig';
+import { preloadModelsForScenario } from '../scene/ModelLoader';
 import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
 import { VehicleModels } from '../scene/models/VehicleModels';
 import { VruModels } from '../scene/models/VruModels';
@@ -175,7 +176,6 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   useEffect(() => {
     const controls = controlsRef.current;
     if (!initializedRef.current) {
-      // Snap cleanly on very first mount so initial paint is framed immediately
       initializedRef.current = true;
       camera.up.set(0, 1, 0);
       camera.position.copy(goal.position);
@@ -192,7 +192,6 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
       return;
     }
 
-    // Trigger smooth maath damp glide on scenario switch, cameraMode toggle, or resize
     transitioningRef.current = true;
   }, [camera, cameraMode, scenarioCode, goal]);
 
@@ -237,7 +236,6 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   });
 
   const handleControlStart = useCallback(() => {
-    // Yield immediately to user drag/zoom
     transitioningRef.current = false;
   }, []);
 
@@ -264,33 +262,6 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
         onStart={handleControlStart}
       />
     </>
-  );
-}
-
-/** Restrained anti-neon post-processing: N8AO + high-threshold Bloom (>1.15) */
-function StudioPostProcessing({ lowPower }: { lowPower: boolean }) {
-  const gl = useThree((s) => s.gl);
-  const isSoftware = useMemo(
-    () => isSoftwareWebGLRenderer(gl.getContext()),
-    [gl]
-  );
-  // On CPU software renderers (SwiftShader/llvmpipe), skip multi-pass EffectComposer
-  // synchronously from frame 0 so software rasterization never stalls the compositor.
-  if (isSoftware) {
-    return null;
-  }
-  if (lowPower) {
-    return (
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={1.15} intensity={0.3} />
-      </EffectComposer>
-    );
-  }
-  return (
-    <EffectComposer multisampling={4}>
-      <N8AO aoRadius={0.6} intensity={1.35} />
-      <Bloom mipmapBlur luminanceThreshold={1.15} intensity={0.35} />
-    </EffectComposer>
   );
 }
 
@@ -329,6 +300,11 @@ export function SceneCanvas({
     useSimStore.getState().setLiveSnapshot(frame, actors);
   }, [frame, actors]);
 
+  // Preload active scenario .glb models via self-hosted Draco as soon as actors/props load
+  useEffect(() => {
+    preloadModelsForScenario(actors, roadGeometry?.static_props ?? []);
+  }, [actors, roadGeometry?.static_props]);
+
   const glConfig = useMemo(
     () => ({
       antialias: !lowPower,
@@ -336,13 +312,17 @@ export function SceneCanvas({
       powerPreference: 'high-performance' as const,
       preserveDrawingBuffer: true,
       toneMapping: THREE.ACESFilmicToneMapping,
-      toneMappingExposure: 1.0,
+      toneMappingExposure: 1.05,
     }),
     [lowPower]
   );
 
   const handleCreated = useCallback(
     ({ gl }: { gl: THREE.WebGLRenderer }) => {
+      gl.toneMapping = THREE.ACESFilmicToneMapping;
+      gl.toneMappingExposure = 1.05;
+      gl.outputColorSpace = THREE.SRGBColorSpace;
+
       const ctx = gl.getContext();
       if (isSoftwareWebGLRenderer(ctx)) {
         setSoftwareRenderer(true);
@@ -393,6 +373,13 @@ export function SceneCanvas({
             lowPower={lowPower}
           />
 
+          {/* Studio Look-Dev Rig: ACESFilmic + SRGB + 3-Lightformer IBL + N8AO/Bloom */}
+          <LookDevRig
+            theme={theme}
+            climate={activeClimate}
+            lowPower={lowPower}
+          />
+
           <SmoothCameraRig
             cameraMode={cameraMode}
             scenarioCode={scenarioCode}
@@ -408,28 +395,33 @@ export function SceneCanvas({
                 theme={theme}
                 lowPower={lowPower}
               />
-              <StreetPropsInstanced
-                props={roadGeometry.static_props ?? []}
-                dimensions={dimensions}
-                palette={palette}
-                climate={activeClimate}
-              />
-              <VehicleModels
-                actors={actors}
-                frame={frame}
-                dimensions={dimensions}
-                palette={palette}
-                climate={activeClimate}
-                onHoverEntity={onHoverEntity}
-              />
-              <VruModels
-                actors={actors}
-                frame={frame}
-                dimensions={dimensions}
-                palette={palette}
-                climate={activeClimate}
-                onHoverEntity={onHoverEntity}
-              />
+
+              {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
+              <Suspense fallback={null}>
+                <StreetPropsInstanced
+                  props={roadGeometry.static_props ?? []}
+                  dimensions={dimensions}
+                  palette={palette}
+                  climate={activeClimate}
+                />
+                <VehicleModels
+                  actors={actors}
+                  frame={frame}
+                  dimensions={dimensions}
+                  palette={palette}
+                  climate={activeClimate}
+                  onHoverEntity={onHoverEntity}
+                />
+                <VruModels
+                  actors={actors}
+                  frame={frame}
+                  dimensions={dimensions}
+                  palette={palette}
+                  climate={activeClimate}
+                  onHoverEntity={onHoverEntity}
+                />
+              </Suspense>
+
               <OverlayLayers
                 overlays={overlays}
                 roadGeometry={roadGeometry}
@@ -441,12 +433,10 @@ export function SceneCanvas({
               />
             </>
           )}
-
-          <StudioPostProcessing lowPower={lowPower} />
         </Canvas>
       </WebGLErrorBoundary>
 
-      {/* Safe-Area clamped HTML HUD overlay for metric annotations (owned by Member 2) */}
+      {/* Safe-Area clamped HTML HUD overlay for metric annotations */}
       <SafeAreaHudOverlay
         theme={theme}
         visible={overlays.meters && Boolean(roadGeometry)}

@@ -1,8 +1,30 @@
-.venv/
+# Raw 3D assets & Blender verification renders (not shipped)
+assets_raw/
+renders/
+*.blend1
+*.tmp
+
+# Node / Frontend builds
+node_modules/
 web/node_modules/
+dist/
 web/dist/
+
+# Python / ML environments & GPU optimization outputs
+.venv/
 **/__pycache__/
 *.pyc
 sim_colab/outputs_gpu_opt/
+
+# Local env & OS artifacts
+.env.local
 .DS_Store
 Thumbs.db
+
+# Explicitly keep production WebGL assets & datasets tracked in Git
+!web/public/models/
+!web/public/models/*.glb
+!web/public/draco/
+!web/public/draco/**
+!web/public/data/
+!web/public/data/**
