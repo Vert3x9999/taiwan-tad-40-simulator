@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-26T14:18:38+08:00",
+  "updated_at": "2026-12-26T23:18:39+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -1364,8 +1364,8 @@
       },
       "source_title": "立法院議題研析：非號誌化路口與舊城路網安全檢討",
       "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
-      "template_id": "roundabout_single_r75",
-      "template_label": "無標線單圓環（中心島半徑 7.50m、環道寬度 6.00m）",
+      "template_id": "asymmetric_roundabout_tw",
+      "template_label": "台灣舊城五岔畸零單圓環（中心島半徑 7.50m、無標線環道 6.00m）",
       "weather_tint": "clear",
       "default_policy": "cost_backoff",
       "default_ehmi": true,
@@ -1402,16 +1402,16 @@
         }
       ],
       "road_spec": {
-        "road_class": "roundabout",
+        "road_class": "asymmetric_roundabout",
         "clear_width_m": 6.0,
         "lane_width_m": 3.0,
-        "summary": "無標線單圓環（中心島半徑 7.50m、環道寬度 6.00m）",
-        "summary_en": "Unmarked single roundabout (island radius 7.50 m, ring width 6.00 m)"
+        "summary": "台灣舊城五岔畸零單圓環（中心島半徑 7.50m、無標線環道 6.00m）",
+        "summary_en": "Taiwan old-town asymmetric 5-leg single roundabout (island R=7.50 m, unmarked 6.00 m ring)"
       },
       "category_label_en": "Junction Geometry",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Unmarked Old-Town Single Roundabout Yield (R=7.50 m)",
-      "description_en": "An unmarked 7.50 m-radius island roundabout with a 6.00 m circulating ring mixes inner-ring vehicles and outer-ring scooters without lane lines.",
+      "name_en": "Asymmetric Old-Town Single Roundabout Yield (R=7.50 m)",
+      "description_en": "An unmarked Taiwan asymmetric 5-leg old-town single roundabout (7.50 m island, 6.00 m ring) mixes inner-ring vehicles and outer-ring scooters without lane lines.",
       "source_title_en": "Legislative Yuan Brief: Unsignalized Junctions and Old-Town Roundabout Safety",
       "climate_profile": {
         "time_of_day": "dawn_low_sun",
@@ -1424,14 +1424,15 @@
         "wind_mps": 3.2
       },
       "road_blueprint": {
-        "blueprint_id": "roundabout_single_r75",
-        "road_class": "roundabout",
+        "blueprint_id": "asymmetric_roundabout_tw",
+        "road_class": "asymmetric_roundabout",
         "total_width_m": 6.0,
         "clear_width_m": 6.0,
         "lane_count": 2,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
+        "convex_mirror": 1,
         "island": 1,
         "tree": 3
       },
@@ -1442,7 +1443,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "14117d90aec9cd45"
+      "fingerprint": "245f8a88f817a277"
     },
     {
       "id": "S14_expressway_short_merge",
@@ -1941,7 +1942,7 @@
       "road_blueprint": {
         "blueprint_id": "t_junction_blind_alley",
         "road_class": "t_junction_alley",
-        "total_width_m": 9.2,
+        "total_width_m": 10.2,
         "clear_width_m": 5.4,
         "lane_count": 2,
         "has_forbidden_zone": false
@@ -1960,7 +1961,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "6b8dc9b3b2cc68bb"
+      "fingerprint": "6aa3f71ddadfc241"
     },
     {
       "id": "S19_scooter_car_mixed",
@@ -2046,7 +2047,7 @@
       "road_blueprint": {
         "blueprint_id": "scooter_arterial_3lane",
         "road_class": "urban_mixed",
-        "total_width_m": 12.15,
+        "total_width_m": 12.75,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -2062,7 +2063,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "037a427007006c96"
+      "fingerprint": "1c5bf045524569eb"
     },
     {
       "id": "S20_scooter_lane_filter",
@@ -2148,7 +2149,7 @@
       "road_blueprint": {
         "blueprint_id": "scooter_arterial_3lane",
         "road_class": "urban_mixed",
-        "total_width_m": 12.15,
+        "total_width_m": 12.75,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -2163,7 +2164,7 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "4d460baef6276ca0"
+      "fingerprint": "885326d2ea32ce90"
     },
     {
       "id": "S21_two_stage_left_overflow",
@@ -2249,7 +2250,7 @@
       "road_blueprint": {
         "blueprint_id": "scooter_waiting_box_junction",
         "road_class": "urban_mixed",
-        "total_width_m": 12.5,
+        "total_width_m": 12.75,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -2264,7 +2265,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "fa04e12cb3f63a2e"
+      "fingerprint": "34e77a26af3b89e2"
     },
     {
       "id": "S22_dense_ped_crosswalk",
@@ -2873,7 +2874,7 @@
       "road_blueprint": {
         "blueprint_id": "double_parked_arterial",
         "road_class": "urban_mixed",
-        "total_width_m": 12.15,
+        "total_width_m": 12.75,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -2891,7 +2892,7 @@
         "sedan": 1,
         "taxi": 1
       },
-      "fingerprint": "2811b6b34b48405b"
+      "fingerprint": "efa51e4347f1a3b9"
     },
     {
       "id": "S28_delivery_scooter_arcade",
@@ -2977,7 +2978,7 @@
       "road_blueprint": {
         "blueprint_id": "scooter_waiting_box_junction",
         "road_class": "urban_mixed",
-        "total_width_m": 12.5,
+        "total_width_m": 12.75,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -2993,7 +2994,7 @@
         "sedan": 1,
         "work_truck": 1
       },
-      "fingerprint": "7c34c1f0367ef9f8"
+      "fingerprint": "2e4f1ab389409181"
     },
     {
       "id": "S29_headlight_flash_ambiguity",
@@ -3017,8 +3018,8 @@
       },
       "source_title": "交通部運輸研究所（運研所）：智慧運輸人機介面與外部意圖溝通研究",
       "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
-      "template_id": "roundabout_double_r75",
-      "template_label": "無號誌雙圓環聯通路口（R=7.50m + R=5.50m 中心島、6.00m 環道寬）",
+      "template_id": "asymmetric_flash_junction_tw",
+      "template_label": "台灣無號誌非對稱閃光路口（81° 輕微斜交、2.60m 錯位，閃大燈禮讓／催促歧義）",
       "weather_tint": "dusk",
       "default_policy": "conservative_wait",
       "default_ehmi": false,
@@ -3055,16 +3056,18 @@
         }
       ],
       "road_spec": {
-        "road_class": "double_roundabout",
-        "clear_width_m": 6.0,
-        "lane_width_m": 3.0,
-        "summary": "無號誌雙圓環聯通路口（R=7.50m + R=5.50m 中心島、6.00m 環道寬）",
-        "summary_en": "Unsignalized twin-island double roundabout (R=7.50 m & R=5.50 m islands, 6.00 m ring)"
+        "road_class": "asymmetric_flash_junction",
+        "clear_width_m": 8.4,
+        "angle_deg": 81.0,
+        "offset_m": 2.6,
+        "lane_width_m": 4.2,
+        "summary": "台灣無號誌非對稱閃光路口（81° 輕微斜交、2.60m 錯位，閃大燈禮讓／催促歧義）",
+        "summary_en": "Taiwan unsignalized asymmetric flash-yield junction (81 deg skew, 2.60 m offset, headlight-flash ambiguity)"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Unsignalized Double-Rotary Headlight Flash Ambiguity",
-      "description_en": "Across a twin-island unsignalized rotary, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
+      "name_en": "Unsignalized Asymmetric Junction Headlight Flash Ambiguity",
+      "description_en": "At an unsignalized Taiwan asymmetric flash-yield junction, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
       "source_title_en": "MOTC IOT: ITS Human-Machine Interface and External Intent Communication",
       "climate_profile": {
         "time_of_day": "dusk_rush",
@@ -3077,25 +3080,29 @@
         "wind_mps": 14.5
       },
       "road_blueprint": {
-        "blueprint_id": "roundabout_double_r75",
-        "road_class": "double_roundabout",
-        "total_width_m": 6.0,
-        "clear_width_m": 6.0,
+        "blueprint_id": "asymmetric_flash_junction_tw",
+        "road_class": "asymmetric_flash_junction",
+        "total_width_m": 8.4,
+        "clear_width_m": 8.4,
         "lane_count": 2,
-        "has_forbidden_zone": false
+        "has_forbidden_zone": false,
+        "angle_deg": 81.0,
+        "offset_m": 2.6
       },
       "prop_manifest": {
-        "island": 2,
+        "arcade_pillar": 2,
+        "convex_mirror": 2,
         "tree": 2
       },
       "actor_manifest": {
         "ego": 1,
+        "pedestrian": 1,
         "scooter": 1,
         "sedan": 1,
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "3b45e0c0be4abe79"
+      "fingerprint": "43f351d73feb2631"
     },
     {
       "id": "S30_emergency_vehicle_yield",
@@ -3181,7 +3188,7 @@
       "road_blueprint": {
         "blueprint_id": "emergency_boulevard_wide",
         "road_class": "urban_arterial",
-        "total_width_m": 12.15,
+        "total_width_m": 13.0,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -3201,7 +3208,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "e1b408a79b5719ed"
+      "fingerprint": "c0fdd7399665612c"
     },
     {
       "id": "S31_morning_market_peak",
@@ -4012,7 +4019,7 @@
       "road_blueprint": {
         "blueprint_id": "hospital_er_dropoff",
         "road_class": "urban_arterial",
-        "total_width_m": 12.97,
+        "total_width_m": 13.6,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
@@ -4031,7 +4038,7 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "87548601a42177f0"
+      "fingerprint": "000193d0634a6330"
     },
     {
       "id": "S39_old_street_cobble",
@@ -4056,7 +4063,7 @@
       "source_title": "立法院議題研析：無標線人車共道街區之安全管理課題",
       "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
       "template_id": "old_street_flagstone_450",
-      "template_label": "7.40m 走廊，雙側外推 1.45m，淨通道 4.50m",
+      "template_label": "7.70m 走廊，雙側外推 1.60m，淨通道 4.50m",
       "weather_tint": "clear",
       "default_policy": "cost_backoff",
       "default_ehmi": true,
@@ -4096,8 +4103,8 @@
         "road_class": "old_street_flagstone_450",
         "clear_width_m": 4.5,
         "lane_width_m": 2.25,
-        "summary": "7.40m 走廊，雙側外推 1.45m，淨通道 4.50m",
-        "summary_en": "7.40 m corridor with 1.45 m encroachment each side, 4.50 m clear aisle"
+        "summary": "7.70m 走廊，雙側外推 1.60m，淨通道 4.50m",
+        "summary_en": "7.70 m corridor with 1.60 m encroachment each side, 4.50 m clear aisle"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
@@ -4117,7 +4124,7 @@
       "road_blueprint": {
         "blueprint_id": "old_street_flagstone_450",
         "road_class": "old_street_flagstone_450",
-        "total_width_m": 7.4,
+        "total_width_m": 7.7,
         "clear_width_m": 4.5,
         "lane_count": 2,
         "has_forbidden_zone": false
@@ -4136,7 +4143,7 @@
         "scooter": 1,
         "sedan": 1
       },
-      "fingerprint": "ccb4b05241f67095"
+      "fingerprint": "a46454beede146a9"
     },
     {
       "id": "S40_rural_passing_bay",

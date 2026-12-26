@@ -859,7 +859,10 @@ export function RoadSurfaceMesh({
       }),
       stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.34, 0.015),
       curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.013),
-      red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.11, 0.015),
+      red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.015, {
+        dashLen: 0.8,
+        gapLen: 0.6,
+      }),
       gore_hatch: buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.016),
     };
   }, [roadGeometry.markings]);
@@ -1001,11 +1004,12 @@ export function RoadSurfaceMesh({
       {markingGeoms.red_line && (
         <mesh geometry={markingGeoms.red_line} receiveShadow>
           <meshStandardMaterial
-            color={palette.redLine}
+            color={theme === 'dark' ? '#B85A56' : '#A8443F'}
             roughness={Math.max(0.28, thermoplasticRoughness * 1.1)}
             metalness={0.03}
             transparent
-            opacity={0.88}
+            opacity={theme === 'dark' ? 0.42 : 0.38}
+            depthWrite={false}
           />
         </mesh>
       )}

@@ -36,6 +36,40 @@ export interface Occluder2D {
   polygon?: Point2D[];
 }
 
+export interface OcclusionWedgeMeta {
+  polygon: Point2D[];
+  pL: Point2D;
+  pR: Point2D;
+  relL: number;
+  relR: number;
+}
+
+export interface ClipTriangle {
+  verts: [Point2D, Point2D, Point2D];
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export interface BufferedClipRegion {
+  ring: Point2D[];
+  isConvex: boolean;
+  triangles: ClipTriangle[];
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+export interface ClippedOcclusionWedge {
+  polygons: Point2D[][];
+  pL: Point2D;
+  pR: Point2D;
+  relL: number;
+  relR: number;
+}
+
 const MIN_NEAR_DIST = 0.15;
 const MIN_WEDGE_ANGLE_SPAN = 0.015; // ~0.86 deg
 const ARC_STEP_RAD = 0.085; // ~4.9 deg
@@ -252,7 +286,7 @@ function buildWedgePolygon(
   return wedge;
 }
 
-function computeCircleWedge(
+function computeCircleWedgeMeta(
   sx: number,
   sy: number,
   heading: number,
@@ -261,7 +295,7 @@ function computeCircleWedge(
   radius: number,
   maxRadius: number,
   halfFov: number
-): Point2D[] | null {
+): OcclusionWedgeMeta | null {
   const dx = cx - sx;
   const dy = cy - sy;
   const dist = Math.hypot(dx, dy);
@@ -309,17 +343,19 @@ function computeCircleWedge(
   const pL = rayHitOnCircle(relL, Math.abs(relL - rawL) < 1e-6);
   const pR = rayHitOnCircle(relR, Math.abs(relR - rawR) < 1e-6);
 
-  return buildWedgePolygon(sx, sy, heading, pL, relL, pR, relR, maxRadius);
+  const polygon = buildWedgePolygon(sx, sy, heading, pL, relL, pR, relR, maxRadius);
+  if (!polygon) return null;
+  return { polygon, pL, pR, relL, relR };
 }
 
-function computePolygonWedge(
+function computePolygonWedgeMeta(
   sx: number,
   sy: number,
   heading: number,
   polygon: Point2D[],
   maxRadius: number,
   halfFov: number
-): Point2D[] | null {
+): OcclusionWedgeMeta | null {
   if (polygon.length < 3) return null;
 
   const safeHalfFov = halfFov - FOV_EPS;
@@ -414,7 +450,7 @@ function computePolygonWedge(
     sy + Math.sin(heading + relR) * Math.min(distR, rSafe),
   ];
 
-  return buildWedgePolygon(
+  const wedgePoly = buildWedgePolygon(
     sx,
     sy,
     heading,
@@ -424,21 +460,25 @@ function computePolygonWedge(
     relR,
     maxRadius
   );
+  if (!wedgePoly) return null;
+  return {
+    polygon: wedgePoly,
+    pL: clampedPL,
+    pR: clampedPR,
+    relL,
+    relR,
+  };
 }
 
 /**
- * Pure 2D forward-FOV occlusion wedge computation (Python-parity contract).
- *
- * - Origin strictly at EGO front bumper: computeEgoFrontBumper(ego.x, ego.y, ego.heading, egoLength)
- * - Strictly clamped inside ±70° forward FOV and radius <= R
- * - NEVER projects backwards, NEVER exceeds R
+ * Pure 2D forward-FOV occlusion wedge computation with occluder chord & angle metadata.
  */
-export function computeOcclusionWedges(
+export function computeOcclusionWedgesWithMeta(
   egoState: EgoPose2D,
   egoLength: number,
   occluders: readonly Occluder2D[],
   R: number
-): Point2D[][] {
+): OcclusionWedgeMeta[] {
   if (!Number.isFinite(R) || R <= 0.25 || occluders.length === 0) return [];
 
   const [sx, sy] = computeEgoFrontBumper(
@@ -450,19 +490,19 @@ export function computeOcclusionWedges(
   const heading = egoState.heading;
   const halfFov = OCCLUSION_HALF_FOV_RAD;
 
-  const wedges: Point2D[][] = [];
+  const wedges: OcclusionWedgeMeta[] = [];
 
   for (const occ of occluders) {
-    let wedge: Point2D[] | null = null;
+    let wedge: OcclusionWedgeMeta | null = null;
 
     if (occ.polygon && occ.polygon.length >= 3) {
-      wedge = computePolygonWedge(sx, sy, heading, occ.polygon, R, halfFov);
+      wedge = computePolygonWedgeMeta(sx, sy, heading, occ.polygon, R, halfFov);
     } else if (
       typeof occ.radius === 'number' &&
       occ.radius > 0 &&
       !(typeof occ.length === 'number' && typeof occ.width === 'number')
     ) {
-      wedge = computeCircleWedge(
+      wedge = computeCircleWedgeMeta(
         sx,
         sy,
         heading,
@@ -485,7 +525,7 @@ export function computeOcclusionWedges(
         occ.length,
         occ.width
       );
-      wedge = computePolygonWedge(sx, sy, heading, corners, R, halfFov);
+      wedge = computePolygonWedgeMeta(sx, sy, heading, corners, R, halfFov);
     }
 
     if (wedge) {
@@ -494,6 +534,24 @@ export function computeOcclusionWedges(
   }
 
   return wedges;
+}
+
+/**
+ * Pure 2D forward-FOV occlusion wedge computation (Python-parity contract).
+ *
+ * - Origin strictly at EGO front bumper: computeEgoFrontBumper(ego.x, ego.y, ego.heading, egoLength)
+ * - Strictly clamped inside ±70° forward FOV and radius <= R
+ * - NEVER projects backwards, NEVER exceeds R
+ */
+export function computeOcclusionWedges(
+  egoState: EgoPose2D,
+  egoLength: number,
+  occluders: readonly Occluder2D[],
+  R: number
+): Point2D[][] {
+  return computeOcclusionWedgesWithMeta(egoState, egoLength, occluders, R).map(
+    (w) => w.polygon
+  );
 }
 
 /**
@@ -617,4 +675,414 @@ export function findEgoInFrame(
   const egoLength =
     egoActor?.length ?? dimensions?.entities?.ego?.length ?? 4.75;
   return { ego, egoLength };
+}
+
+// ---------------------------------------------------------------------------
+// Buffered Road Polygon Expansion & Sutherland-Hodgman Polygon Clipping
+// ---------------------------------------------------------------------------
+
+function cleanPolygonRing(pts: readonly Point2D[] | undefined): Point2D[] {
+  if (!pts || pts.length < 3) return [];
+  const out: Point2D[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const prev = out[out.length - 1];
+    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 1e-4) {
+      out.push([p[0], p[1]]);
+    }
+  }
+  if (out.length >= 2) {
+    const first = out[0];
+    const last = out[out.length - 1];
+    if (Math.hypot(first[0] - last[0], first[1] - last[1]) <= 1e-4) {
+      out.pop();
+    }
+  }
+  return out.length >= 3 ? out : [];
+}
+
+function signedArea2D(ring: readonly Point2D[]): number {
+  let area2 = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    area2 += a[0] * b[1] - b[0] * a[1];
+  }
+  return area2 * 0.5;
+}
+
+function ensureCCW(ring: readonly Point2D[]): Point2D[] {
+  const cleaned = cleanPolygonRing(ring);
+  if (cleaned.length < 3) return [];
+  return signedArea2D(cleaned) < 0 ? cleaned.slice().reverse() : cleaned;
+}
+
+function isConvexCCW(ring: readonly Point2D[]): boolean {
+  const n = ring.length;
+  if (n < 3) return false;
+  for (let i = 0; i < n; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % n];
+    const c = ring[(i + 2) % n];
+    const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (cross < -1e-5) return false;
+  }
+  return true;
+}
+
+/**
+ * Expand a simple 2D road polygon outward by `marginM` (default 2.5m) using
+ * miter-clamped outward edge normals. Used as fallback when `road_buffered_polygon`
+ * is absent from road_geometries.json.
+ */
+export function expandRoadPolygon(
+  polygon: readonly Point2D[] | undefined,
+  marginM = 2.5
+): Point2D[] {
+  const ring = ensureCCW(polygon ?? []);
+  const n = ring.length;
+  if (n < 3 || marginM <= 0) return ring;
+
+  const expanded: Point2D[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = ring[(i - 1 + n) % n];
+    const curr = ring[i];
+    const next = ring[(i + 1) % n];
+
+    const e1x = curr[0] - prev[0];
+    const e1y = curr[1] - prev[1];
+    const l1 = Math.hypot(e1x, e1y) || 1;
+    // Outward normal for CCW ring is right-hand perpendicular: (dy, -dx)
+    const n1x = e1y / l1;
+    const n1y = -e1x / l1;
+
+    const e2x = next[0] - curr[0];
+    const e2y = next[1] - curr[1];
+    const l2 = Math.hypot(e2x, e2y) || 1;
+    const n2x = e2y / l2;
+    const n2y = -e2x / l2;
+
+    let mx = n1x + n2x;
+    let my = n1y + n2y;
+    const mLen = Math.hypot(mx, my);
+    if (mLen < 1e-4) {
+      mx = n2x;
+      my = n2y;
+    } else {
+      mx /= mLen;
+      my /= mLen;
+      const dot = Math.max(0.45, mx * n2x + my * n2y);
+      const miterScale = Math.min(1.6, 1 / dot);
+      mx *= miterScale;
+      my *= miterScale;
+    }
+    expanded.push([curr[0] + mx * marginM, curr[1] + my * marginM]);
+  }
+  return expanded;
+}
+
+/**
+ * Return `roadGeometry.road_buffered_polygon` if present, otherwise expand
+ * `drivable_polygon` outward by `fallbackMarginM` (default 2.5m).
+ */
+export function getBufferedRoadPolygon(
+  roadGeometry: RoadGeometry | null,
+  fallbackMarginM = 2.5
+): Point2D[] | null {
+  if (!roadGeometry) return null;
+  if (
+    roadGeometry.road_buffered_polygon &&
+    roadGeometry.road_buffered_polygon.length >= 3
+  ) {
+    const cleaned = ensureCCW(roadGeometry.road_buffered_polygon);
+    if (cleaned.length >= 3) return cleaned;
+  }
+  const expanded = expandRoadPolygon(
+    roadGeometry.drivable_polygon,
+    fallbackMarginM
+  );
+  return expanded.length >= 3 ? expanded : null;
+}
+
+/** Sutherland-Hodgman clip of `subject` against a CCW convex polygon `clipCCW`. */
+function clipPolygonAgainstConvexCCW(
+  subject: readonly Point2D[],
+  clipCCW: readonly Point2D[]
+): Point2D[] {
+  let poly: Point2D[] = subject.map((p) => [p[0], p[1]]);
+  const m = clipCCW.length;
+  for (let i = 0; i < m; i++) {
+    if (poly.length < 3) return [];
+    const a = clipCCW[i];
+    const b = clipCCW[(i + 1) % m];
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    // Inward normal for CCW edge a->b is (-ey, ex)
+    const nx = -ey;
+    const ny = ex;
+    poly = clipPolygonHalfPlane(poly, a[0], a[1], nx, ny, 0);
+  }
+  return poly.length >= 3 && Math.abs(signedArea2D(poly)) > 0.01 ? poly : [];
+}
+
+function pointInTriangle2D(
+  p: Point2D,
+  a: Point2D,
+  b: Point2D,
+  c: Point2D
+): boolean {
+  const c1 = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const c2 = (c[0] - b[0]) * (p[1] - b[1]) - (c[1] - b[1]) * (p[0] - b[0]);
+  const c3 = (a[0] - c[0]) * (p[1] - c[1]) - (a[1] - c[1]) * (p[0] - c[0]);
+  return c1 >= -1e-6 && c2 >= -1e-6 && c3 >= -1e-6;
+}
+
+/** Lightweight ear-clipping triangulation for simple CCW polygons (zero external deps). */
+function triangulateSimpleCCW(ring: readonly Point2D[]): ClipTriangle[] {
+  const idxList: number[] = [];
+  for (let i = 0; i < ring.length; i++) idxList.push(i);
+
+  const tris: ClipTriangle[] = [];
+  let guard = 0;
+  const maxIter = ring.length * ring.length + 32;
+
+  while (idxList.length > 3 && ++guard < maxIter) {
+    let earFound = false;
+    const len = idxList.length;
+
+    for (let i = 0; i < len; i++) {
+      const iPrev = idxList[(i - 1 + len) % len];
+      const iCurr = idxList[i];
+      const iNext = idxList[(i + 1) % len];
+
+      const a = ring[iPrev];
+      const b = ring[iCurr];
+      const c = ring[iNext];
+      const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (cross <= 1e-6) continue;
+
+      let hasInside = false;
+      for (let j = 0; j < len; j++) {
+        const idx = idxList[j];
+        if (idx === iPrev || idx === iCurr || idx === iNext) continue;
+        if (pointInTriangle2D(ring[idx], a, b, c)) {
+          hasInside = true;
+          break;
+        }
+      }
+      if (hasInside) continue;
+
+      tris.push({
+        verts: [a, b, c],
+        minX: Math.min(a[0], b[0], c[0]),
+        maxX: Math.max(a[0], b[0], c[0]),
+        minY: Math.min(a[1], b[1], c[1]),
+        maxY: Math.max(a[1], b[1], c[1]),
+      });
+      idxList.splice(i, 1);
+      earFound = true;
+      break;
+    }
+
+    if (!earFound) {
+      // Degenerate/collinear vertex recovery: drop sharpest collinear ear
+      let dropped = false;
+      for (let i = 0; i < len; i++) {
+        const a = ring[idxList[(i - 1 + len) % len]];
+        const b = ring[idxList[i]];
+        const c = ring[idxList[(i + 1) % len]];
+        const cross = Math.abs(
+          (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        );
+        if (cross <= 1e-5) {
+          idxList.splice(i, 1);
+          dropped = true;
+          break;
+        }
+      }
+      if (!dropped) break;
+    }
+  }
+
+  if (idxList.length === 3) {
+    const a = ring[idxList[0]];
+    const b = ring[idxList[1]];
+    const c = ring[idxList[2]];
+    const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (cross > 1e-6) {
+      tris.push({
+        verts: [a, b, c],
+        minX: Math.min(a[0], b[0], c[0]),
+        maxX: Math.max(a[0], b[0], c[0]),
+        minY: Math.min(a[1], b[1], c[1]),
+        maxY: Math.max(a[1], b[1], c[1]),
+      });
+    }
+  }
+
+  return tris;
+}
+
+/**
+ * Precompute convex/triangulated clip region once per scenario so per-frame
+ * clipping inside useFrame runs in microseconds with zero redundant ear-clipping.
+ */
+export function prepareClipRegion(
+  clipPoly: readonly Point2D[] | null
+): BufferedClipRegion | null {
+  if (!clipPoly || clipPoly.length < 3) return null;
+  const ring = ensureCCW(clipPoly);
+  if (ring.length < 3) return null;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+
+  const convex = isConvexCCW(ring);
+  const triangles = convex ? [] : triangulateSimpleCCW(ring);
+  return { ring, isConvex: convex, triangles, minX, maxX, minY, maxY };
+}
+
+/**
+ * Lightweight Sutherland-Hodgman polygon clipper supporting both convex
+ * polygons (direct single-pass S-H) and non-convex buffered road footprints
+ * (exact AABB-filtered triangle S-H decomposition so arms of intersections
+ * and roundabouts clip cleanly without losing geometry).
+ */
+export function clipPolygonToConvexOrBuffered(
+  subject: readonly Point2D[],
+  clipPolyOrRegion: readonly Point2D[] | BufferedClipRegion | null
+): Point2D[][] {
+  if (!subject || subject.length < 3) return [];
+  if (!clipPolyOrRegion) return [subject.map((p) => [p[0], p[1]])];
+
+  const region: BufferedClipRegion | null = Array.isArray(clipPolyOrRegion)
+    ? prepareClipRegion(clipPolyOrRegion)
+    : (clipPolyOrRegion as BufferedClipRegion);
+  if (!region) return [subject.map((p) => [p[0], p[1]])];
+
+  let sMinX = Infinity;
+  let sMaxX = -Infinity;
+  let sMinY = Infinity;
+  let sMaxY = -Infinity;
+  for (const [x, y] of subject) {
+    if (x < sMinX) sMinX = x;
+    if (x > sMaxX) sMaxX = x;
+    if (y < sMinY) sMinY = y;
+    if (y > sMaxY) sMaxY = y;
+  }
+
+  if (
+    sMaxX < region.minX ||
+    sMinX > region.maxX ||
+    sMaxY < region.minY ||
+    sMinY > region.maxY
+  ) {
+    return [];
+  }
+
+  if (region.isConvex) {
+    const clipped = clipPolygonAgainstConvexCCW(subject, region.ring);
+    return clipped.length >= 3 ? [clipped] : [];
+  }
+
+  if (region.triangles.length === 0) {
+    // Fallback to axis-aligned bounding box of buffered road polygon
+    const fallbackBox: Point2D[] = [
+      [region.minX, region.minY],
+      [region.maxX, region.minY],
+      [region.maxX, region.maxY],
+      [region.minX, region.maxY],
+    ];
+    const clipped = clipPolygonAgainstConvexCCW(subject, fallbackBox);
+    return clipped.length >= 3 ? [clipped] : [];
+  }
+
+  const out: Point2D[][] = [];
+  for (let i = 0; i < region.triangles.length; i++) {
+    const tri = region.triangles[i];
+    if (
+      sMaxX < tri.minX ||
+      sMinX > tri.maxX ||
+      sMaxY < tri.minY ||
+      sMinY > tri.maxY
+    ) {
+      continue;
+    }
+    const piece = clipPolygonAgainstConvexCCW(subject, tri.verts);
+    if (piece.length >= 3) {
+      out.push(piece);
+    }
+  }
+  return out;
+}
+
+/**
+ * Compute live occlusion wedges clipped cleanly to the buffered road polygon
+ * (using `road_buffered_polygon` or a 2.5m expanded `drivable_polygon` fallback),
+ * preserving exact occluder chord & angular bounds for fragment-shader denoising.
+ */
+export function computeClippedFrameOcclusionWedges(
+  roadGeometry: RoadGeometry | null,
+  frame: SimFrame | null,
+  actorMap: ReadonlyMap<string, TrajectoryActor>,
+  dimensions: DimensionsConfig | null,
+  maxRange: number,
+  staticOccludersCache?: readonly Occluder2D[],
+  clipRegionCache?: BufferedClipRegion | null
+): {
+  origin: Point2D;
+  heading: number;
+  wedges: ClippedOcclusionWedge[];
+} | null {
+  if (!frame) return null;
+  const egoInfo = findEgoInFrame(frame, actorMap, dimensions);
+  if (!egoInfo) return null;
+
+  const { ego, egoLength } = egoInfo;
+  const staticOcc =
+    staticOccludersCache ??
+    buildStaticOccluders(roadGeometry?.static_props, dimensions);
+  const dynamicOcc = buildDynamicOccluders(frame, actorMap, dimensions);
+  const allOccluders =
+    dynamicOcc.length > 0 ? [...staticOcc, ...dynamicOcc] : staticOcc;
+
+  const origin = computeEgoFrontBumper(ego.x, ego.y, ego.heading, egoLength);
+  const rawWedges = computeOcclusionWedgesWithMeta(
+    ego,
+    egoLength,
+    allOccluders,
+    maxRange
+  );
+  if (rawWedges.length === 0) {
+    return { origin, heading: ego.heading, wedges: [] };
+  }
+
+  const clipRegion =
+    clipRegionCache !== undefined
+      ? clipRegionCache
+      : prepareClipRegion(getBufferedRoadPolygon(roadGeometry, 2.5));
+
+  const clippedWedges: ClippedOcclusionWedge[] = [];
+  for (const w of rawWedges) {
+    const polygons = clipPolygonToConvexOrBuffered(w.polygon, clipRegion);
+    if (polygons.length > 0) {
+      clippedWedges.push({
+        polygons,
+        pL: w.pL,
+        pR: w.pR,
+        relL: w.relL,
+        relR: w.relR,
+      });
+    }
+  }
+
+  return { origin, heading: ego.heading, wedges: clippedWedges };
 }

@@ -5,6 +5,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom } from '@react-three/postprocessing';
 import type { ClimateProfile, ThemeMode } from '../types/tad';
 import { isSoftwareWebGLRenderer } from '../utils/device';
+import { useSimStore } from '../store/simStore';
 
 export interface LookDevRigProps {
   theme: ThemeMode;
@@ -116,18 +117,16 @@ function resolveStudioEnvRecipe(
  */
 function StudioPostFX({
   isSoftware,
-  lowPower,
+  isEco,
 }: {
   isSoftware: boolean;
-  lowPower: boolean;
+  isEco: boolean;
 }) {
   if (isSoftware) {
     return null;
   }
 
-  const useMsaa = !lowPower;
-
-  if (lowPower) {
+  if (isEco) {
     return (
       <EffectComposer multisampling={0}>
         <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.36} />
@@ -136,7 +135,7 @@ function StudioPostFX({
   }
 
   return (
-    <EffectComposer multisampling={useMsaa ? 4 : 0}>
+    <EffectComposer multisampling={4}>
       <N8AO halfRes aoRadius={0.55} intensity={1.3} />
       <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.42} />
     </EffectComposer>
@@ -148,7 +147,8 @@ function StudioPostFX({
  * 1. ACESFilmicToneMapping (exposure ~1.05) + SRGBColorSpace on WebGLRenderer
  * 2. Self-contained procedural 3-Lightformer <Environment resolution={256} frames={1}>
  *    (overhead softbox + cool side rim strip + warm-grey ground bounce; ZERO external presets!)
- * 3. Restrained N8AO + high-threshold Bloom post-processing with SwiftShader safety guard
+ * 3. Restrained N8AO + high-threshold Bloom post-processing driven by simStore.resolvedQuality
+ *    with SwiftShader safety guard
  */
 export function LookDevRig({
   theme,
@@ -156,10 +156,19 @@ export function LookDevRig({
   lowPower = false,
 }: LookDevRigProps) {
   const gl = useThree((s) => s.gl);
+  const qualityMode = useSimStore((s) => s.qualityMode);
+  const resolvedQuality = useSimStore((s) => s.resolvedQuality);
   const isSoftware = useMemo(
     () => isSoftwareWebGLRenderer(gl.getContext()),
     [gl]
   );
+
+  const isEco =
+    qualityMode === 'eco'
+      ? true
+      : qualityMode === 'high'
+        ? false
+        : resolvedQuality === 'eco' || lowPower;
 
   const recipe = useMemo(
     () => resolveStudioEnvRecipe(theme, climate),
@@ -173,7 +182,7 @@ export function LookDevRig({
   }, [gl, recipe.exposure]);
 
   // Single-frame procedural studio IBL bake (ZERO external HDR/preset fetches)
-  const envResolution = isSoftware ? 128 : 256;
+  const envResolution = isSoftware || isEco ? 128 : 256;
 
   return (
     <group name="studio-lookdev-rig">
@@ -207,7 +216,7 @@ export function LookDevRig({
         />
       </Environment>
 
-      <StudioPostFX isSoftware={isSoftware} lowPower={lowPower} />
+      <StudioPostFX isSoftware={isSoftware} isEco={isEco} />
     </group>
   );
 }

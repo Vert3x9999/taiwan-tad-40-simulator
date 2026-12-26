@@ -97,6 +97,23 @@ OCCLUSION_HALF_FOV_DEG = 70.0
 OCCLUSION_HALF_FOV_RAD = math.radians(OCCLUSION_HALF_FOV_DEG)
 OCCLUSION_RADIUS_TOL = 0.05
 
+# Hard clearance & tight-corridor speed-gate thresholds
+CLEARANCE_GENERAL_VEH_VEH_M = 0.65
+CLEARANCE_GENERAL_VEH_VRU_M = 1.00
+CLEARANCE_TIGHT_VEH_VEH_M = 0.45
+CLEARANCE_TIGHT_VEH_VRU_M = 0.65
+TIGHT_CORRIDOR_SPEED_GATE_MPS = 1.80  # 6.5 km/h
+CLEARANCE_EPS = 1e-4
+
+TIGHT_CORRIDOR_BLUEPRINTS = {
+    "narrow_alley_4way_270",
+    "narrow_alley_4way_290",
+    "narrow_alley_4way_310",
+    "alley_delivery_bottleneck",
+    "peak_wet_market_420",
+    "night_market_lantern_440",
+}
+
 INDEX_MAX_BYTES = 80 * 1024  # 80 KB
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
@@ -507,9 +524,51 @@ def verify_scenario(
     off_road_count = 0
     occlusion_errors = 0
     rounding_errors = 0
+    clearance_errors = 0
     min_clearance = float("inf")
+    min_veh_veh = float("inf")
+    min_veh_vru = float("inf")
     failures: list[str] = []
     missing_frames = False
+
+    bp_id = str(
+        ((scenario_meta or {}).get("road_blueprint") or {}).get("blueprint_id")
+        or (geom.get("metadata") or {}).get("blueprint_id")
+        or "-"
+    )
+    road_class = str(((scenario_meta or {}).get("road_blueprint") or {}).get("road_class") or "")
+    is_tight_corridor = bp_id in TIGHT_CORRIDOR_BLUEPRINTS
+    exception_reasons: set[str] = set()
+    exception_max_speed = 0.0
+
+    # Check double roundabout prohibition
+    island_count = sum(1 for p in geom.get("static_props", []) if str(p.get("type", "")) == "island")
+    is_double_roundabout = (
+        ("double" in bp_id.lower() and "roundabout" in bp_id.lower())
+        or road_class == "double_roundabout"
+        or len(holes_coords) >= 2
+        or island_count >= 2
+    )
+    if is_double_roundabout:
+        failures.append(
+            f"({code}, -, -, double_roundabout_prohibited) bp={bp_id}, holes={len(holes_coords)}, islands={island_count}"
+        )
+
+    # Check road_buffered_polygon present, valid & 2-decimal rounded
+    rbp_coords = geom.get("road_buffered_polygon")
+    road_buffered_ok = False
+    if isinstance(rbp_coords, list) and len(rbp_coords) >= 3:
+        rbp_round_ok = True
+        for pt in rbp_coords:
+            if not (isinstance(pt, list) and len(pt) >= 2 and is_rounded_2dec(float(pt[0])) and is_rounded_2dec(float(pt[1]))):
+                rbp_round_ok = False
+                break
+        if rbp_round_ok:
+            rbp_poly = ensure_valid_polygon(rbp_coords)
+            if not rbp_poly.is_empty and rbp_poly.area >= drivable_poly.area * 0.95:
+                road_buffered_ok = True
+    if not road_buffered_ok:
+        failures.append(f"({code}, -, -, road_buffered_polygon_missing_or_invalid)")
 
     if max_occl_r is None:
         occlusion_errors += 1
@@ -532,7 +591,7 @@ def verify_scenario(
 
         for f_idx, fr in enumerate(frames):
             entities = fr.get("entities", [])
-            dyn_polys: list[tuple[str, str, Polygon, tuple[float, float, float, float]]] = []
+            dyn_polys: list[tuple[str, str, Polygon, tuple[float, float, float, float], float]] = []
             ego_state: tuple[float, float, float, float] | None = None
 
             for ent in entities:
@@ -547,6 +606,7 @@ def verify_scenario(
                 ex = float(ent["x"])
                 ey = float(ent["y"])
                 eh = float(ent["heading"])
+                espeed = abs(float(ent.get("speed", 0.0)))
 
                 if not (is_rounded_2dec(ex) and is_rounded_2dec(ey)):
                     rounding_errors += 1
@@ -559,14 +619,16 @@ def verify_scenario(
                     ego_state = (ex, ey, eh, length)
 
                 poly = make_obb(ex, ey, eh, length, width)
-                dyn_polys.append((eid, atype, poly, poly.bounds))
+                dyn_polys.append((eid, atype, poly, poly.bounds, espeed))
 
             n = len(dyn_polys)
-            # 1a. Dynamic-Dynamic OBB checks
+            # 1a. Dynamic-Dynamic OBB overlap + exact veh-veh / veh-vru clearance checks
             for i in range(n):
-                id_a, _, poly_a, b_a = dyn_polys[i]
+                id_a, type_a, poly_a, b_a, v_a = dyn_polys[i]
+                vru_a = type_a in VRU_TYPES
                 for j in range(i + 1, n):
-                    id_b, _, poly_b, b_b = dyn_polys[j]
+                    id_b, type_b, poly_b, b_b, v_b = dyn_polys[j]
+                    vru_b = type_b in VRU_TYPES
                     if not bbox_disjoint(b_a, b_b, pad=0.0):
                         area = poly_a.intersection(poly_b).area
                         if area > AREA_TOL:
@@ -576,16 +638,64 @@ def verify_scenario(
                                     f"({code}, {pol}, frame={f_idx}, {id_a}, {id_b}) overlap={area:.4f}m2"
                                 )
                             min_clearance = 0.0
+                            if not vru_a and not vru_b:
+                                min_veh_veh = 0.0
+                            elif vru_a != vru_b:
+                                min_veh_vru = 0.0
                             continue
-                    if min_clearance > 0.0 and not bbox_disjoint(
-                        b_a, b_b, pad=min(min_clearance, 5.0)
-                    ):
+                    # Compute exact pairwise distance whenever within 2.5m or improving min
+                    if vru_a and vru_b:
+                        if min_clearance > 0.0 and not bbox_disjoint(b_a, b_b, pad=min(min_clearance, 2.0)):
+                            d = poly_a.distance(poly_b)
+                            if d < min_clearance:
+                                min_clearance = d
+                        continue
+
+                    if not bbox_disjoint(b_a, b_b, pad=max(2.5, min(min_veh_veh if (not vru_a and not vru_b) else min_veh_vru, 6.0))):
                         d = poly_a.distance(poly_b)
                         if d < min_clearance:
                             min_clearance = d
+                        if not vru_a and not vru_b:
+                            if d < min_veh_veh:
+                                min_veh_veh = d
+                            if d < CLEARANCE_GENERAL_VEH_VEH_M - CLEARANCE_EPS:
+                                v_pair = max(v_a, v_b)
+                                if (
+                                    is_tight_corridor
+                                    and d >= CLEARANCE_TIGHT_VEH_VEH_M - CLEARANCE_EPS
+                                    and v_pair <= TIGHT_CORRIDOR_SPEED_GATE_MPS + CLEARANCE_EPS
+                                ):
+                                    exception_reasons.add("veh-veh")
+                                    if v_pair > exception_max_speed:
+                                        exception_max_speed = v_pair
+                                else:
+                                    clearance_errors += 1
+                                    if len(failures) < 16:
+                                        failures.append(
+                                            f"({code}, {pol}, frame={f_idx}, {id_a}, {id_b}, veh-veh_clearance) d={d:.3f}m v_max={v_pair:.2f}m/s tight={is_tight_corridor}"
+                                        )
+                        else:
+                            if d < min_veh_vru:
+                                min_veh_vru = d
+                            if d < CLEARANCE_GENERAL_VEH_VRU_M - CLEARANCE_EPS:
+                                v_veh = v_b if vru_a else v_a
+                                if (
+                                    is_tight_corridor
+                                    and d >= CLEARANCE_TIGHT_VEH_VRU_M - CLEARANCE_EPS
+                                    and v_veh <= TIGHT_CORRIDOR_SPEED_GATE_MPS + CLEARANCE_EPS
+                                ):
+                                    exception_reasons.add("veh-vru")
+                                    if v_veh > exception_max_speed:
+                                        exception_max_speed = v_veh
+                                else:
+                                    clearance_errors += 1
+                                    if len(failures) < 16:
+                                        failures.append(
+                                            f"({code}, {pol}, frame={f_idx}, {id_a}, {id_b}, veh-vru_clearance) d={d:.3f}m v_veh={v_veh:.2f}m/s tight={is_tight_corridor}"
+                                        )
 
             # 1b. Dynamic-Static OBB checks
-            for id_a, _, poly_a, b_a in dyn_polys:
+            for id_a, _, poly_a, b_a, _ in dyn_polys:
                 for sid, _, poly_s, b_s in static_obs:
                     if not bbox_disjoint(b_a, b_s, pad=0.0):
                         area = poly_a.intersection(poly_s).area
@@ -605,7 +715,7 @@ def verify_scenario(
                             min_clearance = d
 
             # 2. Off-road and forbidden zone checks
-            for id_a, atype, poly_a, b_a in dyn_polys:
+            for id_a, atype, poly_a, b_a, _ in dyn_polys:
                 allowed = ped_walkable_union if atype in VRU_TYPES else drivable_poly
                 if not allowed.covers(poly_a):
                     outside_area = poly_a.difference(allowed).area
@@ -690,12 +800,10 @@ def verify_scenario(
         and off_road_count == 0
         and occlusion_errors == 0
         and rounding_errors == 0
+        and clearance_errors == 0
+        and road_buffered_ok
+        and not is_double_roundabout
         and not missing_frames
-    )
-    bp_id = str(
-        ((scenario_meta or {}).get("road_blueprint") or {}).get("blueprint_id")
-        or (geom.get("metadata") or {}).get("blueprint_id")
-        or "-"
     )
     return {
         "code": code,
@@ -704,7 +812,16 @@ def verify_scenario(
         "off_road": off_road_count,
         "occl_err": occlusion_errors,
         "round_err": rounding_errors,
+        "clr_err": clearance_errors,
         "min_clearance_m": min_clearance,
+        "min_veh_veh_m": None if min_veh_veh == float("inf") else min_veh_veh,
+        "min_veh_vru_m": None if min_veh_vru == float("inf") else min_veh_vru,
+        "is_tight_corridor": is_tight_corridor,
+        "exception_triggered": len(exception_reasons) > 0,
+        "exception_reasons": sorted(exception_reasons),
+        "exception_max_speed_mps": exception_max_speed,
+        "road_buffered_ok": road_buffered_ok,
+        "is_double_roundabout": is_double_roundabout,
         "weather": weather or "-",
         "tod": tod or "-",
         "blueprint_id": bp_id,
@@ -788,20 +905,23 @@ def main() -> int:
     else:
         hygiene_errors.append(f"sample_results.json missing at {SAMPLE_RESULTS_PATH}")
 
-    print("=" * 112)
-    print("TAIWAN TAD 40-SCENARIO METRIC PHYSICS, OCCLUSION & UNIQUENESS HARD-GATE AUDIT")
-    print("=" * 112)
+    print("=" * 128)
+    print("TAIWAN TAD 40-SCENARIO METRIC PHYSICS, CLEARANCE, OCCLUSION & UNIQUENESS HARD-GATE AUDIT")
+    print("=" * 128)
     print(
-        f"{'CODE':<5} | {'STAT':<4} | {'OVLP':>4} | {'OFFR':>4} | {'OCCL':>4} | {'RND':>3} | "
-        f"{'CLR_M':>6} | {'WEATHER':<14} | {'TIME_OF_DAY':<17} | {'BLUEPRINT_ID'}"
+        f"{'CODE':<5} | {'STAT':<4} | {'OV':>2} | {'OR':>2} | {'OC':>2} | {'CL':>2} | "
+        f"{'VV_M':>5} | {'VR_M':>5} | {'EXC':<5} | {'BUF':<3} | {'WEATHER':<14} | {'BLUEPRINT_ID'}"
     )
-    print("-" * 112)
+    print("-" * 128)
 
     results: list[dict[str, Any]] = []
     total_overlaps = 0
     total_off_road = 0
     total_occl_err = 0
     total_round_err = 0
+    total_clr_err = 0
+    double_roundabout_count = 0
+    road_buffered_count = 0
     s11_traj: dict[str, Any] | None = None
     s11_res: dict[str, Any] | None = None
     s31_traj: dict[str, Any] | None = None
@@ -852,7 +972,16 @@ def main() -> int:
                 "off_road": -1,
                 "occl_err": -1,
                 "round_err": -1,
+                "clr_err": -1,
                 "min_clearance_m": 0.0,
+                "min_veh_veh_m": None,
+                "min_veh_vru_m": None,
+                "is_tight_corridor": False,
+                "exception_triggered": False,
+                "exception_reasons": [],
+                "exception_max_speed_mps": 0.0,
+                "road_buffered_ok": False,
+                "is_double_roundabout": False,
                 "weather": "-",
                 "tod": "-",
                 "blueprint_id": "-",
@@ -891,12 +1020,22 @@ def main() -> int:
             total_occl_err += res["occl_err"]
         if res["round_err"] > 0:
             total_round_err += res["round_err"]
+        if res["clr_err"] > 0:
+            total_clr_err += res["clr_err"]
+        if res["is_double_roundabout"]:
+            double_roundabout_count += 1
+        if res["road_buffered_ok"]:
+            road_buffered_count += 1
 
         status = "PASS" if res["passed"] else "FAIL"
+        vv_str = f"{res['min_veh_veh_m']:.2f}" if res["min_veh_veh_m"] is not None else "  -  "
+        vr_str = f"{res['min_veh_vru_m']:.2f}" if res["min_veh_vru_m"] is not None else "  -  "
+        exc_str = "TIGHT" if res["exception_triggered"] else "-"
+        buf_str = "OK" if res["road_buffered_ok"] else "NO"
         print(
-            f"{code:<5} | {status:<4} | {res['overlaps']:>4} | {res['off_road']:>4} | "
-            f"{res['occl_err']:>4} | {res['round_err']:>3} | {res['min_clearance_m']:>6.3f} | "
-            f"{res['weather']:<14} | {res['tod']:<17} | {res['blueprint_id']}"
+            f"{code:<5} | {status:<4} | {res['overlaps']:>2} | {res['off_road']:>2} | "
+            f"{res['occl_err']:>2} | {res['clr_err']:>2} | {vv_str:>5} | {vr_str:>5} | "
+            f"{exc_str:<5} | {buf_str:<3} | {res['weather']:<14} | {res['blueprint_id']}"
         )
 
     if traj_en_count == 0:
@@ -965,11 +1104,40 @@ def main() -> int:
                 r["passed"] = False
                 pass_count -= 1
 
-    print("-" * 112)
+    general_vv = [r["min_veh_veh_m"] for r in results if not r["exception_triggered"] and r["min_veh_veh_m"] is not None]
+    general_vr = [r["min_veh_vru_m"] for r in results if not r["exception_triggered"] and r["min_veh_vru_m"] is not None]
+    all_vv = [r["min_veh_veh_m"] for r in results if r["min_veh_veh_m"] is not None]
+    all_vr = [r["min_veh_vru_m"] for r in results if r["min_veh_vru_m"] is not None]
+    tight_exc_list = [r for r in results if r["exception_triggered"]]
+
+    print("-" * 128)
     print(f"overlap_count                      : {total_overlaps}")
     print(f"off_road_or_forbidden_zone_count   : {total_off_road}")
     print(f"occlusion_violation_count          : {total_occl_err}")
+    print(f"clearance_violation_count          : {total_clr_err}")
     print(f"coord_rounding_violation_count     : {total_round_err}")
+    print(f"double_roundabout_count            : {double_roundabout_count} (req==0)")
+    print(f"road_buffered_polygon_present      : {road_buffered_count}/40")
+    print(
+        f"general_min_veh_veh_m / veh_vru_m  : "
+        f"{min(general_vv):.3f}m (>=0.65m) / {min(general_vr):.3f}m (>=1.00m)"
+        if general_vv and general_vr
+        else "N/A"
+    )
+    print(
+        f"overall_min_veh_veh_m / veh_vru_m  : "
+        f"{min(all_vv):.3f}m / {min(all_vr):.3f}m"
+        if all_vv and all_vr
+        else "N/A"
+    )
+    print(f"tight_corridor_exception_scenarios : {len(tight_exc_list)} (speed-gated <= 1.80 m/s, floor 0.45m VV / 0.65m VR)")
+    for r in tight_exc_list:
+        vv_s = f"{r['min_veh_veh_m']:.3f}m" if r["min_veh_veh_m"] is not None else "-"
+        vr_s = f"{r['min_veh_vru_m']:.3f}m" if r["min_veh_vru_m"] is not None else "-"
+        print(
+            f"  * {r['code']} ({r['blueprint_id']}): min_vv={vv_s}, min_vr={vr_s}, "
+            f"reasons={','.join(r['exception_reasons'])}, max_speed_in_band={r['exception_max_speed_mps']:.2f} m/s"
+        )
     print(f"metric_ratio_valid                 : {metric_ratio_valid}")
     print(f"skewed_offset_intersection_verified: {skewed_ok}")
     print(f"s31_peak_market_verified           : {s31_ok} {s31_summary}")
@@ -1021,14 +1189,17 @@ def main() -> int:
         and total_overlaps == 0
         and total_off_road == 0
         and total_occl_err == 0
+        and total_clr_err == 0
         and total_round_err == 0
+        and double_roundabout_count == 0
+        and road_buffered_count == 40
         and metric_ratio_valid
         and skewed_ok
         and s31_ok
         and uniqueness_ok
         and hygiene_ok
     )
-    print("=" * 112)
+    print("=" * 128)
     print(f"unique_fingerprints = {unique_fp_count}/40")
     if all_pass:
         print("FINAL VERDICT: 40/40 PASS")

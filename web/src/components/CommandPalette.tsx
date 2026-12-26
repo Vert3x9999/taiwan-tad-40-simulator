@@ -1,5 +1,6 @@
 import { Command } from 'cmdk';
 import { pickText, useT } from '../i18n/dict';
+import { useSimStore } from '../store/simStore';
 import type { CameraMode, OverlayFlags, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface CommandPaletteProps {
@@ -34,6 +35,8 @@ export function CommandPalette({
   onJumpOpenData,
 }: CommandPaletteProps) {
   const { t, locale, toggleLocale } = useT();
+  const qualityMode = useSimStore((s) => s.qualityMode);
+  const cycleQualityMode = useSimStore((s) => s.cycleQualityMode);
 
   const runAndClose = (fn: () => void) => {
     fn();
@@ -214,6 +217,26 @@ export function CommandPalette({
               <span>{t('cmdkToggleMeters')}</span>
               <span className="text-[var(--text-muted)]">
                 {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
+              </span>
+            </Command.Item>
+
+            <Command.Item
+              data-testid="cmdk-quality-toggle"
+              value={
+                locale === 'en'
+                  ? 'Cycle Render Quality Auto High Eco performance fps'
+                  : '切換 渲染畫質 自動 高 輕量 效能 quality auto high eco'
+              }
+              onSelect={() => runAndClose(cycleQualityMode)}
+              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+            >
+              <span>{t('cmdkToggleQuality')}</span>
+              <span className="text-[var(--text-muted)]">
+                {qualityMode === 'auto'
+                  ? t('dockQualityAuto')
+                  : qualityMode === 'high'
+                    ? t('dockQualityHigh')
+                    : t('dockQualityEco')}
               </span>
             </Command.Item>
 

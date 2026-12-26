@@ -22,6 +22,7 @@ interface BoxLayout {
   h: number;
   visible: boolean;
   clamped: boolean;
+  edgeOpacity: number;
 }
 
 const DEFAULT_SAFE_INSET = 24;
@@ -107,16 +108,19 @@ function solveHudLayout(
     const minY = safeInset;
     const maxY = Math.max(safeInset, maxBottomY - h);
 
-    // Base leader lift above anchor (clears 2.5D vehicle roofs)
-    let desiredX = ann.anchorX - w * 0.5;
-    let desiredY = ann.anchorY - h - 22;
+    // Honor EGO screen-AABB avoidance target (ann.x, ann.y) when OverlayLayers shifted it away from EGO
+    const hasEgoAvoidance =
+      Math.abs(ann.x - ann.anchorX) > 0.5 || Math.abs(ann.y - ann.anchorY) > 0.5;
 
-    // Nudge anchors inside the intersection core outward from viewport center
+    let desiredX = hasEgoAvoidance ? ann.x - w * 0.5 : ann.anchorX - w * 0.5;
+    let desiredY = hasEgoAvoidance ? ann.y - h * 0.5 : ann.anchorY - h - 22;
+
+    // Nudge non-avoided anchors inside the intersection core outward from viewport center
     // so labels step cleanly off central vehicle roofs (e.g. S11 center taxi)
     const dxCenter = ann.anchorX - vpCenterX;
     const dyCenter = ann.anchorY - vpCenterY;
     const distCenter = Math.hypot(dxCenter, dyCenter);
-    if (distCenter < coreRadius && containerW >= 520) {
+    if (!hasEgoAvoidance && distCenter < coreRadius && containerW >= 520) {
       const coreFactor = 1 - distCenter / coreRadius;
       const pushMag = 34 + coreFactor * 36;
       if (dyCenter >= -6) {
@@ -136,6 +140,15 @@ function solveHudLayout(
     const y = clamp(desiredY, minY, maxY);
     const clamped = Math.abs(x - desiredX) > 0.5 || Math.abs(y - desiredY) > 0.5;
 
+    // Smooth off-frustum fade when anchor approaches outer viewport boundary
+    const edgeDist = Math.min(
+      ann.anchorX,
+      containerW - ann.anchorX,
+      ann.anchorY,
+      containerH - ann.anchorY
+    );
+    const edgeOpacity = clamp((edgeDist - 4) / 20, 0.25, 1);
+
     items.push({
       id: ann.id,
       text: ann.text,
@@ -147,6 +160,7 @@ function solveHudLayout(
       h,
       visible: true,
       clamped,
+      edgeOpacity,
     });
   }
 
@@ -395,7 +409,7 @@ export function SafeAreaHudOverlay({
               const [tx, ty] = leaderTargetPoint(item);
               const dist = Math.hypot(tx - item.anchorX, ty - item.anchorY);
               return (
-                <g key={`leader-${item.id}`}>
+                <g key={`leader-${item.id}`} opacity={item.edgeOpacity}>
                   {dist > 3 && (
                     <line
                       x1={item.anchorX}
@@ -431,6 +445,7 @@ export function SafeAreaHudOverlay({
               }}
               style={{
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
+                opacity: item.edgeOpacity,
                 maxWidth: Math.max(64, size.w - safeInset * 2),
                 color: 'var(--text)',
                 backgroundColor: isLight
@@ -439,7 +454,7 @@ export function SafeAreaHudOverlay({
                 backdropFilter: 'blur(2px)',
                 borderLeft: `1px solid ${tickStroke}`,
               }}
-              className="absolute top-0 left-0 pl-1.5 pr-1.5 py-0.5 font-mono-tech text-[11px] leading-[16px] tracking-[0.03em] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums"
+              className="absolute top-0 left-0 pl-1.5 pr-1.5 py-0.5 font-mono-tech text-[11px] leading-[16px] tracking-[0.03em] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums transition-opacity duration-150"
             >
               {item.text}
             </div>

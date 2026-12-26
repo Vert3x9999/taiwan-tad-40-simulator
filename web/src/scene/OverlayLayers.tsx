@@ -462,6 +462,8 @@ function annotationsMateriallyEqual(
       a.text !== b.text ||
       a.visible !== b.visible ||
       a.clamped !== b.clamped ||
+      Math.abs(a.x - b.x) > 0.75 ||
+      Math.abs(a.y - b.y) > 0.75 ||
       Math.abs(a.anchorX - b.anchorX) > 0.75 ||
       Math.abs(a.anchorY - b.anchorY) > 0.75
     ) {
@@ -469,6 +471,56 @@ function annotationsMateriallyEqual(
     }
   }
   return true;
+}
+
+/**
+ * Compute an endpoint-biased anchor point along a CAD meter segment (p1 -> p2)
+ * so cross-road dimensions (e.g. "7.50 m 全寬", "4.20 m 淨通道") sit near the
+ * outer road curb/segment endpoint (s = 2.0m or L - 2.5m outer edge) instead of
+ * dead-center over EGO.
+ */
+function computeOuterEndpointAnchor(
+  ann: MeterAnnotation,
+  bounds: RoadGeometry['bounds']
+): [number, number] {
+  const [x1, y1] = ann.p1;
+  const [x2, y2] = ann.p2;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-4) return [x1, y1];
+
+  const bcx = (bounds.minX + bounds.maxX) * 0.5;
+  const bcy = (bounds.minY + bounds.maxY) * 0.5;
+  const d1 = Math.hypot(x1 - bcx, y1 - bcy);
+  const d2 = Math.hypot(x2 - bcx, y2 - bcy);
+
+  // Choose the outer endpoint farther from road center; break ties toward +Y (top/north edge in 2.5D)
+  const useP2 =
+    Math.abs(d2 - d1) > 0.35
+      ? d2 > d1
+      : Math.abs(y2 - y1) > 0.1
+        ? y2 > y1
+        : x2 >= x1;
+
+  // Bias near the outer edge: for long spans (> 6.5m) inset up to 2.0m (L - 2.0m / s = 2.0m);
+  // for cross-road spans (<= 6.5m) hug the outer curb edge (~12% inset, <= 0.65m).
+  const inset =
+    len > 6.5
+      ? Math.min(2.0, len * 0.22)
+      : Math.min(0.65, len * 0.12);
+
+  const s = useP2 ? Math.max(0, len - inset) : Math.min(len, inset);
+  const t = s / len;
+  return [x1 + dx * t, y1 + dy * t];
+}
+
+function estimateHudWidthPx(text: string): number {
+  let w = 16;
+  for (let i = 0; i < text.length; i++) {
+    w += text.charCodeAt(i) > 0x2e80 ? 11.6 : 6.9;
+  }
+  return Math.ceil(w);
 }
 
 export function OverlayLayers({
@@ -969,13 +1021,66 @@ export function OverlayLayers({
 
     const isPerspective =
       (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true;
+
+    // Project EGO 3D bounding box to 2D screen AABB so meter labels never sit over EGO
+    let hasEgoBox = false;
+    let egoMinX = Infinity;
+    let egoMinY = Infinity;
+    let egoMaxX = -Infinity;
+    let egoMaxY = -Infinity;
+
+    if (egoEntity) {
+      const egoActor = aMap.get('EGO');
+      const egoDim = dims?.entities?.ego;
+      const egoL = egoActor?.length ?? egoDim?.length ?? 4.75;
+      const egoW = egoActor?.width ?? egoDim?.width ?? 1.92;
+      const egoH = egoActor?.height ?? egoDim?.height ?? 1.52;
+      const hl = egoL * 0.5;
+      const hw = egoW * 0.5;
+      const cosH = Math.cos(egoEntity.heading);
+      const sinH = Math.sin(egoEntity.heading);
+
+      let validCorners = 0;
+      for (let lx = -1; lx <= 1; lx += 2) {
+        for (let ly = -1; ly <= 1; ly += 2) {
+          const px = egoEntity.x + lx * hl * cosH - ly * hw * sinH;
+          const py = egoEntity.y + lx * hl * sinH + ly * hw * cosH;
+          for (let iz = 0; iz <= 1; iz++) {
+            const elev = iz === 0 ? 0.05 : egoH + 0.15;
+            const cornerWorld = physToThree(px, py, elev);
+            scratchWorld.set(cornerWorld[0], cornerWorld[1], cornerWorld[2]);
+            scratchView.copy(scratchWorld).applyMatrix4(camera.matrixWorldInverse);
+            if (isPerspective && scratchView.z >= -camera.near) continue;
+            scratchNdc.copy(scratchWorld).project(camera);
+            if (scratchNdc.z < -1 || scratchNdc.z > 1) continue;
+            const sx = (scratchNdc.x * 0.5 + 0.5) * w;
+            const sy = (-scratchNdc.y * 0.5 + 0.5) * h;
+            if (sx < egoMinX) egoMinX = sx;
+            if (sx > egoMaxX) egoMaxX = sx;
+            if (sy < egoMinY) egoMinY = sy;
+            if (sy > egoMaxY) egoMaxY = sy;
+            validCorners++;
+          }
+        }
+      }
+
+      if (validCorners >= 2) {
+        hasEgoBox = true;
+        egoMinX -= 8;
+        egoMaxX += 8;
+        egoMinY -= 8;
+        egoMaxY += 8;
+      }
+    }
+
     const projected: ProjectedHudAnnotation[] = [];
+    const safeTop = 24;
+    const safeBottom = h >= 420 ? Math.max(24, 72) : 24;
 
     for (let idx = 0; idx < anns.length; idx++) {
       const ann = anns[idx];
-      const mx = (ann.p1[0] + ann.p2[0]) * 0.5;
-      const my = (ann.p1[1] + ann.p2[1]) * 0.5;
-      const worldPt = physToThree(mx, my, 0.08);
+      const [ax, ay] = computeOuterEndpointAnchor(ann, rg.bounds);
+      const worldPt = physToThree(ax, ay, 0.08);
 
       scratchWorld.set(worldPt[0], worldPt[1], worldPt[2]);
       scratchView.copy(scratchWorld).applyMatrix4(camera.matrixWorldInverse);
@@ -994,12 +1099,58 @@ export function OverlayLayers({
 
       const anchorX = (scratchNdc.x * 0.5 + 0.5) * w;
       const anchorY = (-scratchNdc.y * 0.5 + 0.5) * h;
+      const text = formatAnnotationLabel(ann, locale);
+
+      let targetX = anchorX;
+      let targetY = anchorY;
+
+      // Push annotation vertically (24–48px) whenever its nominal box overlaps EGO's projected screen AABB
+      if (inFrustum && hasEgoBox) {
+        const estW = Math.min(estimateHudWidthPx(text), Math.max(64, w - 48));
+        const estH = 22;
+        const boxLeft = anchorX - estW * 0.5;
+        const boxRight = anchorX + estW * 0.5;
+        const boxTop = anchorY - estH - 22;
+        const boxBottom = anchorY - 22;
+
+        const overlapsBox =
+          boxLeft < egoMaxX &&
+          boxRight > egoMinX &&
+          boxTop < egoMaxY &&
+          boxBottom > egoMinY;
+        const anchorInsideEgo =
+          anchorX >= egoMinX &&
+          anchorX <= egoMaxX &&
+          anchorY >= egoMinY &&
+          anchorY <= egoMaxY;
+
+        if (overlapsBox || anchorInsideEgo) {
+          const egoCenterY = (egoMinY + egoMaxY) * 0.5;
+          const pushUpCenterY = egoMinY - 34; // 34px clear above EGO screen box (within 24-48px)
+          const pushDownCenterY = egoMaxY + 34; // 34px clear below EGO screen box
+          const canPushUp = pushUpCenterY - estH * 0.5 >= safeTop;
+          const canPushDown = pushDownCenterY + estH * 0.5 <= h - safeBottom;
+
+          if (anchorY <= egoCenterY && canPushUp) {
+            targetY = pushUpCenterY;
+          } else if (canPushDown) {
+            targetY = pushDownCenterY;
+          } else if (canPushUp) {
+            targetY = pushUpCenterY;
+          } else {
+            targetY = Math.max(
+              safeTop + estH * 0.5,
+              Math.min(h - safeBottom - estH * 0.5, pushUpCenterY)
+            );
+          }
+        }
+      }
 
       projected.push({
         id: `meter-${idx}-${ann.p1[0].toFixed(1)}-${ann.p1[1].toFixed(1)}`,
-        text: formatAnnotationLabel(ann, locale),
-        x: Math.round(anchorX * 10) / 10,
-        y: Math.round(anchorY * 10) / 10,
+        text,
+        x: Math.round(targetX * 10) / 10,
+        y: Math.round(targetY * 10) / 10,
         anchorX: Math.round(anchorX * 10) / 10,
         anchorY: Math.round(anchorY * 10) / 10,
         visible: inFrustum,

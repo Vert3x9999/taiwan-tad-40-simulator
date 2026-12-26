@@ -5,6 +5,7 @@ import type {
   ClimateProfile,
   DimensionsConfig,
   StaticProp,
+  ThemeMode,
 } from '../../types/tad';
 import { physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
@@ -20,6 +21,44 @@ export interface StreetPropsInstancedProps {
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
+}
+
+/** Low-saturation produce crate variation palette for Taiwan wet market stalls. */
+const STALL_CRATE_TONES = ['#6F8578', '#B8AE9E', '#9B7F6E'] as const;
+
+/** Base canopy underside height (m) of market_umbrella.glb at unit scale. */
+const UMBRELLA_BASE_UNDERSIDE_M = 1.8835;
+const UMBRELLA_MIN_CLEAR_UNDERSIDE_M = 2.05;
+
+/** Deterministic [0, 1) hash from prop id, coordinates, and salt channel. */
+function hashPropUnit(prop: StaticProp, index: number, salt: number): number {
+  let h = (2166136261 ^ salt ^ (index * 2654435761)) >>> 0;
+  const key = `${prop.id}:${prop.x.toFixed(2)}:${prop.y.toFixed(2)}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+
+function inferThemeFromPalette(palette: ScenePalette, explicit?: ThemeMode): ThemeMode {
+  if (explicit === 'dark' || explicit === 'light') return explicit;
+  const c = new THREE.Color(palette.bg);
+  const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return lum > 0.45 ? 'light' : 'dark';
+}
+
+function isMarketProduceCratePart(
+  modelKey: ModelAssetKey,
+  material: THREE.Material | THREE.Material[]
+): boolean {
+  if (modelKey !== 'market_stall') return false;
+  if (Array.isArray(material)) return false;
+  return (material.name || '').toUpperCase().includes('MAT_CLAY_ACCENT_GREEN');
 }
 
 /** Compose an instanced transform at physics (x,y) + heading + local offset + scale */
@@ -59,6 +98,7 @@ function GlbPropInstancedGroup({
   modelKey,
   items,
   dimensions,
+  theme = 'dark',
   lit = false,
   scaleMode = 'uniform_unit',
   dimKey,
@@ -66,18 +106,33 @@ function GlbPropInstancedGroup({
   modelKey: ModelAssetKey;
   items: StaticProp[];
   dimensions: DimensionsConfig | null;
+  theme?: ThemeMode;
   lit?: boolean;
   scaleMode?: 'uniform_unit' | 'uniform_radius' | 'prop_fit';
   dimKey?: string;
 }) {
   const count = items.length;
-  const parts = useInstancedGlbParts(modelKey);
+  const parts = useInstancedGlbParts(modelKey, theme);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
 
-  // Clone lantern emissive materials only when present so night_stall lanterns react to climate cleanly
+  // Clone lantern emissives and market produce crate materials (white base, vertexColors=false for clean instanceColor)
   const resolvedMaterials = useMemo(() => {
     const owned: THREE.Material[] = [];
+    const cratePartFlags: boolean[] = [];
     const mats: (THREE.Material | THREE.Material[])[] = parts.map((part) => {
+      const isCratePart = isMarketProduceCratePart(modelKey, part.material);
+      cratePartFlags.push(isCratePart);
+
+      if (isCratePart && part.material instanceof THREE.MeshStandardMaterial) {
+        const cloned = part.material.clone();
+        // Set neutral white base + non-vertexColor so setColorAt applies exact low-sat crate tones
+        cloned.color.set('#FFFFFF');
+        cloned.vertexColors = false;
+        cloned.needsUpdate = true;
+        owned.push(cloned);
+        return cloned;
+      }
+
       if (
         part.emissiveSlot === 'lantern' &&
         part.material instanceof THREE.MeshStandardMaterial
@@ -91,8 +146,8 @@ function GlbPropInstancedGroup({
       }
       return part.material;
     });
-    return { mats, owned };
-  }, [parts, lit]);
+    return { mats, owned, cratePartFlags };
+  }, [parts, lit, modelKey]);
 
   useEffect(
     () => () => {
@@ -110,6 +165,7 @@ function GlbPropInstancedGroup({
     const quat = new THREE.Quaternion();
     const scl = new THREE.Vector3(1, 1, 1);
     const yAxis = new THREE.Vector3(0, 1, 0);
+    const tmpColor = new THREE.Color();
 
     const def = dimKey
       ? getMetricDim(dimensions, dimKey, {
@@ -120,19 +176,54 @@ function GlbPropInstancedGroup({
         })
       : null;
 
+    const isMarketStall = modelKey === 'market_stall';
+    const isUmbrella = modelKey === 'market_umbrella';
+    let lastToneIdx = -1;
+
     for (let i = 0; i < count; i++) {
       const p = items[i];
-      const [wx, , wz] = physToThree(p.x, p.y, 0);
+      let px = p.x;
+      let py = p.y;
+      let yaw = p.heading;
+
+      if (isMarketStall) {
+        // Subtle deterministic ±5° yaw & ±0.03m XY jitter to break clone uniformity
+        const yawJitter = (hashPropUnit(p, i, 101) * 2 - 1) * ((5 * Math.PI) / 180);
+        const xJitter = (hashPropUnit(p, i, 211) * 2 - 1) * 0.03;
+        const yJitter = (hashPropUnit(p, i, 307) * 2 - 1) * 0.03;
+        yaw += yawJitter;
+        px += xJitter;
+        py += yJitter;
+      } else if (isUmbrella) {
+        // Deterministic ±12° yaw stagger for market umbrellas
+        const yawJitter = (hashPropUnit(p, i, 401) * 2 - 1) * ((12 * Math.PI) / 180);
+        yaw += yawJitter;
+      }
+
+      const [wx, , wz] = physToThree(px, py, 0);
       pos.set(wx, 0, wz);
-      quat.setFromAxisAngle(yAxis, p.heading);
+      quat.setFromAxisAngle(yAxis, yaw);
 
       if (scaleMode === 'uniform_radius' && def) {
         const rScale = p.radius
           ? THREE.MathUtils.clamp(p.radius / Math.max(def.radius, 0.1), 0.75, 1.35)
           : 1.0;
-        const hScale = p.height
+        let hScale = p.height
           ? THREE.MathUtils.clamp(p.height / Math.max(def.height, 0.1), 0.8, 1.25)
           : rScale;
+
+        if (isUmbrella) {
+          // ±0.08m deterministic vertical stagger while strictly maintaining >= 2.05m clear underside height
+          const staggerM = (hashPropUnit(p, i, 509) * 2 - 1) * 0.08;
+          const targetUndersideM = Math.max(
+            UMBRELLA_MIN_CLEAR_UNDERSIDE_M,
+            UMBRELLA_MIN_CLEAR_UNDERSIDE_M + 0.08 + staggerM
+          );
+          const minRequiredHScale = targetUndersideM / UMBRELLA_BASE_UNDERSIDE_M;
+          const staggeredHScale = hScale + staggerM / Math.max(def.height, 0.1);
+          hScale = Math.max(staggeredHScale, minRequiredHScale);
+        }
+
         scl.set(rScale, hScale, rScale);
       } else if (scaleMode === 'prop_fit' && def) {
         const sx = p.length
@@ -152,19 +243,35 @@ function GlbPropInstancedGroup({
 
       parentMat.compose(pos, quat, scl);
 
+      let toneIdx = Math.floor(hashPropUnit(p, i, 617) * STALL_CRATE_TONES.length);
+      if (isMarketStall && toneIdx === lastToneIdx) {
+        toneIdx = (toneIdx + 1) % STALL_CRATE_TONES.length;
+      }
+      lastToneIdx = toneIdx;
+      if (isMarketStall) {
+        tmpColor.set(STALL_CRATE_TONES[toneIdx]);
+      }
+
       for (let pi = 0; pi < parts.length; pi++) {
         const instMesh = meshRefs.current[pi];
         if (!instMesh) continue;
         finalMat.multiplyMatrices(parentMat, parts[pi].localMatrix);
         instMesh.setMatrixAt(i, finalMat);
+        if (resolvedMaterials.cratePartFlags[pi]) {
+          instMesh.setColorAt(i, tmpColor);
+        }
       }
     }
 
     for (let pi = 0; pi < parts.length; pi++) {
       const instMesh = meshRefs.current[pi];
-      if (instMesh) instMesh.instanceMatrix.needsUpdate = true;
+      if (!instMesh) continue;
+      instMesh.instanceMatrix.needsUpdate = true;
+      if (resolvedMaterials.cratePartFlags[pi] && instMesh.instanceColor) {
+        instMesh.instanceColor.needsUpdate = true;
+      }
     }
-  }, [items, count, parts, dimensions, scaleMode, dimKey]);
+  }, [items, count, parts, dimensions, scaleMode, dimKey, modelKey, resolvedMaterials]);
 
   if (count === 0) return null;
 
@@ -929,7 +1036,12 @@ export function StreetPropsInstanced({
   dimensions,
   palette,
   climate,
+  theme,
 }: StreetPropsInstancedProps) {
+  const resolvedTheme = useMemo(
+    () => inferThemeFromPalette(palette, theme),
+    [palette, theme]
+  );
   const grouped = useMemo(() => {
     const g = {
       // GLB-driven repeated Taiwan props
@@ -1049,6 +1161,7 @@ export function StreetPropsInstanced({
           modelKey="market_stall"
           items={grouped.stall}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="prop_fit"
           dimKey="stall"
         />
@@ -1058,6 +1171,7 @@ export function StreetPropsInstanced({
           modelKey="night_stall"
           items={grouped.night_stall}
           dimensions={dimensions}
+          theme={resolvedTheme}
           lit={lit}
           scaleMode="prop_fit"
           dimKey="night_stall"
@@ -1068,6 +1182,7 @@ export function StreetPropsInstanced({
           modelKey="market_umbrella"
           items={grouped.umbrella}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_radius"
           dimKey="umbrella"
         />
@@ -1077,6 +1192,7 @@ export function StreetPropsInstanced({
           modelKey="traffic_cone"
           items={grouped.cone}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1085,6 +1201,7 @@ export function StreetPropsInstanced({
           modelKey="utility_pole_box"
           items={grouped.utility_pole_box}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1095,6 +1212,7 @@ export function StreetPropsInstanced({
           modelKey="sedan"
           items={grouped.parked_sedan}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1103,6 +1221,7 @@ export function StreetPropsInstanced({
           modelKey="suv"
           items={grouped.parked_suv}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1111,6 +1230,7 @@ export function StreetPropsInstanced({
           modelKey="taxi_tw"
           items={grouped.parked_taxi}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1119,6 +1239,7 @@ export function StreetPropsInstanced({
           modelKey="bus_city"
           items={grouped.parked_bus}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1127,6 +1248,7 @@ export function StreetPropsInstanced({
           modelKey="work_truck"
           items={grouped.parked_work_truck}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1135,6 +1257,7 @@ export function StreetPropsInstanced({
           modelKey="garbage_truck"
           items={grouped.parked_garbage_truck}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}

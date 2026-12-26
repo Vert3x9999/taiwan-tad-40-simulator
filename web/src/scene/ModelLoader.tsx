@@ -1,7 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
-import type { EntityType, StaticProp, TrajectoryActor } from '../types/tad';
+import type {
+  EntityType,
+  StaticProp,
+  ThemeMode,
+  TrajectoryActor,
+} from '../types/tad';
 
 /**
  * Self-hosted asset & Draco decoder base paths built exclusively from import.meta.env.BASE_URL.
@@ -260,23 +265,200 @@ function prepareEmissiveClone(
   return cloned;
 }
 
-function configureContactAoMaterial(mat: THREE.Material): void {
-  mat.transparent = true;
-  mat.depthWrite = false;
-  mat.polygonOffset = true;
-  mat.polygonOffsetFactor = -1;
-  mat.polygonOffsetUnits = -1;
+export interface ClayOverrideSpec {
+  color: string;
+  roughness: number;
+  clearcoat: number;
+}
+
+export type ClayTierKey =
+  | 'ego_sedan'
+  | 'traffic_sedan'
+  | 'heavy'
+  | 'taxi'
+  | 'ambulance';
+
+/**
+ * Tesla FSD-inspired Studio Clay material hierarchy by theme.
+ * Preserves all 5 PBR slots (clay body, dark glass, matte trim, alloy rim, emissives)
+ * while making EGO clearly read as the #1 focal vehicle in both themes.
+ */
+export const CLAY_THEME_OVERRIDES: Record<
+  ThemeMode,
+  Record<ClayTierKey, ClayOverrideSpec>
+> = {
+  dark: {
+    ego_sedan: { color: '#F2F5F9', roughness: 0.34, clearcoat: 0.45 },
+    traffic_sedan: { color: '#9099A8', roughness: 0.56, clearcoat: 0.18 },
+    heavy: { color: '#7D8696', roughness: 0.62, clearcoat: 0.12 },
+    taxi: { color: '#CFAF56', roughness: 0.5, clearcoat: 0.22 },
+    ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
+  },
+  light: {
+    ego_sedan: { color: '#FFFFFF', roughness: 0.32, clearcoat: 0.48 },
+    traffic_sedan: { color: '#8D96A3', roughness: 0.56, clearcoat: 0.18 },
+    heavy: { color: '#747D8B', roughness: 0.62, clearcoat: 0.12 },
+    taxi: { color: '#C9A443', roughness: 0.5, clearcoat: 0.22 },
+    ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
+  },
+};
+
+export const CONTACT_AO_OPACITY: Record<ThemeMode, number> = {
+  dark: 0.53,
+  light: 0.34,
+};
+
+/** Extra outer feather expansion (+0.12m in X and Z) applied to mesh_contact_ao planes. */
+const CONTACT_AO_EXPAND_M = 0.12;
+
+let cachedContactAoTexture: THREE.CanvasTexture | null = null;
+const cachedContactAoMaterials: Partial<Record<ThemeMode, THREE.MeshBasicMaterial>> = {};
+const themedClayMaterialCache = new WeakMap<
+  THREE.Material,
+  Map<string, THREE.Material>
+>();
+
+/** Full-range [0..1] radial alpha shadow texture so exact dark (0.53) / light (0.34) opacity applies cleanly. */
+function getContactAoTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedContactAoTexture) return cachedContactAoTexture;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const half = size * 0.5;
+  const grad = ctx.createRadialGradient(half, half, size * 0.12, half, half, half);
+  grad.addColorStop(0.0, 'rgba(1, 2, 4, 1.0)');
+  grad.addColorStop(0.52, 'rgba(1, 2, 4, 0.72)');
+  grad.addColorStop(0.8, 'rgba(1, 2, 4, 0.24)');
+  grad.addColorStop(1.0, 'rgba(1, 2, 4, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  cachedContactAoTexture = tex;
+  return tex;
+}
+
+function getThemedContactAoMaterial(theme: ThemeMode): THREE.MeshBasicMaterial {
+  const existing = cachedContactAoMaterials[theme];
+  if (existing) return existing;
+
+  const mat = new THREE.MeshBasicMaterial({
+    map: getContactAoTexture() ?? undefined,
+    color: '#020408',
+    transparent: true,
+    opacity: CONTACT_AO_OPACITY[theme],
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  mat.name = `MAT_CONTACT_AO_${theme.toUpperCase()}`;
+  cachedContactAoMaterials[theme] = mat;
+  return mat;
+}
+
+function resolveClayTier(
+  materialName: string,
+  modelKey?: ModelAssetKey
+): ClayTierKey | null {
+  const name = materialName.toUpperCase();
+  if (!name.includes('MAT_CLAY')) return null;
+  // Preserve accent colors (orange cones, red stripes, green crates, warm skin, blue accents, fire truck red)
+  if (name.includes('ACCENT') || name.includes('FIRE')) return null;
+
+  if (name === 'MAT_CLAY_EGO') {
+    return modelKey === 'ego_sedan' || !modelKey ? 'ego_sedan' : null;
+  }
+  if (name === 'MAT_CLAY_AMBULANCE') return 'ambulance';
+  if (name === 'MAT_CLAY_TAXI') return 'taxi';
+  if (name === 'MAT_CLAY_HEAVY') return 'heavy';
+  if (name === 'MAT_CLAY_TRAFFIC') {
+    if (
+      modelKey === 'bus_city' ||
+      modelKey === 'work_truck' ||
+      modelKey === 'heavy_truck' ||
+      modelKey === 'semi_truck'
+    ) {
+      return 'heavy';
+    }
+    return 'traffic_sedan';
+  }
+  return null;
+}
+
+function getThemedClayMaterial(
+  src: THREE.Material,
+  theme: ThemeMode,
+  modelKey?: ModelAssetKey
+): THREE.Material {
+  const tier = resolveClayTier(src.name || '', modelKey);
+  if (!tier) return src;
+
+  const spec = CLAY_THEME_OVERRIDES[theme][tier];
+  const cacheKey = `${theme}:${tier}`;
+  let perSrc = themedClayMaterialCache.get(src);
+  if (!perSrc) {
+    perSrc = new Map<string, THREE.Material>();
+    themedClayMaterialCache.set(src, perSrc);
+  }
+  const hit = perSrc.get(cacheKey);
+  if (hit) return hit;
+
+  const cloned = src.clone();
+  if (cloned instanceof THREE.MeshStandardMaterial) {
+    cloned.color.set(spec.color);
+    cloned.roughness = spec.roughness;
+    if (cloned instanceof THREE.MeshPhysicalMaterial) {
+      cloned.clearcoat = spec.clearcoat;
+    }
+    cloned.needsUpdate = true;
+  }
+  perSrc.set(cacheKey, cloned);
+  return cloned;
+}
+
+function computeContactAoExpansionScale(
+  geometry: THREE.BufferGeometry
+): [number, number] {
+  if (!geometry.boundingBox) {
+    geometry.computeBoundingBox();
+  }
+  const bb = geometry.boundingBox;
+  if (!bb) return [1.06, 1.06];
+  const sizeX = Math.max(0.25, bb.max.x - bb.min.x);
+  const sizeZ = Math.max(0.25, bb.max.z - bb.min.z);
+  const sx = THREE.MathUtils.clamp(
+    (sizeX + CONTACT_AO_EXPAND_M) / sizeX,
+    1.0,
+    1.35
+  );
+  const sz = THREE.MathUtils.clamp(
+    (sizeZ + CONTACT_AO_EXPAND_M) / sizeZ,
+    1.0,
+    1.35
+  );
+  return [sx, sz];
 }
 
 /**
  * Create a lightweight cloned instance of a loaded GLTF scene:
- * - Shares ALL static BufferGeometries and shared Studio Clay PBR materials across instances
+ * - Shares ALL static BufferGeometries and themed Studio Clay PBR materials across instances
  * - Clones ONLY emissive light materials (mesh_headlight, mesh_brakelight, mesh_ehmi,
  *   mesh_siren_red, mesh_siren_blue, mesh_baton) for independent per-entity telemetry lighting
  * - Sets toneMapped = false on cloned emissives so high-threshold Bloom (1.2) catches them cleanly
+ * - Deepens mesh_contact_ao shadow opacity by theme (Dark 0.53 / Light 0.34) & expands +0.12m in X/Z
  */
 export function createClonedModelInstance(
-  sourceScene: THREE.Group
+  sourceScene: THREE.Group,
+  modelKey?: ModelAssetKey,
+  theme: ThemeMode = 'dark'
 ): ClonedModelInstance {
   const clonedScene = sourceScene.clone(true);
   const emissives: EmissiveMaterialHandles = {
@@ -330,9 +512,13 @@ export function createClonedModelInstance(
       obj.castShadow = false;
       obj.receiveShadow = false;
       obj.renderOrder = 1;
-      for (const m of rawMats) {
-        if (m) configureContactAoMaterial(m);
-      }
+      const [sx, sz] = computeContactAoExpansionScale(obj.geometry);
+      obj.scale.x *= sx;
+      obj.scale.z *= sz;
+      const aoMat = getThemedContactAoMaterial(theme);
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map(() => aoMat)
+        : aoMat;
       return;
     }
 
@@ -346,13 +532,17 @@ export function createClonedModelInstance(
       const nextMats = obj.material.map((mat) => {
         if (!mat) return mat;
         const slot = detectEmissiveSlot(meshName, mat.name || '');
-        if (!slot) return mat;
-        if (slot === 'baton') meshHasBaton = true;
-        replaced = true;
-        const cloned = prepareEmissiveClone(mat, slot);
-        clonedMaterials.push(cloned);
-        pushHandle(slot, cloned);
-        return cloned;
+        if (slot) {
+          if (slot === 'baton') meshHasBaton = true;
+          replaced = true;
+          const cloned = prepareEmissiveClone(mat, slot);
+          clonedMaterials.push(cloned);
+          pushHandle(slot, cloned);
+          return cloned;
+        }
+        const themed = getThemedClayMaterial(mat, theme, modelKey);
+        if (themed !== mat) replaced = true;
+        return themed;
       });
       if (replaced) {
         obj.material = nextMats;
@@ -365,6 +555,11 @@ export function createClonedModelInstance(
         clonedMaterials.push(cloned);
         pushHandle(slot, cloned);
         obj.material = cloned;
+      } else {
+        const themed = getThemedClayMaterial(obj.material, theme, modelKey);
+        if (themed !== obj.material) {
+          obj.material = themed;
+        }
       }
     }
 
@@ -387,15 +582,18 @@ export function createClonedModelInstance(
 
 /**
  * React hook that loads a .glb via self-hosted Draco and returns a cloned scene instance
- * with independent cloned emissive materials and shared static geometry/clay materials.
+ * with theme-aware Studio Clay overrides, deeper contact AO, and independent emissive clones.
  */
-export function useClonedGlbModel(key: ModelAssetKey): ClonedModelInstance {
+export function useClonedGlbModel(
+  key: ModelAssetKey,
+  theme: ThemeMode = 'dark'
+): ClonedModelInstance {
   const url = getModelUrl(key);
   const gltf = useGLTF(url, DRACO_DECODER_PATH);
 
   const instance = useMemo(
-    () => createClonedModelInstance(gltf.scene),
-    [gltf.scene]
+    () => createClonedModelInstance(gltf.scene, key, theme),
+    [gltf.scene, key, theme]
   );
 
   useEffect(() => () => instance.dispose(), [instance]);
@@ -421,7 +619,9 @@ const ROT_Y_GLTF_TO_PHYSICS = new THREE.Matrix4().makeRotationY(Math.PI / 2);
  * street props, parked vehicles, and pedestrian crowds.
  */
 export function extractInstancedParts(
-  sourceScene: THREE.Object3D
+  sourceScene: THREE.Object3D,
+  modelKey?: ModelAssetKey,
+  theme: ThemeMode = 'dark'
 ): InstancedGlbPart[] {
   sourceScene.updateMatrixWorld(true);
   const invRoot = new THREE.Matrix4().copy(sourceScene.matrixWorld).invert();
@@ -440,16 +640,28 @@ export function extractInstancedParts(
     );
 
     const contactAo = isContactAoMesh(meshName, firstMatName);
+    let resolvedMat: THREE.Material | THREE.Material[] = obj.material;
+
     if (contactAo) {
-      for (const m of rawMats) {
-        if (m) configureContactAoMaterial(m);
-      }
+      const [sx, sz] = computeContactAoExpansionScale(obj.geometry);
+      const expandMat = new THREE.Matrix4().makeScale(sx, 1, sz);
+      alignedMat.multiply(expandMat);
+      const aoMat = getThemedContactAoMaterial(theme);
+      resolvedMat = Array.isArray(obj.material)
+        ? obj.material.map(() => aoMat)
+        : aoMat;
+    } else if (Array.isArray(obj.material)) {
+      resolvedMat = obj.material.map((m) =>
+        m ? getThemedClayMaterial(m, theme, modelKey) : m
+      );
+    } else {
+      resolvedMat = getThemedClayMaterial(obj.material, theme, modelKey);
     }
 
     parts.push({
       name: meshName,
       geometry: obj.geometry,
-      material: obj.material,
+      material: resolvedMat,
       localMatrix: alignedMat,
       isContactAo: contactAo,
       emissiveSlot: detectEmissiveSlot(meshName, firstMatName),
@@ -463,9 +675,15 @@ export function extractInstancedParts(
  * React hook that loads a .glb via self-hosted Draco and extracts instanced mesh parts
  * ready to mount in THREE.InstancedMesh (1 draw call per unique material part across N instances).
  */
-export function useInstancedGlbParts(key: ModelAssetKey): InstancedGlbPart[] {
+export function useInstancedGlbParts(
+  key: ModelAssetKey,
+  theme: ThemeMode = 'dark'
+): InstancedGlbPart[] {
   const url = getModelUrl(key);
   const gltf = useGLTF(url, DRACO_DECODER_PATH);
 
-  return useMemo(() => extractInstancedParts(gltf.scene), [gltf.scene]);
+  return useMemo(
+    () => extractInstancedParts(gltf.scene, key, theme),
+    [gltf.scene, key, theme]
+  );
 }
