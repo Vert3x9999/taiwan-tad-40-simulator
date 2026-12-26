@@ -1,0 +1,128 @@
+{
+  "schema_version": "3.0.0",
+  "unit": "meters",
+  "units": "meters",
+  "coordinate_system": {
+    "plane": "2D_XY_ground",
+    "origin": [0.0, 0.0],
+    "east_axis": "+x",
+    "north_axis": "+y",
+    "heading_unit": "radians",
+    "heading_zero": "+x",
+    "heading_ccw_positive": true
+  },
+  "entities": {
+    "ego": {
+      "length": 4.75,
+      "width": 1.92,
+      "mirror_width": 2.10,
+      "height": 1.44,
+      "wheelbase": 2.89,
+      "min_turn_radius": 5.80
+    },
+    "sedan": {
+      "length": 4.55,
+      "width": 1.85,
+      "height": 1.50,
+      "wheelbase": 2.75,
+      "min_turn_radius": 5.50
+    },
+    "ambulance": {
+      "length": 5.40,
+      "width": 2.00,
+      "height": 2.45,
+      "wheelbase": 3.10,
+      "min_turn_radius": 6.20
+    },
+    "work_truck": {
+      "length": 5.10,
+      "width": 1.90,
+      "height": 2.20,
+      "wheelbase": 2.95,
+      "min_turn_radius": 6.00
+    },
+    "heavy_truck": {
+      "length": 8.50,
+      "width": 2.50,
+      "height": 3.20,
+      "wheelbase": 4.80,
+      "min_turn_radius": 9.50
+    },
+    "scooter": {
+      "length": 1.90,
+      "width": 0.72,
+      "height": 1.45,
+      "wheelbase": 1.28,
+      "min_turn_radius": 2.10
+    },
+    "pedestrian": {
+      "length": 0.32,
+      "width": 0.52,
+      "height": 1.70,
+      "radius": 0.28
+    },
+    "flagger": {
+      "length": 0.32,
+      "width": 0.52,
+      "height": 1.70,
+      "radius": 0.28
+    },
+    "cone": {
+      "length": 0.38,
+      "width": 0.38,
+      "height": 0.70
+    },
+    "umbrella": {
+      "diameter": 2.40,
+      "radius": 1.20,
+      "height": 2.45,
+      "pole_radius": 0.05
+    },
+    "stall": {
+      "depth": 1.40,
+      "width": 1.40,
+      "length": 2.50,
+      "height": 1.10
+    }
+  },
+  "roads": {
+    "freeway": {
+      "lane_width": 3.65,
+      "shoulder_width": 3.00,
+      "accel_ramp_width": 3.65
+    },
+    "expressway": {
+      "lane_width": 3.50
+    },
+    "urban": {
+      "fast_lane": 3.25,
+      "mixed_lane": 3.75,
+      "scooter_lane": 1.90
+    },
+    "narrow_alley": {
+      "total_width_min": 4.00,
+      "total_width_max": 6.00,
+      "clear_width_min": 2.60,
+      "clear_width_max": 3.20
+    },
+    "peak_market": {
+      "total_width": 7.50,
+      "stall_encroachment_each_side": 1.65,
+      "clear_width": 4.20
+    },
+    "skewed_offset_junction": {
+      "angle_deg": 66.0,
+      "centerline_offset_m": 6.50,
+      "lane_width": 3.25
+    },
+    "roundabout": {
+      "island_radius": 7.50,
+      "ring_width": 6.00
+    },
+    "crosswalk": {
+      "stripe_width": 0.40,
+      "stripe_gap": 0.40,
+      "length": 3.50
+    }
+  }
+}

@@ -1,0 +1,2610 @@
+{
+  "schema_version": "3.0.0",
+  "project": "taiwan-alley-social-nav-ehmi-bench",
+  "updated_at": "2026-12-26T13:21:35+08:00",
+  "total_scenarios": 40,
+  "official_scope_count": 30,
+  "research_extension_count": 10,
+  "disclaimer": "本清單整合台灣交通部與車安中心（VSCC）核定 TAD 路測公開新聞與官方公告之 40 類測試情境脈絡，並明確區分「交通部／車安中心核定路測範疇」與「研究延伸情境（非官方核定必測項）」。所有來源網址皆經公開頁面查證。",
+  "sources_registry": [
+    {
+      "id": "SRC_VSCC",
+      "title": "財團法人車輛安全審驗中心（VSCC）官方審查與路測公告",
+      "url": "https://www.vscc.org.tw/Home/Content/4644"
+    },
+    {
+      "id": "SRC_CNA",
+      "title": "中央通訊社（CNA）2026/12/24：交通部核定特斯拉 TAD 在台 5,600 公里路測",
+      "url": "https://www.cna.com.tw/news/ahel/202612240227.aspx"
+    },
+    {
+      "id": "SRC_UDN",
+      "title": "聯合新聞網（UDN）：特斯拉 TAD 路測 40 種在地情境與 24 小時通報機制",
+      "url": "https://udn.com/news/story/7241/9961007"
+    },
+    {
+      "id": "SRC_MONEY_UDN",
+      "title": "經濟日報（UDN）：交通部核定 TAD 北高 4 條路線與車安中心監測規範",
+      "url": "https://money.udn.com/money/story/5612/9961007"
+    },
+    {
+      "id": "SRC_UCAR",
+      "title": "U-CAR：Tesla 智慧輔助駕駛（TAD）北高 4 路線、40 種複雜情境解析",
+      "url": "https://www.u-car.com.tw/headline.asp?headlineid=72887"
+    },
+    {
+      "id": "SRC_7CAR",
+      "title": "7Car 小七車觀點：TAD 路測涵蓋國道、山區、施工與多岔偏移路口",
+      "url": "https://www.7car.tw/articles/read/118871"
+    },
+    {
+      "id": "SRC_INSIDE",
+      "title": "INSIDE：台灣特斯拉 FSD 更名 TAD，Level 2 定位與路測審查流程",
+      "url": "https://www.inside.com.tw/article/43254-tesla-tw-tad-fsd"
+    },
+    {
+      "id": "SRC_CNYES",
+      "title": "鉅亨網（cnyes）：歐盟規範與台灣 TAD 更名及路測計畫",
+      "url": "https://news.cnyes.com/news/id/6704387"
+    },
+    {
+      "id": "SRC_NOWNEWS",
+      "title": "NOWnews：TAD 涵蓋晴雨霧日夜時段與無號誌路口實測",
+      "url": "https://www.nownews.com/news/6903546"
+    },
+    {
+      "id": "SRC_BTODAY",
+      "title": "今周刊：TAD 在台路測監理與駕駛人責任界定",
+      "url": "https://www.businesstoday.com.tw/article/category/183027/post/202612240045/"
+    },
+    {
+      "id": "SRC_ROADSAFETY_OVERVIEW",
+      "title": "交通部道安總動員：全國道路交通事故統計快覽",
+      "url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD"
+    },
+    {
+      "id": "SRC_ROADSAFETY_MOTO",
+      "title": "交通部道安總動員：機車與高齡族群交通事故統計分析",
+      "url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A"
+    },
+    {
+      "id": "SRC_IOT",
+      "title": "交通部運輸研究所（運研所）：智慧運輸系統人機介面（HMI/eHMI）與互動安全研究報告",
+      "url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057"
+    },
+    {
+      "id": "SRC_LY",
+      "title": "立法院議題研析：非號誌化路口、巷弄行人交通安全與法制檢討",
+      "url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540"
+    },
+    {
+      "id": "SRC_NTPC",
+      "title": "新北市政府警察局：傳統市場周邊窄巷人車混流與違停風險分析",
+      "url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S01_sunny_glare",
+      "code": "S01",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "晴天正午強逆光與路面高反光",
+      "description": "強烈日光直射純視覺前向鏡頭並產生前擋玻璃反光，考驗遠距對向駕駛手勢與淺色標線辨識穩定度。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.9,
+        "signal_misread_rate": 0.05,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "glare"
+      },
+      "source_title": "中央通訊社（CNA）：交通部核定特斯拉 TAD 在台 5,600 公里路測（涵蓋晴雨霧與早中晚時段）",
+      "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "glare",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.9,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.05,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S02_rain_wet_glare",
+      "code": "S02",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "雨天濕滑路面水膜與車燈倒影",
+      "description": "雨勢造成純視覺影像噪訊上升、煞車距離拉長且車燈在積水路面形成鏡面干擾，禮讓訊號辨識率顯著下降。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "rain"
+      },
+      "source_title": "NOWnews：TAD 涵蓋晴雨霧日夜時段與無號誌路口實測",
+      "source_url": "https://www.nownews.com/news/6903546",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "rain",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S03_dense_fog",
+      "code": "S03",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "濃霧低能見度路段會車",
+      "description": "山區或清晨濃霧大幅壓縮有效可視距離，對向車輛與無反光行人出現時間延遲，考驗減速餘裕與外部訊號清晰度。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "fog"
+      },
+      "source_title": "U-CAR：Tesla 智慧輔助駕駛（TAD）北高 4 路線涵蓋晴雨霧天候",
+      "source_url": "https://www.u-car.com.tw/headline.asp?headlineid=72887",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "fog",
+      "default_policy": "cost_backoff",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "低能見度視覺偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "反光／眩光誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路面濕滑／視距劣化度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S04_morning_low_sun",
+      "code": "S04",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "晨間尖峰低角度斜陽逆光",
+      "description": "早尖峰東西向窄巷面臨低角度逆光眩光與大量通勤機車交會，駕駛手勢與號誌對比度快速劣化。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.4,
+        "weather_tint": "glare"
+      },
+      "source_title": "中央通訊社（CNA）：北高路線納入早中晚不同時段測試",
+      "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "glare",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "低能見度視覺偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.55,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "反光／眩光誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路面濕滑／視距劣化度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.7,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S05_night_neon_glare",
+      "code": "S05",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "夜間市區招牌眩光與對向遠光燈",
+      "description": "台灣市區高密度 LED 招牌與改裝頭燈疊加干擾，夜間幾乎無法判讀對向駕駛臉部點頭或車內招手動作。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "night"
+      },
+      "source_title": "財團法人車輛安全審驗中心（VSCC）官方審查與路測公告",
+      "source_url": "https://www.vscc.org.tw/Home/Content/4644",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "night",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S06_rain_night_tint",
+      "code": "S06",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "雨夜深色前擋隔熱紙反光干擾",
+      "description": "台灣高比例前擋隔熱紙遇雨夜路燈反光，導致車內非語言禮讓訊號辨識率跌至最低且閃燈歧義率飆升。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "rain_night"
+      },
+      "source_title": "交通部運輸研究所（運研所）：智慧運輸系統人機介面與夜間視覺互動研究",
+      "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "rain_night",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.35,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S07_tunnel_luminance",
+      "code": "S07",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "進出隧道明暗驟變與車流匯入",
+      "description": "國道與快速道路隧道出入口短暫曝光切換，考驗純視覺系統對前方緩行車輛與切入機車的即時測距能力。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.05,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "tunnel"
+      },
+      "source_title": "7Car 小七車觀點：TAD 台北路線涵蓋快速道路與國道1號、國道3號",
+      "source_url": "https://www.7car.tw/articles/read/118871",
+      "template_id": "freeway_ramp_merge",
+      "template_label": "國道快速道路匝道匯流與槽化島",
+      "weather_tint": "tunnel",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "匯流間隙與禮讓判讀率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.65,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "高速變道意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "主線高速車流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.7,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "freeway",
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
+        "summary": "國道雙線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區"
+      }
+    },
+    {
+      "id": "S08_dusk_low_contrast",
+      "code": "S08",
+      "category": "weather_lighting",
+      "category_label": "天候與日夜",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "黃昏暮色低對比暗衣行人穿越",
+      "description": "日落前後路燈未全亮時段，深色衣物高齡行人與未開燈單車對比度極低，增加盲區突穿風險。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.4,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.4,
+        "weather_tint": "dusk"
+      },
+      "source_title": "交通部道安總動員：全國道路交通事故統計快覽（高齡行人與暮色時段風險）",
+      "source_url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "dusk",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "低能見度視覺偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.5,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "反光／眩光誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路面濕滑／視距劣化度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S09_unsignalized_4way",
+      "code": "S09",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "無號誌十字窄巷四車循環會車",
+      "description": "四向幾乎同時抵達單線無號誌窄巷，因建築轉角遮蔽與缺乏明確路權指示，極易陷入四車互等死鎖（Cyclic Wait）。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "聯合新聞網（UDN）：車安中心要求納入無號誌路口與城市巷弄等 40 種在地情境",
+      "source_url": "https://udn.com/news/story/7241/9961007",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S10_multi_leg_junction",
+      "code": "S10",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "多岔五叉／六叉複雜路口匯流",
+      "description": "多條非正交巷道交會導致衝突點重疊，車輛必須在多個潛在來車方向間動態協商優先順序。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "經濟日報（UDN）：TAD 路測重點考驗多岔路口與不對稱偏移路口",
+      "source_url": "https://money.udn.com/money/story/5612/9961007",
+      "template_id": "multi_leg_5way_junction",
+      "template_label": "五岔非對稱市區複雜路口",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "多岔來車禮讓辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "偏移軌跡意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "多向車流交織密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_multi_leg",
+        "clear_width_m": 14.0,
+        "lane_width_m": 3.25,
+        "summary": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）"
+      }
+    },
+    {
+      "id": "S11_asymmetric_offset",
+      "code": "S11",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "不對稱偏移十字路口交錯通過",
+      "description": "左右對向巷口未對齊形成 S 形偏移衝突區，直行與轉彎軌跡重疊使對向駕駛不易判斷自駕車行進意圖。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "U-CAR：交通部明確列出不對稱偏移路口為台灣在地必測複雜情境",
+      "source_url": "https://www.u-car.com.tw/headline.asp?headlineid=72887",
+      "template_id": "skewed_offset_junction",
+      "template_label": "66° 偏移多岔交織路口（偏移 6.50m）",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "多岔來車禮讓辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "偏移軌跡意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "多向車流交織密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "skewed_offset_junction",
+        "clear_width_m": 6.5,
+        "angle_deg": 66.0,
+        "offset_m": 6.5,
+        "lane_width_m": 3.25,
+        "summary": "66.0° 非正交斜交幹道，南北中心線水平錯位 6.50m"
+      }
+    },
+    {
+      "id": "S12_unprotected_left",
+      "code": "S12",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "無左轉專用道對向待轉交織",
+      "description": "市區無左轉保護時相路口，左轉車需在對向直行汽車與高速機慢車隙縫中安全判讀空檔。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "fixed_priority",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "7Car 小七車觀點：市區複雜路口與人車交織路測要求",
+      "source_url": "https://www.7car.tw/articles/read/118871",
+      "template_id": "multi_leg_5way_junction",
+      "template_label": "五岔非對稱市區複雜路口",
+      "weather_tint": "clear",
+      "default_policy": "fixed_priority",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "多岔來車禮讓辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "偏移軌跡意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "多向車流交織密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_multi_leg",
+        "clear_width_m": 14.0,
+        "lane_width_m": 3.25,
+        "summary": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）"
+      }
+    },
+    {
+      "id": "S13_unmarked_roundabout",
+      "code": "S13",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "畸零圓環無標線匯入與禮讓",
+      "description": "缺乏清晰車道分隔線的舊城圓環，環內外汽機車穿插頻繁，需高度仰賴漸進退讓與外部意圖溝通。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "立法院議題研析：非號誌化路口與舊城路網安全檢討",
+      "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
+      "template_id": "roundabout_yield",
+      "template_label": "無標線畸零圓環匯入禮讓（島徑 7.50m）",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "多岔來車禮讓辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "偏移軌跡意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "多向車流交織密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "roundabout",
+        "clear_width_m": 6.0,
+        "lane_width_m": 3.0,
+        "summary": "無標線圓環（中心島半徑 7.50m、環道寬度 6.00m）"
+      }
+    },
+    {
+      "id": "S14_expressway_short_merge",
+      "code": "S14",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "高架快速道路短距匝道匯流",
+      "description": "台北／高雄快速道路加速車道偏短且車流密集，需與主線駕駛透過車速微調與燈號快速建立匯入默契。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.9,
+        "signal_misread_rate": 0.05,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "經濟日報（UDN）：北高 4 路線涵蓋快速道路與都會高架路段",
+      "source_url": "https://money.udn.com/money/story/5612/9961007",
+      "template_id": "freeway_ramp_merge",
+      "template_label": "國道快速道路匝道匯流與槽化島",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "匯流間隙與禮讓判讀率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "高速變道意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.15,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "主線高速車流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "freeway",
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
+        "summary": "國道雙線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區"
+      }
+    },
+    {
+      "id": "S15_freeway_interchange",
+      "code": "S15",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "國道1號／國道3號系統交流道交織",
+      "description": "高速主線與密集下匝道車隊交織，考驗系統在高速下對變換車道空檔與後方逼近車輛之預判能力。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "fixed_priority",
+        "signal_detect_rate": 0.9,
+        "signal_misread_rate": 0.05,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "中央通訊社（CNA）：台北長路線涵蓋國道1號與國道3號實測",
+      "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
+      "template_id": "freeway_ramp_merge",
+      "template_label": "國道快速道路匝道匯流與槽化島",
+      "weather_tint": "clear",
+      "default_policy": "fixed_priority",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "匯流間隙與禮讓判讀率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "高速變道意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.1,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "主線高速車流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "freeway",
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
+        "summary": "國道雙線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區"
+      }
+    },
+    {
+      "id": "S16_mountain_blind_curve",
+      "code": "S16",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "山區盲彎窄路對向會車",
+      "description": "山路急彎視距受限且路肩狹窄，遇對向車輛越線借道時需立即進行降速與局部退讓避險。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "fog"
+      },
+      "source_title": "7Car 小七車觀點：TAD 測試路線延伸至山區道路與窄路情境",
+      "source_url": "https://www.7car.tw/articles/read/118871",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "fog",
+      "default_policy": "cost_backoff",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "低能見度視覺偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.35,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "反光／眩光誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路面濕滑／視距劣化度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S17_alley_no_sidewalk",
+      "code": "S17",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "無實體人行道社區單線巷弄",
+      "description": "台灣住宅區常見未滿 6 米無實體人行道巷弄，行人沿路側行走並與雙向汽機車共享同一空間。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "立法院議題研析：無實體人行道巷弄行人事故特徵與改善檢討",
+      "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "斑馬線／學區行人密集度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "遮擋突穿反應延遲",
+          "min": 0.2,
+          "max": 2.0,
+          "step": 0.1,
+          "default": 0.7,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "大型車／臨停遮蔽度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S18_blind_t_junction",
+      "code": "S18",
+      "category": "intersection_geometry",
+      "category_label": "複雜路口與路線",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "無標線Ｔ字巷口盲區轉出",
+      "description": "支道無號誌轉入幹道時受兩側建物與盆栽遮擋，需採兩段式探頭蠕動並即時避讓高速通過機車。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "INSIDE：台灣特斯拉 TAD 路測審查與在地巷弄考驗解析",
+      "source_url": "https://www.inside.com.tw/article/43254-tesla-tw-tad-fsd",
+      "template_id": "multi_leg_5way_junction",
+      "template_label": "五岔非對稱市區複雜路口",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "多岔來車禮讓辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "偏移軌跡意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.2,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "多向車流交織密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_multi_leg",
+        "clear_width_m": 14.0,
+        "lane_width_m": 3.25,
+        "summary": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）"
+      }
+    },
+    {
+      "id": "S19_scooter_car_mixed",
+      "code": "S19",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "汽機車高密度併行混流",
+      "description": "台灣都會幹道大量機車與汽車左右併行，機車涉入全國傷亡事故比例逾 88%，考驗橫向安全間隔維持。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部道安總動員：機車與高齡族群交通事故統計分析",
+      "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
+      "template_id": "scooter_mixed_arterial",
+      "template_label": "市區汽機車混流與白牌機車鑽行",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "側向機車意圖辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "鑽縫／突切侵略度",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "機車混流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_mixed",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入"
+      }
+    },
+    {
+      "id": "S20_scooter_lane_filter",
+      "code": "S20",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "機車側邊窄縫鑽行超車",
+      "description": "車輛緩行或停等時，兩側機車沿不足 1 米間隙快速鑽縫通過，若自駕車突然微幅偏移或急煞易引發擦撞。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "fixed_priority",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部運輸研究所（運研所）：台灣機車鑽縫與自駕車互動安全研究",
+      "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
+      "template_id": "scooter_mixed_arterial",
+      "template_label": "市區汽機車混流與白牌機車鑽行",
+      "weather_tint": "clear",
+      "default_policy": "fixed_priority",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "側向機車意圖辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.55,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "鑽縫／突切侵略度",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "機車混流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_mixed",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入"
+      }
+    },
+    {
+      "id": "S21_two_stage_left_overflow",
+      "code": "S21",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "機車待轉區溢流與突然切入",
+      "description": "尖峰時段機車待轉格滿溢至外側車道並於綠燈瞬間搶先斜切，造成車頭近距低 TTC 預警壓力。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": true,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "U-CAR：高雄及台北市區汽機車混流與機車密集區測試項目",
+      "source_url": "https://www.u-car.com.tw/headline.asp?headlineid=72887",
+      "template_id": "scooter_mixed_arterial",
+      "template_label": "市區汽機車混流與白牌機車鑽行",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "側向機車意圖辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.55,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "鑽縫／突切侵略度",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "機車混流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_mixed",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入"
+      }
+    },
+    {
+      "id": "S22_dense_ped_crosswalk",
+      "code": "S22",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "行人密集商圈斑馬線連續停讓",
+      "description": "高雄與台北高人流商圈斑馬線連續湧入過街行人，系統須確實落實停讓規範同時避免後方車流回堵鎖死路口。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "中央通訊社（CNA）：高雄路線重點納入行人活動密集區域測試",
+      "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "斑馬線／學區行人密集度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "遮擋突穿反應延遲",
+          "min": 0.2,
+          "max": 2.0,
+          "step": 0.1,
+          "default": 0.8,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "大型車／臨停遮蔽度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.7,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S23_school_zone_pickup",
+      "code": "S23",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "學校周邊上下學接送臨停混亂區",
+      "description": "接送家長機車臨停成排且孩童自車陣間突然跑出，形成高強度動態遮擋與不規則穿越考驗。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部道安總動員：行人與學區周邊交通安全統計快覽",
+      "source_url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "斑馬線／學區行人密集度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "遮擋突穿反應延遲",
+          "min": 0.2,
+          "max": 2.0,
+          "step": 0.1,
+          "default": 1.0,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "大型車／臨停遮蔽度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S24_workzone_single_lane",
+      "code": "S24",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "道路施工圍籬縮減為單線輪放",
+      "description": "管線或路面施工佔去單側車道迫使雙向輪流借道通過，若無明確讓行溝通容易於施工瓶頸口陷入對峙。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "聯合新聞網（UDN）：施工路段為交通部與車安中心核定必測情境之一",
+      "source_url": "https://udn.com/news/story/7241/9961007",
+      "template_id": "workzone_flagger_single_lane",
+      "template_label": "施工三角錐漸變段與交管旗手輪放",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "旗手指揮手勢辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "手勢／改道誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "施工圍籬縮減比例",
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "workzone_single_lane",
+        "clear_width_m": 3.75,
+        "lane_width_m": 3.75,
+        "summary": "3.5T 工程車與 0.38m 三角錐漸變段佔道，交管旗手控管 3.75m 單線輪放"
+      }
+    },
+    {
+      "id": "S25_workzone_flagger",
+      "code": "S25",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "臨時三角錐改道與交管旗手手勢",
+      "description": "施工現場以非制式三角錐導引並由義交或旗手揮棒指揮，高度考驗系統對非語言手勢與臨時車道邊界的辨識力。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "7Car 小七車觀點：施工路段與現場動態改道情境測試",
+      "source_url": "https://www.7car.tw/articles/read/118871",
+      "template_id": "workzone_flagger_single_lane",
+      "template_label": "施工三角錐漸變段與交管旗手輪放",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "旗手指揮手勢辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.45,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "手勢／改道誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.35,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "施工圍籬縮減比例",
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "workzone_single_lane",
+        "clear_width_m": 3.75,
+        "lane_width_m": 3.75,
+        "summary": "3.5T 工程車與 0.38m 三角錐漸變段佔道，交管旗手控管 3.75m 單線輪放"
+      }
+    },
+    {
+      "id": "S26_bus_pullout_occlusion",
+      "code": "S26",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "公車靠站切出與乘客下車遮擋盲區",
+      "description": "大型公車車體形成巨大視覺遮擋扇區，乘客自車頭繞過穿越或後方機車強行內側超車皆具高碰撞風險。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "鉅亨網（cnyes）：台灣 TAD 路測應對市區公車與混流複雜環境",
+      "source_url": "https://news.cnyes.com/news/id/6704387",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "斑馬線／學區行人密集度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "遮擋突穿反應延遲",
+          "min": 0.2,
+          "max": 2.0,
+          "step": 0.1,
+          "default": 0.9,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "大型車／臨停遮蔽度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.9,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S27_double_parked_detour",
+      "code": "S27",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "違規併排臨停迫使跨越中線會車",
+      "description": "路側併排臨停車輛壓縮車道淨寬，迫使自駕車借道對向車道並與迎面車流即時協商避讓。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "新北市政府警察局：路邊違規臨停壓縮車道與人車混流風險分析",
+      "source_url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html",
+      "template_id": "scooter_mixed_arterial",
+      "template_label": "市區汽機車混流與白牌機車鑽行",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "側向機車意圖辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "鑽縫／突切侵略度",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.7,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "機車混流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.65,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_mixed",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入"
+      }
+    },
+    {
+      "id": "S28_delivery_scooter_arcade",
+      "code": "S28",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "外送機車逆向臨停與騎樓竄出",
+      "description": "商圈外送機車常自騎樓斜坡或對向短距逆向切入車道，違反標準車道方向假設並大幅壓縮反應 TTC。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "fixed_priority",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部道安總動員：機車事故肇因與混流熱點統計",
+      "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
+      "template_id": "scooter_mixed_arterial",
+      "template_label": "市區汽機車混流與白牌機車鑽行",
+      "weather_tint": "clear",
+      "default_policy": "fixed_priority",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "側向機車意圖辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.35,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "鑽縫／突切侵略度",
+          "min": 0.1,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.9,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "機車混流密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_mixed",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入"
+      }
+    },
+    {
+      "id": "S29_headlight_flash_ambiguity",
+      "code": "S29",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "無號誌路口閃燈禮讓／催促語意歧義",
+      "description": "台灣駕駛閃大燈同時可能代表「禮讓先過」或「警示催促」，誤判極易導致雙方同時起步或長時僵持。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": false,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "dusk"
+      },
+      "source_title": "交通部運輸研究所（運研所）：智慧運輸人機介面與外部意圖溝通研究",
+      "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
+      "template_id": "alley_4way_deadlock",
+      "template_label": "無號誌十字窄巷死鎖（淨寬 2.90m）",
+      "weather_tint": "dusk",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "禮讓手勢／點頭辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "閃燈語意誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.35,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "路口同步到達壓縮度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "narrow_alley",
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.6,
+        "summary": "5.20m 窄巷臨停縮減至 2.90m 淨寬無號誌十字路口"
+      }
+    },
+    {
+      "id": "S30_emergency_vehicle_yield",
+      "code": "S30",
+      "category": "mixed_traffic_workzone",
+      "category_label": "混流與施工干擾",
+      "is_official_scope": true,
+      "scope_tag": "官方揭露核心維度",
+      "name": "救護車／緊急車輛鳴笛避讓",
+      "description": "窄巷或擁擠幹道遇執勤救護車逼近，系統需辨識警示燈與周遭車陣靠邊動態並配合讓出通行空間（駕駛仍負全程監督責任）。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.9,
+        "signal_misread_rate": 0.05,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "今周刊：TAD 在台路測安全監理、Level 2 責任與突發事件通報規範",
+      "source_url": "https://www.businesstoday.com.tw/article/category/183027/post/202612240045/",
+      "template_id": "emergency_corridor",
+      "template_label": "救護車鳴笛緊急救援通道避讓",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "鳴笛聽覺／閃燈視覺辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "周圍車輛讓道延遲",
+          "min": 0.3,
+          "max": 3.5,
+          "step": 0.1,
+          "default": 1.2,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "車道擁擠密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.75,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_arterial",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），高頂救護車緊急避讓"
+      }
+    },
+    {
+      "id": "S31_morning_market_peak",
+      "code": "S31",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "傳統早市尖峰超高密度人車混流",
+      "description": "研究延伸極端壓測：菜籃族行人、買菜機車、外推攤位與對向貨車同時擠入不足 3 米通道，全面考驗防死鎖與極低速停讓。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.85,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "新北市政府警察局：傳統市場周邊窄巷人車混流與違停風險分析",
+      "source_url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S32_market_umbrella_occlusion",
+      "code": "S32",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "菜市場外推攤車與遮陽傘多重盲區",
+      "description": "研究延伸情境：雙側遮陽傘與移動式手推攤車將有效車道壓縮至單車極限，形成交錯重疊之純視覺遮擋扇區。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "新北市政府警察局：傳統市場佔道擺攤與視覺死角防制資料",
+      "source_url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S33_market_pair_uturn",
+      "code": "S33",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "市場行人結伴並行、攤前停駐與突然折返",
+      "description": "研究延伸情境：提袋行人結伴佔據半車道或在過馬路中途突然折返詢價，高頻觸發行人優先權與防死鎖衝突。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": false,
+        "ped_density": 0.85,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部道安總動員：高齡行人與非號誌巷道互動安全統計",
+      "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S34_night_market_crowd",
+      "code": "S34",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "觀光夜市周邊夜間高密度人潮穿行",
+      "description": "研究延伸情境：夜間霓虹眩光疊加夜市外圍密集行人、攤販遮雨棚與臨停機車，考驗夜間 eHMI 燈條可視性與慢速蠕動安全。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "night"
+      },
+      "source_title": "交通部運輸研究所（運研所）：夜間人車互動與車外人機介面（eHMI）研究",
+      "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "night",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S35_underground_ramp_meet",
+      "code": "S35",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "社區地下單線坡道停車場會車退讓",
+      "description": "研究延伸情境：老舊社區地下室單線彎曲坡道照明昏暗且無號誌，雙方於轉角遭遇時必須協商倒車退回避車處。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "tunnel"
+      },
+      "source_title": "立法院議題研析：窄道會車路權與非號誌空間安全規範檢討",
+      "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "tunnel",
+      "default_policy": "cost_backoff",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "盲角反射鏡／會車偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.45,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "倒車退讓意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "坡道狹窄壓縮度",
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    },
+    {
+      "id": "S36_delivery_truck_blockage",
+      "code": "S36",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "窄巷超商卸貨貨車佔道雙向僵持",
+      "description": "研究延伸情境：巷弄物流貨車臨停卸貨形成長距離單線瓶頸，且貨櫃遮蔽對向來車視線造成連續死鎖。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": false,
+        "ped_density": 0.4,
+        "scooter_density": 0.8,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "新北市政府警察局：窄巷臨停卸貨與單線瓶頸阻塞分析",
+      "source_url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html",
+      "template_id": "workzone_flagger_single_lane",
+      "template_label": "施工三角錐漸變段與交管旗手輪放",
+      "weather_tint": "clear",
+      "default_policy": "conservative_wait",
+      "default_ehmi": false,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "旗手指揮手勢辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.6,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "手勢／改道誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "施工圍籬縮減比例",
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "workzone_single_lane",
+        "clear_width_m": 3.75,
+        "lane_width_m": 3.75,
+        "summary": "3.5T 工程車與 0.38m 三角錐漸變段佔道，交管旗手控管 3.75m 單線輪放"
+      }
+    },
+    {
+      "id": "S37_temple_procession",
+      "code": "S37",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "傳統廟會陣頭繞境臨時封路與人潮",
+      "description": "研究延伸情境：無預警宗教繞境隊伍佔用半數以上路面且含不規則旗幟與人群駐足，需依賴外部讓行溝通與人工接管。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "conservative_wait",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.35,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.85,
+        "weather_tint": "dusk"
+      },
+      "source_title": "今周刊：Level 2 輔助駕駛遇非典型道路情境之駕駛人監控責任",
+      "source_url": "https://www.businesstoday.com.tw/article/category/183027/post/202612240045/",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "dusk",
+      "default_policy": "conservative_wait",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S38_hospital_dropoff_chaos",
+      "code": "S38",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "醫院急診與復康巴士臨停區混流",
+      "description": "研究延伸情境：輪椅推床、高齡行動緩慢者與計程車／復康巴士頻繁切入臨停，極度需要溫和明確的 eHMI 停讓提示。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.4,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部道安總動員：高齡與弱勢用路人保護統計快覽",
+      "source_url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD",
+      "template_id": "emergency_corridor",
+      "template_label": "救護車鳴笛緊急救援通道避讓",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "鳴笛聽覺／閃燈視覺辨識率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.7,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "周圍車輛讓道延遲",
+          "min": 0.3,
+          "max": 3.5,
+          "step": 0.1,
+          "default": 1.5,
+          "unit": "s"
+        },
+        {
+          "key": "density_param",
+          "label": "車道擁擠密度",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_arterial",
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），高頂救護車緊急避讓"
+      }
+    },
+    {
+      "id": "S39_old_street_cobble",
+      "code": "S39",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "觀光老街石板路無標線雙向退讓",
+      "description": "研究延伸情境：無車道線與無分隔人行道之老街石板路段，遊客隨時橫越拍照且商鋪外推壓縮行車線。",
+      "default_params": {
+        "scenario_type": "market_occlusion",
+        "policy": "cost_backoff",
+        "signal_detect_rate": 0.6,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.85,
+        "scooter_density": 0.3,
+        "stall_encroachment": 0.85,
+        "weather_tint": "clear"
+      },
+      "source_title": "立法院議題研析：無標線人車共道街區之安全管理課題",
+      "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
+      "template_id": "peak_market_corridor",
+      "template_label": "傳統市場尖峰攤販外推走廊（淨寬 4.20m）",
+      "weather_tint": "clear",
+      "default_policy": "cost_backoff",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "行人密度（並行／折返／突穿）",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "機車混流密度（鑽縫／突切）",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.3,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "攤販與遮陽傘佔道比例",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.85,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "peak_market",
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "summary": "7.50m 傳統市場走廊，雙側攤販與遮陽傘外推 1.65m，淨通道 4.20m"
+      }
+    },
+    {
+      "id": "S40_rural_passing_bay",
+      "code": "S40",
+      "category": "research_extension",
+      "category_label": "研究延伸場景",
+      "is_official_scope": false,
+      "scope_tag": "研究延伸細分情境",
+      "name": "鄉間產業道路單線避車彎倒車協商",
+      "description": "研究延伸情境：寬度僅容一車通過的農路／產業道路遇農機或對向貨車，必須判斷距離避車彎遠近並執行長距離退讓。",
+      "default_params": {
+        "scenario_type": "deadlock_4way",
+        "policy": "ehmi_intent",
+        "signal_detect_rate": 0.3,
+        "signal_misread_rate": 0.2,
+        "ehmi_enabled": true,
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0,
+        "weather_tint": "clear"
+      },
+      "source_title": "交通部運輸研究所（運研所）：非都會窄道會車行為與外部意圖介面研究",
+      "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
+      "template_id": "pedestrian_crosswalk_dart",
+      "template_label": "斑馬線遮擋行人突竄與窄路停讓",
+      "weather_tint": "clear",
+      "default_policy": "ehmi_intent",
+      "default_ehmi": true,
+      "controls": [
+        {
+          "key": "primary_detect",
+          "label": "盲角反射鏡／會車偵測率",
+          "min": 0.2,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.5,
+          "unit": "%"
+        },
+        {
+          "key": "conflict_param",
+          "label": "倒車退讓意圖誤判率",
+          "min": 0.0,
+          "max": 0.45,
+          "step": 0.05,
+          "default": 0.25,
+          "unit": "%"
+        },
+        {
+          "key": "density_param",
+          "label": "坡道狹窄壓縮度",
+          "min": 0.3,
+          "max": 1.0,
+          "step": 0.05,
+          "default": 0.8,
+          "unit": "%"
+        }
+      ],
+      "road_spec": {
+        "road_class": "urban_crosswalk",
+        "clear_width_m": 7.5,
+        "lane_width_m": 3.75,
+        "summary": "7.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側臨停遮擋行人突竄"
+      }
+    }
+  ]
+}

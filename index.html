@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TAD 在台路測進度與訂閱費率試算</title>
+  <meta name="description" content="追蹤 Tesla TAD（原 FSD Supervised）在台路測進度、審查里程碑，並即時試算訂閱制與過往買斷制花費差異。">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <!-- 1. 頁首區 -->
+    <header class="site-header">
+      <div class="status-badge" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>2026/12/28 啟動路測 · 尚未開放一般車主</span>
+      </div>
+      <h1>TAD 在台路測追蹤</h1>
+      <p class="lead">
+        原 FSD (Supervised) 比照歐盟規範更名為 TAD，技術無差異，仍屬 Level 2 輔助駕駛，駕駛人須負完全責任。
+      </p>
+    </header>
+
+    <!-- 2. 關鍵指標列 -->
+    <section class="section" aria-labelledby="metrics-heading">
+      <h2 id="metrics-heading" class="sr-only">關鍵路測指標</h2>
+      <div class="metrics-grid">
+        <article class="metric-cell">
+          <div class="metric-label">最低實測里程</div>
+          <div class="metric-value">5,600 km</div>
+          <p class="metric-desc">至少需完成總實測里程</p>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label">路測路線</div>
+          <div class="metric-value">4 條</div>
+          <p class="metric-desc">台北、高雄各一長一短，含市區／快速道路／國1與國3</p>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label">測試情境</div>
+          <div class="metric-value">40 種</div>
+          <p class="metric-desc">晴雨霧、日夜、多岔偏移路口、無號誌、汽機車混流</p>
+        </article>
+        <article class="metric-cell">
+          <div class="metric-label">推估推送時程</div>
+          <div class="metric-value">2027 Q2</div>
+          <p class="metric-desc">外界推估最快推送車主時間，官方未設期限</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. 四階段審查進度時間軸 -->
+    <section class="section" aria-labelledby="timeline-heading">
+      <div class="section-header">
+        <h2 id="timeline-heading">審查與路測進度</h2>
+        <span class="section-meta">目前階段 3 / 4</span>
+      </div>
+      <ol class="timeline">
+        <li class="timeline-item is-done">
+          <div class="timeline-marker" aria-hidden="true"></div>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <span class="timeline-step">01</span>
+              <time class="timeline-date">2026/06/15</time>
+            </div>
+            <p class="timeline-content">正式送件車安中心（6/30 停售買斷制）</p>
+          </div>
+        </li>
+        <li class="timeline-item is-done">
+          <div class="timeline-marker" aria-hidden="true"></div>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <span class="timeline-step">02</span>
+              <time class="timeline-date">2026/07–12/24</time>
+            </div>
+            <p class="timeline-content">兩度技術審議會議、交通部核定路測</p>
+          </div>
+        </li>
+        <li class="timeline-item is-current" aria-current="step">
+          <div class="timeline-marker" aria-hidden="true"></div>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <span class="timeline-step">03</span>
+              <time class="timeline-date">2026/12/28 起</time>
+              <span class="timeline-tag">進行中</span>
+            </div>
+            <p class="timeline-content">北高 4 路線實測 5,600 km（力拚 2027 Q1 完測送審）</p>
+          </div>
+        </li>
+        <li class="timeline-item is-upcoming">
+          <div class="timeline-marker" aria-hidden="true"></div>
+          <div class="timeline-body">
+            <div class="timeline-head">
+              <span class="timeline-step">04</span>
+              <span class="timeline-date">後續</span>
+            </div>
+            <p class="timeline-content">技術審查與交通部核定取得合格證</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- 4. 核心互動元件：訂閱制 vs. 過往買斷制試算器 -->
+    <section class="section" aria-labelledby="calc-heading">
+      <div class="section-header">
+        <h2 id="calc-heading">訂閱制 vs. 過往買斷制試算</h2>
+        <span class="section-meta">即時互動試算</span>
+      </div>
+
+      <div class="calc-panel">
+        <!-- 身分切換 -->
+        <div class="plan-switch" role="group" aria-label="車主身分切換">
+          <button type="button" class="plan-btn is-active" data-plan="ap" aria-pressed="true">
+            <span class="plan-title">基礎 AP 車主</span>
+            <span class="plan-meta">舊買斷參考價 NT$222,000</span>
+          </button>
+          <button type="button" class="plan-btn" data-plan="eap" aria-pressed="false">
+            <span class="plan-title">已選配 EAP 車主</span>
+            <span class="plan-meta">舊升級差額參考價 NT$111,000</span>
+          </button>
+        </div>
+
+        <!-- 參數控制區 -->
+        <div class="calc-controls">
+          <div class="control-group">
+            <div class="control-head">
+              <div class="control-label-wrap">
+                <label for="fee-input" class="control-label">預估月費（可手動微調）</label>
+                <span id="fee-range-hint" class="control-hint">範圍 NT$2,500–3,800</span>
+              </div>
+              <div class="fee-input-wrap">
+                <button type="button" id="fee-reset" class="reset-btn" hidden>重設預設</button>
+                <div class="currency-field">
+                  <span class="currency-prefix" aria-hidden="true">NT$</span>
+                  <input
+                    id="fee-input"
+                    type="number"
+                    min="2500"
+                    max="3800"
+                    step="10"
+                    value="3100"
+                    inputmode="numeric"
+                    aria-label="預估月費金額"
+                  >
+                </div>
+              </div>
+            </div>
+            <input
+              id="fee-slider"
+              class="range-slider"
+              type="range"
+              min="2500"
+              max="3800"
+              step="10"
+              value="3100"
+              aria-label="預估月費滑桿"
+            >
+            <div class="range-ticks">
+              <span id="fee-min-label">NT$2,500</span>
+              <span id="fee-default-label">預設 NT$3,100</span>
+              <span id="fee-max-label">NT$3,800</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-head">
+              <label for="months-slider" class="control-label">每年預計訂閱月數</label>
+              <strong id="months-display" class="control-value">12 個月</strong>
+            </div>
+            <input
+              id="months-slider"
+              class="range-slider"
+              type="range"
+              min="1"
+              max="12"
+              step="1"
+              value="12"
+              aria-label="每年預計訂閱月數"
+            >
+            <div class="range-ticks range-ticks--months" aria-hidden="true">
+              <span>1</span>
+              <span>3</span>
+              <span>6</span>
+              <span>9</span>
+              <span>12 個月</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 即時試算結果摘要 -->
+        <div class="results-grid" aria-live="polite">
+          <div class="result-cell">
+            <div class="result-label">每年預計支出</div>
+            <div id="annual-cost" class="result-value">NT$37,200</div>
+            <div id="annual-sub" class="result-sub">NT$3,100 × 12 個月</div>
+          </div>
+          <div class="result-cell">
+            <div class="result-label">等同過往買斷價所需時間</div>
+            <div id="breakeven-time" class="result-value">6 年</div>
+            <div id="breakeven-sub" class="result-sub">累計付費約 72 個月（約 6.0 年）</div>
+          </div>
+        </div>
+
+        <!-- 5 年累積花費對比條狀圖 -->
+        <div class="comparison-block" aria-live="polite">
+          <div class="comparison-head">
+            <span class="comparison-title">5 年累積訂閱花費 vs. 過往買斷價</span>
+            <span id="five-year-delta" class="delta-note">5 年內較過往買斷少 NT$36,000</span>
+          </div>
+
+          <div class="bar-list">
+            <div class="bar-row">
+              <div class="bar-meta">
+                <span class="bar-label">5 年累積訂閱花費</span>
+                <span id="five-year-cost" class="bar-value">NT$186,000</span>
+              </div>
+              <div class="bar-track" role="presentation">
+                <div id="bar-sub" class="bar-fill bar-fill--accent" style="width: 83.8%;"></div>
+              </div>
+            </div>
+
+            <div class="bar-row">
+              <div class="bar-meta">
+                <span id="buyout-label" class="bar-label">過往買斷參考價</span>
+                <span id="buyout-cost" class="bar-value">NT$222,000</span>
+              </div>
+              <div class="bar-track" role="presentation">
+                <div id="bar-buyout" class="bar-fill bar-fill--neutral" style="width: 100%;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="calc-disclaimer">
+          台灣訂閱價官方尚未公布，數值係依美版月費推估，僅供試算參考。
+        </p>
+      </div>
+    </section>
+
+    <!-- 5. 精簡 QA 折疊區 -->
+    <section class="section" aria-labelledby="faq-heading">
+      <div class="section-header">
+        <h2 id="faq-heading">常見問題</h2>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item">
+          <summary>為什麼 FSD 在台改叫 TAD？</summary>
+          <div class="faq-answer">
+            <p>
+              原 FSD (Supervised) 係比照歐盟相關法規命名規範更名為 TAD，避免名稱造成自動駕駛之誤解。系統技術與功能本身並無差異，仍屬 Level 2 輔助駕駛，駕駛人全程仍須保持專注並負完全責任。
+            </p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>開放一般車主使用需要立法院修法嗎？</summary>
+          <div class="faq-answer">
+            <p>
+              不用。TAD 仍屬於 Level 2 輔助駕駛範疇，現行法規架構已可涵蓋，無須經過立法院修法；只要依規定完成路測、車安中心技術審查，並由交通部核定取得合格證即可推動開放。
+            </p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>路測期間若發生事故怎麼辦？</summary>
+          <div class="faq-answer">
+            <p>
+              路測全程由車安中心人員隨車並全程錄影。測試期間若發生事故，須立即通報並於 24 小時內提交書面報告；若未依限通報或發生事故，即直接判定不合格，且至少須重新執行測試。
+            </p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>資料基準：2026/12/28 在台啟動路測公開資訊 · 訂閱費率與推送時程均為推估參考，實際以官方公告為準。</p>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Google Colab (NVIDIA A100 / CUDA) & Local Geometry Verification Dependencies
+# On Colab GPU runtimes, PyTorch with CUDA is preinstalled; this file ensures
+# version floor & exact 2D polygon / OBB geometry validation packages are available.
+torch>=2.2.0
+shapely>=2.0.0
+numpy>=1.26.0
+scipy>=1.11.0
+pandas>=2.1.0
+matplotlib>=3.8.0
+tqdm>=4.66.0

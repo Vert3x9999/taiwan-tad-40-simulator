@@ -1,0 +1,372 @@
+import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
+import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
+
+interface ScenarioIndexProps {
+  theme: ThemeMode;
+  scenarios: ScenarioMeta[];
+  roadGeometries: RoadGeometriesMap;
+  activeCode: string;
+  onSelectScenario: (code: string) => void;
+}
+
+type CategoryFilterId =
+  | 'all'
+  | 'weather'
+  | 'junction'
+  | 'highway'
+  | 'mixed'
+  | 'research';
+
+interface FilterDef {
+  id: CategoryFilterId;
+  label: string;
+  match: (sc: ScenarioMeta) => boolean;
+}
+
+const FILTERS: FilterDef[] = [
+  {
+    id: 'all',
+    label: 'ALL',
+    match: () => true,
+  },
+  {
+    id: 'weather',
+    label: '天候與日夜',
+    match: (sc) =>
+      sc.category === 'weather_lighting' || sc.category_label.includes('天候'),
+  },
+  {
+    id: 'junction',
+    label: '複雜路口',
+    match: (sc) =>
+      [
+        'alley_4way_deadlock',
+        'skewed_offset_junction',
+        'multi_leg_5way_junction',
+        'roundabout_yield',
+      ].includes(sc.template_id) ||
+      (sc.category_label.includes('路口') &&
+        sc.template_id !== 'freeway_ramp_merge'),
+  },
+  {
+    id: 'highway',
+    label: '國道與匝道',
+    match: (sc) =>
+      sc.template_id === 'freeway_ramp_merge' ||
+      sc.template_id === 'highway_ramp_merge' ||
+      /國道|匝道|隧道|高架|快速道路/.test(`${sc.name} ${sc.description}`),
+  },
+  {
+    id: 'mixed',
+    label: '汽機行人混流',
+    match: (sc) =>
+      [
+        'scooter_mixed_arterial',
+        'pedestrian_crosswalk_dart',
+        'peak_market_corridor',
+        'workzone_flagger_single_lane',
+        'emergency_corridor',
+        'market_crowd_occlusion',
+        'scooter_mixed_swarm',
+      ].includes(sc.template_id) || sc.category_label.includes('混流'),
+  },
+  {
+    id: 'research',
+    label: '研究延伸',
+    match: (sc) => !sc.is_official_scope || sc.category_label.includes('研究延伸'),
+  },
+];
+
+export function ScenarioIndex({
+  theme,
+  scenarios,
+  roadGeometries,
+  activeCode,
+  onSelectScenario,
+}: ScenarioIndexProps) {
+  const [filter, setFilter] = useState<CategoryFilterId>('all');
+  const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+
+  const filteredScenarios = useMemo(() => {
+    const def = FILTERS.find((f) => f.id === filter) ?? FILTERS[0];
+    return scenarios.filter(def.match);
+  }, [scenarios, filter]);
+
+  const activePreview = useMemo<ScenarioMeta | null>(() => {
+    if (hoveredCode) {
+      const found = scenarios.find((s) => s.code === hoveredCode);
+      if (found) return found;
+    }
+    const current =
+      filteredScenarios.find((s) => s.code === activeCode) ??
+      scenarios.find((s) => s.code === activeCode) ??
+      filteredScenarios[0] ??
+      scenarios[0];
+    return current ?? null;
+  }, [hoveredCode, scenarios, filteredScenarios, activeCode]);
+
+  const previewGeometry = activePreview
+    ? roadGeometries[activePreview.code] ?? null
+    : null;
+
+  const clearWidth =
+    previewGeometry?.metadata?.clear_width_m ??
+    activePreview?.road_spec?.clear_width_m;
+  const angleDeg =
+    previewGeometry?.metadata?.angle_deg ?? activePreview?.road_spec?.angle_deg;
+  const offsetM =
+    previewGeometry?.metadata?.offset_m ?? activePreview?.road_spec?.offset_m;
+  const laneWidth = activePreview?.road_spec?.lane_width_m;
+
+  const scopeBadgeLabel = activePreview?.is_official_scope
+    ? '官方揭露核心維度'
+    : '研究延伸細分情境';
+
+  return (
+    <section
+      id="index"
+      className="relative py-24 lg:py-28 border-b border-[var(--border)] overflow-x-clip"
+    >
+      {/* Giant Ultra-Low-Contrast Monospace Watermark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute top-10 -right-6 font-mono-tech font-medium tracking-[0.06em] leading-none text-[clamp(5.5rem,16vw,15rem)] whitespace-nowrap z-0"
+        style={{ color: 'var(--watermark)' }}
+      >
+        SCENARIOS
+      </div>
+
+      <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10">
+        {/* Section Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[var(--border)]">
+          <div>
+            <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
+              INDEX // 40
+            </div>
+            <h2 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[var(--text)] mt-3">
+              Taiwan TAD Scenario Index
+            </h2>
+          </div>
+
+          {/* Minimal Horizontal Category Filter Row */}
+          <div
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono-tech text-[11px]"
+            role="tablist"
+            aria-label="Filter scenarios by category"
+          >
+            {FILTERS.map((f) => {
+              const count = scenarios.filter(f.match).length;
+              const isActive = filter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setFilter(f.id);
+                    setHoveredCode(null);
+                  }}
+                  className={`pb-1.5 border-b transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[var(--text)] border-[var(--text)]'
+                      : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)]'
+                  }`}
+                >
+                  <span>{f.label}</span>
+                  <span className="ml-1.5 opacity-60 tabular-nums">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Two-Column Editorial Split */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start mt-6">
+          {/* Left Column: Borderless Numbered List with Sibling 0.25 Dimming */}
+          <div
+            className="lg:col-span-7"
+            onMouseLeave={() => setHoveredCode(null)}
+            data-testid="scenario-index-list"
+          >
+            {filteredScenarios.map((sc, idx) => {
+              const isHovered = hoveredCode === sc.code;
+              const isDimmed = hoveredCode !== null && hoveredCode !== sc.code;
+              const isSelected = activeCode === sc.code;
+              const numLabel = String(idx + 1).padStart(2, '0');
+
+              return (
+                <motion.button
+                  key={sc.code}
+                  type="button"
+                  data-testid={`scenario-row-${sc.code}`}
+                  onMouseEnter={() => setHoveredCode(sc.code)}
+                  onFocus={() => setHoveredCode(sc.code)}
+                  onClick={() => onSelectScenario(sc.code)}
+                  animate={{
+                    opacity: isDimmed ? 0.25 : 1,
+                    x: isHovered ? 8 : 0,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 380,
+                    damping: 32,
+                    mass: 0.7,
+                  }}
+                  className="w-full py-3.5 border-b border-[var(--border)] flex items-baseline gap-4 text-left cursor-pointer group focus:outline-none"
+                >
+                  <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-7 shrink-0 tabular-nums">
+                    {numLabel}
+                  </span>
+
+                  <span
+                    className={`font-mono-tech text-[11px] w-10 shrink-0 tabular-nums ${
+                      isSelected ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {sc.code}
+                  </span>
+
+                  <span className="text-[15px] lg:text-[16px] font-normal text-[var(--text)] flex-1 leading-snug pr-2">
+                    {sc.name}
+                  </span>
+
+                  <span className="hidden sm:inline font-mono-tech text-[10px] text-[var(--text-muted)] shrink-0">
+                    {sc.is_official_scope ? 'CORE' : 'EXT'}
+                  </span>
+
+                  <span
+                    className={`font-mono-tech text-[13px] w-5 text-right shrink-0 transition-opacity duration-150 ${
+                      isHovered || isSelected
+                        ? 'opacity-100 text-[var(--text)]'
+                        : 'opacity-0'
+                    }`}
+                  >
+                    ↗
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+
+          {/* Right Sticky Schematic Preview & Metric Spec Panel */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20">
+            {activePreview ? (
+              <div
+                className="border border-[var(--border)] bg-[var(--surface)]"
+                data-testid="scenario-preview-panel"
+              >
+                {/* Top Metadata Hairline */}
+                <div className="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
+                  <span className="text-[var(--text)]">
+                    {activePreview.code} // {activePreview.template_id}
+                  </span>
+                  <span
+                    className={
+                      activePreview.is_official_scope
+                        ? 'text-[var(--text-muted)]'
+                        : 'text-[var(--ehmi)]'
+                    }
+                  >
+                    {scopeBadgeLabel}
+                  </span>
+                </div>
+
+                {/* High-DPI 2D Schematic Canvas */}
+                <div className="relative aspect-[16/10] w-full border-b border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+                  <ScenarioPreviewCanvas
+                    theme={theme}
+                    scenario={activePreview}
+                    roadGeometry={previewGeometry}
+                  />
+                </div>
+
+                {/* Metric Specs & Citation */}
+                <div className="p-4 space-y-3">
+                  <div>
+                    <h3 className="text-[16px] font-normal text-[var(--text)] leading-snug">
+                      {activePreview.name}
+                    </h3>
+                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-light line-clamp-2">
+                      {activePreview.description}
+                    </p>
+                  </div>
+
+                  {/* Exact Metric Road Spec Row */}
+                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[var(--border)] font-mono-tech">
+                    <div>
+                      <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                        CLEAR WIDTH
+                      </div>
+                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
+                        {typeof clearWidth === 'number'
+                          ? `${clearWidth.toFixed(2)} m`
+                          : '—'}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                        {typeof angleDeg === 'number' ? 'AXIS ANGLE' : 'LANE WIDTH'}
+                      </div>
+                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
+                        {typeof angleDeg === 'number'
+                          ? `${angleDeg.toFixed(1)}°`
+                          : typeof laneWidth === 'number'
+                          ? `${laneWidth.toFixed(2)} m`
+                          : '3.25 m'}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                        {typeof offsetM === 'number' ? 'OFFSET' : 'CLASS'}
+                      </div>
+                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums truncate">
+                        {typeof offsetM === 'number'
+                          ? `${offsetM.toFixed(2)} m`
+                          : activePreview.road_spec?.road_class ??
+                            activePreview.category_label}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Verified Source Citation */}
+                  <div className="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                        VERIFIED SOURCE
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onSelectScenario(activePreview.code)}
+                        className="font-mono-tech text-[11px] text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
+                      >
+                        [ open {activePreview.code} ↗ ]
+                      </button>
+                    </div>
+                    <a
+                      href={activePreview.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11.5px] text-[var(--text)] hover:opacity-70 transition-opacity leading-snug underline decoration-[var(--border-strong)] underline-offset-4 truncate"
+                      title={activePreview.source_title}
+                    >
+                      {activePreview.source_title} ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="border border-[var(--border)] bg-[var(--surface)] p-8 font-mono-tech text-[12px] text-[var(--text-muted)]">
+                [ loading 40 scenarios catalog... ]
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

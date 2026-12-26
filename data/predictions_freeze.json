@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.1.0",
+  "simulator_version": "2.0.0",
+  "project": "taiwan-alley-social-nav-ehmi-bench",
+  "frozen_at": "2026-12-26T09:25:00+08:00",
+  "seed": 42,
+  "data_provenance": "simulated_synthetic",
+  "disclaimer": "本檔案記錄模擬壓測前之凍結預測假說與風險排序；對應模擬數據為研究合成結果，非官方實測遙測數據。",
+  "scenario_risk_ranking": [
+    {
+      "rank": 1,
+      "scenario_type": "market_occlusion",
+      "market_profile": "peak",
+      "params": {
+        "ped_density": 0.85,
+        "scooter_density": 0.80,
+        "stall_encroachment": 0.85
+      },
+      "rationale": "攤販外推嚴重壓縮單車淨寬，且高密度並行／折返行人、鑽縫／突切機車與多重遮擋盲區同時放大非語言訊號誤判，使行人優先權與防死鎖發生最高強度衝突。"
+    },
+    {
+      "rank": 2,
+      "scenario_type": "deadlock_4way",
+      "market_profile": "na",
+      "params": {
+        "ped_density": 0.0,
+        "scooter_density": 0.0,
+        "stall_encroachment": 0.0
+      },
+      "rationale": "無號誌單線十字窄巷具高度對稱性，在低訊號辨識率（雨夜／深隔熱紙）下極易觸發四車循環等待（Cyclic Wait）死鎖。"
+    },
+    {
+      "rank": 3,
+      "scenario_type": "market_occlusion",
+      "market_profile": "normal",
+      "params": {
+        "ped_density": 0.40,
+        "scooter_density": 0.30,
+        "stall_encroachment": 0.40
+      },
+      "rationale": "中低人潮與較寬淨距下仍存在遮擋突穿與雙車瓶頸會車風險，但死鎖發生率與最小 TTC 壓力顯著低於尖峰菜市場。"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "在尖峰菜市場且低禮讓訊號辨識率（0.30）下，死鎖發生率排序為 conservative_wait > cost_backoff > ehmi_intent（eHMI 開啟）。",
+      "metric": "deadlock_rate",
+      "condition": {
+        "scenario_type": "market_occlusion",
+        "market_profile": "peak",
+        "signal_detect_rate": 0.30,
+        "signal_misread_rate": 0.20
+      },
+      "expected_order": ["conservative_wait", "cost_backoff", "ehmi_intent"]
+    },
+    {
+      "id": "H2",
+      "statement": "fixed_priority 因忽視非語言歧義與盲區減速餘裕，在雙場景中皆呈現最低（最危險）的 min_ttc_sec。",
+      "metric": "min_ttc_sec",
+      "condition": {
+        "scenario_type": "all",
+        "signal_detect_rate": 0.30,
+        "signal_misread_rate": 0.20
+      },
+      "expected_lowest": "fixed_priority"
+    },
+    {
+      "id": "H3",
+      "statement": "啟用 ehmi_enabled=true 可在 deadlock_4way 與 market_occlusion 顯著降低 deadlock_rate 並縮短 p95_wait_sec（消融實驗正向增益）。",
+      "metric": "deadlock_rate,p95_wait_sec",
+      "condition": {
+        "ablation": "ehmi_enabled: true vs false"
+      },
+      "expected_direction": "decrease"
+    },
+    {
+      "id": "H4",
+      "statement": "菜市場環境由一般（0.40/0.30/0.40）升壓至尖峰（0.85/0.80/0.85）後，所有非協作策略之 deadlock_rate 與 p95_wait_sec 上升且安全餘裕下降。",
+      "metric": "deadlock_rate,p95_wait_sec,min_ttc_sec",
+      "condition": {
+        "scenario_type": "market_occlusion",
+        "compare": "peak vs normal"
+      },
+      "expected_direction": "higher_stress"
+    },
+    {
+      "id": "H5",
+      "statement": "提高 signal_misread_rate（0.05 -> 0.35）將加劇台灣式閃燈歧義與行人優先權衝突，拖慢 conservative_wait 死鎖解除並壓低 fixed_priority 最小 TTC。",
+      "metric": "mean_recovery_sec,min_ttc_sec",
+      "condition": {
+        "signal_misread_rate": "0.05 -> 0.35"
+      },
+      "expected_direction": "degrade"
+    }
+  ],
+  "sim_to_real_calibration_plan": {
+    "template_file": "evidence_log.template.csv",
+    "target_sources": ["self_recorded_video", "open_dataset"],
+    "minimum_real_clips_per_scenario": 20
+  }
+}

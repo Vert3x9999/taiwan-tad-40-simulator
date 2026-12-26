@@ -1,0 +1,4 @@
+obs_id,date,location_tag,scenario_tag,cue_type,outcome,source_type,confidence,notes
+OBS_TPL_001,2026-12-26,taipei_morning_market_example,market_occlusion_peak,hand_wave,yield_resolved_4.2s,self_recorded_video,0.85,[TEMPLATE_EXAMPLE] 菜市場攤車外推致淨寬不足3m，機車自右側鑽縫後對向小客車招手禮讓
+OBS_TPL_002,2026-12-26,kaohsiung_alley_4way_example,deadlock_4way,flash_ambiguous,stalemate_8.5s,self_recorded_video,0.75,[TEMPLATE_EXAMPLE] 雨夜前擋隔熱紙反光無法辨識駕駛手勢，對向閃燈造成雙方短暫猶豫僵持
+OBS_TPL_003,2026-12-26,open_taiwan_urban_clip_example,market_occlusion_peak,occlusion_ped_dart,hard_brake_ttc_1.1s,open_dataset,0.90,[TEMPLATE_EXAMPLE] 行人自遮陽傘後方突然側跨並折返，驗證純視覺遮擋扇區與減速餘裕假設
