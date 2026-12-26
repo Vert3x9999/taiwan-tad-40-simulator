@@ -18,6 +18,9 @@ sim_colab/outputs_gpu_opt/
 
 # Local env & OS artifacts
 .env.local
+web/.env.local
+.vercel/
+web/.vercel/
 .DS_Store
 Thumbs.db
 

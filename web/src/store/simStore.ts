@@ -8,11 +8,15 @@ import type {
   OverlayFlags,
   PolicyId,
   ProjectedHudAnnotation,
+  QualityMode,
+  ResolvedQuality,
   SimFrame,
+  TelemetrySnapshot,
   TrajectoryActor,
 } from '../types/tad';
 
 const LOCALE_STORAGE_KEY = 'tad-locale';
+const QUALITY_STORAGE_KEY = 'tad-quality';
 
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'zh-TW';
@@ -23,6 +27,17 @@ function readInitialLocale(): Locale {
     // ignore storage access issues
   }
   return 'zh-TW';
+}
+
+function readInitialQuality(): QualityMode {
+  if (typeof window === 'undefined') return 'auto';
+  try {
+    const saved = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (saved === 'auto' || saved === 'high' || saved === 'eco') return saved;
+  } catch {
+    // ignore
+  }
+  return 'auto';
 }
 
 function applyLocaleDom(locale: Locale) {
@@ -51,6 +66,17 @@ export interface SimStoreState {
   setOverlays: (overlays: OverlayFlags) => void;
   toggleOverlay: (key: keyof OverlayFlags) => void;
 
+  // Adaptive quality & performance telemetry
+  qualityMode: QualityMode;
+  setQualityMode: (mode: QualityMode) => void;
+  cycleQualityMode: () => void;
+  resolvedQuality: ResolvedQuality;
+  setResolvedQuality: (q: ResolvedQuality) => void;
+  liveFps: number;
+  setLiveFps: (fps: number) => void;
+  ecoAutoTriggered: boolean;
+  setEcoAutoTriggered: (triggered: boolean) => void;
+
   // Playback & signal controls
   playing: boolean;
   setPlaying: (playing: boolean) => void;
@@ -67,13 +93,24 @@ export interface SimStoreState {
   ehmiOverride: EhmiOverrideMode;
   setEhmiOverride: (m: EhmiOverrideMode) => void;
 
+  // Unified reactive telemetry snapshot (written at <=20Hz or immediately on pause/scrub)
+  telemetrySnapshot: TelemetrySnapshot | null;
+  setTelemetrySnapshot: (snap: TelemetrySnapshot | null) => void;
+
   // Active climate & imperative high-frequency frame data
   // (read via useSimStore.getState() inside useFrame => zero React re-renders)
   activeClimate: ClimateProfile | null;
   setActiveClimate: (climate: ClimateProfile | null) => void;
   liveActors: TrajectoryActor[];
   liveFrame: SimFrame | null;
-  setLiveSnapshot: (frame: SimFrame | null, actors?: TrajectoryActor[]) => void;
+  livePolicyFrames: SimFrame[];
+  liveDt: number;
+  setLiveSnapshot: (
+    frame: SimFrame | null,
+    actors?: TrajectoryActor[],
+    policyFrames?: SimFrame[],
+    dt?: number
+  ) => void;
 
   // Hover & Safe-Area projected HUD annotations
   hoveredEntity: HoveredEntity | null;
@@ -84,6 +121,7 @@ export interface SimStoreState {
 
 const initialLocale = readInitialLocale();
 applyLocaleDom(initialLocale);
+const initialQuality = readInitialQuality();
 
 export const useSimStore = create<SimStoreState>((set, get) => ({
   locale: initialLocale,
@@ -119,6 +157,39 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
       overlays: { ...s.overlays, [key]: !s.overlays[key] },
     })),
 
+  qualityMode: initialQuality,
+  setQualityMode: (qualityMode) => {
+    try {
+      window.localStorage.setItem(QUALITY_STORAGE_KEY, qualityMode);
+    } catch {
+      // ignore
+    }
+    set((s) => ({
+      qualityMode,
+      resolvedQuality:
+        qualityMode === 'high'
+          ? 'high'
+          : qualityMode === 'eco'
+            ? 'eco'
+            : s.resolvedQuality,
+      ecoAutoTriggered: qualityMode === 'auto' ? s.ecoAutoTriggered : false,
+    }));
+  },
+  cycleQualityMode: () => {
+    const cur = get().qualityMode;
+    const next: QualityMode =
+      cur === 'auto' ? 'high' : cur === 'high' ? 'eco' : 'auto';
+    get().setQualityMode(next);
+  },
+  resolvedQuality: initialQuality === 'eco' ? 'eco' : 'high',
+  setResolvedQuality: (resolvedQuality) =>
+    set((s) => (s.resolvedQuality === resolvedQuality ? s : { resolvedQuality })),
+  liveFps: 60,
+  setLiveFps: (liveFps) => set({ liveFps }),
+  ecoAutoTriggered: false,
+  setEcoAutoTriggered: (ecoAutoTriggered) =>
+    set((s) => (s.ecoAutoTriggered === ecoAutoTriggered ? s : { ecoAutoTriggered })),
+
   playing: true,
   setPlaying: (playing) => set({ playing }),
   speed: 1,
@@ -134,17 +205,22 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   ehmiOverride: 'auto',
   setEhmiOverride: (ehmiOverride) => set({ ehmiOverride }),
 
+  telemetrySnapshot: null,
+  setTelemetrySnapshot: (telemetrySnapshot) => set({ telemetrySnapshot }),
+
   activeClimate: null,
   setActiveClimate: (activeClimate) => set({ activeClimate }),
   liveActors: [],
   liveFrame: null,
-  setLiveSnapshot: (liveFrame, liveActors) => {
+  livePolicyFrames: [],
+  liveDt: 0.1,
+  setLiveSnapshot: (liveFrame, liveActors, policyFrames, dt) => {
     // Mutate in place (no set()) so useFrame consumers via getState() never trigger React re-renders.
     const state = get();
     state.liveFrame = liveFrame;
-    if (liveActors !== undefined) {
-      state.liveActors = liveActors;
-    }
+    if (liveActors !== undefined) state.liveActors = liveActors;
+    if (policyFrames !== undefined) state.livePolicyFrames = policyFrames;
+    if (dt !== undefined) state.liveDt = dt;
   },
 
   hoveredEntity: null,

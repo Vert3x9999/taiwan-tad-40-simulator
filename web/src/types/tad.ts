@@ -12,6 +12,32 @@ export type PolicyId =
 
 export type EhmiOverrideMode = 'auto' | 'on' | 'off';
 
+export type QualityMode = 'auto' | 'high' | 'eco';
+
+export type ResolvedQuality = 'high' | 'eco';
+
+export type EgoStatusKey = 'cruise' | 'yield' | 'hold' | 'avoid' | 'deadlock';
+
+export type EhmiMode = 'off' | 'yield_amber' | 'caution_pulse' | 'blocked_coral';
+
+export interface TelemetrySnapshot {
+  simTimeS: number;
+  frameIndex: number;
+  ego: {
+    speedMps: number;
+    speedKmh: number;
+    accelMps2: number;
+    headingRad: number;
+    statusKey: EgoStatusKey;
+    ehmiActive: boolean;
+    ehmiMode: EhmiMode;
+  };
+  actorsById: Record<string, { speedMps: number; speedKmh: number; statusKey: string }>;
+  minVehicleClearanceM: number;
+  minVruClearanceM: number;
+  minTtcS: number | null;
+}
+
 export interface OverlayFlags {
   obb: boolean;
   lanes: boolean;
@@ -304,6 +330,7 @@ export interface MeterAnnotation {
 export interface RoadGeometry {
   bounds: RoadBounds;
   drivable_polygon: Point2D[];
+  road_buffered_polygon?: Point2D[];
   drivable_holes?: Point2D[][];
   pedestrian_walkable?: Point2D[][];
   forbidden_zones: ForbiddenZone[];
