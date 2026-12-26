@@ -277,7 +277,8 @@ export type ClayTierKey =
   | 'traffic_sedan'
   | 'heavy'
   | 'taxi'
-  | 'ambulance';
+  | 'ambulance'
+  | 'micro_ebike';
 
 /**
  * Tesla FSD-inspired Studio Clay material hierarchy by theme.
@@ -294,6 +295,7 @@ export const CLAY_THEME_OVERRIDES: Record<
     heavy: { color: '#7D8696', roughness: 0.62, clearcoat: 0.12 },
     taxi: { color: '#CFAF56', roughness: 0.5, clearcoat: 0.22 },
     ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
+    micro_ebike: { color: '#6E9B9E', roughness: 0.52, clearcoat: 0.22 },
   },
   light: {
     ego_sedan: { color: '#FFFFFF', roughness: 0.32, clearcoat: 0.48 },
@@ -301,6 +303,7 @@ export const CLAY_THEME_OVERRIDES: Record<
     heavy: { color: '#747D8B', roughness: 0.62, clearcoat: 0.12 },
     taxi: { color: '#C9A443', roughness: 0.5, clearcoat: 0.22 },
     ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
+    micro_ebike: { color: '#5A8588', roughness: 0.52, clearcoat: 0.22 },
   },
 };
 
@@ -369,10 +372,20 @@ function getThemedContactAoMaterial(theme: ThemeMode): THREE.MeshBasicMaterial {
 
 function resolveClayTier(
   materialName: string,
-  modelKey?: ModelAssetKey
+  modelKey?: ModelAssetKey,
+  clayOverrideTier?: ClayTierKey
 ): ClayTierKey | null {
   const name = materialName.toUpperCase();
   if (!name.includes('MAT_CLAY')) return null;
+
+  // Dedicated low-saturation teal-gray body tint for micro_ebike reusing scooter_rider.glb
+  if (
+    clayOverrideTier === 'micro_ebike' &&
+    (name === 'MAT_CLAY_TRAFFIC' || name === 'MAT_CLAY_ACCENT_BLUE')
+  ) {
+    return 'micro_ebike';
+  }
+
   // Preserve accent colors (orange cones, red stripes, green crates, warm skin, blue accents, fire truck red)
   if (name.includes('ACCENT') || name.includes('FIRE')) return null;
 
@@ -399,9 +412,10 @@ function resolveClayTier(
 function getThemedClayMaterial(
   src: THREE.Material,
   theme: ThemeMode,
-  modelKey?: ModelAssetKey
+  modelKey?: ModelAssetKey,
+  clayOverrideTier?: ClayTierKey
 ): THREE.Material {
-  const tier = resolveClayTier(src.name || '', modelKey);
+  const tier = resolveClayTier(src.name || '', modelKey, clayOverrideTier);
   if (!tier) return src;
 
   const spec = CLAY_THEME_OVERRIDES[theme][tier];
@@ -463,7 +477,8 @@ function computeContactAoAdjust(
 export function createClonedModelInstance(
   sourceScene: THREE.Group,
   modelKey?: ModelAssetKey,
-  theme: ThemeMode = 'dark'
+  theme: ThemeMode = 'dark',
+  clayOverrideTier?: ClayTierKey
 ): ClonedModelInstance {
   const clonedScene = sourceScene.clone(true);
   const emissives: EmissiveMaterialHandles = {
@@ -546,7 +561,7 @@ export function createClonedModelInstance(
           pushHandle(slot, cloned);
           return cloned;
         }
-        const themed = getThemedClayMaterial(mat, theme, modelKey);
+        const themed = getThemedClayMaterial(mat, theme, modelKey, clayOverrideTier);
         if (themed !== mat) replaced = true;
         return themed;
       });
@@ -562,7 +577,12 @@ export function createClonedModelInstance(
         pushHandle(slot, cloned);
         obj.material = cloned;
       } else {
-        const themed = getThemedClayMaterial(obj.material, theme, modelKey);
+        const themed = getThemedClayMaterial(
+          obj.material,
+          theme,
+          modelKey,
+          clayOverrideTier
+        );
         if (themed !== obj.material) {
           obj.material = themed;
         }
@@ -592,14 +612,15 @@ export function createClonedModelInstance(
  */
 export function useClonedGlbModel(
   key: ModelAssetKey,
-  theme: ThemeMode = 'dark'
+  theme: ThemeMode = 'dark',
+  clayOverrideTier?: ClayTierKey
 ): ClonedModelInstance {
   const url = getModelUrl(key);
   const gltf = useGLTF(url, DRACO_DECODER_PATH);
 
   const instance = useMemo(
-    () => createClonedModelInstance(gltf.scene, key, theme),
-    [gltf.scene, key, theme]
+    () => createClonedModelInstance(gltf.scene, key, theme, clayOverrideTier),
+    [gltf.scene, key, theme, clayOverrideTier]
   );
 
   useEffect(() => () => instance.dispose(), [instance]);

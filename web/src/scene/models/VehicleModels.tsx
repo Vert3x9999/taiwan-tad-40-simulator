@@ -249,7 +249,12 @@ function DynamicGlbVehicleActor({
   const smoothedAccelRef = useRef<number>(0);
 
   const modelKey = getEntityModelKey(actor.type);
-  const model = useClonedGlbModel(modelKey, theme);
+  const isMicroEbike = actor.type === 'micro_ebike';
+  const model = useClonedGlbModel(
+    modelKey,
+    theme,
+    isMicroEbike ? 'micro_ebike' : undefined
+  );
 
   const dim = getMetricDim(dimensions, actor.type, {
     length: actor.length || 4.55,
@@ -259,7 +264,10 @@ function DynamicGlbVehicleActor({
   const L = actor.length || dim.length;
   const W = actor.width || dim.width;
 
-  const isTwoWheeler = actor.type === 'scooter' || actor.type === 'bicycle';
+  const isTwoWheeler =
+    actor.type === 'scooter' ||
+    actor.type === 'micro_ebike' ||
+    actor.type === 'bicycle';
   const isEmergency =
     actor.type === 'ambulance' || actor.type === 'fire_truck';
   const headlightsActive =
@@ -461,7 +469,10 @@ function DynamicGlbVehicleActor({
 
       {/* glTF (+Y up, +Z forward) rotated +PI/2 around +Y so nose aligns strictly with local +X */}
       <group ref={leanRef}>
-        <group rotation={[0, Math.PI / 2, 0]}>
+        <group
+          rotation={[0, Math.PI / 2, 0]}
+          scale={isMicroEbike ? [0.88, 0.94, 0.92] : [1, 1, 1]}
+        >
           <primitive object={model.scene} />
         </group>
       </group>

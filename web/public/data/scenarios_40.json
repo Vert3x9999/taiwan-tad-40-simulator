@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-27T00:31:27+08:00",
+  "updated_at": "2026-12-27T00:38:00+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -829,7 +829,7 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.9,
-        "cleared_s": 11.7,
+        "cleared_s": 10.8,
         "special_event_s": 3.8,
         "special_event_key": "creep_and_peek"
       }
@@ -1065,7 +1065,7 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.3,
-        "cleared_s": 13.3,
+        "cleared_s": 13.5,
         "special_event_s": 5.5,
         "special_event_key": "flashing_ped_signal"
       }
@@ -2286,7 +2286,7 @@
       "timeline_milestones": {
         "conflict_start_s": 1.3,
         "yield_trigger_s": 2.2,
-        "cleared_s": 12.7,
+        "cleared_s": 12.5,
         "special_event_s": 3.8,
         "special_event_key": "creep_and_peek"
       }
@@ -2540,8 +2540,8 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 7.8,
-        "cleared_s": 8.0,
+        "yield_trigger_s": 8.4,
+        "cleared_s": 8.5,
         "special_event_s": 4.8,
         "special_event_key": "divider_gap_cutin"
       }
@@ -2790,7 +2790,7 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.5,
-        "cleared_s": 16.2,
+        "cleared_s": 15.8,
         "special_event_s": 3.0,
         "special_event_key": "exclusive_ped_phase"
       }

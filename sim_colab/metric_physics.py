@@ -72,13 +72,15 @@ DEADLOCK_PRONE_MODES = {"4way_deadlock", "skewed_offset", "multi_leg", "roundabo
 
 # Authentic Taiwan micro e-bike (微型電動二輪車, legal cap 25 km/h = 6.94 m/s)
 MICRO_EBIKE_SPEC = {
-    "length": 1.78,
+    "length": 1.75,
     "width": 0.66,
     "height": 1.38,
-    "wheelbase": 1.18,
+    "wheelbase": 1.16,
     "min_turn_radius": 1.95,
 }
 MICRO_EBIKE_MAX_SPEED_MPS = 6.94
+FLASHING_RED_SCENARIOS = {"S05", "S09", "S29"}
+CREEP_AND_PEEK_SCENARIOS = {"S01", "S06", "S18"}
 
 # Full 40-scenario Taiwan overlay map (strictly 0 new scenarios)
 TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
@@ -2857,16 +2859,20 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
             ActorSpec("VEH_OPP", "suv", "human", "對向休旅車", "Opposing SUV", SplinePath(opp_pts), 5.5, s_init=2.0, v_init=5.2, priority=1),
         ]
     elif code == "S20":
+        # S20: Fast-lane taxi cuts sharply right across the divider gap (x=-2.0, y=2.40) into mixed lane!
+        veh1_cutin_pts = catmull_rom_chain([
+            (-26.0, 4.38), (-10.0, 4.38), (-4.0, 3.90), (-1.5, 2.25), (3.5, 0.35), (9.5, 0.02), (27.5, 0.02)
+        ])
         actors = [
             ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.7, s_init=2.0, v_init=4.3, priority=2, stop_s=24.0),
-            ActorSpec("SCOOT_4", "scooter", "scooter", "側切鑽縫機車 1", "Filtering Scooter 1", SplinePath(scoot4_pts), 5.8, s_init=2.5, v_init=5.4, priority=1, turn_signal_window=(6.0, 22.0, 1)),
-            ActorSpec("SCOOT_3", "scooter", "scooter", "車縫超車機車 2", "Filtering Scooter 2", SplinePath(scoot3_pts), 6.4, s_init=0.0, v_init=5.9, priority=1),
-            ActorSpec("SCOOT_6", "scooter", "scooter", "車縫超車機車 3", "Filtering Scooter 3", SplinePath(scoot3_pts), 6.1, s_init=12.0, v_init=5.6, priority=1),
+            ActorSpec("SCOOT_4", "scooter", "scooter", "側切鑽縫機車 1", "Filtering Scooter 1", SplinePath(scoot4_pts), 5.6, s_init=2.5, v_init=5.2, priority=1, turn_signal_window=(6.0, 22.0, 1)),
+            ActorSpec("SCOOT_3", "scooter", "scooter", "車縫超車機車 2", "Filtering Scooter 2", SplinePath(scoot3_pts), 6.2, s_init=0.0, v_init=5.7, priority=3, start_delay=2.4),
+            ActorSpec("SCOOT_6", "scooter", "scooter", "車縫超車機車 3", "Filtering Scooter 3", SplinePath(scoot3_pts), 6.0, s_init=26.0, v_init=5.5, priority=1),
             ActorSpec("SCOOT_1", "scooter", "scooter", "外側機車 4", "Outer Scooter 4", SplinePath(scoot1_pts), 5.4, s_init=5.0, v_init=5.0, priority=1),
             ActorSpec("SCOOT_2", "scooter", "scooter", "外側機車 5", "Outer Scooter 5", SplinePath(scoot2_pts), 5.2, s_init=0.5, v_init=4.8, priority=3, start_delay=1.5),
             ActorSpec("SCOOT_5", "scooter", "scooter", "外側機車 6", "Outer Scooter 6", SplinePath(scoot5_pts), 5.0, s_init=12.0, v_init=4.8, priority=1),
-            ActorSpec("VEH_1", "taxi", "human", "快車道計程車", "Fast-Lane Taxi", SplinePath(veh1_pts), 5.4, s_init=4.0, v_init=5.0, priority=1),
-            ActorSpec("VEH_2", "sedan", "human", "混合道前車", "Mixed-Lane Lead Sedan", SplinePath(veh2_pts), 4.9, s_init=6.0, v_init=4.6, priority=1),
+            ActorSpec("VEH_1", "taxi", "human", "分隔島缺口右切計程車", "Divider-Gap Right-Cut Taxi", SplinePath(veh1_cutin_pts), 5.6, s_init=17.5, v_init=5.2, priority=1, turn_signal_window=(18.0, 34.0, -1)),
+            ActorSpec("VEH_2", "sedan", "human", "混合道前車", "Mixed-Lane Lead Sedan", SplinePath(veh2_pts), 5.2, s_init=18.0, v_init=5.0, priority=1),
             ActorSpec("VEH_OPP", "taxi", "human", "對向計程車", "Opposing Taxi", SplinePath(opp_pts), 5.5, s_init=2.0, v_init=5.2, priority=1),
         ]
     elif code == "S21":
@@ -3216,24 +3222,24 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             ActorSpec("SCOOT_2", "scooter", "scooter", "對向通勤機車 2", "Opposing Commuter Scooter 2", SplinePath(opp_pts), 5.0, s_init=11.0, priority=1),
             ActorSpec("SCOOT_3", "scooter", "scooter", "對向跟隨機車 3", "Opposing Trailing Scooter 3", SplinePath(opp_pts), 4.8, s_init=18.5, priority=1),
         ]
-    elif bp_id == "dusk_twilight_crosswalk":  # S08
+    elif bp_id == "dusk_twilight_crosswalk":  # S08 (2026/3 Art. 207 flashing ped countdown late fast walker)
         actors = [
-            ActorSpec("PED_1", "pedestrian", "pedestrian", "暮色暗衣長者 1", "Dark-Clothed Senior Pedestrian 1", SplinePath(ped1_pts), 1.10, priority=0, is_ped=True, start_delay=0.8),
-            ActorSpec("PED_2", "pedestrian", "pedestrian", "暮色行人 2", "Twilight Pedestrian 2", SplinePath(ped2_pts), 1.20, priority=0, is_ped=True, start_delay=1.5),
-            ActorSpec("PED_3", "pedestrian", "pedestrian", "對向行人 3", "Opposing Pedestrian 3", SplinePath(ped3_pts), 1.15, priority=0, is_ped=True, start_delay=1.2),
+            ActorSpec("PED_1", "pedestrian", "pedestrian", "暮色暗衣長者 1", "Dark-Clothed Senior Pedestrian 1", SplinePath(ped1_pts), 1.15, priority=0, is_ped=True, start_delay=0.6),
+            ActorSpec("PED_2", "pedestrian", "pedestrian", "暮色行人 2", "Twilight Pedestrian 2", SplinePath(ped2_pts), 1.25, priority=0, is_ped=True, start_delay=1.2),
+            ActorSpec("PED_3", "pedestrian", "pedestrian", "小綠人閃爍搶過快步行人", "Flashing-Countdown Late Fast Pedestrian", SplinePath(ped3_pts), 1.55, priority=0, is_ped=True, start_delay=3.6),
             ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.6, s_init=5.8, priority=2, stop_s=20.2, can_reverse=True, reverse_min_s=17.2),
             ActorSpec("VEH_OPP", "suv", "human", "對向停讓休旅", "Oncoming Yielding SUV", SplinePath(opp_pts), 4.5, s_init=3.5, priority=3, stop_s=15.0),
             ActorSpec("BIKE_1", "bicycle", "bicycle", "未開燈暮色單車", "Unlit Twilight Bicycle", SplinePath(scoot_pts), 3.4, s_init=0.8, priority=4, start_delay=1.5),
             ActorSpec("BIKE_2", "bicycle", "bicycle", "對向單車", "Opposing Twilight Bicycle", SplinePath(opp_pts), 3.3, s_init=13.0, priority=1),
         ]
-    elif bp_id == "commercial_zebra_plaza":  # S22
-        ped4_pts = make_line_pts((cw_x - 1.5, lane_w + 0.9), (cw_x - 1.5, -lane_w - 0.9), 60)
+    elif bp_id == "commercial_zebra_plaza":  # S22 (Exclusive pedestrian phase + diagonal scramble crossing + flashing countdown)
+        ped4_diag_pts = make_line_pts((cw_x - 1.8, lane_w + 0.9), (cw_x + 1.8, -lane_w - 0.9), 65)
         ped5_pts = make_line_pts((-12.0, lane_w + 1.0), (14.0, lane_w + 1.0), 55)
         actors = [
             ActorSpec("PED_1", "pedestrian", "pedestrian", "商圈斑馬線行人 1", "Retail Crosswalk Pedestrian 1", SplinePath(ped1_pts), 1.30, priority=0, is_ped=True, start_delay=0.6),
             ActorSpec("PED_2", "pedestrian", "pedestrian", "商圈斑馬線行人 2", "Retail Crosswalk Pedestrian 2", SplinePath(ped2_pts), 1.25, priority=0, is_ped=True, start_delay=1.2),
-            ActorSpec("PED_3", "pedestrian", "pedestrian", "商圈斑馬線行人 3", "Retail Crosswalk Pedestrian 3", SplinePath(ped3_pts), 1.20, priority=0, is_ped=True, start_delay=0.9),
-            ActorSpec("PED_4", "pedestrian", "pedestrian", "商圈斑馬線行人 4", "Retail Crosswalk Pedestrian 4", SplinePath(ped4_pts), 1.15, priority=0, is_ped=True, start_delay=2.0),
+            ActorSpec("PED_3", "pedestrian", "pedestrian", "商圈斑馬線行人 3", "Retail Crosswalk Pedestrian 3", SplinePath(ped3_pts), 1.25, priority=0, is_ped=True, start_delay=0.9),
+            ActorSpec("PED_4", "pedestrian", "pedestrian", "行人專用時相對角快步行人", "Exclusive-Phase Diagonal Fast Pedestrian", SplinePath(ped4_diag_pts), 1.60, priority=0, is_ped=True, start_delay=5.4),
             ActorSpec("PED_5", "pedestrian", "pedestrian", "商圈人行道行人 5", "Retail Sidewalk Pedestrian 5", SplinePath(ped5_pts), 1.10, priority=0, is_ped=True),
             ActorSpec("PED_STROLLER_1", "ped_stroller", "pedestrian", "商圈嬰兒車親子", "Shopping Parent with Stroller", SplinePath(make_line_pts((14.0, -lane_w - 1.0), (-10.0, -lane_w - 1.0), 55)), 0.95, priority=0, is_ped=True),
             ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.5, s_init=5.2, priority=2, stop_s=19.8, can_reverse=True, reverse_min_s=16.8),
@@ -3627,8 +3633,8 @@ def attach_taiwan_overlays(
             tw_hazards.append({
                 "id": f"TWH_DGAP_{code}",
                 "kind": "divider_gap_cutin",
-                "actor_id": "SCOOT_4",
-                "trigger_s": 4.8,
+                "actor_id": "SCOOT_4" if code == "S19" else "VEH_1",
+                "trigger_s": 4.8 if code == "S19" else 4.2,
                 "x": -2.0, "y": 2.40, "heading": 0.0,
             })
             if special_evt is None:
@@ -3923,7 +3929,14 @@ def simulate_policy(
         deadlock_start, deadlock_end = 99.0, 99.0
         ego_v_scale = 1.04
         partner_hold_window = (99.0, 99.0)
-        ego_hold_window = (2.0, 5.2 + phase_hold_pad + hesitation_extra * 0.4) if conflict_mode not in ("emergency_corridor", "ramp_merge") else (99.0, 99.0)
+        if code == "S17":
+            # Rail crossing gate closed 4.5s -> 13.5s: strictly hold outside yellow box on ALL policies!
+            ego_hold_window = (3.8, 13.5)
+        elif code in FLASHING_RED_SCENARIOS:
+            # Mandatory flashing-red full stop (>= 1.0s) before proceeding
+            ego_hold_window = (1.6, 7.6 + phase_hold_pad * 0.5)
+        else:
+            ego_hold_window = (2.0, 5.2 + phase_hold_pad + hesitation_extra * 0.4) if conflict_mode not in ("emergency_corridor", "ramp_merge") else (99.0, 99.0)
         backoff_window = (99.0, 99.0)
         ehmi_window = (99.0, 99.0)
     elif policy == "conservative_wait":
@@ -3936,15 +3949,20 @@ def simulate_policy(
             deadlock_start, deadlock_end = 2.0, min(11.5, 7.2 + hesitation_extra + phase_hold_pad * 0.5)
             ego_v_scale = 0.85
             partner_hold_window = (2.0, 7.6 + hesitation_extra) if conflict_mode in ("4way_deadlock", "skewed_offset", "multi_leg", "market_corridor") else (99.0, 99.0)
-            ego_hold_window = (1.8, 8.2 + hesitation_extra + phase_hold_pad * 0.6)
+            ego_hold_window = (3.8, 13.8) if code == "S17" else (1.8, 8.2 + hesitation_extra + phase_hold_pad * 0.6)
         backoff_window = (99.0, 99.0)
         ehmi_window = (99.0, 99.0)
     elif policy == "cost_backoff":
         deadlock_start, deadlock_end = 1.9, 3.6 + hesitation_extra * 0.3
         ego_v_scale = 0.94
         partner_hold_window = (1.9, 3.8 + phase_hold_pad * 0.3) if conflict_mode in ("4way_deadlock", "skewed_offset", "multi_leg") else (99.0, 99.0)
-        ego_hold_window = (1.8, 5.4 + phase_hold_pad * 0.65)
-        backoff_window = (2.9, 4.4)
+        if code == "S17":
+            ego_hold_window = (3.8, 13.5)
+        elif code in FLASHING_RED_SCENARIOS:
+            ego_hold_window = (1.6, 8.2 + phase_hold_pad * 0.5)
+        else:
+            ego_hold_window = (1.8, 5.4 + phase_hold_pad * 0.65)
+        backoff_window = (2.9, 4.4) if code != "S17" else (99.0, 99.0)
         ehmi_window = (99.0, 99.0)
     else:  # ehmi_intent — active eHMI staggered right-of-way negotiation (never deadlocks!)
         deadlock_start, deadlock_end = 99.0, 99.0
@@ -4040,7 +4058,17 @@ def simulate_policy(
                         elif a.stop_s is not None and t <= ego_hold_window[1] and (
                             t >= max(0.0, ego_hold_window[0] - 2.6)
                         ):
-                            wants_stop_hold = True
+                            # Creep-and-peek (S01, S06, S18): nose creeps 1.05m forward mid-yield to scan blind sightline, then pauses!
+                            if code in CREEP_AND_PEEK_SCENARIOS and policy in ("ehmi_intent", "fixed_priority") and t >= 4.2:
+                                eff_stop_s = a.stop_s + 1.05
+                                if s < eff_stop_s - 0.08:
+                                    v_des = min(v_des, 0.95)
+                                    scurve_arr[i] = None
+                                    wants_stop_hold = False
+                                else:
+                                    wants_stop_hold = True
+                            else:
+                                wants_stop_hold = True
                     # After clearing conflict exit + 6.0m, cruise gently so EGO stays smoothly moving during 2.2s buffer
                     if (not is_parked_mode) and s >= s_clear_target - 0.5 and v_des > 0:
                         rem_buf = max(0.0, a.path.total_len - s - 0.8)
@@ -4050,6 +4078,9 @@ def simulate_policy(
                         t >= max(0.0, partner_hold_window[0] - 2.4)
                     ):
                         wants_stop_hold = True
+                    elif code in FLASHING_RED_SCENARIOS:
+                        # Major-road flashing-yellow vehicle decelerates cautiously approaching junction
+                        v_des = a.v_des * speed_weather_scale * 0.80
                     elif policy == "ehmi_intent" and conflict_mode in ("ramp_merge", "scooter_filter"):
                         v_des = a.v_des * speed_weather_scale * 0.88
                 elif conflict_mode == "4way_deadlock" and a.id in ("VEH_N", "VEH_W"):
@@ -4792,9 +4823,9 @@ def generate_all_40() -> None:
 
         # Write compact trajectory JSON (data/ + web/public/data/)
         traj_path = TRAJ_DIR / f"{code}.json"
-        with open(traj_path, "w", encoding="utf-8") as f:
-            json.dump(traj_file_data, f, ensure_ascii=False, separators=(",", ":"))
-        shutil.copy2(traj_path, WEB_TRAJ_DIR / f"{code}.json")
+        raw_traj_bytes = json.dumps(traj_file_data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        traj_path.write_bytes(raw_traj_bytes)
+        (WEB_TRAJ_DIR / f"{code}.json").write_bytes(raw_traj_bytes)
 
         dp = sc.get("default_params", {})
         sig_det = float(dp.get("signal_detect_rate", 0.75))

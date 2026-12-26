@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import type {
+  OverlayFlags,
   Point2D,
   RoadGeometry,
   StaticProp,
@@ -16,6 +17,7 @@ export interface TaiwanMarkingsLayerProps {
   roadGeometry: RoadGeometry;
   theme: ThemeMode;
   visible?: boolean;
+  overlays?: OverlayFlags;
 }
 
 /** Authoritative Z-layer elevation for Taiwan road markings (0.006 base < 0.009 TW < 0.015 contact AO). */
@@ -1177,11 +1179,459 @@ function DooringEventPanel({
 }
 
 // ---------------------------------------------------------------------------
+// P1 Extended Markings & Off-Tracking Blindspot Overlay
+// ---------------------------------------------------------------------------
+
+/** Optical speed bars (wedge bars 1.0m x 0.25m, 45° backward slant, 0.08m edge offset, 1.0m pitch). */
+function OpticalSpeedBars({
+  item,
+  theme,
+}: {
+  item: TwMarkingItem;
+  theme: ThemeMode;
+}) {
+  const pal = TW_PALETTES[theme];
+  const geom = useMemo(() => {
+    const laneW = THREE.MathUtils.clamp(item.width ?? 3.2, 2.4, 4.5);
+    const spanLen = THREE.MathUtils.clamp(item.length ?? 11.0, 4.0, 28.0);
+    const pitch = 1.0;
+    const barW = 0.25;
+    const barLen = 1.0;
+    const edgeOffset = 0.08;
+    // 45° backward slant inward from both lane edges
+    const invSqrt2 = Math.SQRT1_2;
+    const inwardProj = Math.min(barLen * invSqrt2, laneW * 0.34);
+    const backProj = inwardProj;
+
+    const c = Math.cos(item.heading);
+    const s = Math.sin(item.heading);
+
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+
+    const toWorld = (along: number, lat: number): [number, number, number] => {
+      // lat > 0 = left of heading (-Z in Three), lat < 0 = right of heading (+Z in Three)
+      const wx = item.x + along * c - lat * s;
+      const wy = item.y + along * s + lat * c;
+      return physToThree(wx, wy, MARKING_Y);
+    };
+
+    const pushWedge = (startAlong: number, side: 1 | -1) => {
+      const edgeLat = side * (laneW * 0.5 - edgeOffset);
+      const innerLat = edgeLat - side * inwardProj;
+      const p0 = toWorld(startAlong + barW * 0.5, edgeLat);
+      const p1 = toWorld(startAlong - barW * 0.5, edgeLat);
+      const p2 = toWorld(startAlong - backProj + barW * 0.5, innerLat);
+      const p3 = toWorld(startAlong - backProj - barW * 0.5, innerLat);
+
+      const base = positions.length / 3;
+      positions.push(
+        p0[0], p0[1], p0[2],
+        p1[0], p1[1], p1[2],
+        p2[0], p2[1], p2[2],
+        p3[0], p3[1], p3[2]
+      );
+      normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+      if (side > 0) {
+        indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+      } else {
+        indices.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
+      }
+    };
+
+    const count = Math.max(2, Math.floor(spanLen / pitch));
+    const startA = -((count - 1) * pitch) * 0.5;
+    for (let i = 0; i < count; i++) {
+      const a = startA + i * pitch;
+      pushWedge(a, 1);
+      pushWedge(a, -1);
+    }
+
+    if (positions.length === 0) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setIndex(indices);
+    return g;
+  }, [item.x, item.y, item.heading, item.width, item.length]);
+
+  useEffect(() => () => geom?.dispose(), [geom]);
+  if (!geom) return null;
+
+  return (
+    <mesh
+      name={`tw-optical-speed-${item.id ?? 'bars'}`}
+      geometry={geom}
+      renderOrder={1}
+    >
+      <meshBasicMaterial
+        color={pal.paintWhite}
+        transparent
+        opacity={pal.paintWhiteAlpha * 0.88}
+        depthWrite={false}
+        side={THREE.DoubleSide}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
+      />
+    </mesh>
+  );
+}
+
+/** Reversible lane: double white dashed lines (4m dash / 6m gap / 0.10m width / 0.10m separation). */
+function ReversibleLane({
+  item,
+  theme,
+}: {
+  item: TwMarkingItem;
+  theme: ThemeMode;
+}) {
+  const pal = TW_PALETTES[theme];
+  const geom = useMemo(() => {
+    const laneW = item.width ?? 3.5;
+    const halfW = laneW * 0.5;
+    const halfSep = 0.1; // 0.10m width + 0.10m separation => 0.20m center-to-center => ±0.10m
+    const basePts: Point2D[] =
+      item.points && item.points.length >= 2
+        ? item.points
+        : [
+            [
+              item.x - Math.cos(item.heading) * (item.length ?? 36) * 0.5,
+              item.y - Math.sin(item.heading) * (item.length ?? 36) * 0.5,
+            ],
+            [
+              item.x + Math.cos(item.heading) * (item.length ?? 36) * 0.5,
+              item.y + Math.sin(item.heading) * (item.length ?? 36) * 0.5,
+            ],
+          ];
+
+    const offsetPolyline = (pts: Point2D[], latOffset: number): Point2D[] => {
+      const out: Point2D[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(pts.length - 1, i + 1)];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len;
+        const ny = dx / len;
+        out.push([pts[i][0] + nx * latOffset, pts[i][1] + ny * latOffset]);
+      }
+      return out;
+    };
+
+    const lines: Point2D[][] = [
+      offsetPolyline(basePts, halfW - halfSep),
+      offsetPolyline(basePts, halfW + halfSep),
+      offsetPolyline(basePts, -halfW - halfSep),
+      offsetPolyline(basePts, -halfW + halfSep),
+    ];
+
+    return buildRibbonGeom(lines, 0.1, MARKING_Y, {
+      dashLen: 4.0,
+      gapLen: 6.0,
+    });
+  }, [item.points, item.x, item.y, item.heading, item.width, item.length]);
+
+  useEffect(() => () => geom?.dispose(), [geom]);
+  if (!geom) return null;
+
+  return (
+    <mesh
+      name={`tw-reversible-lane-${item.id ?? 'lane'}`}
+      geometry={geom}
+      renderOrder={1}
+    >
+      <meshBasicMaterial
+        color={pal.paintWhite}
+        transparent
+        opacity={pal.paintWhiteAlpha * 0.9}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
+      />
+    </mesh>
+  );
+}
+
+/** Low-poly physical fast/slow divider island with gap + dashed cut-in guide lines. */
+function DividerGapIsland({
+  item,
+  theme,
+}: {
+  item: TwMarkingItem;
+  theme: ThemeMode;
+}) {
+  const pal = TW_PALETTES[theme];
+  const bollardTex = useMemo(() => getChevronBollardTexture(), []);
+
+  const layout = useMemo(() => {
+    const totalLen = item.length ?? 36.0;
+    const width = THREE.MathUtils.clamp(item.width ?? 0.45, 0.3, 1.2);
+    const gapLen = THREE.MathUtils.clamp(item.gap_length ?? 7.5, 3.0, totalLen * 0.6);
+    const c = Math.cos(item.heading);
+    const s = Math.sin(item.heading);
+
+    let gapAlong = 0;
+    if (item.gap_center) {
+      gapAlong =
+        (item.gap_center[0] - item.x) * c + (item.gap_center[1] - item.y) * s;
+    }
+
+    const startA = -totalLen * 0.5;
+    const endA = totalLen * 0.5;
+    const gapStart = Math.max(startA + 1.5, gapAlong - gapLen * 0.5);
+    const gapEnd = Math.min(endA - 1.5, gapAlong + gapLen * 0.5);
+
+    const segs: { centerAlong: number; len: number; noseAlong: number }[] = [];
+    if (gapStart - startA > 1.0) {
+      segs.push({
+        centerAlong: (startA + gapStart) * 0.5,
+        len: gapStart - startA,
+        noseAlong: gapStart - 0.18,
+      });
+    }
+    if (endA - gapEnd > 1.0) {
+      segs.push({
+        centerAlong: (gapEnd + endA) * 0.5,
+        len: endA - gapEnd,
+        noseAlong: gapEnd + 0.18,
+      });
+    }
+
+    const guidePts: Point2D[] = [
+      [item.x + gapStart * c, item.y + gapStart * s],
+      [item.x + gapEnd * c, item.y + gapEnd * s],
+    ];
+    const guideGeom = buildRibbonGeom([guidePts], 0.11, MARKING_Y, {
+      dashLen: 0.7,
+      gapLen: 0.55,
+    });
+
+    return { width, segs, guideGeom };
+  }, [item.x, item.y, item.heading, item.length, item.width, item.gap_center, item.gap_length]);
+
+  useEffect(() => () => layout.guideGeom?.dispose(), [layout.guideGeom]);
+
+  const pos = physToThree(item.x, item.y, 0);
+
+  return (
+    <group name={`tw-divider-gap-${item.id ?? 'island'}`}>
+      {layout.guideGeom && (
+        <mesh geometry={layout.guideGeom} renderOrder={1}>
+          <meshBasicMaterial
+            color={pal.paintWhite}
+            transparent
+            opacity={pal.paintWhiteAlpha * 0.85}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      )}
+      <group position={pos} rotation={[0, item.heading, 0]}>
+        {layout.segs.map((seg, idx) => (
+          <group key={idx}>
+            {/* Physical low-poly concrete fast/slow divider curb */}
+            <mesh position={[seg.centerAlong, 0.09, 0]} castShadow receiveShadow>
+              <boxGeometry args={[seg.len, 0.18, layout.width]} />
+              <meshStandardMaterial
+                color={pal.refugeConcrete}
+                roughness={0.86}
+                metalness={0.04}
+              />
+            </mesh>
+            {/* Subtle yellow-black nose bollard marking the gap opening */}
+            <mesh position={[seg.noseAlong, 0.44, 0]} castShadow>
+              <cylinderGeometry args={[0.06, 0.065, 0.54, 10]} />
+              <meshStandardMaterial
+                map={bollardTex ?? undefined}
+                roughness={0.48}
+                metalness={0.1}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** Dual steel railway rails + dark wood sleepers across a Taiwan TRA level crossing. */
+function RailTracksCrossing({
+  item,
+  theme,
+}: {
+  item: TwMarkingItem;
+  theme: ThemeMode;
+}) {
+  const length = item.length ?? 11.0;
+  const gaugeHalf = 0.534; // Taiwan TRA 1067mm narrow gauge
+  const tieCount = Math.max(4, Math.floor(length / 0.65));
+
+  const tieOffsets = useMemo(() => {
+    const out: number[] = [];
+    const span = (tieCount - 1) * 0.65;
+    for (let i = 0; i < tieCount; i++) {
+      out.push(-span * 0.5 + i * 0.65);
+    }
+    return out;
+  }, [tieCount]);
+
+  const pos = physToThree(item.x, item.y, MARKING_Y);
+  const tieColor = theme === 'dark' ? '#2A231E' : '#4E433A';
+  const railColor = theme === 'dark' ? '#8A94A3' : '#636B78';
+  const ballastColor = theme === 'dark' ? '#1E2027' : '#8A8882';
+
+  return (
+    <group
+      name={`tw-rail-tracks-${item.id ?? 'crossing'}`}
+      position={pos}
+      rotation={[0, item.heading, 0]}
+    >
+      {/* Recessed dark ballast/crossing deck pad */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.0005, 0]} renderOrder={1}>
+        <planeGeometry args={[length, 2.55]} />
+        <meshStandardMaterial
+          color={ballastColor}
+          roughness={0.94}
+          metalness={0.02}
+          transparent
+          opacity={0.78}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
+
+      {/* Dark weathered wood ties across crossing */}
+      {tieOffsets.map((xOff, idx) => (
+        <mesh
+          key={idx}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[xOff, 0.0003, 0]}
+          renderOrder={1}
+        >
+          <planeGeometry args={[0.22, 2.15]} />
+          <meshStandardMaterial
+            color={tieColor}
+            roughness={0.92}
+            metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      ))}
+
+      {/* Dual brushed steel rails */}
+      {[-gaugeHalf, gaugeHalf].map((zOff, ri) => (
+        <mesh key={ri} position={[0, 0.012, zOff]} receiveShadow>
+          <boxGeometry args={[length, 0.022, 0.075]} />
+          <meshStandardMaterial
+            color={railColor}
+            roughness={0.32}
+            metalness={0.78}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * Optional subtle amber inner-wheel off-tracking sweep arc attached to heavy
+ * right-turning vehicles — ONLY visible when `overlays?.lanes` is enabled.
+ */
+function OffTrackingBlindspotArc({
+  hazard,
+  theme,
+}: {
+  hazard: TwHazardSpec;
+  theme: ThemeMode;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const matRef = useRef<THREE.MeshBasicMaterial>(null);
+  const radius = THREE.MathUtils.clamp(hazard.sweep_radius_m ?? 6.5, 3.0, 10.0);
+  const arcRad = THREE.MathUtils.clamp(hazard.sweep_arc_rad ?? 0.65, 0.25, 1.35);
+  const innerR = Math.max(0.8, radius * 0.26);
+  const triggerS = hazard.trigger_s ?? 4.5;
+
+  const arcGeom = useMemo(() => {
+    // Sector spanning inner right-rear off-tracking zone on +Z side (right side of heading)
+    const g = new THREE.RingGeometry(innerR, radius * 0.52, 24, 1, -arcRad, arcRad);
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }, [innerR, radius, arcRad]);
+
+  useEffect(() => () => arcGeom.dispose(), [arcGeom]);
+
+  useFrame(() => {
+    const grp = groupRef.current;
+    const mat = matRef.current;
+    if (!grp || !mat) return;
+
+    const frame = useSimStore.getState().liveFrame;
+    if (!frame || !hazard.actor_id) {
+      grp.visible = false;
+      return;
+    }
+
+    const ent = frame.entities.find((e) => e.id === hazard.actor_id);
+    if (!ent) {
+      grp.visible = false;
+      return;
+    }
+
+    const [px, , pz] = physToThree(ent.x, ent.y, MARKING_Y_TOP);
+    grp.position.set(px, MARKING_Y_TOP, pz);
+    grp.rotation.set(0, ent.heading, 0);
+    grp.visible = true;
+
+    const t = frame.t;
+    const activeWindow = t >= triggerS - 1.5 && t <= triggerS + 8.0;
+    const turningRight = ent.steer < -0.02;
+    const baseAlpha = theme === 'dark' ? 0.22 : 0.2;
+    const targetAlpha =
+      activeWindow || turningRight ? baseAlpha : baseAlpha * 0.45;
+    mat.opacity += (targetAlpha - mat.opacity) * 0.14;
+  });
+
+  return (
+    <group
+      ref={groupRef}
+      name={`tw-off-tracking-${hazard.id ?? 'arc'}`}
+      visible={false}
+    >
+      {/* Offset slightly to inner right side (+Z) behind cab */}
+      <mesh geometry={arcGeom} position={[-1.4, 0, 1.05]} renderOrder={1}>
+        <meshBasicMaterial
+          ref={matRef}
+          color={theme === 'dark' ? '#E09A42' : '#C87C22'}
+          transparent
+          opacity={0.18}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Main Layer Export
 // ---------------------------------------------------------------------------
 
 /**
- * Authentic Taiwan road marking & dooring hazard overlay layer at y = 0.009m
+ * Authentic Taiwan road marking & hazard overlay layer at y = 0.009m
  * (between base RoadSurfaceMesh markings at 0.006m and mesh_contact_ao at 0.015m).
  * Renders worn translucent CanvasTextures (zero pure-white plastic glare) with
  * depthWrite: false and polygonOffsetFactor: -1 to eliminate Z-fighting.
@@ -1190,6 +1640,7 @@ export function TaiwanMarkingsLayer({
   roadGeometry,
   theme,
   visible = true,
+  overlays,
 }: TaiwanMarkingsLayerProps) {
   const markings = roadGeometry.tw_markings ?? [];
   const dooringHazards = useMemo(
@@ -1197,8 +1648,20 @@ export function TaiwanMarkingsLayer({
       (roadGeometry.tw_hazards ?? []).filter((h) => h.kind === 'dooring_event'),
     [roadGeometry.tw_hazards]
   );
+  const offTrackingHazards = useMemo(
+    () =>
+      (roadGeometry.tw_hazards ?? []).filter(
+        (h) => h.kind === 'off_tracking_blindspot'
+      ),
+    [roadGeometry.tw_hazards]
+  );
 
-  if (!visible || (markings.length === 0 && dooringHazards.length === 0)) {
+  const showOffTracking = Boolean(overlays?.lanes) && offTrackingHazards.length > 0;
+
+  if (
+    !visible ||
+    (markings.length === 0 && dooringHazards.length === 0 && !showOffTracking)
+  ) {
     return null;
   }
 
@@ -1221,6 +1684,14 @@ export function TaiwanMarkingsLayer({
             return <GreenCrosswalkRefuge key={key} item={item} theme={theme} />;
           case 'offset_left_turn':
             return <OffsetLeftTurn key={key} item={item} theme={theme} />;
+          case 'optical_speed_bars':
+            return <OpticalSpeedBars key={key} item={item} theme={theme} />;
+          case 'reversible_lane':
+            return <ReversibleLane key={key} item={item} theme={theme} />;
+          case 'divider_gap':
+            return <DividerGapIsland key={key} item={item} theme={theme} />;
+          case 'rail_tracks':
+            return <RailTracksCrossing key={key} item={item} theme={theme} />;
           default:
             return null;
         }
@@ -1234,6 +1705,15 @@ export function TaiwanMarkingsLayer({
           theme={theme}
         />
       ))}
+
+      {showOffTracking &&
+        offTrackingHazards.map((hazard, idx) => (
+          <OffTrackingBlindspotArc
+            key={`offtrack-${hazard.id ?? idx}`}
+            hazard={hazard}
+            theme={theme}
+          />
+        ))}
     </group>
   );
 }

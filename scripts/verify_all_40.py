@@ -62,6 +62,41 @@ SCOOTER_4_MARKINGS = {
     "scooter_stop_box",
     "slow_vehicle_lane",
 }
+REQUIRED_TW_MARKINGS = {
+    "two_stage_turn_box",
+    "no_motorcycle_lane",
+    "scooter_stop_box",
+    "slow_vehicle_lane",
+    "yellow_box_junction",
+    "green_crosswalk_refuge",
+    "offset_left_turn",
+    "optical_speed_bars",
+    "reversible_lane",
+}
+REQUIRED_TW_SIGNALS = {
+    "flashing_yellow_red",
+    "flashing_ped_signal",
+    "exclusive_ped_phase",
+    "leading_ped_interval",
+    "rail_crossing",
+}
+REQUIRED_TW_HAZARDS = {
+    "double_parking_bypass",
+    "micro_ebike",
+    "dooring_event",
+    "divider_gap_cutin",
+    "off_tracking_blindspot",
+    "creep_and_peek",
+}
+REQUIRED_VISUAL_NOISE = {
+    "asphalt_patch",
+    "drain_manhole",
+    "wet_ghost_reflection",
+    "blacked_out_markings",
+    "branch_occluded_sign",
+    "elevated_bridge_stripes",
+}
+FLASHING_RED_SCENARIOS = {"S05", "S09", "S29"}
 MICRO_EBIKE_MAX_SPEED_MPS = 6.95  # 25 km/h
 S31_MAX_GZIP_BYTES = 350 * 1024
 AREA_TOL = 1e-4  # m^2 threshold above which intersection / off-road counts as violation
@@ -240,6 +275,11 @@ def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
             errors.append(
                 f"scooter width ratio invalid: {scooter['width']} >= 0.40 * {ego['width']}"
             )
+
+    ebike = ent.get("micro_ebike", {})
+    assert_close("micro_ebike.length", ebike.get("length"), 1.75)
+    assert_close("micro_ebike.width", ebike.get("width"), 0.66)
+    assert_close("micro_ebike.height", ebike.get("height"), 1.38)
 
     amb = ent.get("ambulance", {})
     assert_close("ambulance.length", amb.get("length"), 5.40)
@@ -540,6 +580,7 @@ def verify_scenario(
     clearance_errors = 0
     truncated_mid_conflict = 0
     ebike_speed_errors = 0
+    tw_rule_errors = 0
     min_clearance = float("inf")
     min_veh_veh = float("inf")
     min_veh_vru = float("inf")
@@ -625,12 +666,50 @@ def verify_scenario(
             failures.append(f"({code}, {pol}, missing_milestones) {milestones}")
 
         # Verify event-driven completion semantics from actual EGO trajectory frames
-        ego_pos_seq: list[tuple[float, float, float, str]] = []
+        ego_pos_seq: list[tuple[float, float, float, str, float, float]] = []
         for fr in frames:
+            ft = float(fr.get("t", 0.0))
             for e in fr.get("entities", []):
                 if e.get("id") == "EGO":
-                    ego_pos_seq.append((float(e["x"]), float(e["y"]), abs(float(e.get("speed", 0.0))), str(e.get("state", ""))))
+                    ego_pos_seq.append((float(e["x"]), float(e["y"]), abs(float(e.get("speed", 0.0))), str(e.get("state", "")), float(e["heading"]), ft))
                     break
+        # P1 Check 1: Flashing-red mandatory full stop (v <= 0.05 m/s for >= 1.0s = 10 consecutive ticks) on S05, S09, S29
+        if code in FLASHING_RED_SCENARIOS:
+            max_stop_ticks = 0
+            cur_stop_ticks = 0
+            for item in ego_pos_seq:
+                if item[2] <= 0.05:
+                    cur_stop_ticks += 1
+                    if cur_stop_ticks > max_stop_ticks:
+                        max_stop_ticks = cur_stop_ticks
+                else:
+                    cur_stop_ticks = 0
+            if max_stop_ticks < 10:
+                tw_rule_errors += 1
+                failures.append(f"({code}, {pol}, flashing_red_full_stop_lt_1s) max_stop_ticks={max_stop_ticks}")
+
+        # P1 Check 2: Rail crossing yellow-box anti-blocking check on S17
+        if code == "S17":
+            ybox_item = next((m for m in (geom.get("tw_markings") or []) if m.get("kind") == "yellow_box_junction" and m.get("polygon")), None)
+            rail_sig = next((s for s in (geom.get("tw_signals") or []) if s.get("kind") == "rail_crossing"), None)
+            if ybox_item is None or rail_sig is None:
+                tw_rule_errors += 1
+                failures.append(f"({code}, {pol}, missing_rail_or_yellow_box)")
+            else:
+                ybox_poly = ensure_valid_polygon(ybox_item["polygon"])
+                g_close = float(rail_sig.get("gate_close_s", 4.5))
+                g_open = float(rail_sig.get("gate_open_s", 13.5))
+                ego_l = float(ent_dims.get("ego", {}).get("length", 4.75))
+                ego_w = float(ent_dims.get("ego", {}).get("width", 1.92))
+                for ex, ey, ev, _, eh, ft in ego_pos_seq:
+                    if (g_close <= ft <= g_open) or (ev <= 0.05):
+                        e_obb = make_obb(ex, ey, eh, ego_l, ego_w)
+                        if e_obb.intersection(ybox_poly).area > AREA_TOL:
+                            tw_rule_errors += 1
+                            if len(failures) < 16:
+                                failures.append(f"({code}, {pol}, t={ft}, rail_yellow_box_blocked) v={ev:.2f}")
+                            break
+
         if end_state == "cleared":
             cl_s = milestones.get("cleared_s")
             if cl_s is None or (float(pol_dur) - float(cl_s)) < 1.95:
@@ -885,13 +964,17 @@ def verify_scenario(
         and clearance_errors == 0
         and truncated_mid_conflict == 0
         and ebike_speed_errors == 0
+        and tw_rule_errors == 0
         and road_buffered_ok
         and not is_double_roundabout
         and not missing_frames
     )
     tw_m_kinds = {str(m.get("kind", "")) for m in (geom.get("tw_markings") or [])}
+    tw_s_kinds = {str(s.get("kind", "")) for s in (geom.get("tw_signals") or [])}
+    tw_h_kinds = {str(h.get("kind", "")) for h in (geom.get("tw_hazards") or [])}
+    vn_kinds = {str(n.get("kind", "")) for n in (geom.get("visual_noise") or [])}
     has_scooter_marking = len(tw_m_kinds & SCOOTER_4_MARKINGS) > 0
-    has_visual_noise = len(geom.get("visual_noise") or []) > 0
+    has_visual_noise = len(vn_kinds) > 0
     return {
         "code": code,
         "passed": passed,
@@ -902,6 +985,11 @@ def verify_scenario(
         "clr_err": clearance_errors,
         "trunc_err": truncated_mid_conflict,
         "ebike_err": ebike_speed_errors,
+        "tw_rule_err": tw_rule_errors,
+        "tw_m_kinds": tw_m_kinds,
+        "tw_s_kinds": tw_s_kinds,
+        "tw_h_kinds": tw_h_kinds,
+        "vn_kinds": vn_kinds,
         "has_scooter_marking": has_scooter_marking,
         "has_visual_noise": has_visual_noise,
         "min_clearance_m": min_clearance,
@@ -1013,8 +1101,13 @@ def main() -> int:
     total_clr_err = 0
     total_trunc_err = 0
     total_ebike_err = 0
+    total_tw_rule_err = 0
     tw_motorcycle_markings_scenarios = 0
     visual_noise_scenarios = 0
+    seen_tw_markings: set[str] = set()
+    seen_tw_signals: set[str] = set()
+    seen_tw_hazards: set[str] = set()
+    seen_visual_noise: set[str] = set()
     double_roundabout_count = 0
     road_buffered_count = 0
     s11_traj: dict[str, Any] | None = None
@@ -1125,6 +1218,12 @@ def main() -> int:
             total_trunc_err += res["trunc_err"]
         if res.get("ebike_err", 0) > 0:
             total_ebike_err += res["ebike_err"]
+        if res.get("tw_rule_err", 0) > 0:
+            total_tw_rule_err += res["tw_rule_err"]
+        seen_tw_markings.update(res.get("tw_m_kinds") or ())
+        seen_tw_signals.update(res.get("tw_s_kinds") or ())
+        seen_tw_hazards.update(res.get("tw_h_kinds") or ())
+        seen_visual_noise.update(res.get("vn_kinds") or ())
         if res.get("has_scooter_marking"):
             tw_motorcycle_markings_scenarios += 1
         if res.get("has_visual_noise"):
@@ -1219,6 +1318,17 @@ def main() -> int:
 
     s31_gzip_bytes = len(gzip.compress((TRAJ_DIR / "S31.json").read_bytes())) if (TRAJ_DIR / "S31.json").exists() else -1
     s31_gzip_ok = 0 < s31_gzip_bytes < S31_MAX_GZIP_BYTES
+    missing_tw_markings = sorted(REQUIRED_TW_MARKINGS - seen_tw_markings)
+    missing_tw_signals = sorted(REQUIRED_TW_SIGNALS - seen_tw_signals)
+    missing_tw_hazards = sorted(REQUIRED_TW_HAZARDS - seen_tw_hazards)
+    missing_visual_noise = sorted(REQUIRED_VISUAL_NOISE - seen_visual_noise)
+    tw_extended_rules_covered = (
+        len(missing_tw_markings) == 0
+        and len(missing_tw_signals) == 0
+        and len(missing_tw_hazards) == 0
+        and len(missing_visual_noise) == 0
+        and total_tw_rule_err == 0
+    )
 
     print("-" * 128)
     print(f"overlap_count                      : {total_overlaps}")
@@ -1227,6 +1337,8 @@ def main() -> int:
     print(f"clearance_violation_count          : {total_clr_err}")
     print(f"truncated_mid_conflict_count       : {total_trunc_err} (req==0)")
     print(f"micro_ebike_speed_violation_count  : {total_ebike_err} (req==0, <=25 km/h)")
+    print(f"tw_rule_behavior_violation_count   : {total_tw_rule_err} (flashing-red>=1s & rail yellow-box)")
+    print(f"tw_extended_rules_covered          : {tw_extended_rules_covered} (markings={len(seen_tw_markings & REQUIRED_TW_MARKINGS)}/{len(REQUIRED_TW_MARKINGS)}, signals={len(seen_tw_signals & REQUIRED_TW_SIGNALS)}/{len(REQUIRED_TW_SIGNALS)}, hazards={len(seen_tw_hazards & REQUIRED_TW_HAZARDS)}/{len(REQUIRED_TW_HAZARDS)}, noise={len(seen_visual_noise & REQUIRED_VISUAL_NOISE)}/{len(REQUIRED_VISUAL_NOISE)})")
     print(f"tw_motorcycle_markings_scenarios   : {tw_motorcycle_markings_scenarios} (req>=6)")
     print(f"visual_noise_scenarios             : {visual_noise_scenarios} (req>=6)")
     print(f"s31_trajectory_gzip_bytes          : {s31_gzip_bytes} ({s31_gzip_bytes/1024:.1f} KB, req<350 KB)")
@@ -1307,6 +1419,7 @@ def main() -> int:
         and total_clr_err == 0
         and total_trunc_err == 0
         and total_ebike_err == 0
+        and tw_extended_rules_covered
         and tw_motorcycle_markings_scenarios >= 6
         and visual_noise_scenarios >= 6
         and s31_gzip_ok

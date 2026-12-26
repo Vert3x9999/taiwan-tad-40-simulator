@@ -30,7 +30,9 @@ import { BuildingMassing } from '../scene/BuildingMassing';
 import { PathRibbon } from '../scene/PathRibbon';
 import { preloadModelsForScenario } from '../scene/ModelLoader';
 import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
+import { RoadNoiseLayer } from '../scene/RoadNoiseLayer';
 import { TaiwanMarkingsLayer } from '../scene/TaiwanMarkingsLayer';
+import { TaiwanSignalsRig } from '../scene/TaiwanSignalsRig';
 import { VehicleModels } from '../scene/models/VehicleModels';
 import { VruModels } from '../scene/models/VruModels';
 import { StreetPropsInstanced } from '../scene/models/StreetPropsInstanced';
@@ -421,8 +423,22 @@ export function SceneCanvas({
                 lowPower={effectiveLowPower}
               />
 
-              {/* Taiwan-specific road markings (y = 0.009m), refuge islands & animated dooring */}
+              {/* Environmental perception noise (y = 0.004m): patches, grates, ghost reflections, bridge shadows */}
+              <RoadNoiseLayer
+                roadGeometry={roadGeometry}
+                climate={activeClimate}
+                theme={theme}
+              />
+
+              {/* Taiwan-specific road markings (y = 0.009m), refuge islands, rail tracks, dooring & off-tracking */}
               <TaiwanMarkingsLayer
+                roadGeometry={roadGeometry}
+                theme={theme}
+                overlays={overlays}
+              />
+
+              {/* Dynamic Taiwan signals hardware: reversible gantry, flashing signals, LGM, rail crossing gates */}
+              <TaiwanSignalsRig
                 roadGeometry={roadGeometry}
                 theme={theme}
               />
