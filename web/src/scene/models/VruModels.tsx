@@ -7,6 +7,7 @@ import type {
   HoveredEntity,
   SimEntityState,
   SimFrame,
+  ThemeMode,
   TrajectoryActor,
 } from '../../types/tad';
 import { physToThree } from '../coords';
@@ -26,6 +27,7 @@ export interface VruModelsProps {
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
@@ -39,16 +41,18 @@ const COLOR_BATON_RED = new THREE.Color('#FF3B30');
 function PedestrianCrowdGlbInstanced({
   pedestrians,
   dimensions,
+  theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
   pedestrians: TrajectoryActor[];
   dimensions: DimensionsConfig | null;
+  theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
   const count = pedestrians.length;
-  const parts = useInstancedGlbParts('pedestrian');
+  const parts = useInstancedGlbParts('pedestrian', theme);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const shadowRef = useRef<THREE.InstancedMesh>(null);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
@@ -240,12 +244,14 @@ function SpecialVruGlbActor({
   actor,
   dimensions,
   climate,
+  theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
   actor: TrajectoryActor;
   dimensions: DimensionsConfig | null;
   climate: ClimateProfile;
+  theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
@@ -270,7 +276,7 @@ function SpecialVruGlbActor({
   );
 
   const modelKey = getEntityModelKey(actor.type);
-  const model = useClonedGlbModel(modelKey);
+  const model = useClonedGlbModel(modelKey, theme);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
 
   const dim = getMetricDim(dimensions, actor.type, {
@@ -444,6 +450,7 @@ export function VruModels({
   dimensions,
   palette: _palette,
   climate,
+  theme = 'dark',
   onHoverEntity,
 }: VruModelsProps) {
   const fallbackFrameRef = useRef<SimFrame | null>(frame);
@@ -471,6 +478,7 @@ export function VruModels({
         <PedestrianCrowdGlbInstanced
           pedestrians={pedestrians}
           dimensions={dimensions}
+          theme={theme}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}
         />
@@ -481,6 +489,7 @@ export function VruModels({
           actor={actor}
           dimensions={dimensions}
           climate={climate}
+          theme={theme}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}
         />

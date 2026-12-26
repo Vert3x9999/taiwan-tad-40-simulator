@@ -8,6 +8,7 @@ import type {
   HoveredEntity,
   SimEntityState,
   SimFrame,
+  ThemeMode,
   TrajectoryActor,
 } from '../../types/tad';
 import { physToThree } from '../coords';
@@ -22,6 +23,7 @@ export interface VehicleModelsProps {
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
@@ -146,157 +148,6 @@ function FallbackContactShadow({
   );
 }
 
-/** Tesla FSD-style Planned Path Ribbon on the ground ahead of EGO */
-function EgoPlannedPathRibbon({
-  egoLength,
-  egoWidth,
-  palette,
-  stateRef,
-}: {
-  egoLength: number;
-  egoWidth: number;
-  palette: ScenePalette;
-  stateRef: React.MutableRefObject<SimEntityState | null>;
-}) {
-  const SEGMENTS = 18;
-  const meshRef = useRef<THREE.Mesh>(null);
-  const matRef = useRef<THREE.MeshBasicMaterial>(null);
-
-  const ribbonGeom = useMemo(() => {
-    const geom = new THREE.BufferGeometry();
-    const positions = new Float32Array((SEGMENTS + 1) * 2 * 3);
-    const uvs = new Float32Array((SEGMENTS + 1) * 2 * 2);
-    const indices: number[] = [];
-    for (let i = 0; i <= SEGMENTS; i++) {
-      const v = i / SEGMENTS;
-      uvs[i * 4 + 0] = 0;
-      uvs[i * 4 + 1] = v;
-      uvs[i * 4 + 2] = 1;
-      uvs[i * 4 + 3] = v;
-      if (i < SEGMENTS) {
-        const a = i * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geom.setIndex(indices);
-    return geom;
-  }, []);
-
-  const alphaTex = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    const gradY = ctx.createLinearGradient(0, 128, 0, 0);
-    gradY.addColorStop(0, 'rgba(255,255,255,0.0)');
-    gradY.addColorStop(0.08, 'rgba(255,255,255,0.92)');
-    gradY.addColorStop(0.58, 'rgba(255,255,255,0.52)');
-    gradY.addColorStop(1, 'rgba(255,255,255,0.0)');
-    ctx.fillStyle = gradY;
-    ctx.fillRect(0, 0, 64, 128);
-    ctx.globalCompositeOperation = 'destination-in';
-    const gradX = ctx.createLinearGradient(0, 0, 64, 0);
-    gradX.addColorStop(0, 'rgba(255,255,255,0.0)');
-    gradX.addColorStop(0.14, 'rgba(255,255,255,1.0)');
-    gradX.addColorStop(0.5, 'rgba(255,255,255,0.82)');
-    gradX.addColorStop(0.86, 'rgba(255,255,255,1.0)');
-    gradX.addColorStop(1, 'rgba(255,255,255,0.0)');
-    ctx.fillStyle = gradX;
-    ctx.fillRect(0, 0, 64, 128);
-    return new THREE.CanvasTexture(canvas);
-  }, []);
-
-  useEffect(() => () => ribbonGeom.dispose(), [ribbonGeom]);
-  useEffect(() => () => alphaTex?.dispose(), [alphaTex]);
-
-  const colorProceed = useMemo(
-    () => new THREE.Color(palette.pathProceed),
-    [palette.pathProceed]
-  );
-  const colorYield = useMemo(
-    () => new THREE.Color(palette.pathYield),
-    [palette.pathYield]
-  );
-  const colorDeadlock = useMemo(
-    () => new THREE.Color(palette.pathDeadlock),
-    [palette.pathDeadlock]
-  );
-
-  useFrame((_, delta) => {
-    const ent = stateRef.current;
-    const mat = matRef.current;
-    if (!ent || !mat) return;
-
-    const isDeadlock = ent.state === 'deadlock';
-    const isYield =
-      ent.state === 'yielding' ||
-      ent.state === 'stopped' ||
-      ent.state === 'reversing';
-    const targetColor = isDeadlock
-      ? colorDeadlock
-      : isYield
-        ? colorYield
-        : colorProceed;
-    mat.color.lerp(targetColor, Math.min(1, delta * 8));
-
-    const reach = isDeadlock
-      ? 4.6
-      : isYield
-        ? Math.max(5.5, 4.8 + ent.speed * 0.75)
-        : Math.max(7.2, Math.min(14.5, 6.2 + ent.speed * 0.9));
-
-    const startX = egoLength * 0.5 + 0.18;
-    const halfBaseW = egoWidth * 0.36;
-    const steerCurv = THREE.MathUtils.clamp(ent.steer, -0.45, 0.45) * 0.16;
-
-    const posAttr = ribbonGeom.getAttribute('position') as THREE.BufferAttribute;
-    const arr = posAttr.array as Float32Array;
-    for (let i = 0; i <= SEGMENTS; i++) {
-      const u = i / SEGMENTS;
-      const s = u * reach;
-      const x = startX + s;
-      const zCenter = -steerCurv * s * s;
-      const slopeDzDx = -2 * steerCurv * s;
-      const normLen = Math.hypot(1, slopeDzDx);
-      const nx = -slopeDzDx / normLen;
-      const nz = 1 / normLen;
-      const hw = halfBaseW * (1 - u * 0.34);
-
-      const idx = i * 6;
-      arr[idx + 0] = x - nx * hw;
-      arr[idx + 1] = 0.024;
-      arr[idx + 2] = zCenter - nz * hw;
-
-      arr[idx + 3] = x + nx * hw;
-      arr[idx + 4] = 0.024;
-      arr[idx + 5] = zCenter + nz * hw;
-    }
-    posAttr.needsUpdate = true;
-    ribbonGeom.computeBoundingSphere();
-  });
-
-  return (
-    <mesh ref={meshRef} geometry={ribbonGeom} renderOrder={2}>
-      <meshBasicMaterial
-        ref={matRef}
-        color={palette.pathProceed}
-        alphaMap={alphaTex ?? undefined}
-        transparent
-        opacity={0.56}
-        depthWrite={false}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
-  );
-}
-
 /** Animated flat concentric acoustic siren rings under active emergency vehicles */
 function SirenAcousticRings({
   length,
@@ -378,6 +229,7 @@ function DynamicGlbVehicleActor({
   dimensions,
   palette,
   climate,
+  theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
@@ -385,6 +237,7 @@ function DynamicGlbVehicleActor({
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
@@ -396,7 +249,7 @@ function DynamicGlbVehicleActor({
   const smoothedAccelRef = useRef<number>(0);
 
   const modelKey = getEntityModelKey(actor.type);
-  const model = useClonedGlbModel(modelKey);
+  const model = useClonedGlbModel(modelKey, theme);
 
   const dim = getMetricDim(dimensions, actor.type, {
     length: actor.length || 4.55,
@@ -585,15 +438,7 @@ function DynamicGlbVehicleActor({
         />
       )}
 
-      {/* EGO Tesla-style Planned Path Ribbon on ground */}
-      {actor.type === 'ego' && (
-        <EgoPlannedPathRibbon
-          egoLength={L}
-          egoWidth={W}
-          palette={palette}
-          stateRef={latestStateRef}
-        />
-      )}
+      {/* EGO Planned Path Ribbon is now rendered by dedicated anti-clipping PathRibbon.tsx in SceneCanvas */}
 
       {/* Flat concentric ground acoustic rings for active emergency vehicles */}
       {isEmergency && (
@@ -630,6 +475,7 @@ export function VehicleModels({
   dimensions,
   palette,
   climate,
+  theme = 'dark',
   onHoverEntity,
 }: VehicleModelsProps) {
   const fallbackFrameRef = useRef<SimFrame | null>(frame);
@@ -649,6 +495,7 @@ export function VehicleModels({
           dimensions={dimensions}
           palette={palette}
           climate={climate}
+          theme={theme}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}
         />

@@ -16,14 +16,7 @@ import type {
   TrajectoryActor,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import {
-  getEffectiveOcclusionRange,
-  physToThree,
-} from './coords';
-import {
-  buildStaticOccluders,
-  computeFrameOcclusionWedges,
-} from './occlusion2d';
+import { physToThree } from './coords';
 
 export interface OverlayLayersProps {
   overlays: OverlayFlags;
@@ -45,12 +38,6 @@ interface OverlayThemeColors {
   forbiddenFill: string;
   forbiddenHatch: string;
   waitArc: string;
-  occlusionFill: string;
-  occlusionNearAlpha: number;
-  occlusionFarAlpha: number;
-  occlusionEdge: string;
-  occlusionEdgeNearAlpha: number;
-  occlusionEdgeFarAlpha: number;
   meterLine: string;
 }
 
@@ -63,12 +50,6 @@ const OVERLAY_THEME_COLORS: Record<ThemeMode, OverlayThemeColors> = {
     forbiddenFill: '#C85E55',
     forbiddenHatch: '#D66B62',
     waitArc: '#E06C62',
-    occlusionFill: '#C9635B',
-    occlusionNearAlpha: 0.21,
-    occlusionFarAlpha: 0.015,
-    occlusionEdge: '#D67168',
-    occlusionEdgeNearAlpha: 0.36,
-    occlusionEdgeFarAlpha: 0.025,
     meterLine: '#A8A3BA',
   },
   light: {
@@ -79,48 +60,9 @@ const OVERLAY_THEME_COLORS: Record<ThemeMode, OverlayThemeColors> = {
     forbiddenFill: '#C84337',
     forbiddenHatch: '#C84337',
     waitArc: '#C84337',
-    occlusionFill: '#C84337',
-    occlusionNearAlpha: 0.18,
-    occlusionFarAlpha: 0.015,
-    occlusionEdge: '#B8453B',
-    occlusionEdgeNearAlpha: 0.32,
-    occlusionEdgeFarAlpha: 0.025,
     meterLine: '#3D3B37',
   },
 };
-
-const OCCLUSION_VERTEX_SHADER = /* glsl */ `
-  attribute float aFade;
-  varying float vFade;
-  void main() {
-    vFade = aFade;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-
-const OCCLUSION_FILL_FRAGMENT_SHADER = /* glsl */ `
-  uniform vec3 uColor;
-  uniform float uNearAlpha;
-  uniform float uFarAlpha;
-  varying float vFade;
-  void main() {
-    float t = pow(clamp(vFade, 0.0, 1.0), 1.6);
-    float alpha = mix(uFarAlpha, uNearAlpha, t);
-    gl_FragColor = vec4(uColor, alpha);
-  }
-`;
-
-const OCCLUSION_EDGE_FRAGMENT_SHADER = /* glsl */ `
-  uniform vec3 uColor;
-  uniform float uNearAlpha;
-  uniform float uFarAlpha;
-  varying float vFade;
-  void main() {
-    float t = pow(clamp(vFade, 0.0, 1.0), 1.45);
-    float alpha = mix(uFarAlpha, uNearAlpha, t);
-    gl_FragColor = vec4(uColor, alpha);
-  }
-`;
 
 function resolveTheme(theme?: ThemeMode): ThemeMode {
   if (theme === 'dark' || theme === 'light') return theme;
@@ -397,8 +339,6 @@ const OBB_VERTS_PER_ENTITY = 24; // 12 box edges * 2 vertices
 const MAX_WAIT_EDGES = 64;
 const WAIT_ARC_SEGMENTS = 12;
 const WAIT_VERTS_PER_EDGE = (WAIT_ARC_SEGMENTS + 2) * 2; // arc + 2 arrowhead segments
-const MAX_OCCLUSION_TRIS = 2048;
-const MAX_OCCLUSION_EDGE_SEGS = 2048;
 
 function writeObbIntoBuffer(
   buf: Float32Array,
@@ -556,13 +496,6 @@ export function OverlayLayers({
   const actorMapRef = useRef(actorMap);
   actorMapRef.current = actorMap;
 
-  const staticOccluders = useMemo(
-    () => buildStaticOccluders(roadGeometry.static_props, dimensions),
-    [roadGeometry.static_props, dimensions]
-  );
-  const staticOccludersRef = useRef(staticOccluders);
-  staticOccludersRef.current = staticOccluders;
-
   // Static [ lanes ] dashed centerlines
   const dashedLanesGeom = useMemo(
     () => buildDashedLaneGeometry(roadGeometry, 0.022),
@@ -613,85 +546,13 @@ export function OverlayLayers({
       return g;
     };
 
-    const occFillGeom = new THREE.BufferGeometry();
-    const occFillAttr = new THREE.BufferAttribute(
-      new Float32Array(MAX_OCCLUSION_TRIS * 3 * 3),
-      3
-    );
-    occFillAttr.setUsage(THREE.DynamicDrawUsage);
-    occFillGeom.setAttribute('position', occFillAttr);
-    const occFillFadeAttr = new THREE.BufferAttribute(
-      new Float32Array(MAX_OCCLUSION_TRIS * 3),
-      1
-    );
-    occFillFadeAttr.setUsage(THREE.DynamicDrawUsage);
-    occFillGeom.setAttribute('aFade', occFillFadeAttr);
-    occFillGeom.setDrawRange(0, 0);
-
-    const occEdgeGeom = makeLineGeom(MAX_OCCLUSION_EDGE_SEGS * 2);
-    const occEdgeFadeAttr = new THREE.BufferAttribute(
-      new Float32Array(MAX_OCCLUSION_EDGE_SEGS * 2),
-      1
-    );
-    occEdgeFadeAttr.setUsage(THREE.DynamicDrawUsage);
-    occEdgeGeom.setAttribute('aFade', occEdgeFadeAttr);
-
     return {
       obbNormal: makeLineGeom(MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY),
       obbYield: makeLineGeom(MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY),
       obbDeadlock: makeLineGeom(MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY),
       waitArcs: makeLineGeom(MAX_WAIT_EDGES * WAIT_VERTS_PER_EDGE),
-      occFill: occFillGeom,
-      occEdge: occEdgeGeom,
     };
   }, []);
-
-  // Theme-aware radial-fade ShaderMaterials for occlusion wedges (Tesla/Waymo radar shadow)
-  const occlusionMaterials = useMemo(() => {
-    const fillMat = new THREE.ShaderMaterial({
-      vertexShader: OCCLUSION_VERTEX_SHADER,
-      fragmentShader: OCCLUSION_FILL_FRAGMENT_SHADER,
-      uniforms: {
-        uColor: { value: new THREE.Color(colors.occlusionFill) },
-        uNearAlpha: { value: colors.occlusionNearAlpha },
-        uFarAlpha: { value: colors.occlusionFarAlpha },
-      },
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-    const edgeMat = new THREE.ShaderMaterial({
-      vertexShader: OCCLUSION_VERTEX_SHADER,
-      fragmentShader: OCCLUSION_EDGE_FRAGMENT_SHADER,
-      uniforms: {
-        uColor: { value: new THREE.Color(colors.occlusionEdge) },
-        uNearAlpha: { value: colors.occlusionEdgeNearAlpha },
-        uFarAlpha: { value: colors.occlusionEdgeFarAlpha },
-      },
-      transparent: true,
-      depthWrite: false,
-    });
-    return { fillMat, edgeMat };
-  }, []);
-
-  useEffect(() => {
-    occlusionMaterials.fillMat.uniforms.uColor.value.set(colors.occlusionFill);
-    occlusionMaterials.fillMat.uniforms.uNearAlpha.value = colors.occlusionNearAlpha;
-    occlusionMaterials.fillMat.uniforms.uFarAlpha.value = colors.occlusionFarAlpha;
-    occlusionMaterials.edgeMat.uniforms.uColor.value.set(colors.occlusionEdge);
-    occlusionMaterials.edgeMat.uniforms.uNearAlpha.value = colors.occlusionEdgeNearAlpha;
-    occlusionMaterials.edgeMat.uniforms.uFarAlpha.value = colors.occlusionEdgeFarAlpha;
-  }, [occlusionMaterials, colors]);
-
-  useEffect(() => {
-    return () => {
-      occlusionMaterials.fillMat.dispose();
-      occlusionMaterials.edgeMat.dispose();
-    };
-  }, [occlusionMaterials]);
 
   useEffect(() => {
     return () => {
@@ -699,12 +560,8 @@ export function OverlayLayers({
       dynamicGeoms.obbYield.dispose();
       dynamicGeoms.obbDeadlock.dispose();
       dynamicGeoms.waitArcs.dispose();
-      dynamicGeoms.occFill.dispose();
-      dynamicGeoms.occEdge.dispose();
     };
   }, [dynamicGeoms]);
-
-  const occOriginRef = useRef<THREE.Mesh | null>(null);
 
   // Scratch vectors & throttle trackers for useFrame
   const scratchWorld = useMemo(() => new THREE.Vector3(), []);
@@ -875,115 +732,6 @@ export function OverlayLayers({
         waitAttr.needsUpdate = true;
       } else {
         dynamicGeoms.waitArcs.setDrawRange(0, 0);
-      }
-
-      // 1c. [ occlusion ] soft matte ground wedges at y = 0.03m
-      if (ov.occlusion && liveFrame) {
-        const maxRange = getEffectiveOcclusionRange(activeClimate);
-        const result = computeFrameOcclusionWedges(
-          rg,
-          liveFrame,
-          aMap,
-          dims,
-          maxRange,
-          staticOccludersRef.current
-        );
-
-        const fillAttr = dynamicGeoms.occFill.getAttribute('position') as THREE.BufferAttribute;
-        const fillFadeAttr = dynamicGeoms.occFill.getAttribute('aFade') as THREE.BufferAttribute;
-        const edgeAttr = dynamicGeoms.occEdge.getAttribute('position') as THREE.BufferAttribute;
-        const edgeFadeAttr = dynamicGeoms.occEdge.getAttribute('aFade') as THREE.BufferAttribute;
-        const fillArr = fillAttr.array as Float32Array;
-        const fillFadeArr = fillFadeAttr.array as Float32Array;
-        const edgeArr = edgeAttr.array as Float32Array;
-        const edgeFadeArr = edgeFadeAttr.array as Float32Array;
-
-        let triVertCount = 0;
-        let edgeVertCount = 0;
-        const maxFillVerts = MAX_OCCLUSION_TRIS * 3;
-        const maxEdgeVerts = MAX_OCCLUSION_EDGE_SEGS * 2;
-        const fillY = 0.03;
-        const edgeY = 0.032;
-
-        if (result) {
-          const [ox, oy] = result.origin;
-          if (occOriginRef.current) {
-            const originThree = physToThree(ox, oy, 0.034);
-            occOriginRef.current.position.set(
-              originThree[0],
-              originThree[1],
-              originThree[2]
-            );
-            occOriginRef.current.visible = true;
-          }
-
-          for (const wedge of result.wedges) {
-            const n = wedge.length;
-            if (n < 3) continue;
-
-            // Star-shaped fan center M = midpoint of chord (P_L, P_R)
-            const pL = wedge[0];
-            const pR = wedge[n - 1];
-            const midX = (pL[0] + pR[0]) * 0.5;
-            const midY = (pL[1] + pR[1]) * 0.5;
-            const mid = physToThree(midX, midY, fillY);
-
-            // Compute normalized radial fade per vertex: 1.0 at occluder chord -> 0.0 at outer arc R
-            const dNear = Math.min(
-              Math.hypot(pL[0] - ox, pL[1] - oy),
-              Math.hypot(pR[0] - ox, pR[1] - oy)
-            );
-            const fadeSpan = Math.max(1.2, maxRange - dNear);
-            const vertexFade = (idx: number): number => {
-              if (idx === 0 || idx === n - 1) return 1.0;
-              const d = Math.hypot(wedge[idx][0] - ox, wedge[idx][1] - oy);
-              return Math.max(0, Math.min(1, 1 - (d - dNear) / fadeSpan));
-            };
-
-            for (let i = 0; i < n - 1; i++) {
-              if (triVertCount + 3 > maxFillVerts) break;
-              const va = physToThree(wedge[i][0], wedge[i][1], fillY);
-              const vb = physToThree(wedge[i + 1][0], wedge[i + 1][1], fillY);
-              const o = triVertCount * 3;
-              fillArr[o] = mid[0]; fillArr[o + 1] = mid[1]; fillArr[o + 2] = mid[2];
-              fillArr[o + 3] = va[0]; fillArr[o + 4] = va[1]; fillArr[o + 5] = va[2];
-              fillArr[o + 6] = vb[0]; fillArr[o + 7] = vb[1]; fillArr[o + 8] = vb[2];
-              fillFadeArr[triVertCount] = 1.0;
-              fillFadeArr[triVertCount + 1] = vertexFade(i);
-              fillFadeArr[triVertCount + 2] = vertexFade(i + 1);
-              triVertCount += 3;
-            }
-
-            // Soft radial-faded hairline perimeter (crisp near occluder, whispers out at R)
-            for (let i = 0; i < n; i++) {
-              if (edgeVertCount + 2 > maxEdgeVerts) break;
-              const nextIdx = (i + 1) % n;
-              const a = physToThree(wedge[i][0], wedge[i][1], edgeY);
-              const b = physToThree(wedge[nextIdx][0], wedge[nextIdx][1], edgeY);
-              const o = edgeVertCount * 3;
-              edgeArr[o] = a[0]; edgeArr[o + 1] = a[1]; edgeArr[o + 2] = a[2];
-              edgeArr[o + 3] = b[0]; edgeArr[o + 4] = b[1]; edgeArr[o + 5] = b[2];
-              edgeFadeArr[edgeVertCount] = vertexFade(i);
-              edgeFadeArr[edgeVertCount + 1] = vertexFade(nextIdx);
-              edgeVertCount += 2;
-            }
-          }
-        } else if (occOriginRef.current) {
-          occOriginRef.current.visible = false;
-        }
-
-        dynamicGeoms.occFill.setDrawRange(0, triVertCount);
-        fillAttr.needsUpdate = true;
-        fillFadeAttr.needsUpdate = true;
-        dynamicGeoms.occEdge.setDrawRange(0, edgeVertCount);
-        edgeAttr.needsUpdate = true;
-        edgeFadeAttr.needsUpdate = true;
-      } else {
-        dynamicGeoms.occFill.setDrawRange(0, 0);
-        dynamicGeoms.occEdge.setDrawRange(0, 0);
-        if (occOriginRef.current) {
-          occOriginRef.current.visible = false;
-        }
       }
     }
 
@@ -1226,32 +974,7 @@ export function OverlayLayers({
         </group>
       )}
 
-      {/* [ occlusion ] Soft matte radial-gradient forward-FOV ground wedges at y = 0.03m */}
-      <group name="overlay-occlusion" visible={overlays.occlusion}>
-        <mesh
-          geometry={dynamicGeoms.occFill}
-          material={occlusionMaterials.fillMat}
-          frustumCulled={false}
-        />
-        <lineSegments
-          geometry={dynamicGeoms.occEdge}
-          material={occlusionMaterials.edgeMat}
-          frustumCulled={false}
-        />
-        <mesh
-          ref={occOriginRef}
-          rotation={[-Math.PI / 2, 0, 0]}
-          visible={false}
-        >
-          <ringGeometry args={[0.09, 0.16, 16]} />
-          <meshBasicMaterial
-            color={colors.occlusionEdge}
-            transparent
-            opacity={0.45}
-            depthWrite={false}
-          />
-        </mesh>
-      </group>
+      {/* [ occlusion ] rendered by OcclusionLayer.tsx in SceneCanvas */}
 
       {/* [ meters ] Ground CAD dimension lines (labels projected to SafeAreaHudOverlay) */}
       {overlays.meters && meterDimGeom && (

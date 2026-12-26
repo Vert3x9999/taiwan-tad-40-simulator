@@ -18,12 +18,16 @@ import type {
   TrajectoryActor,
 } from '../types/tad';
 import { physToThree } from '../scene/coords';
-import { SCENE_PALETTES } from '../scene/themePalette';
+import { SCENE_PALETTES, getMetricDim } from '../scene/themePalette';
 import {
   resolveClimateProfile,
   WeatherClimateRig,
 } from '../scene/WeatherClimateRig';
 import { LookDevRig } from '../scene/LookDevRig';
+import { PerfGovernor } from '../scene/PerfGovernor';
+import { OcclusionLayer } from '../scene/OcclusionLayer';
+import { BuildingMassing } from '../scene/BuildingMassing';
+import { PathRibbon } from '../scene/PathRibbon';
 import { preloadModelsForScenario } from '../scene/ModelLoader';
 import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
 import { VehicleModels } from '../scene/models/VehicleModels';
@@ -284,6 +288,18 @@ export function SceneCanvas({
   const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
   const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
   const [remountKey, setRemountKey] = useState(0);
+  const resolvedQuality = useSimStore((s) => s.resolvedQuality);
+  const effectiveLowPower = lowPower || resolvedQuality === 'eco';
+
+  const egoDim = useMemo(
+    () =>
+      getMetricDim(dimensions, 'ego', {
+        length: 4.75,
+        width: 1.92,
+        height: 1.44,
+      }),
+    [dimensions]
+  );
 
   const activeClimate = useMemo(
     () => resolveClimateProfile(scenario, climate),
@@ -359,25 +375,33 @@ export function SceneCanvas({
         <Canvas
           key={remountKey}
           shadows="percentage"
-          dpr={softwareRenderer ? 1 : [1, 1.5]}
+          dpr={
+            softwareRenderer
+              ? 1
+              : resolvedQuality === 'eco'
+                ? [1, 1.25]
+                : [1, 2]
+          }
           gl={glConfig}
           onCreated={handleCreated}
           onPointerMissed={() => onHoverEntity(null)}
         >
+          <PerfGovernor />
+
           <WeatherClimateRig
             bounds={bounds}
             roadGeometry={roadGeometry}
             climate={activeClimate}
             palette={palette}
             theme={theme}
-            lowPower={lowPower}
+            lowPower={effectiveLowPower}
           />
 
           {/* Studio Look-Dev Rig: ACESFilmic + SRGB + 3-Lightformer IBL + N8AO/Bloom */}
           <LookDevRig
             theme={theme}
             climate={activeClimate}
-            lowPower={lowPower}
+            lowPower={effectiveLowPower}
           />
 
           <SmoothCameraRig
@@ -393,7 +417,36 @@ export function SceneCanvas({
                 palette={palette}
                 climate={activeClimate}
                 theme={theme}
-                lowPower={lowPower}
+                lowPower={effectiveLowPower}
+              />
+
+              {/* Minimalist contextual perimeter buildings (urban/alley/market/school/roundabout only) */}
+              {scenario && (
+                <BuildingMassing
+                  roadGeometry={roadGeometry}
+                  scenario={scenario}
+                  theme={theme}
+                />
+              )}
+
+              {/* Anti-clipping EGO Planned Path Ribbon along actual future trajectory */}
+              <PathRibbon
+                egoLength={egoDim.length}
+                egoWidth={egoDim.width}
+                actors={actors}
+                dimensions={dimensions}
+                theme={theme}
+              />
+
+              {/* Clipped GLSL blind-spot occlusion wedges */}
+              <OcclusionLayer
+                visible={overlays.occlusion}
+                roadGeometry={roadGeometry}
+                actors={actors}
+                dimensions={dimensions}
+                climate={activeClimate}
+                theme={theme}
+                frame={frame}
               />
 
               {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
@@ -403,6 +456,7 @@ export function SceneCanvas({
                   dimensions={dimensions}
                   palette={palette}
                   climate={activeClimate}
+                  theme={theme}
                 />
                 <VehicleModels
                   actors={actors}
@@ -410,6 +464,7 @@ export function SceneCanvas({
                   dimensions={dimensions}
                   palette={palette}
                   climate={activeClimate}
+                  theme={theme}
                   onHoverEntity={onHoverEntity}
                 />
                 <VruModels
@@ -418,6 +473,7 @@ export function SceneCanvas({
                   dimensions={dimensions}
                   palette={palette}
                   climate={activeClimate}
+                  theme={theme}
                   onHoverEntity={onHoverEntity}
                 />
               </Suspense>
