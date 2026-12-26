@@ -30,7 +30,7 @@ export interface OcclusionLayerProps {
 
 const MAX_OCCLUSION_TRIS = 4096;
 const MAX_OCCLUSION_VERTS = MAX_OCCLUSION_TRIS * 3;
-const OCCLUSION_Y = 0.025;
+const OCCLUSION_Y = 0.024;
 
 const THEME_OCCLUSION_STYLE: Record<
   ThemeMode,

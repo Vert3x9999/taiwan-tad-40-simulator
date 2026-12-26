@@ -85,12 +85,128 @@ export type EntityType =
   | 'heavy_truck'
   | 'semi_truck'
   | 'scooter'
+  | 'micro_ebike'
   | 'bicycle'
   | 'pedestrian'
   | 'ped_stroller'
   | 'ped_wheelchair'
   | 'flagger'
   | 'crossing_guard';
+
+export type EndState = 'cleared' | 'deadlock_timeout' | 'parked_complete';
+
+export interface TimelineMilestones {
+  conflict_start_s: number;
+  yield_trigger_s: number;
+  cleared_s: number | null;
+  special_event_s?: number;
+  special_event_key?: string;
+}
+
+export interface TwMarkingItem {
+  id?: string;
+  kind:
+    | 'two_stage_turn_box'
+    | 'no_motorcycle_lane'
+    | 'scooter_stop_box'
+    | 'slow_vehicle_lane'
+    | 'yellow_box_junction'
+    | 'green_crosswalk_refuge'
+    | 'offset_left_turn'
+    | 'optical_speed_bars'
+    | 'reversible_lane'
+    | 'divider_gap'
+    | 'rail_tracks';
+  x: number;
+  y: number;
+  heading: number;
+  width?: number;
+  length?: number;
+  points?: Point2D[];
+  polygon?: Point2D[];
+  label?: string;
+  overflow?: boolean;
+  sign_pos?: Point2D;
+  refuge_island?: {
+    x: number;
+    y: number;
+    heading: number;
+    width: number;
+    length: number;
+  };
+  gap_center?: Point2D;
+  gap_length?: number;
+  [key: string]: unknown;
+}
+
+export interface TwSignalItem {
+  id?: string;
+  kind:
+    | 'flashing_yellow_red'
+    | 'flashing_ped_signal'
+    | 'exclusive_ped_phase'
+    | 'leading_ped_interval'
+    | 'rail_crossing'
+    | 'reversible_gantry';
+  x: number;
+  y: number;
+  heading: number;
+  cycle_s?: number;
+  phase_offset_s?: number;
+  gate_close_s?: number;
+  gate_open_s?: number;
+  flashing_start_s?: number;
+  gantry_lanes?: Array<{
+    offset_m: number;
+    state: 'green_arrow' | 'red_x';
+    switch_s?: number;
+  }>;
+  signal_role?: 'yellow' | 'red' | 'ped' | 'rail' | 'gantry';
+  [key: string]: unknown;
+}
+
+export interface TwHazardSpec {
+  id?: string;
+  kind:
+    | 'double_parking_bypass'
+    | 'micro_ebike'
+    | 'dooring_event'
+    | 'divider_gap_cutin'
+    | 'off_tracking_blindspot'
+    | 'creep_and_peek';
+  trigger_s?: number;
+  duration_s?: number;
+  target_prop_id?: string;
+  actor_id?: string;
+  x?: number;
+  y?: number;
+  heading?: number;
+  side?: 'left' | 'right';
+  sweep_radius_m?: number;
+  sweep_arc_rad?: number;
+  [key: string]: unknown;
+}
+
+export interface VisualNoiseItem {
+  id?: string;
+  kind:
+    | 'asphalt_patch'
+    | 'drain_manhole'
+    | 'wet_ghost_reflection'
+    | 'blacked_out_markings'
+    | 'branch_occluded_sign'
+    | 'elevated_bridge_stripes';
+  x: number;
+  y: number;
+  heading: number;
+  length?: number;
+  width?: number;
+  spacing_m?: number;
+  count?: number;
+  shape?: 'rect' | 'circle' | 'grate';
+  sign_kind?: 'stop' | 'yield';
+  [key: string]: unknown;
+}
 
 export type StaticPropType =
   | 'stall'
@@ -239,6 +355,13 @@ export interface ScenarioMeta {
   source_url: string;
   risk_focus?: string;
   taiwan_context?: string;
+  tw_markings?: string[];
+  tw_signals?: string[];
+  tw_hazards?: string[];
+  visual_noise?: string[];
+  tw_feature_tags?: string[];
+  end_state?: EndState;
+  timeline_milestones?: TimelineMilestones;
 }
 
 export interface SourceRegistryItem {
@@ -339,6 +462,10 @@ export interface RoadGeometry {
   markings: RoadMarking[];
   static_props: StaticProp[];
   meter_annotations: MeterAnnotation[];
+  tw_markings?: TwMarkingItem[];
+  tw_signals?: TwSignalItem[];
+  tw_hazards?: TwHazardSpec[];
+  visual_noise?: VisualNoiseItem[];
   metadata?: {
     angle_deg?: number;
     offset_m?: number;
@@ -412,6 +539,9 @@ export interface SimEvent {
 }
 
 export interface PolicyTrajectoryData {
+  duration?: number;
+  end_state?: EndState;
+  timeline_milestones?: TimelineMilestones;
   kpis: PolicyKpis;
   events: SimEvent[];
   frames: SimFrame[];

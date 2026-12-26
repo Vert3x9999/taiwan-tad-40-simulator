@@ -552,7 +552,7 @@ function RoadsideDrainGratesInstanced({
     const scl = new THREE.Vector3(0.56, 0.34, 1);
 
     placements.forEach((g, idx) => {
-      const [px, py, pz] = physToThree(g.x, g.y, 0.007);
+      const [px, py, pz] = physToThree(g.x, g.y, 0.0045);
       pos.set(px, py, pz);
       euler.set(-Math.PI / 2, g.heading, 0, 'YXZ');
       quat.setFromEuler(euler);
@@ -606,7 +606,7 @@ function CrosswalkMesh({
     return arr;
   }, [count, totalSpan, stripeW, pitch]);
 
-  const pos = physToThree(spec.x, spec.y, 0.008);
+  const pos = physToThree(spec.x, spec.y, 0.0055);
   const thermoRough = Math.max(0.22, roughness * 0.52);
 
   return (
@@ -617,20 +617,29 @@ function CrosswalkMesh({
           color={palette.crosswalkBand}
           roughness={Math.max(0.28, roughness)}
           metalness={0.02}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
         />
       </mesh>
-      {/* Slightly raised thermoplastic zebra stripes at y = 0.014m */}
+      {/* Thermoplastic zebra stripes at base marking layer y = 0.006m */}
       {offsets.map((zOff, idx) => (
         <mesh
           key={idx}
-          position={[0, 0.006, zOff]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.0008, zOff]}
           receiveShadow
         >
-          <boxGeometry args={[spec.length, 0.005, stripeW]} />
+          <planeGeometry args={[spec.length, stripeW]} />
           <meshStandardMaterial
             color={palette.crosswalkStripe}
             roughness={thermoRough}
             metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       ))}
@@ -836,7 +845,7 @@ export function RoadSurfaceMesh({
     return list;
   }, [roadGeometry.pedestrian_walkable]);
 
-  // 4. Slightly raised thermoplastic road markings (y = 0.014m)
+  // 4. Base thermoplastic road markings (exact Z-layer y = 0.006m, depthWrite: false, polygonOffsetFactor: -1)
   const markingGeoms = useMemo(() => {
     const grouped: Record<RoadMarking['kind'], Point2D[][]> = {
       solid: [],
@@ -852,18 +861,18 @@ export function RoadSurfaceMesh({
       }
     }
     return {
-      solid: buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.014),
-      dashed: buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.014, {
+      solid: buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
+      dashed: buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
         dashLen: 2.0,
         gapLen: 2.0,
       }),
-      stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.34, 0.015),
-      curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.013),
-      red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.015, {
+      stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.34, 0.0062),
+      curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
+      red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.0062, {
         dashLen: 0.8,
         gapLen: 0.6,
       }),
-      gore_hatch: buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.016),
+      gore_hatch: buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.0064),
     };
   }, [roadGeometry.markings]);
 
@@ -968,10 +977,17 @@ export function RoadSurfaceMesh({
         />
       ))}
 
-      {/* Slightly raised thermoplastic road markings (y = 0.014m) */}
+      {/* Base thermoplastic road markings (y = 0.006m, depthWrite: false, polygonOffsetFactor: -1) */}
       {markingGeoms.curb && (
         <mesh geometry={markingGeoms.curb} receiveShadow>
-          <meshStandardMaterial color={palette.curb} roughness={0.82} />
+          <meshStandardMaterial
+            color={palette.curb}
+            roughness={0.82}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
         </mesh>
       )}
       {markingGeoms.dashed && (
@@ -980,6 +996,10 @@ export function RoadSurfaceMesh({
             color={palette.markingSecondary}
             roughness={thermoplasticRoughness}
             metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       )}
@@ -989,6 +1009,10 @@ export function RoadSurfaceMesh({
             color={palette.markingPrimary}
             roughness={thermoplasticRoughness}
             metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       )}
@@ -998,6 +1022,10 @@ export function RoadSurfaceMesh({
             color={palette.markingPrimary}
             roughness={thermoplasticRoughness}
             metalness={0.05}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       )}
@@ -1010,6 +1038,9 @@ export function RoadSurfaceMesh({
             transparent
             opacity={theme === 'dark' ? 0.42 : 0.38}
             depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       )}
@@ -1020,6 +1051,10 @@ export function RoadSurfaceMesh({
             transparent
             opacity={0.78}
             roughness={Math.max(0.3, thermoplasticRoughness * 1.15)}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
       )}

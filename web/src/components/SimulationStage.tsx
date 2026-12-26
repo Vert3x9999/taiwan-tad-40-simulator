@@ -10,7 +10,9 @@ import {
 import { SceneCanvas } from './SceneCanvas';
 import {
   ENTITY_TYPE_LABELS,
+  formatEndState,
   formatEventKind,
+  formatTwFeatureTag,
   MOTION_STATE_LABELS,
   pickText,
   POLICY_LABELS,
@@ -25,6 +27,7 @@ import type {
   EgoStatusKey,
   EhmiMode,
   EhmiOverrideMode,
+  EndState,
   EntityMotionState,
   EntityType,
   HoveredEntity,
@@ -67,7 +70,9 @@ const POLICY_IDS: PolicyId[] = [
   'ehmi_intent',
 ];
 
-const SPEEDS = [0.5, 1, 2] as const;
+const SPEEDS = [0.5, 1, 1.5, 2] as const;
+
+const COMPLETION_HOLD_SEC = 1.8;
 
 const VRU_TYPES = new Set<EntityType>([
   'pedestrian',
@@ -355,6 +360,7 @@ export function SimulationStage({
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [playheadSec, setPlayheadSec] = useState(2.8);
   const [uiFrame, setUiFrame] = useState<SimFrame | null>(null);
+  const [completionHold, setCompletionHold] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const [sheetState, setSheetState] = useState<BottomSheetState>('collapsed');
@@ -368,6 +374,7 @@ export function SimulationStage({
   const code = scenario?.code ?? 'S31';
   const playheadRef = useRef<number>(2.8);
   const lastUiSyncRef = useRef<number>(0);
+  const endHoldRemainingRef = useRef<number>(0);
   const sheetDragStartYRef = useRef<number | null>(null);
 
   const handleHoverEntity = useCallback((info: HoveredEntity | null) => {
@@ -436,8 +443,17 @@ export function SimulationStage({
   }, [code]);
 
   const policyData = trajectory?.policies?.[policy] ?? null;
-  const duration = trajectory?.duration ?? 12.0;
+  const duration = policyData?.duration ?? trajectory?.duration ?? 18.0;
   const dt = trajectory?.dt ?? 0.1;
+
+  // Keep simStore duration & speed synced when policy horizon or speed changes
+  useEffect(() => {
+    useSimStore.getState().setDuration(duration);
+  }, [duration]);
+
+  useEffect(() => {
+    useSimStore.getState().setSpeed(speed);
+  }, [speed]);
   const stableActors = useMemo(
     () => trajectory?.actors ?? EMPTY_ACTORS,
     [trajectory]
@@ -475,6 +491,8 @@ export function SimulationStage({
 
   // Sync immediately when policy, trajectory, or ehmiOverride updates
   useEffect(() => {
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
     const clamped = Math.max(0, Math.min(playheadRef.current, duration));
     playheadRef.current = clamped;
     lastUiSyncRef.current = performance.now();
@@ -483,6 +501,7 @@ export function SimulationStage({
 
   // High-frequency rAF playback loop: pushes 60fps frames into useSimStore.getState()
   // with zero per-frame React state updates; TelemetrySnapshot + UI scrubber sync at 20Hz (50ms).
+  // Holds on final frame for 1.8s with completion badge before smoothly looping back to 0.0s.
   const lastRafRef = useRef<number | null>(null);
   useEffect(() => {
     useSimStore.getState().setPlaying(playing);
@@ -498,20 +517,50 @@ export function SimulationStage({
     const tick = (now: number) => {
       if (lastRafRef.current !== null) {
         const deltaSec = Math.min(0.1, (now - lastRafRef.current) / 1000);
-        let next = playheadRef.current + deltaSec * speed;
-        if (next >= duration) next -= duration;
-        playheadRef.current = next;
-
-        const frame = interpolateFrame(frames, next, dt, ehmiOverride);
         const store = useSimStore.getState();
-        store.setLiveSnapshot(frame, actors, frames, dt);
 
-        if (now - lastUiSyncRef.current >= 50) {
-          lastUiSyncRef.current = now;
-          const snap = buildTelemetrySnapshot(frame, frames, actors, dt);
-          store.setTelemetrySnapshot(snap);
-          setPlayheadSec(next);
-          setUiFrame(frame);
+        if (endHoldRemainingRef.current > 0) {
+          endHoldRemainingRef.current -= deltaSec;
+          if (endHoldRemainingRef.current <= 0) {
+            endHoldRemainingRef.current = 0;
+            setCompletionHold(false);
+            playheadRef.current = 0;
+            const resetFrame = interpolateFrame(frames, 0, dt, ehmiOverride);
+            store.setLiveSnapshot(resetFrame, actors, frames, dt);
+            lastUiSyncRef.current = now;
+            store.setTelemetrySnapshot(
+              buildTelemetrySnapshot(resetFrame, frames, actors, dt)
+            );
+            setPlayheadSec(0);
+            setUiFrame(resetFrame);
+          }
+        } else {
+          const next = playheadRef.current + deltaSec * speed;
+          if (next >= duration) {
+            playheadRef.current = duration;
+            endHoldRemainingRef.current = COMPLETION_HOLD_SEC;
+            const finalFrame = interpolateFrame(frames, duration, dt, ehmiOverride);
+            store.setLiveSnapshot(finalFrame, actors, frames, dt);
+            lastUiSyncRef.current = now;
+            store.setTelemetrySnapshot(
+              buildTelemetrySnapshot(finalFrame, frames, actors, dt)
+            );
+            setPlayheadSec(duration);
+            setUiFrame(finalFrame);
+            setCompletionHold(true);
+          } else {
+            playheadRef.current = next;
+            const frame = interpolateFrame(frames, next, dt, ehmiOverride);
+            store.setLiveSnapshot(frame, actors, frames, dt);
+
+            if (now - lastUiSyncRef.current >= 50) {
+              lastUiSyncRef.current = now;
+              const snap = buildTelemetrySnapshot(frame, frames, actors, dt);
+              store.setTelemetrySnapshot(snap);
+              setPlayheadSec(next);
+              setUiFrame(frame);
+            }
+          }
         }
       }
       lastRafRef.current = now;
@@ -526,18 +575,33 @@ export function SimulationStage({
   }, [playing, speed, duration, dt, policyData, trajectory, ehmiOverride]);
 
   const handleTogglePlay = useCallback(() => {
+    if (endHoldRemainingRef.current > 0 || completionHold) {
+      endHoldRemainingRef.current = 0;
+      setCompletionHold(false);
+      playheadRef.current = 0;
+      lastUiSyncRef.current = performance.now();
+      pushSnapshot(0, true);
+      setPlaying(true);
+      return;
+    }
     setPlaying((prev) => {
       const next = !prev;
       if (!next) {
         lastUiSyncRef.current = performance.now();
         pushSnapshot(playheadRef.current, true);
+      } else if (playheadRef.current >= duration - 0.05) {
+        playheadRef.current = 0;
+        lastUiSyncRef.current = performance.now();
+        pushSnapshot(0, true);
       }
       return next;
     });
-  }, [pushSnapshot]);
+  }, [completionHold, pushSnapshot, duration]);
 
   const handleScrub = useCallback(
     (nextSec: number) => {
+      endHoldRemainingRef.current = 0;
+      setCompletionHold(false);
       setPlaying(false);
       playheadRef.current = nextSec;
       lastUiSyncRef.current = performance.now();
@@ -646,6 +710,77 @@ export function SimulationStage({
 
   const hasDeadlock = (uiFrame?.wait_edges?.length ?? 0) > 0;
   const egoEhmiActive = Boolean(telemetrySnapshot?.ego.ehmiActive);
+  const resolvedEndState: EndState =
+    policyData?.end_state ??
+    scenario?.end_state ??
+    (hasDeadlock ? 'deadlock_timeout' : 'cleared');
+  const finalMinClearanceM = useMemo(() => {
+    if (!telemetrySnapshot) return null;
+    const minVal = Math.min(
+      telemetrySnapshot.minVehicleClearanceM,
+      telemetrySnapshot.minVruClearanceM
+    );
+    return Number.isFinite(minVal) && minVal < 90 ? minVal : null;
+  }, [telemetrySnapshot]);
+
+  const milestoneTicks = useMemo(() => {
+    const ms = policyData?.timeline_milestones ?? scenario?.timeline_milestones;
+    if (!ms || duration <= 0) return [];
+    const items: Array<{
+      kind: 'conflict' | 'yield' | 'special' | 'cleared';
+      t: number;
+      pct: number;
+      label: string;
+      color: string;
+    }> = [];
+    const pushTick = (
+      kind: 'conflict' | 'yield' | 'special' | 'cleared',
+      tVal: number | null | undefined,
+      label: string,
+      color: string
+    ) => {
+      if (typeof tVal !== 'number' || !Number.isFinite(tVal)) return;
+      if (tVal < 0 || tVal > duration) return;
+      items.push({
+        kind,
+        t: tVal,
+        pct: Math.max(0.5, Math.min(99.5, (tVal / duration) * 100)),
+        label,
+        color,
+      });
+    };
+    pushTick('conflict', ms.conflict_start_s, t('milestoneConflict'), 'var(--text)');
+    pushTick('yield', ms.yield_trigger_s, t('milestoneYield'), 'var(--ehmi)');
+    if (typeof ms.special_event_s === 'number') {
+      const spLabel = ms.special_event_key
+        ? formatTwFeatureTag(locale, ms.special_event_key)
+        : t('milestoneSpecial');
+      pushTick('special', ms.special_event_s, spLabel, 'var(--alert)');
+    }
+    pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#58C48A');
+    return items;
+  }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration, t, locale]);
+
+  const twFeatureTags = useMemo(() => {
+    const raw =
+      scenario?.tw_feature_tags && scenario.tw_feature_tags.length > 0
+        ? scenario.tw_feature_tags
+        : [
+            ...(scenario?.tw_markings ?? []),
+            ...(scenario?.tw_signals ?? []),
+            ...(scenario?.tw_hazards ?? []),
+          ];
+    const seen = new Set<string>();
+    const out: Array<{ key: string; label: string }> = [];
+    for (const tag of raw) {
+      const norm = tag.trim().toLowerCase();
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      out.push({ key: norm, label: formatTwFeatureTag(locale, norm) });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [scenario, locale]);
   const scenarioTitle = scenario
     ? pickText(locale, scenario.name_en, scenario.name, code)
     : code;
@@ -731,6 +866,22 @@ export function SimulationStage({
             ? ` · ${clearWidthM.toFixed(2)}${t('railClearWidthSuffix')}`
             : ''}
         </div>
+        {twFeatureTags.length > 0 && (
+          <div
+            data-testid="tw-feature-tags"
+            className="mt-1.5 flex flex-wrap items-center gap-1"
+          >
+            {twFeatureTags.map((tag) => (
+              <span
+                key={tag.key}
+                data-testid="tw-feature-tag"
+                className="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] font-mono-tech text-[9.5px] leading-tight text-[var(--text-muted)]"
+              >
+                {tag.label}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Tabular-Nums KPIs */}
@@ -1107,6 +1258,40 @@ export function SimulationStage({
               )}
             </div>
 
+            {/* Minimal Top-Center Completion Hold Badge (1.8s freeze on final frame) */}
+            {completionHold && (
+              <div
+                data-testid="sim-complete-badge"
+                data-end-state={resolvedEndState}
+                className="pointer-events-none absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 max-w-[calc(100%-24px)] whitespace-nowrap overflow-hidden text-ellipsis"
+              >
+                <span
+                  style={{
+                    color:
+                      resolvedEndState === 'deadlock_timeout'
+                        ? 'var(--alert)'
+                        : resolvedEndState === 'parked_complete'
+                          ? 'var(--ehmi)'
+                          : '#58C48A',
+                  }}
+                >
+                  [ {formatEndState(locale, resolvedEndState)} ]
+                </span>
+                <span className="opacity-35">|</span>
+                <span className="text-[var(--text)] tabular-nums">
+                  {duration.toFixed(1)}s
+                </span>
+                {finalMinClearanceM !== null && (
+                  <>
+                    <span className="opacity-35 hidden sm:inline">|</span>
+                    <span className="text-[var(--text-muted)] tabular-nums hidden sm:inline">
+                      {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)} m
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
+
             {/* Clean Corner Hover Tooltip — reads identical TelemetrySnapshot as right rail */}
             {hoveredEntity && hoveredLiveInfo && (
               <div
@@ -1210,13 +1395,13 @@ export function SimulationStage({
                 <button
                   type="button"
                   data-testid="play-pause"
-                  aria-pressed={playing}
+                  aria-pressed={playing && !completionHold}
                   onClick={handleTogglePlay}
                   className={`${
                     isMobile ? 'min-h-[40px] px-1.5 inline-flex items-center' : ''
                   } text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer shrink-0`}
                 >
-                  {playing ? t('dockPause') : t('dockPlay')}
+                  {playing && !completionHold ? t('dockPause') : t('dockPlay')}
                 </button>
 
                 <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
@@ -1239,16 +1424,43 @@ export function SimulationStage({
                 </div>
 
                 <div className="flex-1 flex items-center gap-2 min-w-[72px]">
-                  <input
-                    type="range"
-                    min={0}
-                    max={duration}
-                    step={0.05}
-                    value={playheadSec}
-                    aria-label={t('dockScrubberAria')}
-                    onChange={(e) => handleScrub(parseFloat(e.target.value))}
-                    className="tad-slider"
-                  />
+                  <div className="relative flex-1 flex items-center py-1.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={duration}
+                      step={0.05}
+                      value={playheadSec}
+                      aria-label={t('dockScrubberAria')}
+                      onChange={(e) => handleScrub(parseFloat(e.target.value))}
+                      className="tad-slider"
+                    />
+                    {milestoneTicks.length > 0 && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-2.5"
+                      >
+                        {milestoneTicks.map((tick) => (
+                          <button
+                            key={`${tick.kind}-${tick.t.toFixed(2)}`}
+                            type="button"
+                            tabIndex={-1}
+                            data-testid="timeline-milestone-tick"
+                            data-milestone-kind={tick.kind}
+                            title={`${tick.label} · ${tick.t.toFixed(1)}s`}
+                            onClick={() => handleScrub(tick.t)}
+                            style={{ left: `${tick.pct}%` }}
+                            className="pointer-events-auto absolute top-0 -translate-x-1/2 w-2.5 h-2.5 flex items-start justify-center cursor-pointer group"
+                          >
+                            <span
+                              style={{ backgroundColor: tick.color }}
+                              className="block w-[1.5px] h-2 opacity-85 group-hover:opacity-100 group-hover:h-2.5 transition-all"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   <span className="text-[var(--text)] tabular-nums shrink-0 text-[10.5px] sm:text-[11px]">
                     {playheadSec.toFixed(1).padStart(4, '0')}s / {duration.toFixed(1)}s
                   </span>

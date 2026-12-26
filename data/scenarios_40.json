@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-26T23:18:39+08:00",
+  "updated_at": "2026-12-27T00:31:27+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -201,7 +201,24 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "70cb958f94f779bd"
+      "fingerprint": "70cb958f94f779bd",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "creep_and_peek"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "creep_and_peek"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.4,
+        "cleared_s": 19.3,
+        "special_event_s": 3.8,
+        "special_event_key": "creep_and_peek"
+      }
     },
     {
       "id": "S02_rain_wet_glare",
@@ -305,7 +322,22 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "f326db216b754f3e"
+      "fingerprint": "f326db216b754f3e",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [
+        "wet_ghost_reflection",
+        "drain_manhole",
+        "asphalt_patch"
+      ],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.9,
+        "cleared_s": 14.5
+      }
     },
     {
       "id": "S03_dense_fog",
@@ -408,7 +440,22 @@
         "sedan": 1,
         "work_truck": 1
       },
-      "fingerprint": "65ba4b76def5ad61"
+      "fingerprint": "65ba4b76def5ad61",
+      "tw_markings": [
+        "optical_speed_bars"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "optical_speed_bars"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 5.2,
+        "cleared_s": 12.0
+      }
     },
     {
       "id": "S04_morning_low_sun",
@@ -510,7 +557,37 @@
         "scooter": 3,
         "taxi": 1
       },
-      "fingerprint": "dab462463c5a9b74"
+      "fingerprint": "dab462463c5a9b74",
+      "tw_markings": [
+        "no_motorcycle_lane",
+        "scooter_stop_box",
+        "slow_vehicle_lane",
+        "reversible_lane"
+      ],
+      "tw_signals": [
+        "reversible_gantry"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [
+        "elevated_bridge_stripes",
+        "asphalt_patch",
+        "drain_manhole",
+        "blacked_out_markings"
+      ],
+      "tw_feature_tags": [
+        "reversible_gantry",
+        "no_motorcycle_lane",
+        "scooter_stop_box",
+        "slow_vehicle_lane"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.3,
+        "cleared_s": 13.3,
+        "special_event_s": 5.0,
+        "special_event_key": "reversible_lane"
+      }
     },
     {
       "id": "S05_night_neon_glare",
@@ -613,7 +690,24 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "61ed7488a63c0755"
+      "fingerprint": "61ed7488a63c0755",
+      "tw_markings": [],
+      "tw_signals": [
+        "flashing_yellow_red"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "flashing_yellow_red"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.4,
+        "cleared_s": 19.3,
+        "special_event_s": 4.5,
+        "special_event_key": "flashing_yellow_red"
+      }
     },
     {
       "id": "S06_rain_night_tint",
@@ -717,7 +811,28 @@
         "suv": 2,
         "taxi": 1
       },
-      "fingerprint": "a2b754625195d926"
+      "fingerprint": "a2b754625195d926",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "creep_and_peek"
+      ],
+      "visual_noise": [
+        "wet_ghost_reflection",
+        "blacked_out_markings",
+        "drain_manhole"
+      ],
+      "tw_feature_tags": [
+        "creep_and_peek"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.9,
+        "cleared_s": 11.7,
+        "special_event_s": 3.8,
+        "special_event_key": "creep_and_peek"
+      }
     },
     {
       "id": "S07_tunnel_luminance",
@@ -820,7 +935,18 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "ada6fa9725d5dc83"
+      "fingerprint": "ada6fa9725d5dc83",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 8.0,
+        "cleared_s": 7.9
+      }
     },
     {
       "id": "S08_dusk_low_contrast",
@@ -922,7 +1048,27 @@
         "pedestrian": 3,
         "suv": 1
       },
-      "fingerprint": "db41b03d95c58ffc"
+      "fingerprint": "db41b03d95c58ffc",
+      "tw_markings": [
+        "green_crosswalk_refuge"
+      ],
+      "tw_signals": [
+        "flashing_ped_signal"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "flashing_ped_signal",
+        "green_crosswalk_refuge"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.3,
+        "cleared_s": 13.3,
+        "special_event_s": 5.5,
+        "special_event_key": "flashing_ped_signal"
+      }
     },
     {
       "id": "S09_unsignalized_4way",
@@ -1026,7 +1172,24 @@
         "scooter": 2,
         "sedan": 3
       },
-      "fingerprint": "88ad03367290b976"
+      "fingerprint": "88ad03367290b976",
+      "tw_markings": [],
+      "tw_signals": [
+        "flashing_yellow_red"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "flashing_yellow_red"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.4,
+        "cleared_s": 19.4,
+        "special_event_s": 4.5,
+        "special_event_key": "flashing_yellow_red"
+      }
     },
     {
       "id": "S10_multi_leg_junction",
@@ -1129,7 +1292,32 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "e8071d83a6ea6915"
+      "fingerprint": "e8071d83a6ea6915",
+      "tw_markings": [
+        "two_stage_turn_box",
+        "scooter_stop_box",
+        "green_crosswalk_refuge",
+        "offset_left_turn"
+      ],
+      "tw_signals": [
+        "leading_ped_interval"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "leading_ped_interval",
+        "two_stage_turn_box",
+        "scooter_stop_box",
+        "green_crosswalk_refuge"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 1.4,
+        "yield_trigger_s": 2.0,
+        "cleared_s": 15.2,
+        "special_event_s": 2.5,
+        "special_event_key": "leading_ped_interval"
+      }
     },
     {
       "id": "S11_asymmetric_offset",
@@ -1237,7 +1425,24 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "96ffd09c7817f9c7"
+      "fingerprint": "96ffd09c7817f9c7",
+      "tw_markings": [
+        "green_crosswalk_refuge",
+        "offset_left_turn"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "green_crosswalk_refuge",
+        "offset_left_turn"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 1.8,
+        "yield_trigger_s": 2.4,
+        "cleared_s": 14.7
+      }
     },
     {
       "id": "S12_unprotected_left",
@@ -1340,7 +1545,28 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "198aab60847a5e8c"
+      "fingerprint": "198aab60847a5e8c",
+      "tw_markings": [
+        "two_stage_turn_box",
+        "no_motorcycle_lane",
+        "scooter_stop_box",
+        "offset_left_turn"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "two_stage_turn_box",
+        "no_motorcycle_lane",
+        "scooter_stop_box",
+        "offset_left_turn"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 1.6,
+        "yield_trigger_s": 2.1,
+        "cleared_s": 15.0
+      }
     },
     {
       "id": "S13_unmarked_roundabout",
@@ -1443,7 +1669,18 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "245f8a88f817a277"
+      "fingerprint": "245f8a88f817a277",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 0.8,
+        "yield_trigger_s": 0.8,
+        "cleared_s": 13.2
+      }
     },
     {
       "id": "S14_expressway_short_merge",
@@ -1546,7 +1783,21 @@
         "taxi": 1,
         "work_truck": 1
       },
-      "fingerprint": "20eb1dc7e2d0ca9b"
+      "fingerprint": "20eb1dc7e2d0ca9b",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [
+        "elevated_bridge_stripes",
+        "asphalt_patch"
+      ],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 8.2,
+        "cleared_s": 8.2
+      }
     },
     {
       "id": "S15_freeway_interchange",
@@ -1649,7 +1900,24 @@
         "semi_truck": 1,
         "suv": 2
       },
-      "fingerprint": "60dd4fc0c6a2c66a"
+      "fingerprint": "60dd4fc0c6a2c66a",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "off_tracking_blindspot"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "off_tracking_blindspot"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 9.2,
+        "cleared_s": 9.3,
+        "special_event_s": 5.0,
+        "special_event_key": "off_tracking_blindspot"
+      }
     },
     {
       "id": "S16_mountain_blind_curve",
@@ -1752,7 +2020,22 @@
         "scooter": 1,
         "suv": 1
       },
-      "fingerprint": "293aad3b74ca6177"
+      "fingerprint": "293aad3b74ca6177",
+      "tw_markings": [
+        "optical_speed_bars"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "optical_speed_bars"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 5.3,
+        "cleared_s": 12.1
+      }
     },
     {
       "id": "S17_alley_no_sidewalk",
@@ -1856,7 +2139,31 @@
         "pedestrian": 2,
         "scooter": 1
       },
-      "fingerprint": "8dc774bf2afb776e"
+      "fingerprint": "8dc774bf2afb776e",
+      "tw_markings": [
+        "yellow_box_junction",
+        "optical_speed_bars",
+        "rail_tracks"
+      ],
+      "tw_signals": [
+        "rail_crossing"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "rail_crossing",
+        "yellow_box_junction",
+        "optical_speed_bars",
+        "rail_tracks"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 4.6,
+        "cleared_s": 18.1,
+        "special_event_s": 4.5,
+        "special_event_key": "rail_crossing"
+      }
     },
     {
       "id": "S18_blind_t_junction",
@@ -1961,7 +2268,28 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "6aa3f71ddadfc241"
+      "fingerprint": "6aa3f71ddadfc241",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "creep_and_peek"
+      ],
+      "visual_noise": [
+        "branch_occluded_sign",
+        "asphalt_patch",
+        "drain_manhole"
+      ],
+      "tw_feature_tags": [
+        "creep_and_peek"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 1.3,
+        "yield_trigger_s": 2.2,
+        "cleared_s": 12.7,
+        "special_event_s": 3.8,
+        "special_event_key": "creep_and_peek"
+      }
     },
     {
       "id": "S19_scooter_car_mixed",
@@ -2059,11 +2387,39 @@
       "actor_manifest": {
         "bus": 1,
         "ego": 1,
+        "micro_ebike": 1,
         "scooter": 5,
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "1c5bf045524569eb"
+      "fingerprint": "82016ac30a395e17",
+      "tw_markings": [
+        "two_stage_turn_box",
+        "no_motorcycle_lane",
+        "scooter_stop_box",
+        "slow_vehicle_lane",
+        "divider_gap"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [
+        "micro_ebike",
+        "divider_gap_cutin"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "micro_ebike",
+        "divider_gap_cutin",
+        "two_stage_turn_box",
+        "no_motorcycle_lane"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 7.5,
+        "cleared_s": 7.6,
+        "special_event_s": 3.5,
+        "special_event_key": "micro_ebike"
+      }
     },
     {
       "id": "S20_scooter_lane_filter",
@@ -2164,7 +2520,31 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "885326d2ea32ce90"
+      "fingerprint": "885326d2ea32ce90",
+      "tw_markings": [
+        "no_motorcycle_lane",
+        "slow_vehicle_lane",
+        "divider_gap"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [
+        "divider_gap_cutin"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "divider_gap_cutin",
+        "no_motorcycle_lane",
+        "slow_vehicle_lane",
+        "divider_gap"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 7.8,
+        "cleared_s": 8.0,
+        "special_event_s": 4.8,
+        "special_event_key": "divider_gap_cutin"
+      }
     },
     {
       "id": "S21_two_stage_left_overflow",
@@ -2265,7 +2645,28 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "34e77a26af3b89e2"
+      "fingerprint": "34e77a26af3b89e2",
+      "tw_markings": [
+        "two_stage_turn_box",
+        "no_motorcycle_lane",
+        "scooter_stop_box"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "two_stage_turn_box",
+        "no_motorcycle_lane",
+        "scooter_stop_box"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 4.8,
+        "cleared_s": 11.9,
+        "special_event_s": 5.8,
+        "special_event_key": "two_stage_turn_box"
+      }
     },
     {
       "id": "S22_dense_ped_crosswalk",
@@ -2370,7 +2771,29 @@
         "sedan": 1,
         "taxi": 1
       },
-      "fingerprint": "048f1e90ed18a0c9"
+      "fingerprint": "048f1e90ed18a0c9",
+      "tw_markings": [
+        "green_crosswalk_refuge"
+      ],
+      "tw_signals": [
+        "flashing_ped_signal",
+        "exclusive_ped_phase"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "flashing_ped_signal",
+        "exclusive_ped_phase",
+        "green_crosswalk_refuge"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.5,
+        "cleared_s": 16.2,
+        "special_event_s": 3.0,
+        "special_event_key": "exclusive_ped_phase"
+      }
     },
     {
       "id": "S23_school_zone_pickup",
@@ -2476,7 +2899,32 @@
         "scooter": 2,
         "suv": 1
       },
-      "fingerprint": "8c386472ccb2339b"
+      "fingerprint": "8c386472ccb2339b",
+      "tw_markings": [
+        "green_crosswalk_refuge",
+        "optical_speed_bars"
+      ],
+      "tw_signals": [
+        "leading_ped_interval"
+      ],
+      "tw_hazards": [
+        "dooring_event"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "dooring_event",
+        "leading_ped_interval",
+        "green_crosswalk_refuge",
+        "optical_speed_bars"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.9,
+        "cleared_s": 14.4,
+        "special_event_s": 5.4,
+        "special_event_key": "dooring_event"
+      }
     },
     {
       "id": "S24_workzone_single_lane",
@@ -2581,7 +3029,27 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "2ae29ab725ee1adf"
+      "fingerprint": "2ae29ab725ee1adf",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "off_tracking_blindspot"
+      ],
+      "visual_noise": [
+        "asphalt_patch",
+        "blacked_out_markings"
+      ],
+      "tw_feature_tags": [
+        "off_tracking_blindspot"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 0.8,
+        "yield_trigger_s": 0.1,
+        "cleared_s": 15.2,
+        "special_event_s": 5.0,
+        "special_event_key": "off_tracking_blindspot"
+      }
     },
     {
       "id": "S25_workzone_flagger",
@@ -2685,7 +3153,21 @@
         "scooter": 2,
         "sedan": 1
       },
-      "fingerprint": "04e9bcaae16948ed"
+      "fingerprint": "04e9bcaae16948ed",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [
+        "blacked_out_markings",
+        "wet_ghost_reflection"
+      ],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 0.8,
+        "yield_trigger_s": 0.7,
+        "cleared_s": 15.7
+      }
     },
     {
       "id": "S26_bus_pullout_occlusion",
@@ -2788,7 +3270,27 @@
         "pedestrian": 3,
         "scooter": 1
       },
-      "fingerprint": "f7d9872c29fabb63"
+      "fingerprint": "f7d9872c29fabb63",
+      "tw_markings": [
+        "slow_vehicle_lane"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [
+        "off_tracking_blindspot"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "off_tracking_blindspot",
+        "slow_vehicle_lane"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.8,
+        "cleared_s": 14.1,
+        "special_event_s": 5.0,
+        "special_event_key": "off_tracking_blindspot"
+      }
     },
     {
       "id": "S27_double_parked_detour",
@@ -2888,11 +3390,36 @@
       "actor_manifest": {
         "ego": 1,
         "garbage_truck": 1,
+        "micro_ebike": 1,
         "scooter": 3,
         "sedan": 1,
         "taxi": 1
       },
-      "fingerprint": "efa51e4347f1a3b9"
+      "fingerprint": "a85c8e9e0a36d076",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "double_parking_bypass",
+        "micro_ebike",
+        "dooring_event"
+      ],
+      "visual_noise": [
+        "asphalt_patch",
+        "drain_manhole"
+      ],
+      "tw_feature_tags": [
+        "double_parking_bypass",
+        "micro_ebike",
+        "dooring_event"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 1.3,
+        "cleared_s": 9.2,
+        "special_event_s": 6.2,
+        "special_event_key": "dooring_event"
+      }
     },
     {
       "id": "S28_delivery_scooter_arcade",
@@ -2985,7 +3512,8 @@
       },
       "prop_manifest": {
         "arcade_pillar": 3,
-        "tree": 2
+        "tree": 2,
+        "work_truck": 1
       },
       "actor_manifest": {
         "ego": 1,
@@ -2994,7 +3522,35 @@
         "sedan": 1,
         "work_truck": 1
       },
-      "fingerprint": "2e4f1ab389409181"
+      "fingerprint": "afe9fb347f877112",
+      "tw_markings": [
+        "two_stage_turn_box",
+        "scooter_stop_box",
+        "slow_vehicle_lane"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [
+        "double_parking_bypass"
+      ],
+      "visual_noise": [
+        "wet_ghost_reflection",
+        "drain_manhole",
+        "elevated_bridge_stripes"
+      ],
+      "tw_feature_tags": [
+        "double_parking_bypass",
+        "two_stage_turn_box",
+        "scooter_stop_box",
+        "slow_vehicle_lane"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 5.6,
+        "cleared_s": 12.1,
+        "special_event_s": 4.2,
+        "special_event_key": "double_parking_bypass"
+      }
     },
     {
       "id": "S29_headlight_flash_ambiguity",
@@ -3102,7 +3658,30 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "43f351d73feb2631"
+      "fingerprint": "43f351d73feb2631",
+      "tw_markings": [
+        "yellow_box_junction"
+      ],
+      "tw_signals": [
+        "flashing_yellow_red"
+      ],
+      "tw_hazards": [],
+      "visual_noise": [
+        "branch_occluded_sign",
+        "blacked_out_markings"
+      ],
+      "tw_feature_tags": [
+        "flashing_yellow_red",
+        "yellow_box_junction"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 1.6,
+        "yield_trigger_s": 2.2,
+        "cleared_s": 15.1,
+        "special_event_s": 4.5,
+        "special_event_key": "flashing_yellow_red"
+      }
     },
     {
       "id": "S30_emergency_vehicle_yield",
@@ -3208,7 +3787,22 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "c0fdd7399665612c"
+      "fingerprint": "c0fdd7399665612c",
+      "tw_markings": [
+        "yellow_box_junction"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "yellow_box_junction"
+      ],
+      "end_state": "parked_complete",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 6.5,
+        "cleared_s": 8.1
+      }
     },
     {
       "id": "S31_morning_market_peak",
@@ -3306,6 +3900,7 @@
       },
       "actor_manifest": {
         "ego": 1,
+        "micro_ebike": 1,
         "ped_stroller": 2,
         "ped_wheelchair": 1,
         "pedestrian": 12,
@@ -3313,7 +3908,24 @@
         "sedan": 1,
         "taxi": 1
       },
-      "fingerprint": "1e6631d814a96475"
+      "fingerprint": "0c383fd92ecd39cf",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "micro_ebike"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "micro_ebike"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 0.1,
+        "cleared_s": 20.3,
+        "special_event_s": 3.5,
+        "special_event_key": "micro_ebike"
+      }
     },
     {
       "id": "S32_market_umbrella_occlusion",
@@ -3416,7 +4028,18 @@
         "scooter": 3,
         "work_truck": 1
       },
-      "fingerprint": "38be8ba55835051f"
+      "fingerprint": "38be8ba55835051f",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 2.1,
+        "cleared_s": 15.2
+      }
     },
     {
       "id": "S33_market_pair_uturn",
@@ -3519,7 +4142,18 @@
         "scooter": 2,
         "suv": 1
       },
-      "fingerprint": "2fa6ae38742891bf"
+      "fingerprint": "2fa6ae38742891bf",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 2.4,
+        "cleared_s": 14.7
+      }
     },
     {
       "id": "S34_night_market_crowd",
@@ -3618,12 +4252,30 @@
       },
       "actor_manifest": {
         "ego": 1,
+        "micro_ebike": 1,
         "ped_stroller": 1,
         "pedestrian": 9,
         "scooter": 4,
         "taxi": 1
       },
-      "fingerprint": "c0133f69f955a36c"
+      "fingerprint": "1c68c6a07fbc5c1d",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "micro_ebike"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "micro_ebike"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 2.6,
+        "cleared_s": 20.5,
+        "special_event_s": 3.5,
+        "special_event_key": "micro_ebike"
+      }
     },
     {
       "id": "S35_underground_ramp_meet",
@@ -3725,7 +4377,18 @@
         "scooter": 1,
         "suv": 1
       },
-      "fingerprint": "7628e9184865cd4e"
+      "fingerprint": "7628e9184865cd4e",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "parked_complete",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 4.6,
+        "cleared_s": 15.2
+      }
     },
     {
       "id": "S36_delivery_truck_blockage",
@@ -3828,7 +4491,24 @@
         "scooter": 1,
         "taxi": 1
       },
-      "fingerprint": "956d8e9711bb2cdf"
+      "fingerprint": "956d8e9711bb2cdf",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [
+        "double_parking_bypass"
+      ],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "double_parking_bypass"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 0.8,
+        "yield_trigger_s": 0.9,
+        "cleared_s": 21.3,
+        "special_event_s": 4.2,
+        "special_event_key": "double_parking_bypass"
+      }
     },
     {
       "id": "S37_temple_procession",
@@ -3933,7 +4613,18 @@
         "scooter": 2,
         "sedan": 1
       },
-      "fingerprint": "d6a31c1e6cb14b14"
+      "fingerprint": "d6a31c1e6cb14b14",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 2.4,
+        "cleared_s": 15.4
+      }
     },
     {
       "id": "S38_hospital_dropoff_chaos",
@@ -4038,7 +4729,24 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "000193d0634a6330"
+      "fingerprint": "000193d0634a6330",
+      "tw_markings": [
+        "yellow_box_junction",
+        "green_crosswalk_refuge"
+      ],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [
+        "yellow_box_junction",
+        "green_crosswalk_refuge"
+      ],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 6.6,
+        "cleared_s": 6.5
+      }
     },
     {
       "id": "S39_old_street_cobble",
@@ -4143,7 +4851,18 @@
         "scooter": 1,
         "sedan": 1
       },
-      "fingerprint": "a46454beede146a9"
+      "fingerprint": "a46454beede146a9",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.5,
+        "cleared_s": 15.8
+      }
     },
     {
       "id": "S40_rural_passing_bay",
@@ -4244,7 +4963,18 @@
         "scooter": 1,
         "work_truck": 1
       },
-      "fingerprint": "f02fa859348bdb04"
+      "fingerprint": "f02fa859348bdb04",
+      "tw_markings": [],
+      "tw_signals": [],
+      "tw_hazards": [],
+      "visual_noise": [],
+      "tw_feature_tags": [],
+      "end_state": "cleared",
+      "timeline_milestones": {
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 2.4,
+        "cleared_s": 21.8
+      }
     }
   ],
   "disclaimer_en": "This catalog compiles 40 Taiwan TAD road-test scenario contexts from public MOTC/VSCC announcements and verified Taiwan news sources, explicitly distinguishing officially disclosed core dimensions from research extension scenarios (not official mandatory items). All source URLs are publicly verified."

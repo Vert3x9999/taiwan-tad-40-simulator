@@ -31,10 +31,11 @@ const CAR_TRUNC_MARGIN_M = 1.6;
 const VRU_TRUNC_MARGIN_M = 1.4;
 const MIN_RIBBON_LEN_M = 0.3;
 const FEATHER_TIP_LEN_M = 1.5;
-const RIBBON_Y = 0.04;
+const RIBBON_Y = 0.038;
 
 const SCOOTER_OR_VRU_TYPES = new Set<EntityType>([
   'scooter',
+  'micro_ebike',
   'bicycle',
   'pedestrian',
   'ped_stroller',

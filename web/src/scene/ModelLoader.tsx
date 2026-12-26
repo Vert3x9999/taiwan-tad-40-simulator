@@ -72,7 +72,7 @@ export const MODEL_FILES: Record<ModelAssetKey, string> = {
   utility_pole_box: 'utility_pole_box.glb',
 };
 
-/** Exhaustive 18 EntityType -> ModelAssetKey mapping */
+/** Exhaustive 19 EntityType -> ModelAssetKey mapping */
 export const ENTITY_TYPE_TO_MODEL: Record<EntityType, ModelAssetKey> = {
   ego: 'ego_sedan',
   sedan: 'sedan',
@@ -86,6 +86,7 @@ export const ENTITY_TYPE_TO_MODEL: Record<EntityType, ModelAssetKey> = {
   heavy_truck: 'heavy_truck',
   semi_truck: 'semi_truck',
   scooter: 'scooter_rider',
+  micro_ebike: 'scooter_rider',
   bicycle: 'bicycle_rider',
   pedestrian: 'pedestrian',
   ped_stroller: 'stroller_ped',
@@ -310,6 +311,8 @@ export const CONTACT_AO_OPACITY: Record<ThemeMode, number> = {
 
 /** Extra outer feather expansion (+0.12m in X and Z) applied to mesh_contact_ao planes. */
 const CONTACT_AO_EXPAND_M = 0.12;
+/** Target world-Y elevation for mesh_contact_ao planes in the authoritative Z-layer stack. */
+const CONTACT_AO_TARGET_Y = 0.015;
 
 let cachedContactAoTexture: THREE.CanvasTexture | null = null;
 const cachedContactAoMaterials: Partial<Record<ThemeMode, THREE.MeshBasicMaterial>> = {};
@@ -356,8 +359,8 @@ function getThemedContactAoMaterial(theme: ThemeMode): THREE.MeshBasicMaterial {
     opacity: CONTACT_AO_OPACITY[theme],
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   mat.name = `MAT_CONTACT_AO_${theme.toUpperCase()}`;
   cachedContactAoMaterials[theme] = mat;
@@ -424,14 +427,14 @@ function getThemedClayMaterial(
   return cloned;
 }
 
-function computeContactAoExpansionScale(
+function computeContactAoAdjust(
   geometry: THREE.BufferGeometry
-): [number, number] {
+): { sx: number; sz: number; deltaY: number } {
   if (!geometry.boundingBox) {
     geometry.computeBoundingBox();
   }
   const bb = geometry.boundingBox;
-  if (!bb) return [1.06, 1.06];
+  if (!bb) return { sx: 1.06, sz: 1.06, deltaY: CONTACT_AO_TARGET_Y - 0.008 };
   const sizeX = Math.max(0.25, bb.max.x - bb.min.x);
   const sizeZ = Math.max(0.25, bb.max.z - bb.min.z);
   const sx = THREE.MathUtils.clamp(
@@ -444,7 +447,9 @@ function computeContactAoExpansionScale(
     1.0,
     1.35
   );
-  return [sx, sz];
+  const curY = (bb.min.y + bb.max.y) * 0.5;
+  const deltaY = CONTACT_AO_TARGET_Y - curY;
+  return { sx, sz, deltaY };
 }
 
 /**
@@ -511,10 +516,11 @@ export function createClonedModelInstance(
       hasContactAo = true;
       obj.castShadow = false;
       obj.receiveShadow = false;
-      obj.renderOrder = 1;
-      const [sx, sz] = computeContactAoExpansionScale(obj.geometry);
+      obj.renderOrder = 2;
+      const { sx, sz, deltaY } = computeContactAoAdjust(obj.geometry);
       obj.scale.x *= sx;
       obj.scale.z *= sz;
+      obj.position.y += deltaY;
       const aoMat = getThemedContactAoMaterial(theme);
       obj.material = Array.isArray(obj.material)
         ? obj.material.map(() => aoMat)
@@ -643,9 +649,10 @@ export function extractInstancedParts(
     let resolvedMat: THREE.Material | THREE.Material[] = obj.material;
 
     if (contactAo) {
-      const [sx, sz] = computeContactAoExpansionScale(obj.geometry);
+      const { sx, sz, deltaY } = computeContactAoAdjust(obj.geometry);
       const expandMat = new THREE.Matrix4().makeScale(sx, 1, sz);
       alignedMat.multiply(expandMat);
+      alignedMat.elements[13] += deltaY;
       const aoMat = getThemedContactAoMaterial(theme);
       resolvedMat = Array.isArray(obj.material)
         ? obj.material.map(() => aoMat)

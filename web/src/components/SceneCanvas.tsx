@@ -30,6 +30,7 @@ import { BuildingMassing } from '../scene/BuildingMassing';
 import { PathRibbon } from '../scene/PathRibbon';
 import { preloadModelsForScenario } from '../scene/ModelLoader';
 import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
+import { TaiwanMarkingsLayer } from '../scene/TaiwanMarkingsLayer';
 import { VehicleModels } from '../scene/models/VehicleModels';
 import { VruModels } from '../scene/models/VruModels';
 import { StreetPropsInstanced } from '../scene/models/StreetPropsInstanced';
@@ -418,6 +419,12 @@ export function SceneCanvas({
                 climate={activeClimate}
                 theme={theme}
                 lowPower={effectiveLowPower}
+              />
+
+              {/* Taiwan-specific road markings (y = 0.009m), refuge islands & animated dooring */}
+              <TaiwanMarkingsLayer
+                roadGeometry={roadGeometry}
+                theme={theme}
               />
 
               {/* Minimalist contextual perimeter buildings (urban/alley/market/school/roundabout only) */}

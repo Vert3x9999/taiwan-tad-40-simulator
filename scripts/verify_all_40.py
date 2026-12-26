@@ -26,6 +26,7 @@ Exit code 0 ONLY if ALL hard gates pass:
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import math
@@ -50,7 +51,19 @@ SAMPLE_RESULTS_PATH = WEB_DATA_DIR / "sample_results.json"
 TRAJ_DIR = WEB_DATA_DIR / "trajectories"
 
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
-EXPECTED_FRAMES = 121
+MULTI_PHASE_CODES = {
+    "S04", "S05", "S08", "S10", "S11", "S12",
+    "S17", "S21", "S22", "S23", "S28", "S29",
+}
+VALID_END_STATES = {"cleared", "deadlock_timeout", "parked_complete"}
+SCOOTER_4_MARKINGS = {
+    "two_stage_turn_box",
+    "no_motorcycle_lane",
+    "scooter_stop_box",
+    "slow_vehicle_lane",
+}
+MICRO_EBIKE_MAX_SPEED_MPS = 6.95  # 25 km/h
+S31_MAX_GZIP_BYTES = 350 * 1024
 AREA_TOL = 1e-4  # m^2 threshold above which intersection / off-road counts as violation
 
 VRU_TYPES = {
@@ -314,8 +327,8 @@ def check_s11_skewed_offset(
             errors.append(f"S11 missing policy {pol}")
             continue
         frames = pdata.get("frames", [])
-        if len(frames) != EXPECTED_FRAMES:
-            errors.append(f"S11/{pol} expected {EXPECTED_FRAMES} frames, got {len(frames)}")
+        if not (261 <= len(frames) <= 321):
+            errors.append(f"S11/{pol} expected 261..321 frames (26-32s multi-phase), got {len(frames)}")
             continue
         prev_pos: dict[str, tuple[float, float]] = {}
         total_disp: dict[str, float] = {}
@@ -525,11 +538,15 @@ def verify_scenario(
     occlusion_errors = 0
     rounding_errors = 0
     clearance_errors = 0
+    truncated_mid_conflict = 0
+    ebike_speed_errors = 0
     min_clearance = float("inf")
     min_veh_veh = float("inf")
     min_veh_vru = float("inf")
     failures: list[str] = []
     missing_frames = False
+    min_dur = 26.0 if code in MULTI_PHASE_CODES else 18.0
+    max_dur = 32.0 if code in MULTI_PHASE_CODES else 24.0
 
     bp_id = str(
         ((scenario_meta or {}).get("road_blueprint") or {}).get("blueprint_id")
@@ -583,11 +600,69 @@ def verify_scenario(
             failures.append(f"({code}, {pol}, frame=-, missing_policy, -)")
             continue
         frames = pdata.get("frames", [])
-        if len(frames) != EXPECTED_FRAMES:
+        pol_dur = pdata.get("duration")
+        end_state = pdata.get("end_state")
+        milestones = pdata.get("timeline_milestones") or {}
+        if not frames or pol_dur is None:
             missing_frames = True
+            truncated_mid_conflict += 1
+            failures.append(f"({code}, {pol}, horizon_missing) frames={len(frames)}, duration={pol_dur}")
+            continue
+        expected_n = int(round(float(pol_dur) / 0.1)) + 1
+        if len(frames) != expected_n or not (min_dur - 1e-3 <= float(pol_dur) <= max_dur + 1e-3):
+            truncated_mid_conflict += 1
             failures.append(
-                f"({code}, {pol}, frame=count, expected={EXPECTED_FRAMES}, got={len(frames)})"
+                f"({code}, {pol}, horizon_bounds) dur={pol_dur}s not in [{min_dur},{max_dur}] or len={len(frames)}!={expected_n}"
             )
+        if end_state not in VALID_END_STATES:
+            truncated_mid_conflict += 1
+            failures.append(f"({code}, {pol}, invalid_end_state) {end_state!r}")
+        if pol == "ehmi_intent" and end_state == "deadlock_timeout":
+            truncated_mid_conflict += 1
+            failures.append(f"({code}, {pol}, default_ehmi_deadlock)")
+        if "conflict_start_s" not in milestones or "yield_trigger_s" not in milestones or "cleared_s" not in milestones:
+            truncated_mid_conflict += 1
+            failures.append(f"({code}, {pol}, missing_milestones) {milestones}")
+
+        # Verify event-driven completion semantics from actual EGO trajectory frames
+        ego_pos_seq: list[tuple[float, float, float, str]] = []
+        for fr in frames:
+            for e in fr.get("entities", []):
+                if e.get("id") == "EGO":
+                    ego_pos_seq.append((float(e["x"]), float(e["y"]), abs(float(e.get("speed", 0.0))), str(e.get("state", ""))))
+                    break
+        if end_state == "cleared":
+            cl_s = milestones.get("cleared_s")
+            if cl_s is None or (float(pol_dur) - float(cl_s)) < 1.95:
+                truncated_mid_conflict += 1
+                failures.append(f"({code}, {pol}, insufficient_post_clear_buffer) dur={pol_dur}, cleared_s={cl_s}")
+            if ego_pos_seq and ego_pos_seq[-1][3] == "deadlock":
+                truncated_mid_conflict += 1
+                failures.append(f"({code}, {pol}, final_frame_deadlock_on_cleared)")
+        elif end_state == "deadlock_timeout":
+            max_zero = 0
+            cur_zero = 0
+            for k in range(1, len(ego_pos_seq)):
+                ds = math.hypot(ego_pos_seq[k][0] - ego_pos_seq[k - 1][0], ego_pos_seq[k][1] - ego_pos_seq[k - 1][1])
+                if ds < 0.05:
+                    cur_zero += 1
+                    if cur_zero > max_zero:
+                        max_zero = cur_zero
+                else:
+                    cur_zero = 0
+            if max_zero < 60:
+                truncated_mid_conflict += 1
+                failures.append(f"({code}, {pol}, deadlock_lt_6s) max_zero_ticks={max_zero}")
+        elif end_state == "parked_complete":
+            tail_hold = 0
+            for k in range(len(ego_pos_seq) - 1, -1, -1):
+                if ego_pos_seq[k][2] <= 0.16:
+                    tail_hold += 1
+                else:
+                    break
+            if tail_hold < 20:
+                truncated_mid_conflict += 1
+                failures.append(f"({code}, {pol}, parked_hold_lt_2s) tail_hold_ticks={tail_hold}")
 
         for f_idx, fr in enumerate(frames):
             entities = fr.get("entities", [])
@@ -613,6 +688,13 @@ def verify_scenario(
                     if len(failures) < 16:
                         failures.append(
                             f"({code}, {pol}, frame={f_idx}, {eid}, rounding) x={ent['x']}, y={ent['y']}"
+                        )
+
+                if atype == "micro_ebike" and espeed > MICRO_EBIKE_MAX_SPEED_MPS:
+                    ebike_speed_errors += 1
+                    if len(failures) < 16:
+                        failures.append(
+                            f"({code}, {pol}, frame={f_idx}, {eid}, micro_ebike_speed) v={espeed:.2f}m/s > 6.94m/s"
                         )
 
                 if eid == "EGO" or atype == "ego":
@@ -801,10 +883,15 @@ def verify_scenario(
         and occlusion_errors == 0
         and rounding_errors == 0
         and clearance_errors == 0
+        and truncated_mid_conflict == 0
+        and ebike_speed_errors == 0
         and road_buffered_ok
         and not is_double_roundabout
         and not missing_frames
     )
+    tw_m_kinds = {str(m.get("kind", "")) for m in (geom.get("tw_markings") or [])}
+    has_scooter_marking = len(tw_m_kinds & SCOOTER_4_MARKINGS) > 0
+    has_visual_noise = len(geom.get("visual_noise") or []) > 0
     return {
         "code": code,
         "passed": passed,
@@ -813,6 +900,10 @@ def verify_scenario(
         "occl_err": occlusion_errors,
         "round_err": rounding_errors,
         "clr_err": clearance_errors,
+        "trunc_err": truncated_mid_conflict,
+        "ebike_err": ebike_speed_errors,
+        "has_scooter_marking": has_scooter_marking,
+        "has_visual_noise": has_visual_noise,
         "min_clearance_m": min_clearance,
         "min_veh_veh_m": None if min_veh_veh == float("inf") else min_veh_veh,
         "min_veh_vru_m": None if min_veh_vru == float("inf") else min_veh_vru,
@@ -920,6 +1011,10 @@ def main() -> int:
     total_occl_err = 0
     total_round_err = 0
     total_clr_err = 0
+    total_trunc_err = 0
+    total_ebike_err = 0
+    tw_motorcycle_markings_scenarios = 0
+    visual_noise_scenarios = 0
     double_roundabout_count = 0
     road_buffered_count = 0
     s11_traj: dict[str, Any] | None = None
@@ -973,6 +1068,10 @@ def main() -> int:
                 "occl_err": -1,
                 "round_err": -1,
                 "clr_err": -1,
+                "trunc_err": -1,
+                "ebike_err": -1,
+                "has_scooter_marking": False,
+                "has_visual_noise": False,
                 "min_clearance_m": 0.0,
                 "min_veh_veh_m": None,
                 "min_veh_vru_m": None,
@@ -1022,6 +1121,14 @@ def main() -> int:
             total_round_err += res["round_err"]
         if res["clr_err"] > 0:
             total_clr_err += res["clr_err"]
+        if res.get("trunc_err", 0) > 0:
+            total_trunc_err += res["trunc_err"]
+        if res.get("ebike_err", 0) > 0:
+            total_ebike_err += res["ebike_err"]
+        if res.get("has_scooter_marking"):
+            tw_motorcycle_markings_scenarios += 1
+        if res.get("has_visual_noise"):
+            visual_noise_scenarios += 1
         if res["is_double_roundabout"]:
             double_roundabout_count += 1
         if res["road_buffered_ok"]:
@@ -1110,11 +1217,19 @@ def main() -> int:
     all_vr = [r["min_veh_vru_m"] for r in results if r["min_veh_vru_m"] is not None]
     tight_exc_list = [r for r in results if r["exception_triggered"]]
 
+    s31_gzip_bytes = len(gzip.compress((TRAJ_DIR / "S31.json").read_bytes())) if (TRAJ_DIR / "S31.json").exists() else -1
+    s31_gzip_ok = 0 < s31_gzip_bytes < S31_MAX_GZIP_BYTES
+
     print("-" * 128)
     print(f"overlap_count                      : {total_overlaps}")
     print(f"off_road_or_forbidden_zone_count   : {total_off_road}")
     print(f"occlusion_violation_count          : {total_occl_err}")
     print(f"clearance_violation_count          : {total_clr_err}")
+    print(f"truncated_mid_conflict_count       : {total_trunc_err} (req==0)")
+    print(f"micro_ebike_speed_violation_count  : {total_ebike_err} (req==0, <=25 km/h)")
+    print(f"tw_motorcycle_markings_scenarios   : {tw_motorcycle_markings_scenarios} (req>=6)")
+    print(f"visual_noise_scenarios             : {visual_noise_scenarios} (req>=6)")
+    print(f"s31_trajectory_gzip_bytes          : {s31_gzip_bytes} ({s31_gzip_bytes/1024:.1f} KB, req<350 KB)")
     print(f"coord_rounding_violation_count     : {total_round_err}")
     print(f"double_roundabout_count            : {double_roundabout_count} (req==0)")
     print(f"road_buffered_polygon_present      : {road_buffered_count}/40")
@@ -1190,6 +1305,11 @@ def main() -> int:
         and total_off_road == 0
         and total_occl_err == 0
         and total_clr_err == 0
+        and total_trunc_err == 0
+        and total_ebike_err == 0
+        and tw_motorcycle_markings_scenarios >= 6
+        and visual_noise_scenarios >= 6
+        and s31_gzip_ok
         and total_round_err == 0
         and double_roundabout_count == 0
         and road_buffered_count == 40

@@ -80,8 +80,8 @@ export interface SimStoreState {
   // Playback & signal controls
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  speed: 0.5 | 1 | 2;
-  setSpeed: (speed: 0.5 | 1 | 2) => void;
+  speed: 0.5 | 1 | 1.5 | 2;
+  setSpeed: (speed: 0.5 | 1 | 1.5 | 2) => void;
   playheadSec: number;
   setPlayheadSec: (sec: number) => void;
   duration: number;
