@@ -7,6 +7,7 @@ import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
 import { CommandPalette } from './components/CommandPalette';
 import { useThemeTransition } from './hooks/useThemeTransition';
+import { useSimStore } from './store/simStore';
 import type {
   CameraMode,
   DimensionsConfig,
@@ -17,6 +18,8 @@ import type {
   SampleResultsFile,
   ScenariosCatalog,
 } from './types/tad';
+
+const DATA_BASE = `${import.meta.env.BASE_URL}data/`;
 
 export function App() {
   const { theme, toggleTheme } = useThemeTransition();
@@ -38,6 +41,23 @@ export function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
 
   const lenisRef = useRef<Lenis | null>(null);
+
+  // Keep shared simStore in sync for 3D / HUD consumers
+  useEffect(() => {
+    useSimStore.getState().setActiveCode(activeCode);
+  }, [activeCode]);
+
+  useEffect(() => {
+    useSimStore.getState().setPolicy(policy);
+  }, [policy]);
+
+  useEffect(() => {
+    useSimStore.getState().setCameraMode(cameraMode);
+  }, [cameraMode]);
+
+  useEffect(() => {
+    useSimStore.getState().setOverlays(overlays);
+  }, [overlays]);
 
   // Initialize Lenis smooth scroll cleanly
   useEffect(() => {
@@ -73,13 +93,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Load static benchmark datasets in parallel
+  // Fast first paint: fetch lightweight scenarios_index.json first (fallback to scenarios_40.json),
+  // and load secondary datasets independently without blocking first paint.
   useEffect(() => {
     let active = true;
 
-    const loadJson = async <T,>(url: string): Promise<T | null> => {
+    const loadJson = async <T,>(path: string): Promise<T | null> => {
       try {
-        const res = await fetch(url);
+        const res = await fetch(`${DATA_BASE}${path}`);
         if (!res.ok) return null;
         return (await res.json()) as T;
       } catch {
@@ -87,17 +108,31 @@ export function App() {
       }
     };
 
-    Promise.all([
-      loadJson<ScenariosCatalog>('/data/scenarios_40.json'),
-      loadJson<RoadGeometriesMap>('/data/road_geometries.json'),
-      loadJson<DimensionsConfig>('/data/dimensions.json'),
-      loadJson<SampleResultsFile>('/data/sample_results.json'),
-    ]).then(([cat, geom, dim, results]) => {
+    const loadCatalog = async () => {
+      const idx = await loadJson<ScenariosCatalog>('scenarios_index.json');
       if (!active) return;
-      if (cat) setCatalog(cat);
-      if (geom) setRoadGeometries(geom);
-      if (dim) setDimensions(dim);
-      if (results) setSampleResults(results);
+      if (idx && Array.isArray(idx.scenarios) && idx.scenarios.length > 0) {
+        setCatalog(idx);
+        return;
+      }
+      const full = await loadJson<ScenariosCatalog>('scenarios_40.json');
+      if (active && full) {
+        setCatalog(full);
+      }
+    };
+
+    void loadCatalog();
+
+    void loadJson<RoadGeometriesMap>('road_geometries.json').then((geom) => {
+      if (active && geom) setRoadGeometries(geom);
+    });
+
+    void loadJson<DimensionsConfig>('dimensions.json').then((dim) => {
+      if (active && dim) setDimensions(dim);
+    });
+
+    void loadJson<SampleResultsFile>('sample_results.json').then((results) => {
+      if (active && results) setSampleResults(results);
     });
 
     return () => {
@@ -138,21 +173,26 @@ export function App() {
 
   const normalizedRuns = useMemo<SampleResultRow[]>(() => {
     const raw = sampleResults?.runs ?? [];
-    const nameMap = new Map<string, { name: string; is_official_scope: boolean }>();
+    const metaMap = new Map<
+      string,
+      { name: string; name_en?: string; is_official_scope: boolean }
+    >();
     for (const sc of scenarios) {
-      nameMap.set(sc.code, {
+      metaMap.set(sc.code, {
         name: sc.name,
+        name_en: sc.name_en,
         is_official_scope: sc.is_official_scope,
       });
     }
     return raw.map((r) => {
       const legacy = r as SampleResultRow & { scenario_code?: string };
       const code = r.code ?? legacy.scenario_code ?? 'S01';
-      const meta = nameMap.get(code);
+      const meta = metaMap.get(code);
       return {
         ...r,
         code,
         name: r.name ?? meta?.name ?? code,
+        name_en: r.name_en ?? meta?.name_en,
         is_official_scope:
           typeof r.is_official_scope === 'boolean'
             ? r.is_official_scope
@@ -235,7 +275,8 @@ export function App() {
 
         <OpenDataSection
           runs={normalizedRuns}
-          disclaimer={catalog?.disclaimer}
+          disclaimer={catalog?.disclaimer ?? sampleResults?.disclaimer}
+          disclaimerEn={catalog?.disclaimer_en ?? sampleResults?.disclaimer_en}
           onInspectRun={handleInspectRun}
         />
       </main>

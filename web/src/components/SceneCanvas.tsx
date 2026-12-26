@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Canvas, useThree } from '@react-three/fiber';
-import {
-  OrbitControls,
-  OrthographicCamera,
-  PerspectiveCamera,
-} from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
+import { EffectComposer, N8AO, Bloom } from '@react-three/postprocessing';
+import { damp, damp3 } from 'maath/easing';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type {
   CameraMode,
+  ClimateProfile,
   DimensionsConfig,
   HoveredEntity,
   OverlayFlags,
@@ -19,10 +18,21 @@ import type {
   ThemeMode,
   TrajectoryActor,
 } from '../types/tad';
-import { SCENE_PALETTES, type ScenePalette } from '../three/themePalette';
-import { RoadGeometryMesh } from '../three/RoadGeometryMesh';
-import { EntityModels } from '../three/EntityModels';
-import { OverlayLayers } from '../three/OverlayLayers';
+import { physToThree } from '../scene/coords';
+import { SCENE_PALETTES } from '../scene/themePalette';
+import {
+  resolveClimateProfile,
+  WeatherClimateRig,
+} from '../scene/WeatherClimateRig';
+import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
+import { VehicleModels } from '../scene/models/VehicleModels';
+import { VruModels } from '../scene/models/VruModels';
+import { StreetPropsInstanced } from '../scene/models/StreetPropsInstanced';
+import { OverlayLayers } from '../scene/OverlayLayers';
+import { SafeAreaHudOverlay } from '../scene/SafeAreaHudOverlay';
+import { WebGLErrorBoundary } from './WebGLErrorBoundary';
+import { isLowPowerDevice, isSoftwareWebGLRenderer } from '../utils/device';
+import { useSimStore } from '../store/simStore';
 
 export interface SceneCanvasProps {
   theme: ThemeMode;
@@ -34,6 +44,7 @@ export interface SceneCanvasProps {
   frame: SimFrame | null;
   dimensions: DimensionsConfig | null;
   onHoverEntity: (info: HoveredEntity | null) => void;
+  climate?: ClimateProfile | null;
 }
 
 const DEFAULT_BOUNDS: RoadBounds = {
@@ -43,19 +54,35 @@ const DEFAULT_BOUNDS: RoadBounds = {
   maxY: 14,
 };
 
-function computeOrthoFitZoom(
+const FOV_25D = 34;
+const FOV_2D_NEAR_ORTHO = 14;
+
+function computeTopDownPlanFit(
   bounds: RoadBounds,
   width: number,
-  height: number
-): number {
+  height: number,
+  fovDeg: number
+) {
+  const cx = (bounds.minX + bounds.maxX) * 0.5;
+  const cy = (bounds.minY + bounds.maxY) * 0.5;
+  const [tx, , tz] = physToThree(cx, cy, 0);
+
   const spanX = Math.max(bounds.maxX - bounds.minX, 12);
   const spanZ = Math.max(bounds.maxY - bounds.minY, 12);
-  // Crisp architectural 8% margin per side -> factor 1.16
-  const fitZoom = Math.min(
-    Math.max(width, 1) / (spanX * 1.16),
-    Math.max(height, 1) / (spanZ * 1.16)
-  );
-  return Math.max(4, Math.min(fitZoom, 85));
+  const aspect = Math.max(width, 1) / Math.max(height, 1);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
+  const tanH = tanV * aspect;
+
+  // Architectural 12% margin around road bounds
+  const pad = 1.14;
+  const distV = (spanZ * 0.5 * pad) / tanV;
+  const distH = (spanX * 0.5 * pad) / tanH;
+  const dist = Math.max(26, Math.min(260, Math.max(distV, distH)));
+
+  const target = new THREE.Vector3(tx, 0, tz);
+  // Tiny +Z offset keeps OrbitControls polar angle stable (+X right, -Z/+Y north up)
+  const position = new THREE.Vector3(tx, dist, tz + 0.08);
+  return { position, target, fov: fovDeg };
 }
 
 function computePerspectiveFit(
@@ -67,11 +94,12 @@ function computePerspectiveFit(
   const cx = (bounds.minX + bounds.maxX) * 0.5;
   const cy = (bounds.minY + bounds.maxY) * 0.5;
   const spanY = Math.max(bounds.maxY - bounds.minY, 12);
-  // Subtle +Z target shift so bottom playback dock never crowds the road's foreground edge
-  const cz = -cy + spanY * 0.05;
+  const [tx, , rawTz] = physToThree(cx, cy, 0);
+  // Subtle +Z target shift so bottom playback dock never crowds the foreground road edge
+  const tz = rawTz + spanY * 0.04;
 
-  // Tighter heroic architectural isometric angle: 42° elevation, -20° azimuth from South
-  const elev = THREE.MathUtils.degToRad(42);
+  // Heroic Tesla/Waymo architectural isometric angle: 41° elevation, -20° azimuth from South
+  const elev = THREE.MathUtils.degToRad(41);
   const azim = THREE.MathUtils.degToRad(-20);
   const dir = new THREE.Vector3(
     Math.cos(elev) * Math.sin(azim),
@@ -88,11 +116,10 @@ function computePerspectiveFit(
   const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
   const tanH = tanV * aspect;
 
-  // Tight heroic pad (0.96) brings the full corridor ~25% closer to command the stage
   const pad = 0.96;
   const targetY = 0.35;
   const xs = [bounds.minX, bounds.maxX];
-  const ys = [0, 3.0];
+  const ys = [0, 3.2];
   const zs = [-bounds.maxY, -bounds.minY];
 
   let reqDist = 14;
@@ -100,7 +127,7 @@ function computePerspectiveFit(
   for (const x of xs) {
     for (const y of ys) {
       for (const z of zs) {
-        v.set(x - cx, y - targetY, z - cz);
+        v.set(x - tx, y - targetY, z - tz);
         const px = Math.abs(v.dot(right));
         const py = Math.abs(v.dot(camUp));
         const pz = v.dot(forward);
@@ -112,167 +139,158 @@ function computePerspectiveFit(
     }
   }
 
-  const target = new THREE.Vector3(cx, targetY, cz);
+  const target = new THREE.Vector3(tx, targetY, tz);
   const position = target.clone().addScaledVector(dir, reqDist);
-  return { position, target };
+  return { position, target, fov: fovDeg };
 }
 
-interface CameraRigProps {
+interface SmoothCameraRigProps {
   cameraMode: CameraMode;
   scenarioCode: string;
   bounds: RoadBounds;
 }
 
-function CameraRig({ cameraMode, scenarioCode, bounds }: CameraRigProps) {
+/**
+ * Smooth 2D-plan <-> 2.5D-isometric camera transition powered by maath/easing damp
+ * (zero camera-swap popping; auto-frames cleanly to road bounds).
+ */
+function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigProps) {
   const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const initializedRef = useRef(false);
+  const transitioningRef = useRef(false);
 
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (bounds.minY + bounds.maxY) * 0.5;
-  const cz = -cy;
-
-  const fitZoom = useMemo(
-    () => computeOrthoFitZoom(bounds, size.width, size.height),
+  const fit2d = useMemo(
+    () => computeTopDownPlanFit(bounds, size.width, size.height, FOV_2D_NEAR_ORTHO),
     [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height]
   );
 
-  const perspFit = useMemo(
-    () => computePerspectiveFit(bounds, size.width, size.height, 34),
+  const fit25d = useMemo(
+    () => computePerspectiveFit(bounds, size.width, size.height, FOV_25D),
     [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height]
   );
 
-  // Re-frame camera cleanly on scenario switch, cameraMode switch, or viewport resize
+  const goal = cameraMode === '2d' ? fit2d : fit25d;
+
   useEffect(() => {
     const controls = controlsRef.current;
-
-    if (cameraMode === '2d') {
-      // CRITICAL: keep camera.up = [0, 1, 0] with tiny +0.001 Z offset so OrbitControls
-      // polar angle stays 0 (straight top-down plan view, +X right, -Z/+Y north up)!
+    if (!initializedRef.current) {
+      // Snap cleanly on very first mount so initial paint is framed immediately
+      initializedRef.current = true;
       camera.up.set(0, 1, 0);
-      camera.position.set(cx, 80, cz + 0.001);
-      camera.lookAt(cx, 0, cz);
-      if (camera instanceof THREE.OrthographicCamera) {
-        camera.zoom = fitZoom;
-        camera.updateProjectionMatrix();
-      }
-      if (controls) {
-        controls.target.set(cx, 0, cz);
-        controls.update();
-      }
-    } else {
-      camera.up.set(0, 1, 0);
-      camera.position.copy(perspFit.position);
-      camera.lookAt(perspFit.target);
+      camera.position.copy(goal.position);
       if (camera instanceof THREE.PerspectiveCamera) {
-        camera.fov = 34;
+        camera.fov = goal.fov;
         camera.updateProjectionMatrix();
       }
+      camera.lookAt(goal.target);
       if (controls) {
-        controls.target.copy(perspFit.target);
+        controls.target.copy(goal.target);
         controls.update();
       }
+      transitioningRef.current = false;
+      return;
     }
-  }, [
-    camera,
-    cameraMode,
-    scenarioCode,
-    cx,
-    cz,
-    fitZoom,
-    perspFit,
-  ]);
+
+    // Trigger smooth maath damp glide on scenario switch, cameraMode toggle, or resize
+    transitioningRef.current = true;
+  }, [camera, cameraMode, scenarioCode, goal]);
+
+  useFrame((_, delta) => {
+    if (!transitioningRef.current) return;
+    const dt = Math.min(delta, 0.05);
+    const controls = controlsRef.current;
+
+    damp3(camera.position, goal.position, 0.2, dt);
+
+    if (controls) {
+      damp3(controls.target, goal.target, 0.2, dt);
+      controls.update();
+    } else {
+      camera.lookAt(goal.target);
+    }
+
+    if (camera instanceof THREE.PerspectiveCamera) {
+      damp(camera, 'fov', goal.fov, 0.2, dt);
+      camera.updateProjectionMatrix();
+    }
+
+    const posDist = camera.position.distanceTo(goal.position);
+    const tgtDist = controls ? controls.target.distanceTo(goal.target) : 0;
+    const fovDiff =
+      camera instanceof THREE.PerspectiveCamera
+        ? Math.abs(camera.fov - goal.fov)
+        : 0;
+
+    if (posDist < 0.04 && tgtDist < 0.03 && fovDiff < 0.06) {
+      camera.position.copy(goal.position);
+      if (controls) {
+        controls.target.copy(goal.target);
+        controls.update();
+      }
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.fov = goal.fov;
+        camera.updateProjectionMatrix();
+      }
+      transitioningRef.current = false;
+    }
+  });
+
+  const handleControlStart = useCallback(() => {
+    // Yield immediately to user drag/zoom
+    transitioningRef.current = false;
+  }, []);
 
   return (
     <>
-      {cameraMode === '2d' ? (
-        <OrthographicCamera
-          makeDefault
-          position={[cx, 80, cz + 0.001]}
-          up={[0, 1, 0]}
-          near={0.1}
-          far={300}
-          zoom={fitZoom}
-        />
-      ) : (
-        <PerspectiveCamera
-          makeDefault
-          fov={34}
-          near={0.2}
-          far={400}
-          position={[perspFit.position.x, perspFit.position.y, perspFit.position.z]}
-        />
-      )}
-
+      <PerspectiveCamera
+        makeDefault
+        fov={goal.fov}
+        near={0.25}
+        far={600}
+        position={[goal.position.x, goal.position.y, goal.position.z]}
+      />
       <OrbitControls
-        key={cameraMode}
         ref={controlsRef}
         makeDefault
         enableDamping
         dampingFactor={0.08}
         enableRotate={cameraMode === '2.5d'}
         screenSpacePanning={cameraMode === '2d'}
-        maxPolarAngle={cameraMode === '2.5d' ? Math.PI * 0.43 : 0.001}
-        minPolarAngle={cameraMode === '2.5d' ? 0.18 : 0}
+        maxPolarAngle={cameraMode === '2.5d' ? Math.PI * 0.43 : 0.02}
+        minPolarAngle={cameraMode === '2.5d' ? 0.14 : 0}
         minDistance={8}
-        maxDistance={150}
-        minZoom={4}
-        maxZoom={90}
-        target={
-          cameraMode === '2.5d'
-            ? [perspFit.target.x, perspFit.target.y, perspFit.target.z]
-            : [cx, 0, cz]
-        }
+        maxDistance={320}
+        onStart={handleControlStart}
       />
     </>
   );
 }
 
-/** Purely procedural studio/daylight lighting rig (ZERO external HDR/Environment CDN fetches) */
-function ArchitecturalLights({
-  bounds,
-  palette,
-}: {
-  bounds: RoadBounds;
-  palette: ScenePalette;
-}) {
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (bounds.minY + bounds.maxY) * 0.5;
-  const cz = -cy;
-  const shadowExtent = Math.max(
-    (bounds.maxX - bounds.minX) * 0.65,
-    (bounds.maxY - bounds.minY) * 0.65,
-    24
+/** Restrained anti-neon post-processing: N8AO + high-threshold Bloom (>1.15) */
+function StudioPostProcessing({ lowPower }: { lowPower: boolean }) {
+  const gl = useThree((s) => s.gl);
+  const isSoftware = useMemo(
+    () => isSoftwareWebGLRenderer(gl.getContext()),
+    [gl]
   );
-
+  // On CPU software renderers (SwiftShader/llvmpipe), skip multi-pass EffectComposer
+  // synchronously from frame 0 so software rasterization never stalls the compositor.
+  if (isSoftware) {
+    return null;
+  }
+  if (lowPower) {
+    return (
+      <EffectComposer multisampling={0}>
+        <Bloom mipmapBlur luminanceThreshold={1.15} intensity={0.3} />
+      </EffectComposer>
+    );
+  }
   return (
-    <>
-      <ambientLight color={palette.ambientColor} intensity={palette.ambientIntensity} />
-      <hemisphereLight
-        args={[palette.hemiSky, palette.hemiGround, palette.hemiIntensity]}
-      />
-      <directionalLight
-        position={[cx + 26, 46, cz + 22]}
-        color={palette.sunColor}
-        intensity={palette.sunIntensity}
-        castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
-        shadow-camera-near={5}
-        shadow-camera-far={160}
-        shadow-camera-left={-shadowExtent}
-        shadow-camera-right={shadowExtent}
-        shadow-camera-top={shadowExtent}
-        shadow-camera-bottom={-shadowExtent}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
-      />
-      {/* Subtle cool rim/fill directional light to define vehicle chamfers */}
-      <directionalLight
-        position={[cx - 28, 22, cz - 24]}
-        color={palette.fillColor}
-        intensity={palette.fillIntensity}
-      />
-    </>
+    <EffectComposer multisampling={4}>
+      <N8AO aoRadius={0.6} intensity={1.35} />
+      <Bloom mipmapBlur luminanceThreshold={1.15} intensity={0.35} />
+    </EffectComposer>
   );
 }
 
@@ -286,20 +304,69 @@ export function SceneCanvas({
   frame,
   dimensions,
   onHoverEntity,
+  climate,
 }: SceneCanvasProps) {
   const palette = SCENE_PALETTES[theme];
   const bounds = roadGeometry?.bounds ?? DEFAULT_BOUNDS;
   const scenarioCode = scenario?.code ?? 'NONE';
 
+  const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
+  const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
+  const [remountKey, setRemountKey] = useState(0);
+
+  const activeClimate = useMemo(
+    () => resolveClimateProfile(scenario, climate),
+    [scenario, climate]
+  );
+
+  // Sync active climate into zustand store for OverlayLayers & HUD consumers
+  useEffect(() => {
+    useSimStore.getState().setActiveClimate(activeClimate);
+  }, [activeClimate]);
+
+  // Sync frame & actors into zustand store without triggering React re-renders
+  useEffect(() => {
+    useSimStore.getState().setLiveSnapshot(frame, actors);
+  }, [frame, actors]);
+
   const glConfig = useMemo(
     () => ({
-      antialias: true,
+      antialias: !lowPower,
       alpha: false,
       powerPreference: 'high-performance' as const,
       preserveDrawingBuffer: true,
+      toneMapping: THREE.ACESFilmicToneMapping,
+      toneMappingExposure: 1.0,
     }),
+    [lowPower]
+  );
+
+  const handleCreated = useCallback(
+    ({ gl }: { gl: THREE.WebGLRenderer }) => {
+      const ctx = gl.getContext();
+      if (isSoftwareWebGLRenderer(ctx)) {
+        setSoftwareRenderer(true);
+        setLowPower(true);
+      } else if (isLowPowerDevice(ctx)) {
+        setLowPower(true);
+      }
+
+      const dom = gl.domElement;
+      const onContextLost = (event: Event) => {
+        event.preventDefault();
+      };
+      const onContextRestored = () => {
+        setRemountKey((k) => k + 1);
+      };
+      dom.addEventListener('webglcontextlost', onContextLost, false);
+      dom.addEventListener('webglcontextrestored', onContextRestored, false);
+    },
     []
   );
+
+  const handleBoundaryRetry = useCallback(() => {
+    setRemountKey((k) => k + 1);
+  }, []);
 
   return (
     <div
@@ -308,43 +375,82 @@ export function SceneCanvas({
       style={{ backgroundColor: palette.bg }}
       onPointerLeave={() => onHoverEntity(null)}
     >
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        gl={glConfig}
-        onPointerMissed={() => onHoverEntity(null)}
-      >
-        <color attach="background" args={[palette.bg]} />
+      <WebGLErrorBoundary onRetry={handleBoundaryRetry}>
+        <Canvas
+          key={remountKey}
+          shadows="percentage"
+          dpr={softwareRenderer ? 1 : [1, 1.5]}
+          gl={glConfig}
+          onCreated={handleCreated}
+          onPointerMissed={() => onHoverEntity(null)}
+        >
+          <WeatherClimateRig
+            bounds={bounds}
+            roadGeometry={roadGeometry}
+            climate={activeClimate}
+            palette={palette}
+            theme={theme}
+            lowPower={lowPower}
+          />
 
-        <ArchitecturalLights bounds={bounds} palette={palette} />
+          <SmoothCameraRig
+            cameraMode={cameraMode}
+            scenarioCode={scenarioCode}
+            bounds={bounds}
+          />
 
-        <CameraRig
-          cameraMode={cameraMode}
-          scenarioCode={scenarioCode}
-          bounds={bounds}
-        />
+          {roadGeometry && (
+            <>
+              <RoadSurfaceMesh
+                roadGeometry={roadGeometry}
+                palette={palette}
+                climate={activeClimate}
+                theme={theme}
+                lowPower={lowPower}
+              />
+              <StreetPropsInstanced
+                props={roadGeometry.static_props ?? []}
+                dimensions={dimensions}
+                palette={palette}
+                climate={activeClimate}
+              />
+              <VehicleModels
+                actors={actors}
+                frame={frame}
+                dimensions={dimensions}
+                palette={palette}
+                climate={activeClimate}
+                onHoverEntity={onHoverEntity}
+              />
+              <VruModels
+                actors={actors}
+                frame={frame}
+                dimensions={dimensions}
+                palette={palette}
+                climate={activeClimate}
+                onHoverEntity={onHoverEntity}
+              />
+              <OverlayLayers
+                overlays={overlays}
+                roadGeometry={roadGeometry}
+                actors={actors}
+                dimensions={dimensions}
+                climate={activeClimate}
+                theme={theme}
+                frame={frame}
+              />
+            </>
+          )}
 
-        {roadGeometry && (
-          <>
-            <RoadGeometryMesh roadGeometry={roadGeometry} palette={palette} />
-            <EntityModels
-              actors={actors}
-              frame={frame}
-              dimensions={dimensions}
-              palette={palette}
-              onHoverEntity={onHoverEntity}
-            />
-            <OverlayLayers
-              overlays={overlays}
-              roadGeometry={roadGeometry}
-              actors={actors}
-              frame={frame}
-              dimensions={dimensions}
-              palette={palette}
-            />
-          </>
-        )}
-      </Canvas>
+          <StudioPostProcessing lowPower={lowPower} />
+        </Canvas>
+      </WebGLErrorBoundary>
+
+      {/* Safe-Area clamped HTML HUD overlay for metric annotations (owned by Member 2) */}
+      <SafeAreaHudOverlay
+        theme={theme}
+        visible={overlays.meters && Boolean(roadGeometry)}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
+import { formatRoadClass, pickText, useT, type DictKey } from '../i18n/dict';
 import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface ScenarioIndexProps {
@@ -21,25 +22,27 @@ type CategoryFilterId =
 
 interface FilterDef {
   id: CategoryFilterId;
-  label: string;
+  labelKey: DictKey;
   match: (sc: ScenarioMeta) => boolean;
 }
 
 const FILTERS: FilterDef[] = [
   {
     id: 'all',
-    label: 'ALL',
+    labelKey: 'filterAll',
     match: () => true,
   },
   {
     id: 'weather',
-    label: '天候與日夜',
+    labelKey: 'filterWeather',
     match: (sc) =>
-      sc.category === 'weather_lighting' || sc.category_label.includes('天候'),
+      sc.category === 'weather_lighting' ||
+      sc.category_label.includes('天候') ||
+      (sc.category_label_en ?? '').toLowerCase().includes('weather'),
   },
   {
     id: 'junction',
-    label: '複雜路口',
+    labelKey: 'filterJunction',
     match: (sc) =>
       [
         'alley_4way_deadlock',
@@ -47,20 +50,22 @@ const FILTERS: FilterDef[] = [
         'multi_leg_5way_junction',
         'roundabout_yield',
       ].includes(sc.template_id) ||
+      sc.category === 'junctions' ||
       (sc.category_label.includes('路口') &&
         sc.template_id !== 'freeway_ramp_merge'),
   },
   {
     id: 'highway',
-    label: '國道與匝道',
+    labelKey: 'filterHighway',
     match: (sc) =>
       sc.template_id === 'freeway_ramp_merge' ||
       sc.template_id === 'highway_ramp_merge' ||
+      sc.category === 'highway_ramps' ||
       /國道|匝道|隧道|高架|快速道路/.test(`${sc.name} ${sc.description}`),
   },
   {
     id: 'mixed',
-    label: '汽機行人混流',
+    labelKey: 'filterMixed',
     match: (sc) =>
       [
         'scooter_mixed_arterial',
@@ -70,11 +75,13 @@ const FILTERS: FilterDef[] = [
         'emergency_corridor',
         'market_crowd_occlusion',
         'scooter_mixed_swarm',
-      ].includes(sc.template_id) || sc.category_label.includes('混流'),
+      ].includes(sc.template_id) ||
+      sc.category === 'mixed_traffic' ||
+      sc.category_label.includes('混流'),
   },
   {
     id: 'research',
-    label: '研究延伸',
+    labelKey: 'filterResearch',
     match: (sc) => !sc.is_official_scope || sc.category_label.includes('研究延伸'),
   },
 ];
@@ -86,6 +93,7 @@ export function ScenarioIndex({
   activeCode,
   onSelectScenario,
 }: ScenarioIndexProps) {
+  const { t, locale } = useT();
   const [filter, setFilter] = useState<CategoryFilterId>('all');
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
@@ -113,16 +121,59 @@ export function ScenarioIndex({
 
   const clearWidth =
     previewGeometry?.metadata?.clear_width_m ??
+    activePreview?.road_blueprint?.clear_width_m ??
     activePreview?.road_spec?.clear_width_m;
   const angleDeg =
-    previewGeometry?.metadata?.angle_deg ?? activePreview?.road_spec?.angle_deg;
+    previewGeometry?.metadata?.angle_deg ??
+    activePreview?.road_blueprint?.angle_deg ??
+    activePreview?.road_spec?.angle_deg;
   const offsetM =
-    previewGeometry?.metadata?.offset_m ?? activePreview?.road_spec?.offset_m;
+    previewGeometry?.metadata?.offset_m ??
+    activePreview?.road_blueprint?.offset_m ??
+    activePreview?.road_spec?.offset_m;
   const laneWidth = activePreview?.road_spec?.lane_width_m;
 
   const scopeBadgeLabel = activePreview?.is_official_scope
-    ? '官方揭露核心維度'
-    : '研究延伸細分情境';
+    ? t('scopeFullCore')
+    : t('scopeFullExt');
+
+  const previewTitle = activePreview
+    ? pickText(locale, activePreview.name_en, activePreview.name, activePreview.code)
+    : '';
+  const previewDesc = activePreview
+    ? pickText(
+        locale,
+        activePreview.description_en,
+        activePreview.description,
+        activePreview.code
+      )
+    : '';
+  const previewSourceTitle = activePreview
+    ? pickText(
+        locale,
+        activePreview.source_title_en,
+        activePreview.source_title,
+        activePreview.source_id ?? activePreview.code
+      )
+    : '';
+  const previewRoadClass = activePreview
+    ? formatRoadClass(
+        locale,
+        activePreview.road_blueprint?.road_class ?? activePreview.road_spec?.road_class,
+        pickText(
+          'en',
+          activePreview.category_label_en,
+          activePreview.category_label,
+          activePreview.category
+        ),
+        activePreview.category_label
+      )
+    : '';
+  const previewHeaderMeta = activePreview
+    ? locale === 'en'
+      ? activePreview.road_blueprint?.blueprint_id ?? activePreview.template_id
+      : previewRoadClass
+    : '';
 
   return (
     <section
@@ -135,7 +186,7 @@ export function ScenarioIndex({
         className="pointer-events-none select-none absolute top-10 -right-6 font-mono-tech font-medium tracking-[0.06em] leading-none text-[clamp(5.5rem,16vw,15rem)] whitespace-nowrap z-0"
         style={{ color: 'var(--watermark)' }}
       >
-        SCENARIOS
+        {t('indexWatermark')}
       </div>
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10">
@@ -143,10 +194,10 @@ export function ScenarioIndex({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[var(--border)]">
           <div>
             <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
-              INDEX // 40
+              {t('indexEyebrow')}
             </div>
             <h2 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[var(--text)] mt-3">
-              Taiwan TAD Scenario Index
+              {t('indexHeading')}
             </h2>
           </div>
 
@@ -154,7 +205,7 @@ export function ScenarioIndex({
           <div
             className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono-tech text-[11px]"
             role="tablist"
-            aria-label="Filter scenarios by category"
+            aria-label={t('indexFilterAria')}
           >
             {FILTERS.map((f) => {
               const count = scenarios.filter(f.match).length;
@@ -175,7 +226,7 @@ export function ScenarioIndex({
                       : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)]'
                   }`}
                 >
-                  <span>{f.label}</span>
+                  <span>{t(f.labelKey)}</span>
                   <span className="ml-1.5 opacity-60 tabular-nums">{count}</span>
                 </button>
               );
@@ -196,6 +247,7 @@ export function ScenarioIndex({
               const isDimmed = hoveredCode !== null && hoveredCode !== sc.code;
               const isSelected = activeCode === sc.code;
               const numLabel = String(idx + 1).padStart(2, '0');
+              const rowName = pickText(locale, sc.name_en, sc.name, sc.code);
 
               return (
                 <motion.button
@@ -230,11 +282,11 @@ export function ScenarioIndex({
                   </span>
 
                   <span className="text-[15px] lg:text-[16px] font-normal text-[var(--text)] flex-1 leading-snug pr-2">
-                    {sc.name}
+                    {rowName}
                   </span>
 
                   <span className="hidden sm:inline font-mono-tech text-[10px] text-[var(--text-muted)] shrink-0">
-                    {sc.is_official_scope ? 'CORE' : 'EXT'}
+                    {sc.is_official_scope ? t('scopeShortCore') : t('scopeShortExt')}
                   </span>
 
                   <span
@@ -260,15 +312,15 @@ export function ScenarioIndex({
               >
                 {/* Top Metadata Hairline */}
                 <div className="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
-                  <span className="text-[var(--text)]">
-                    {activePreview.code} // {activePreview.template_id}
+                  <span className="text-[var(--text)] truncate">
+                    {activePreview.code} // {previewHeaderMeta}
                   </span>
                   <span
-                    className={
+                    className={`shrink-0 ${
                       activePreview.is_official_scope
                         ? 'text-[var(--text-muted)]'
                         : 'text-[var(--ehmi)]'
-                    }
+                    }`}
                   >
                     {scopeBadgeLabel}
                   </span>
@@ -287,10 +339,10 @@ export function ScenarioIndex({
                 <div className="p-4 space-y-3">
                   <div>
                     <h3 className="text-[16px] font-normal text-[var(--text)] leading-snug">
-                      {activePreview.name}
+                      {previewTitle}
                     </h3>
                     <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-light line-clamp-2">
-                      {activePreview.description}
+                      {previewDesc}
                     </p>
                   </div>
 
@@ -298,7 +350,7 @@ export function ScenarioIndex({
                   <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[var(--border)] font-mono-tech">
                     <div>
                       <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
-                        CLEAR WIDTH
+                        {t('specClearWidth')}
                       </div>
                       <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
                         {typeof clearWidth === 'number'
@@ -309,7 +361,9 @@ export function ScenarioIndex({
 
                     <div>
                       <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
-                        {typeof angleDeg === 'number' ? 'AXIS ANGLE' : 'LANE WIDTH'}
+                        {typeof angleDeg === 'number'
+                          ? t('specAxisAngle')
+                          : t('specLaneWidth')}
                       </div>
                       <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
                         {typeof angleDeg === 'number'
@@ -322,13 +376,12 @@ export function ScenarioIndex({
 
                     <div>
                       <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
-                        {typeof offsetM === 'number' ? 'OFFSET' : 'CLASS'}
+                        {typeof offsetM === 'number' ? t('specOffset') : t('specClass')}
                       </div>
                       <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums truncate">
                         {typeof offsetM === 'number'
                           ? `${offsetM.toFixed(2)} m`
-                          : activePreview.road_spec?.road_class ??
-                            activePreview.category_label}
+                          : previewRoadClass}
                       </div>
                     </div>
                   </div>
@@ -337,14 +390,16 @@ export function ScenarioIndex({
                   <div className="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
-                        VERIFIED SOURCE
+                        {t('verifiedSource')}
                       </span>
                       <button
                         type="button"
                         onClick={() => onSelectScenario(activePreview.code)}
                         className="font-mono-tech text-[11px] text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
                       >
-                        [ open {activePreview.code} ↗ ]
+                        {t('openScenarioPrefix')}
+                        {activePreview.code}
+                        {t('openScenarioSuffix')}
                       </button>
                     </div>
                     <a
@@ -352,16 +407,16 @@ export function ScenarioIndex({
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-[11.5px] text-[var(--text)] hover:opacity-70 transition-opacity leading-snug underline decoration-[var(--border-strong)] underline-offset-4 truncate"
-                      title={activePreview.source_title}
+                      title={previewSourceTitle}
                     >
-                      {activePreview.source_title} ↗
+                      {previewSourceTitle} ↗
                     </a>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="border border-[var(--border)] bg-[var(--surface)] p-8 font-mono-tech text-[12px] text-[var(--text-muted)]">
-                [ loading 40 scenarios catalog... ]
+                {t('loadingCatalog')}
               </div>
             )}
           </div>

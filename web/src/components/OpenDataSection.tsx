@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
+import { pickText, POLICY_LABELS, useT, type DictKey } from '../i18n/dict';
 import type { PolicyId, SampleResultRow } from '../types/tad';
 
 interface OpenDataSectionProps {
   runs: SampleResultRow[];
   disclaimer?: string;
+  disclaimerEn?: string;
   onInspectRun: (code: string, policy: PolicyId) => void;
 }
 
@@ -32,31 +34,33 @@ interface ReconciliationResult {
   }[];
 }
 
-const DOWNLOADS = [
+const DATA_BASE = `${import.meta.env.BASE_URL}data/`;
+
+const DOWNLOADS: { label: string; file: string; metaKey: DictKey }[] = [
   {
     label: 'sample_results.json',
-    href: '/data/sample_results.json',
-    meta: '160 benchmark runs',
+    file: 'sample_results.json',
+    metaKey: 'dlSampleMeta',
   },
   {
     label: 'metrics.csv',
-    href: '/data/metrics.csv',
-    meta: 'Tabular KPI export',
+    file: 'metrics.csv',
+    metaKey: 'dlMetricsMeta',
   },
   {
     label: 'predictions_freeze.json',
-    href: '/data/predictions_freeze.json',
-    meta: 'Pre-registered hypotheses',
+    file: 'predictions_freeze.json',
+    metaKey: 'dlPredictionsMeta',
   },
   {
     label: 'evidence_log.template.csv',
-    href: '/data/evidence_log.template.csv',
-    meta: 'Sim-to-Real template',
+    file: 'evidence_log.template.csv',
+    metaKey: 'dlTemplateMeta',
   },
   {
     label: 'TAD_40_Scenarios_GPU_AutoOpt.ipynb',
-    href: '/data/TAD_40_Scenarios_GPU_AutoOpt.ipynb',
-    meta: 'Colab H100/A100/L4/T4',
+    file: 'TAD_40_Scenarios_GPU_AutoOpt.ipynb',
+    metaKey: 'dlNotebookMeta',
   },
 ];
 
@@ -128,15 +132,17 @@ function parseEvidenceCsv(text: string): ParsedEvidenceRow[] {
 export function OpenDataSection({
   runs,
   disclaimer,
+  disclaimerEn,
   onInspectRun,
 }: OpenDataSectionProps) {
+  const { t, locale } = useT();
   const [query, setQuery] = useState('');
   const [policyFilter, setPolicyFilter] = useState<'all' | PolicyId>('all');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'official' | 'research'>('all');
 
   const [dragActive, setDragActive] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationResult | null>(null);
-  const [parseError, setParseError] = useState<string | null>(null);
+  const [parseErrorKey, setParseErrorKey] = useState<DictKey | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const filteredRuns = useMemo(() => {
@@ -146,7 +152,8 @@ export function OpenDataSection({
       if (scopeFilter === 'official' && !r.is_official_scope) return false;
       if (scopeFilter === 'research' && r.is_official_scope) return false;
       if (q) {
-        const hay = `${r.code} ${r.name} ${r.template_id} ${r.policy}`.toLowerCase();
+        const hay =
+          `${r.code} ${r.name} ${r.name_en ?? ''} ${r.template_id} ${r.policy}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -157,11 +164,11 @@ export function OpenDataSection({
     try {
       const parsed = parseEvidenceCsv(text);
       if (parsed.length === 0) {
-        setParseError('No valid evidence rows found in CSV.');
+        setParseErrorKey('reconErrNoRows');
         setReconciliation(null);
         return;
       }
-      setParseError(null);
+      setParseErrorKey(null);
 
       let matchedCount = 0;
       const deadlockDeltas: number[] = [];
@@ -217,7 +224,7 @@ export function OpenDataSection({
         details,
       });
     } catch {
-      setParseError('Failed to parse CSV file.');
+      setParseErrorKey('reconErrParse');
     }
   };
 
@@ -233,14 +240,26 @@ export function OpenDataSection({
 
   const handleLoadTemplatePreview = async () => {
     try {
-      const res = await fetch('/data/evidence_log.template.csv');
+      const res = await fetch(`${DATA_BASE}evidence_log.template.csv`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const text = await res.text();
       reconcileCsvText('evidence_log.template.csv', text);
     } catch {
-      setParseError('Could not load evidence_log.template.csv.');
+      setParseErrorKey('reconErrTemplate');
     }
   };
+
+  const formatPolicy = (pid: string) => {
+    const map = POLICY_LABELS[locale] as Record<string, { short: string; full: string }>;
+    return map[pid]?.short ?? pid;
+  };
+
+  const resolvedDisclaimer = pickText(
+    locale,
+    disclaimerEn,
+    disclaimer,
+    t('dataCardDisclaimerFallback')
+  );
 
   return (
     <section id="open-data" className="py-28 lg:py-36">
@@ -249,28 +268,29 @@ export function OpenDataSection({
         <div className="pb-10 border-b border-[var(--border)] flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div>
             <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
-              OPEN DATA // REPRODUCIBLE BENCHMARK
+              {t('openDataEyebrow')}
             </div>
             <h2 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[var(--text)] mt-3">
-              Open Telemetry &amp; Sim-to-Real Verification
+              {t('openDataHeading')}
             </h2>
           </div>
 
           <div className="font-mono-tech text-[11px] text-[var(--text-muted)] tabular-nums">
-            {runs.length} BENCHMARK RUNS · SHAPELY OBB VERIFIED
+            {runs.length}
+            {t('openDataRunsSuffix')}
           </div>
         </div>
 
         {/* One-Click Downloads Strip */}
         <div className="py-8 border-b border-[var(--border)]">
           <div className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase mb-4">
-            DIRECT ARTIFACT DOWNLOADS
+            {t('openDataDownloadsHeading')}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {DOWNLOADS.map((dl) => (
               <a
                 key={dl.label}
-                href={dl.href}
+                href={`${DATA_BASE}${dl.file}`}
                 download
                 className="group border border-[var(--border)] hover:border-[var(--border-strong)] bg-[var(--surface)] p-4 flex flex-col justify-between transition-colors"
               >
@@ -279,7 +299,7 @@ export function OpenDataSection({
                   <span className="shrink-0 opacity-60 group-hover:opacity-100">↗</span>
                 </div>
                 <div className="font-mono-tech text-[10px] text-[var(--text-muted)] mt-3">
-                  {dl.meta}
+                  {t(dl.metaKey)}
                 </div>
               </a>
             ))}
@@ -294,8 +314,8 @@ export function OpenDataSection({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter code / scenario / template..."
-                aria-label="Filter benchmark runs"
+                placeholder={t('tableSearchPlaceholder')}
+                aria-label={t('tableSearchAria')}
                 className="w-60 bg-transparent border-b border-[var(--border-strong)] py-1 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text)]"
               />
 
@@ -312,6 +332,7 @@ export function OpenDataSection({
                   <button
                     key={p}
                     type="button"
+                    title={p === 'all' ? undefined : p}
                     onClick={() => setPolicyFilter(p)}
                     className={`cursor-pointer pb-0.5 border-b transition-colors ${
                       policyFilter === p
@@ -319,7 +340,7 @@ export function OpenDataSection({
                         : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)]'
                     }`}
                   >
-                    {p === 'all' ? 'all policies' : p}
+                    {p === 'all' ? t('tableAllPolicies') : formatPolicy(p)}
                   </button>
                 ))}
               </div>
@@ -336,14 +357,22 @@ export function OpenDataSection({
                         : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)]'
                     }`}
                   >
-                    {sc === 'all' ? 'all scope' : sc}
+                    {sc === 'all'
+                      ? t('tableAllScope')
+                      : sc === 'official'
+                      ? t('tableScopeOfficial')
+                      : t('tableScopeResearch')}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="font-mono-tech text-[11px] text-[var(--text-muted)] tabular-nums">
-              SHOWING {filteredRuns.length} / {runs.length} RUNS
+              {t('tableShowingPrefix')}
+              {filteredRuns.length}
+              {t('tableShowingMid')}
+              {runs.length}
+              {t('tableShowingSuffix')}
             </div>
           </div>
 
@@ -354,14 +383,14 @@ export function OpenDataSection({
             <table className="w-full text-left border-collapse font-mono-tech text-[11px] tabular-nums">
               <thead className="sticky top-0 bg-[var(--bg)] border-b border-[var(--border)] text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                 <tr>
-                  <th className="py-3 px-4 font-normal">CODE</th>
-                  <th className="py-3 px-4 font-normal">SCENARIO</th>
-                  <th className="py-3 px-4 font-normal">POLICY</th>
-                  <th className="py-3 px-4 font-normal text-right">DEADLOCK</th>
-                  <th className="py-3 px-4 font-normal text-right">RECOVERY</th>
-                  <th className="py-3 px-4 font-normal text-right">P95 WAIT</th>
-                  <th className="py-3 px-4 font-normal text-right">MIN TTC</th>
-                  <th className="py-3 px-4 font-normal text-right">OVLP / OFF</th>
+                  <th className="py-3 px-4 font-normal">{t('thCode')}</th>
+                  <th className="py-3 px-4 font-normal">{t('thScenario')}</th>
+                  <th className="py-3 px-4 font-normal">{t('thPolicy')}</th>
+                  <th className="py-3 px-4 font-normal text-right">{t('thDeadlock')}</th>
+                  <th className="py-3 px-4 font-normal text-right">{t('thRecovery')}</th>
+                  <th className="py-3 px-4 font-normal text-right">{t('thP95Wait')}</th>
+                  <th className="py-3 px-4 font-normal text-right">{t('thMinTtc')}</th>
+                  <th className="py-3 px-4 font-normal text-right">{t('thOvlpOff')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -375,10 +404,13 @@ export function OpenDataSection({
                       {row.code}
                     </td>
                     <td className="py-2.5 px-4 text-[var(--text)] font-sans text-[12px] max-w-[300px] truncate">
-                      {row.name}
+                      {pickText(locale, row.name_en, row.name, row.code)}
                     </td>
-                    <td className="py-2.5 px-4 text-[var(--text-muted)] whitespace-nowrap">
-                      {row.policy}
+                    <td
+                      className="py-2.5 px-4 text-[var(--text-muted)] whitespace-nowrap"
+                      title={row.policy}
+                    >
+                      {formatPolicy(row.policy)}
                     </td>
                     <td
                       className="py-2.5 px-4 text-right whitespace-nowrap"
@@ -414,14 +446,14 @@ export function OpenDataSection({
           <div className="lg:col-span-7">
             <div className="flex items-center justify-between mb-4">
               <div className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
-                SIM-TO-REAL RECONCILIATION // EVIDENCE_LOG.CSV
+                {t('reconHeading')}
               </div>
               <button
                 type="button"
                 onClick={handleLoadTemplatePreview}
                 className="font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
               >
-                [ load template preview ]
+                {t('reconLoadTemplate')}
               </button>
             </div>
 
@@ -451,19 +483,21 @@ export function OpenDataSection({
                 onChange={(e) => handleFiles(e.target.files)}
               />
               <div className="font-mono-tech text-[12px] text-[var(--text)]">
-                Drop <span className="underline">evidence_log.csv</span> here or click to browse
+                {t('reconDropPromptPrefix')}
+                <span className="underline">evidence_log.csv</span>
+                {t('reconDropPromptSuffix')}
               </div>
               <div className="font-mono-tech text-[10px] text-[var(--text-muted)] mt-2">
-                Parsed 100% client-side · matches scenario_code &amp; policy against simulated KPIs
+                {t('reconDropSub')}
               </div>
             </div>
 
-            {parseError && (
+            {parseErrorKey && (
               <div
                 className="mt-3 font-mono-tech text-[11px]"
                 style={{ color: 'var(--alert)' }}
               >
-                {parseError}
+                {t(parseErrorKey)}
               </div>
             )}
 
@@ -471,31 +505,36 @@ export function OpenDataSection({
               <div className="mt-5 border border-[var(--border)] bg-[var(--surface)] p-4 font-mono-tech text-[11px]">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
                   <span className="text-[var(--text)]">
-                    FILE: {reconciliation.fileName}
+                    {t('reconFilePrefix')}
+                    {reconciliation.fileName}
                   </span>
                   <span className="text-[var(--text-muted)] tabular-nums">
-                    MATCHED {reconciliation.matchedCount} / {reconciliation.totalRows} ROWS
+                    {t('reconMatchedPrefix')}
+                    {reconciliation.matchedCount}
+                    {t('reconMatchedMid')}
+                    {reconciliation.totalRows}
+                    {t('reconMatchedSuffix')}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-4 py-3 border-b border-[var(--border)]">
                   <div>
                     <div className="text-[10px] text-[var(--text-muted)]">
-                      MEAN DEADLOCK Δ
+                      {t('reconMeanDeadlockDelta')}
                     </div>
                     <div className="text-[14px] text-[var(--text)] tabular-nums mt-0.5">
                       {reconciliation.meanDeadlockDelta !== null
                         ? `${reconciliation.meanDeadlockDelta.toFixed(2)}%`
-                        : 'N/A'}
+                        : t('reconNa')}
                     </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-[var(--text-muted)]">
-                      MEAN RECOVERY Δ
+                      {t('reconMeanRecoveryDelta')}
                     </div>
                     <div className="text-[14px] text-[var(--text)] tabular-nums mt-0.5">
                       {reconciliation.meanRecoveryDelta !== null
                         ? `${reconciliation.meanRecoveryDelta.toFixed(2)}s`
-                        : 'N/A'}
+                        : t('reconNa')}
                     </div>
                   </div>
                 </div>
@@ -506,10 +545,12 @@ export function OpenDataSection({
                       className="flex items-center justify-between text-[10px] tabular-nums"
                     >
                       <span className="text-[var(--text)]">
-                        {d.code} · {d.policy}
+                        {d.code} · {formatPolicy(d.policy)}
                       </span>
                       <span className="text-[var(--text-muted)]">
-                        sim {d.simDeadlock !== null ? `${d.simDeadlock.toFixed(1)}%` : '—'} vs obs{' '}
+                        {t('reconSimPrefix')}
+                        {d.simDeadlock !== null ? `${d.simDeadlock.toFixed(1)}%` : '—'}
+                        {t('reconObsMid')}
                         {d.obsDeadlock !== null ? `${d.obsDeadlock.toFixed(1)}%` : '—'}
                       </span>
                     </div>
@@ -522,31 +563,27 @@ export function OpenDataSection({
           {/* Concise Data Card Methodology & Disclaimer */}
           <div className="lg:col-span-5 space-y-5">
             <div className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
-              DATA CARD // METHODOLOGY &amp; PROVENANCE
+              {t('dataCardHeading')}
             </div>
 
             <div className="border-t border-[var(--border)] pt-4 space-y-3 text-[13px] text-[var(--text-muted)] leading-relaxed font-light">
               <p>
                 <strong className="font-normal text-[var(--text)]">
-                  1:1 Metric Physics Engine:
+                  {t('dataCardEngineTitle')}
                 </strong>{' '}
-                All 40 scenarios execute at 10 Hz using Kinematic Bicycle dynamics, IDM
-                car-following, Social Force pedestrian/scooter avoidance, and Shapely OBB
-                Control Barrier Functions enforcing zero collisions and zero off-road or
-                forbidden-zone encroachments across all 160 runs.
+                {t('dataCardEngineBody')}
               </p>
               <p>
                 <strong className="font-normal text-[var(--text)]">
-                  Provenance &amp; Non-Official Disclaimer:
+                  {t('dataCardDisclaimerTitle')}
                 </strong>{' '}
-                {disclaimer ??
-                  '本平台所有物理軌跡、死鎖率與 eHMI 成效指標皆為開源研究模擬數據（Simulated Synthetic Benchmark），非台灣交通部、車安中心（VSCC）或 Tesla 官方實測遙測數據。30 項核心維度與 10 項研究延伸情境均已明確標示並附可查證之公開來源連結。'}
+                {resolvedDisclaimer}
               </p>
             </div>
 
             <div className="pt-4 border-t border-[var(--border)] flex items-center justify-between font-mono-tech text-[10px] text-[var(--text-muted)]">
-              <span>TAD // TW-40 WORKBENCH</span>
-              <span>METRIC 1:1 · MIT OPEN RESEARCH</span>
+              <span>{t('dataCardFooterLeft')}</span>
+              <span>{t('dataCardFooterRight')}</span>
             </div>
           </div>
         </div>

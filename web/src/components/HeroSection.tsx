@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { HeroShader } from './HeroShader';
+import { useT } from '../i18n/dict';
 import type { ThemeMode } from '../types/tad';
 
 interface HeroSectionProps {
@@ -21,6 +22,8 @@ export function HeroSection({
   onJumpStage,
   onOpenCommandPalette,
 }: HeroSectionProps) {
+  const { t } = useT();
+
   return (
     <section
       id="hero"
@@ -51,23 +54,22 @@ export function HeroSection({
           className="max-w-[980px] pointer-events-auto"
         >
           <div className="font-mono-tech text-[11px] tracking-[0.18em] uppercase text-[var(--text-muted)] mb-5 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>TAIWAN TAD BENCHMARK</span>
+            <span>{t('heroEyebrow1')}</span>
             <span className="opacity-40">/</span>
-            <span>1:1 METRIC SPATIAL PHYSICS</span>
+            <span>{t('heroEyebrow2')}</span>
             <span className="opacity-40">/</span>
-            <span>SHAPELY OBB ZERO-COLLISION</span>
+            <span>{t('heroEyebrow3')}</span>
           </div>
 
           <h1 className="font-display text-[clamp(2.5rem,4.35vw,4.15rem)] text-[var(--text)] tracking-[-0.03em] leading-[1.08]">
-            Taiwan TAD <span className="whitespace-nowrap">40-Scenario</span>
+            {t('heroTitleLine1Prefix')}{' '}
+            <span className="whitespace-nowrap">{t('heroTitleLine1Span')}</span>
             <br />
-            Metric Physics Workbench
+            {t('heroTitleLine2')}
           </h1>
 
           <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-muted)] max-w-[58ch] leading-[1.7] font-light">
-            以 1:1 公尺級物理尺度重建台灣交通部與車安中心（VSCC）核定 TAD 路測之 40
-            類在地情境。涵蓋 66° 偏移路口、傳統市場遮蔽混流、高頂救護車讓道與國道匝道匯入，實證非號誌死鎖與
-            eHMI 意圖訊號之安全邊界。
+            {t('heroBody')}
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-6 font-mono-tech text-[12px]">
@@ -76,21 +78,23 @@ export function HeroSection({
               onClick={onJumpStage}
               className="text-[var(--text)] pb-1 border-b border-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
             >
-              [ enter 1:1 stage ↗ ]
+              {t('heroCtaStage')}
             </button>
             <button
               type="button"
               onClick={onJumpIndex}
               className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
-              [ browse index // {totalScenarios} ↓ ]
+              {t('heroCtaIndexPrefix')}
+              {totalScenarios}
+              {t('heroCtaIndexSuffix')}
             </button>
             <button
               type="button"
               onClick={onOpenCommandPalette}
               className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
             >
-              [ ⌘K quick search ]
+              {t('heroCtaCmdk')}
             </button>
           </div>
         </motion.div>
@@ -102,37 +106,39 @@ export function HeroSection({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4 flex-1">
             <div>
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                SCALE // 1:1 METRIC
+                {t('heroSpecScaleLabel')}
               </div>
               <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                4.75×1.92m EGO · 0.72m SCOOTER
+                {t('heroSpecScaleValue')}
               </div>
             </div>
 
             <div>
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                GATE // SHAPELY SAT
+                {t('heroSpecGateLabel')}
               </div>
               <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                0 OVERLAPS · 0 OFF-ROAD · 10 HZ
+                {t('heroSpecGateValue')}
               </div>
             </div>
 
             <div>
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                SCOPE // {officialCount} + {researchCount}
+                {t('heroSpecScopeLabelPrefix')}
+                {officialCount} + {researchCount}
               </div>
               <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {officialCount} 官方核心 · {researchCount} 研究延伸
+                {officialCount} {t('heroSpecScopeCore')} · {researchCount} {t('heroSpecScopeExt')}
               </div>
             </div>
 
             <div>
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                BENCHMARK // MATRIX
+                {t('heroSpecMatrixLabel')}
               </div>
               <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {totalScenarios} SCENARIOS × 4 POLICIES
+                {totalScenarios}
+                {t('heroSpecMatrixValueSuffix')}
               </div>
             </div>
           </div>
@@ -142,7 +148,7 @@ export function HeroSection({
             onClick={onJumpIndex}
             className="hidden lg:flex items-center gap-3 font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
           >
-            <span>SCROLL TO INDEX</span>
+            <span>{t('heroScrollCue')}</span>
             <span className="relative w-px h-7 bg-[var(--border-strong)] overflow-hidden">
               <motion.span
                 className="absolute top-0 left-0 w-px h-3 bg-[var(--text)]"

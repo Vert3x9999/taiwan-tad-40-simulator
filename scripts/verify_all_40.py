@@ -1,23 +1,37 @@
 #!/usr/bin/env python3
 """
-Taiwan TAD 40-Scenario Metric Physics Hard-Gate Verifier
-=======================================================
+Taiwan TAD 40-Scenario Metric Physics, Occlusion, Uniqueness & Hygiene Hard-Gate Verifier
+=========================================================================================
 Audits EVERY frame (121 frames) of ALL 40 scenarios (S01..S40) x ALL 4 policies
 (fixed_priority, conservative_wait, cost_backoff, ehmi_intent) using exact Shapely
 rotated OBB geometry.
 
-Exit code 0 ONLY if 40/40 scenarios PASS all 4 hard gates:
-  1. overlap_count == 0
-  2. off_road_or_forbidden_zone_count == 0
-  3. metric_ratio_valid == True
-  4. skewed_offset_intersection_verified == True
+Exit code 0 ONLY if ALL hard gates pass:
+  1. overlap_count == 0 (dynamic-dynamic & dynamic-static incl. stalls, night_stalls,
+     cones, barriers, pillars, parked vehicles, islands, umbrella poles)
+  2. off_road_or_forbidden_zone_count == 0 (vehicles inside drivable minus holes,
+     disjoint from forbidden_zones; VRUs inside drivable U pedestrian_walkable)
+  3. occlusion_violation_count == 0 (all occlusion_sectors vertices within R(weather)+0.05m
+     of EGO FRONT BUMPER and inside +-70 deg of EGO heading, zero backward vertices)
+  4. uniqueness: unique_fingerprints == 40, unique_road_geometries >= 16,
+     unique_actor_count_vectors >= 32, unique_climate_combinations >= 10 covering
+     all 6 weather values and >= 5 time_of_day values
+  5. S31 peak wet market: stalls>=8, umbrellas>=6, scooters>=8, ped+VRU>=14 with
+     ped_stroller or ped_wheelchair, cars>=2
+  6. S11 skewed offset junction: angle 66.0 deg, offset 6.50 m, genuine skewed lane + smooth motion
+  7. metric_ratio_valid == True (constants/dimensions.json & web/public/data/dimensions.json)
+  8. data hygiene: scenarios_index.json < 80 KB, ZERO CJK in any *_en field across all data files,
+     trajectory coordinates rounded to <= 2 decimal places
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -31,22 +45,64 @@ CONSTANTS_DIM_PATH = ROOT / "constants" / "dimensions.json"
 WEB_DIM_PATH = WEB_DATA_DIR / "dimensions.json"
 ROAD_GEOM_PATH = WEB_DATA_DIR / "road_geometries.json"
 SCENARIOS_PATH = WEB_DATA_DIR / "scenarios_40.json"
+SCENARIOS_INDEX_PATH = WEB_DATA_DIR / "scenarios_index.json"
+SAMPLE_RESULTS_PATH = WEB_DATA_DIR / "sample_results.json"
 TRAJ_DIR = WEB_DATA_DIR / "trajectories"
 
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
 EXPECTED_FRAMES = 121
 AREA_TOL = 1e-4  # m^2 threshold above which intersection / off-road counts as violation
-PED_TYPES = {"pedestrian", "flagger"}
-DYNAMIC_TYPES = {
+
+VRU_TYPES = {
+    "pedestrian",
+    "ped_stroller",
+    "ped_wheelchair",
+    "flagger",
+    "crossing_guard",
+}
+
+CAR_TYPES = {
     "ego",
     "sedan",
+    "suv",
+    "taxi",
     "ambulance",
+    "fire_truck",
+    "bus",
+    "garbage_truck",
     "work_truck",
     "heavy_truck",
-    "scooter",
-    "pedestrian",
-    "flagger",
+    "semi_truck",
 }
+
+WEATHER_RANGE_M: dict[str, float] = {
+    "clear_dry": 26.0,
+    "humid_haze": 22.0,
+    "light_rain": 20.0,
+    "windy_gust": 19.0,
+    "heavy_downpour": 16.0,
+    "dense_fog": 12.0,
+}
+
+VALID_TIMES_OF_DAY = {
+    "dawn_low_sun",
+    "noon_harsh",
+    "dusk_rush",
+    "night_urban",
+    "night_glare",
+    "tunnel_transition",
+}
+
+OCCLUSION_HALF_FOV_DEG = 70.0
+OCCLUSION_HALF_FOV_RAD = math.radians(OCCLUSION_HALF_FOV_DEG)
+OCCLUSION_RADIUS_TOL = 0.05
+
+INDEX_MAX_BYTES = 80 * 1024  # 80 KB
+CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+def wrap_pi(angle: float) -> float:
+    return (angle + math.pi) % (2.0 * math.pi) - math.pi
 
 
 def make_obb(x: float, y: float, heading: float, length: float, width: float) -> Polygon:
@@ -64,14 +120,20 @@ def make_obb(x: float, y: float, heading: float, length: float, width: float) ->
     )
 
 
-def ensure_valid_polygon(coords: list[list[float]], holes: list[list[list[float]]] | None = None) -> Polygon:
+def ensure_valid_polygon(
+    coords: list[list[float]], holes: list[list[list[float]]] | None = None
+) -> Polygon:
     poly = Polygon(coords, holes=holes or None)
     if not poly.is_valid:
         poly = make_valid(poly)
     return poly
 
 
-def bbox_disjoint(b1: tuple[float, float, float, float], b2: tuple[float, float, float, float], pad: float = 0.0) -> bool:
+def bbox_disjoint(
+    b1: tuple[float, float, float, float],
+    b2: tuple[float, float, float, float],
+    pad: float = 0.0,
+) -> bool:
     return (
         b1[2] + pad < b2[0]
         or b2[2] + pad < b1[0]
@@ -85,13 +147,53 @@ def load_json(path: Path) -> Any:
         return json.load(f)
 
 
+def is_rounded_2dec(val: float) -> bool:
+    return abs(val - round(val, 2)) <= 1e-6
+
+
+def scan_en_fields_for_cjk(obj: Any, source_label: str, path: str = "") -> tuple[int, list[str]]:
+    """Recursively scan all keys ending with '_en' for CJK characters."""
+    en_count = 0
+    violations: list[str] = []
+
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            sub_path = f"{path}.{k}" if path else str(k)
+            if isinstance(k, str) and k.endswith("_en"):
+                en_count += 1
+                if isinstance(v, str):
+                    m = CJK_RE.search(v)
+                    if m:
+                        violations.append(
+                            f"{source_label}:{sub_path} contains CJK '{m.group(0)}' in {v!r}"
+                        )
+                elif v is not None:
+                    c2, v2 = scan_en_fields_for_cjk(v, source_label, sub_path)
+                    en_count += c2
+                    violations.extend(v2)
+            else:
+                c2, v2 = scan_en_fields_for_cjk(v, source_label, sub_path)
+                en_count += c2
+                violations.extend(v2)
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            c2, v2 = scan_en_fields_for_cjk(item, source_label, f"{path}[{idx}]")
+            en_count += c2
+            violations.extend(v2)
+    return en_count, violations
+
+
 def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     ent = dims.get("entities", {})
     roads = dims.get("roads", {})
 
     def assert_close(label: str, actual: Any, expected: float, tol: float = 1e-6) -> None:
-        if actual is None or not isinstance(actual, (int, float)) or abs(float(actual) - expected) > tol:
+        if (
+            actual is None
+            or not isinstance(actual, (int, float))
+            or abs(float(actual) - expected) > tol
+        ):
             errors.append(f"{label}: expected {expected}, got {actual}")
 
     ego = ent.get("ego", {})
@@ -101,7 +203,9 @@ def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
 
     scooter = ent.get("scooter", {})
     assert_close("scooter.width", scooter.get("width"), 0.72)
-    if isinstance(scooter.get("width"), (int, float)) and isinstance(ego.get("width"), (int, float)):
+    if isinstance(scooter.get("width"), (int, float)) and isinstance(
+        ego.get("width"), (int, float)
+    ):
         if not (float(scooter["width"]) < 0.40 * float(ego["width"])):
             errors.append(
                 f"scooter width ratio invalid: {scooter['width']} >= 0.40 * {ego['width']}"
@@ -121,7 +225,9 @@ def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
     cw_single = na.get("clear_width")
     if cw_min is not None and cw_max is not None:
         if not (2.60 - 1e-6 <= float(cw_min) <= float(cw_max) <= 3.20 + 1e-6):
-            errors.append(f"narrow_alley clear_width_min/max out of [2.60, 3.20]: {cw_min}, {cw_max}")
+            errors.append(
+                f"narrow_alley clear_width_min/max out of [2.60, 3.20]: {cw_min}, {cw_max}"
+            )
     elif cw_single is not None:
         if not (2.60 - 1e-6 <= float(cw_single) <= 3.20 + 1e-6):
             errors.append(f"narrow_alley clear_width out of [2.60, 3.20]: {cw_single}")
@@ -156,17 +262,19 @@ def check_s11_skewed_offset(
     if offset is None:
         offset = meta.get("offset_m")
     if angle is None and s11_meta:
-        angle = (s11_meta.get("road_spec") or {}).get("angle_deg")
+        angle = (s11_meta.get("road_spec") or {}).get("angle_deg") or (
+            s11_meta.get("road_blueprint") or {}
+        ).get("angle_deg")
     if offset is None and s11_meta:
         rs = s11_meta.get("road_spec") or {}
-        offset = rs.get("centerline_offset_m", rs.get("offset_m"))
+        rb = s11_meta.get("road_blueprint") or {}
+        offset = rs.get("centerline_offset_m", rs.get("offset_m", rb.get("offset_m")))
 
     if angle is None or abs(float(angle) - 66.0) > 1e-3:
         errors.append(f"S11 angle_deg expected 66.0, got {angle}")
     if offset is None or abs(float(offset) - 6.50) > 1e-3:
         errors.append(f"S11 centerline_offset_m expected 6.50, got {offset}")
 
-    # Verify actual lane geometry contains a non-orthogonal skewed axis (~66 deg or 114 deg)
     lanes = s11_geom.get("lanes", [])
     found_skewed_lane = False
     for lane in lanes:
@@ -176,14 +284,12 @@ def check_s11_skewed_offset(
             dy = pts[-1][1] - pts[0][1]
             if math.hypot(dx, dy) > 2.0:
                 deg = abs(math.degrees(math.atan2(dy, dx))) % 180.0
-                # Check if angle from horizontal is close to 66 deg or 114 deg (180 - 66)
                 if abs(deg - 66.0) < 12.0 or abs(deg - 114.0) < 12.0:
                     found_skewed_lane = True
                     break
     if not found_skewed_lane:
         errors.append("S11 lane centerlines do not show a non-orthogonal ~66 deg skewed leg")
 
-    # Check non-zero smooth motion across all 4 policies
     policies_data = s11_traj.get("policies", {})
     for pol in POLICIES:
         pdata = policies_data.get(pol)
@@ -211,7 +317,9 @@ def check_s11_skewed_offset(
         if max_disp < 2.0:
             errors.append(f"S11/{pol} insufficient motion (max displacement={max_disp:.2f}m)")
         if max_step > 5.0:
-            errors.append(f"S11/{pol} discontinuous jump detected (max_step={max_step:.2f}m/frame)")
+            errors.append(
+                f"S11/{pol} discontinuous jump detected (max_step={max_step:.2f}m/frame)"
+            )
 
     if s11_overlaps > 0:
         errors.append(f"S11 has {s11_overlaps} overlaps")
@@ -221,7 +329,51 @@ def check_s11_skewed_offset(
     return errors
 
 
-def build_static_obstacles(geom: dict[str, Any], dims: dict[str, Any]) -> list[tuple[str, str, Polygon, tuple[float, float, float, float]]]:
+def check_s31_peak_market(
+    s31_geom: dict[str, Any], s31_traj: dict[str, Any]
+) -> tuple[dict[str, int], list[str]]:
+    props = s31_geom.get("static_props", [])
+    prop_counts = Counter(str(p.get("type", "")) for p in props)
+    stalls = prop_counts.get("stall", 0) + prop_counts.get("night_stall", 0)
+    umbrellas = prop_counts.get("umbrella", 0)
+
+    actors = s31_traj.get("actors", [])
+    actor_counts = Counter(str(a.get("type", "")) for a in actors)
+    scooters = actor_counts.get("scooter", 0)
+    vru_total = sum(actor_counts.get(t, 0) for t in VRU_TYPES)
+    stroller_or_wheelchair = actor_counts.get("ped_stroller", 0) + actor_counts.get(
+        "ped_wheelchair", 0
+    )
+    cars = sum(actor_counts.get(t, 0) for t in CAR_TYPES)
+
+    summary = {
+        "stalls": stalls,
+        "umbrellas": umbrellas,
+        "scooters": scooters,
+        "pedestrians_vru": vru_total,
+        "stroller_or_wheelchair": stroller_or_wheelchair,
+        "cars": cars,
+    }
+    errors: list[str] = []
+    if stalls < 8:
+        errors.append(f"S31 stalls={stalls} < 8")
+    if umbrellas < 6:
+        errors.append(f"S31 umbrellas={umbrellas} < 6")
+    if scooters < 8:
+        errors.append(f"S31 scooters={scooters} < 8")
+    if vru_total < 14:
+        errors.append(f"S31 pedestrians+VRU={vru_total} < 14")
+    if stroller_or_wheelchair < 1:
+        errors.append("S31 missing ped_stroller or ped_wheelchair")
+    if cars < 2:
+        errors.append(f"S31 cars={cars} < 2")
+
+    return summary, errors
+
+
+def build_static_obstacles(
+    geom: dict[str, Any], dims: dict[str, Any]
+) -> list[tuple[str, str, Polygon, tuple[float, float, float, float]]]:
     ent_dims = dims.get("entities", {})
     obstacles: list[tuple[str, str, Polygon, tuple[float, float, float, float]]] = []
     for prop in geom.get("static_props", []):
@@ -232,7 +384,6 @@ def build_static_obstacles(geom: dict[str, Any], dims: dict[str, Any]) -> list[t
         heading = float(prop.get("heading", 0.0))
 
         if ptype == "umbrella":
-            # Canopy is 2.45m overhead; check pole radius=0.05m against vehicles/peds
             pole_r = float(
                 prop.get(
                     "pole_radius",
@@ -240,17 +391,75 @@ def build_static_obstacles(geom: dict[str, Any], dims: dict[str, Any]) -> list[t
                 )
             )
             poly = Point(x, y).buffer(pole_r, quad_segs=12)
+            obstacles.append((pid, ptype, poly, poly.bounds))
+        elif ptype == "convex_mirror":
+            pole_r = float(
+                prop.get(
+                    "pole_radius",
+                    ent_dims.get("convex_mirror", {}).get("pole_radius", 0.05),
+                )
+            )
+            poly = Point(x, y).buffer(pole_r, quad_segs=12)
+            obstacles.append((pid, ptype, poly, poly.bounds))
+        elif ptype == "tree":
+            pole_r = float(
+                prop.get(
+                    "pole_radius",
+                    ent_dims.get("tree", {}).get("pole_radius", 0.18),
+                )
+            )
+            poly = Point(x, y).buffer(pole_r, quad_segs=12)
+            obstacles.append((pid, ptype, poly, poly.bounds))
         elif ptype == "island":
-            r = float(prop.get("radius", dims.get("roads", {}).get("roundabout", {}).get("island_radius", 7.5)))
+            r = float(
+                prop.get(
+                    "radius",
+                    dims.get("roads", {}).get("roundabout", {}).get("island_radius", 7.5),
+                )
+            )
             poly = Point(x, y).buffer(r, quad_segs=32)
+            obstacles.append((pid, ptype, poly, poly.bounds))
+        elif ptype == "gantry":
+            # Overhead highway sign portal (6.20m clearance); vehicles pass underneath.
+            # Check side support posts at +-width/2 perpendicular to heading.
+            spec = ent_dims.get("gantry", {})
+            span_w = float(prop.get("width", spec.get("width", 14.0)))
+            half_w = span_w * 0.5
+            nx = -math.sin(heading)
+            ny = math.cos(heading)
+            for side_idx, sign in enumerate((-1.0, 1.0)):
+                px = x + nx * half_w * sign
+                py = y + ny * half_w * sign
+                poly = Point(px, py).buffer(0.30, quad_segs=12)
+                obstacles.append((f"{pid}_post{side_idx}", ptype, poly, poly.bounds))
         else:
             spec = ent_dims.get(ptype, {})
             length = float(prop.get("length", spec.get("length", 1.0)))
             width = float(prop.get("width", spec.get("width", spec.get("depth", 1.0))))
             poly = make_obb(x, y, heading, length, width)
+            obstacles.append((pid, ptype, poly, poly.bounds))
 
-        obstacles.append((pid, ptype, poly, poly.bounds))
     return obstacles
+
+
+def geometry_signature(geom: dict[str, Any]) -> str:
+    payload = {
+        "drivable": [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in geom.get("drivable_polygon", [])],
+        "holes": [
+            [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in h]
+            for h in (geom.get("drivable_holes") or [])
+        ],
+        "lanes": [
+            [
+                lane.get("kind", ""),
+                round(float(lane.get("width", 0.0)), 2),
+                [[round(float(p[0]), 2), round(float(p[1]), 2)] for p in lane.get("centerline", [])],
+            ]
+            for lane in geom.get("lanes", [])
+        ],
+    }
+    raw = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def verify_scenario(
@@ -258,6 +467,7 @@ def verify_scenario(
     geom: dict[str, Any],
     traj: dict[str, Any],
     dims: dict[str, Any],
+    scenario_meta: dict[str, Any] | None,
 ) -> dict[str, Any]:
     drivable_coords = geom.get("drivable_polygon", [])
     holes_coords = geom.get("drivable_holes") or []
@@ -276,8 +486,14 @@ def verify_scenario(
 
     static_obs = build_static_obstacles(geom, dims)
     ent_dims = dims.get("entities", {})
+    default_ego_len = float(ent_dims.get("ego", {}).get("length", 4.75))
 
-    # Map actor id -> (type, length, width)
+    # Climate / occlusion max range
+    climate = (scenario_meta or {}).get("climate_profile") or {}
+    weather = str(climate.get("weather", ""))
+    tod = str(climate.get("time_of_day", ""))
+    max_occl_r = WEATHER_RANGE_M.get(weather)
+
     actor_map: dict[str, tuple[str, float, float]] = {}
     for a in traj.get("actors", []):
         aid = str(a["id"])
@@ -289,9 +505,16 @@ def verify_scenario(
 
     overlap_count = 0
     off_road_count = 0
+    occlusion_errors = 0
+    rounding_errors = 0
     min_clearance = float("inf")
     failures: list[str] = []
     missing_frames = False
+
+    if max_occl_r is None:
+        occlusion_errors += 1
+        failures.append(f"({code}, -, -, climate_weather, unknown='{weather}')")
+        max_occl_r = 26.0
 
     policies_data = traj.get("policies", {})
     for pol in POLICIES:
@@ -310,6 +533,8 @@ def verify_scenario(
         for f_idx, fr in enumerate(frames):
             entities = fr.get("entities", [])
             dyn_polys: list[tuple[str, str, Polygon, tuple[float, float, float, float]]] = []
+            ego_state: tuple[float, float, float, float] | None = None
+
             for ent in entities:
                 eid = str(ent["id"])
                 if eid in actor_map:
@@ -319,13 +544,21 @@ def verify_scenario(
                     spec = ent_dims.get(atype, {})
                     length = float(spec.get("length", 4.55))
                     width = float(spec.get("width", 1.85))
-                poly = make_obb(
-                    float(ent["x"]),
-                    float(ent["y"]),
-                    float(ent["heading"]),
-                    length,
-                    width,
-                )
+                ex = float(ent["x"])
+                ey = float(ent["y"])
+                eh = float(ent["heading"])
+
+                if not (is_rounded_2dec(ex) and is_rounded_2dec(ey)):
+                    rounding_errors += 1
+                    if len(failures) < 16:
+                        failures.append(
+                            f"({code}, {pol}, frame={f_idx}, {eid}, rounding) x={ent['x']}, y={ent['y']}"
+                        )
+
+                if eid == "EGO" or atype == "ego":
+                    ego_state = (ex, ey, eh, length)
+
+                poly = make_obb(ex, ey, eh, length, width)
                 dyn_polys.append((eid, atype, poly, poly.bounds))
 
             n = len(dyn_polys)
@@ -338,14 +571,15 @@ def verify_scenario(
                         area = poly_a.intersection(poly_b).area
                         if area > AREA_TOL:
                             overlap_count += 1
-                            if len(failures) < 12:
+                            if len(failures) < 16:
                                 failures.append(
                                     f"({code}, {pol}, frame={f_idx}, {id_a}, {id_b}) overlap={area:.4f}m2"
                                 )
                             min_clearance = 0.0
                             continue
-                    # Only compute exact distance if bboxes are within current min_clearance
-                    if min_clearance > 0.0 and not bbox_disjoint(b_a, b_b, pad=min(min_clearance, 5.0)):
+                    if min_clearance > 0.0 and not bbox_disjoint(
+                        b_a, b_b, pad=min(min_clearance, 5.0)
+                    ):
                         d = poly_a.distance(poly_b)
                         if d < min_clearance:
                             min_clearance = d
@@ -357,25 +591,27 @@ def verify_scenario(
                         area = poly_a.intersection(poly_s).area
                         if area > AREA_TOL:
                             overlap_count += 1
-                            if len(failures) < 12:
+                            if len(failures) < 16:
                                 failures.append(
                                     f"({code}, {pol}, frame={f_idx}, {id_a}, static:{sid}) overlap={area:.4f}m2"
                                 )
                             min_clearance = 0.0
                             continue
-                    if min_clearance > 0.0 and not bbox_disjoint(b_a, b_s, pad=min(min_clearance, 5.0)):
+                    if min_clearance > 0.0 and not bbox_disjoint(
+                        b_a, b_s, pad=min(min_clearance, 5.0)
+                    ):
                         d = poly_a.distance(poly_s)
                         if d < min_clearance:
                             min_clearance = d
 
             # 2. Off-road and forbidden zone checks
             for id_a, atype, poly_a, b_a in dyn_polys:
-                allowed = ped_walkable_union if atype in PED_TYPES else drivable_poly
+                allowed = ped_walkable_union if atype in VRU_TYPES else drivable_poly
                 if not allowed.covers(poly_a):
                     outside_area = poly_a.difference(allowed).area
                     if outside_area > AREA_TOL:
                         off_road_count += 1
-                        if len(failures) < 12:
+                        if len(failures) < 16:
                             failures.append(
                                 f"({code}, {pol}, frame={f_idx}, {id_a}, off_road) outside={outside_area:.4f}m2"
                             )
@@ -385,21 +621,93 @@ def verify_scenario(
                         fz_area = poly_a.intersection(fz_poly).area
                         if fz_area > AREA_TOL:
                             off_road_count += 1
-                            if len(failures) < 12:
+                            if len(failures) < 16:
                                 failures.append(
                                     f"({code}, {pol}, frame={f_idx}, {id_a}, forbidden:{fz_id}) area={fz_area:.4f}m2"
                                 )
 
+            # 3. Occlusion sector checks (EGO front bumper origin, +-70 deg, <= R(weather)+0.05m)
+            sectors = fr.get("occlusion_sectors") or []
+            if sectors and ego_state is not None:
+                ex, ey, eh, elen = ego_state
+                if elen <= 0:
+                    elen = default_ego_len
+                bx = ex + math.cos(eh) * (elen * 0.5)
+                by = ey + math.sin(eh) * (elen * 0.5)
+                r_limit = max_occl_r + OCCLUSION_RADIUS_TOL
+
+                for s_idx, sec in enumerate(sectors):
+                    origin = sec.get("origin")
+                    if origin and len(origin) >= 2:
+                        ox, oy = float(origin[0]), float(origin[1])
+                        if not (is_rounded_2dec(ox) and is_rounded_2dec(oy)):
+                            rounding_errors += 1
+                            if len(failures) < 16:
+                                failures.append(
+                                    f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].origin, rounding) ({origin[0]}, {origin[1]})"
+                                )
+                        odist = math.hypot(ox - bx, oy - by)
+                        if odist > 0.06:
+                            occlusion_errors += 1
+                            if len(failures) < 16:
+                                failures.append(
+                                    f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].origin, bumper_mismatch) dist={odist:.3f}m expected=({bx:.2f},{by:.2f}) got=({ox:.2f},{oy:.2f})"
+                                )
+
+                    for v_idx, vtx in enumerate(sec.get("polygon") or []):
+                        vx, vy = float(vtx[0]), float(vtx[1])
+                        if not (is_rounded_2dec(vx) and is_rounded_2dec(vy)):
+                            rounding_errors += 1
+                            if len(failures) < 16:
+                                failures.append(
+                                    f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].v[{v_idx}], rounding) ({vtx[0]}, {vtx[1]})"
+                                )
+                        dx = vx - bx
+                        dy = vy - by
+                        dist = math.hypot(dx, dy)
+                        if dist > r_limit:
+                            occlusion_errors += 1
+                            if len(failures) < 16:
+                                failures.append(
+                                    f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].v[{v_idx}], range_exceeded) dist={dist:.3f}m > {r_limit:.2f}m ({weather})"
+                                )
+                        if dist > 0.04:
+                            rel = abs(wrap_pi(math.atan2(dy, dx) - eh))
+                            # Allow 0.02m 2-decimal rounding jitter at small distances (capped at 1 deg)
+                            ang_tol = min(math.radians(1.0), math.atan2(0.02, max(dist, 0.1)))
+                            if rel > OCCLUSION_HALF_FOV_RAD + ang_tol or math.cos(rel) <= 0.0:
+                                occlusion_errors += 1
+                                if len(failures) < 16:
+                                    failures.append(
+                                        f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].v[{v_idx}], fov_violation) angle={math.degrees(rel):.2f}deg > 70deg"
+                                    )
+
     if min_clearance == float("inf"):
         min_clearance = 99.99
 
-    passed = (overlap_count == 0) and (off_road_count == 0) and (not missing_frames)
+    passed = (
+        overlap_count == 0
+        and off_road_count == 0
+        and occlusion_errors == 0
+        and rounding_errors == 0
+        and not missing_frames
+    )
+    bp_id = str(
+        ((scenario_meta or {}).get("road_blueprint") or {}).get("blueprint_id")
+        or (geom.get("metadata") or {}).get("blueprint_id")
+        or "-"
+    )
     return {
         "code": code,
         "passed": passed,
         "overlaps": overlap_count,
         "off_road": off_road_count,
+        "occl_err": occlusion_errors,
+        "round_err": rounding_errors,
         "min_clearance_m": min_clearance,
+        "weather": weather or "-",
+        "tod": tod or "-",
+        "blueprint_id": bp_id,
         "failures": failures,
     }
 
@@ -414,68 +722,187 @@ def main() -> int:
         return 1
 
     dims = load_json(dim_path)
+    dim_sync_ok = True
     if CONSTANTS_DIM_PATH.exists() and WEB_DIM_PATH.exists():
         const_dims = load_json(CONSTANTS_DIM_PATH)
         if const_dims != dims:
-            print("WARNING: constants/dimensions.json differs from web/public/data/dimensions.json")
+            dim_sync_ok = False
+            print("ERROR: constants/dimensions.json differs from web/public/data/dimensions.json")
 
     metric_errors = check_metric_ratios(dims)
-    metric_ratio_valid = len(metric_errors) == 0
+    metric_ratio_valid = len(metric_errors) == 0 and dim_sync_ok
 
     road_geoms = load_json(ROAD_GEOM_PATH)
+
     scenarios_map: dict[str, dict[str, Any]] = {}
+    sc_full_raw: Any = None
     if SCENARIOS_PATH.exists():
-        sc_raw = load_json(SCENARIOS_PATH)
-        sc_list = sc_raw.get("scenarios", sc_raw) if isinstance(sc_raw, dict) else sc_raw
+        sc_full_raw = load_json(SCENARIOS_PATH)
+        sc_list = sc_full_raw.get("scenarios", sc_full_raw) if isinstance(sc_full_raw, dict) else sc_full_raw
         if isinstance(sc_list, list):
             for item in sc_list:
                 if isinstance(item, dict) and "code" in item:
                     scenarios_map[item["code"]] = item
 
-    print("=" * 72)
-    print("TAIWAN TAD 40-SCENARIO METRIC PHYSICS HARD-GATE AUDIT (SHAPELY OBB)")
-    print("=" * 72)
-    print(f"{'CODE':<6} | {'STATUS':<6} | {'OVERLAPS':>8} | {'OFF_ROAD':>8} | {'MIN_CLEAR_M':>11}")
-    print("-" * 72)
+    # Data hygiene: scenarios_index.json < 80 KB & *_en CJK checks
+    hygiene_errors: list[str] = []
+    index_bytes = -1
+    sc_index_raw: Any = None
+    if SCENARIOS_INDEX_PATH.exists():
+        index_bytes = SCENARIOS_INDEX_PATH.stat().st_size
+        if index_bytes >= INDEX_MAX_BYTES:
+            hygiene_errors.append(
+                f"scenarios_index.json too large: {index_bytes} bytes ({index_bytes/1024:.2f} KB >= 80 KB)"
+            )
+        sc_index_raw = load_json(SCENARIOS_INDEX_PATH)
+        # Fill scenarios_map from index if scenarios_40 lacked anything
+        idx_list = sc_index_raw.get("scenarios", sc_index_raw) if isinstance(sc_index_raw, dict) else sc_index_raw
+        if isinstance(idx_list, list):
+            for item in idx_list:
+                if isinstance(item, dict) and "code" in item and item["code"] not in scenarios_map:
+                    scenarios_map[item["code"]] = item
+    else:
+        hygiene_errors.append(f"scenarios_index.json missing at {SCENARIOS_INDEX_PATH}")
+
+    total_en_fields = 0
+    cjk_en_violations: list[str] = []
+    for label, payload in [
+        ("scenarios_40.json", sc_full_raw),
+        ("scenarios_index.json", sc_index_raw),
+        ("road_geometries.json", road_geoms),
+    ]:
+        if payload is not None:
+            cnt, viols = scan_en_fields_for_cjk(payload, label)
+            total_en_fields += cnt
+            cjk_en_violations.extend(viols)
+            if cnt == 0:
+                hygiene_errors.append(f"{label} contains zero *_en bilingual fields")
+
+    if SAMPLE_RESULTS_PATH.exists():
+        sr_raw = load_json(SAMPLE_RESULTS_PATH)
+        cnt, viols = scan_en_fields_for_cjk(sr_raw, "sample_results.json")
+        total_en_fields += cnt
+        cjk_en_violations.extend(viols)
+        if cnt == 0:
+            hygiene_errors.append("sample_results.json contains zero *_en bilingual fields")
+    else:
+        hygiene_errors.append(f"sample_results.json missing at {SAMPLE_RESULTS_PATH}")
+
+    print("=" * 112)
+    print("TAIWAN TAD 40-SCENARIO METRIC PHYSICS, OCCLUSION & UNIQUENESS HARD-GATE AUDIT")
+    print("=" * 112)
+    print(
+        f"{'CODE':<5} | {'STAT':<4} | {'OVLP':>4} | {'OFFR':>4} | {'OCCL':>4} | {'RND':>3} | "
+        f"{'CLR_M':>6} | {'WEATHER':<14} | {'TIME_OF_DAY':<17} | {'BLUEPRINT_ID'}"
+    )
+    print("-" * 112)
 
     results: list[dict[str, Any]] = []
     total_overlaps = 0
     total_off_road = 0
+    total_occl_err = 0
+    total_round_err = 0
     s11_traj: dict[str, Any] | None = None
     s11_res: dict[str, Any] | None = None
+    s31_traj: dict[str, Any] | None = None
+
+    fingerprints: set[str] = set()
+    missing_fp_codes: list[str] = []
+    blueprint_ids: set[str] = set()
+    geom_hashes: set[str] = set()
+    actor_vectors: set[tuple[tuple[str, int], ...]] = set()
+    climate_combos: set[tuple[str, str]] = set()
+    weathers_seen: set[str] = set()
+    tods_seen: set[str] = set()
+    traj_en_count = 0
 
     for idx in range(1, 41):
         code = f"S{idx:02d}"
         traj_path = TRAJ_DIR / f"{code}.json"
+        sc_meta = scenarios_map.get(code)
+
+        if sc_meta:
+            fp = sc_meta.get("fingerprint")
+            if isinstance(fp, str) and fp.strip():
+                fingerprints.add(fp.strip())
+            else:
+                missing_fp_codes.append(code)
+
+            cp = sc_meta.get("climate_profile") or {}
+            w = str(cp.get("weather", ""))
+            t = str(cp.get("time_of_day", ""))
+            if w and t:
+                climate_combos.add((t, w))
+            if w in WEATHER_RANGE_M:
+                weathers_seen.add(w)
+            if t in VALID_TIMES_OF_DAY:
+                tods_seen.add(t)
+
+            bp = (sc_meta.get("road_blueprint") or {}).get("blueprint_id")
+            if bp:
+                blueprint_ids.add(str(bp))
+        else:
+            missing_fp_codes.append(code)
+
         if code not in road_geoms or not traj_path.exists():
             res = {
                 "code": code,
                 "passed": False,
                 "overlaps": -1,
                 "off_road": -1,
+                "occl_err": -1,
+                "round_err": -1,
                 "min_clearance_m": 0.0,
+                "weather": "-",
+                "tod": "-",
+                "blueprint_id": "-",
                 "failures": [
                     f"({code}, -, -, missing_data, geom={code in road_geoms}, traj={traj_path.exists()})"
                 ],
             }
         else:
+            geom = road_geoms[code]
+            geom_hashes.add(geometry_signature(geom))
+            meta_bp = (geom.get("metadata") or {}).get("blueprint_id")
+            if meta_bp:
+                blueprint_ids.add(str(meta_bp))
+
             traj = load_json(traj_path)
-            res = verify_scenario(code, road_geoms[code], traj, dims)
+            t_en, t_viols = scan_en_fields_for_cjk(traj, f"trajectories/{code}.json")
+            traj_en_count += t_en
+            cjk_en_violations.extend(t_viols)
+
+            vec = tuple(sorted(Counter(str(a.get("type", "")) for a in traj.get("actors", [])).items()))
+            actor_vectors.add(vec)
+
+            res = verify_scenario(code, geom, traj, dims, sc_meta)
             if code == "S11":
                 s11_traj = traj
                 s11_res = res
+            if code == "S31":
+                s31_traj = traj
 
         results.append(res)
         if res["overlaps"] > 0:
             total_overlaps += res["overlaps"]
         if res["off_road"] > 0:
             total_off_road += res["off_road"]
+        if res["occl_err"] > 0:
+            total_occl_err += res["occl_err"]
+        if res["round_err"] > 0:
+            total_round_err += res["round_err"]
 
         status = "PASS" if res["passed"] else "FAIL"
         print(
-            f"{code:<6} | {status:<6} | {res['overlaps']:>8} | {res['off_road']:>8} | {res['min_clearance_m']:>11.3f}"
+            f"{code:<5} | {status:<4} | {res['overlaps']:>4} | {res['off_road']:>4} | "
+            f"{res['occl_err']:>4} | {res['round_err']:>3} | {res['min_clearance_m']:>6.3f} | "
+            f"{res['weather']:<14} | {res['tod']:<17} | {res['blueprint_id']}"
         )
 
+    if traj_en_count == 0:
+        hygiene_errors.append("trajectories/S01..S40.json contain zero *_en bilingual fields")
+
+    # S11 Skewed Offset verification
     s11_errors: list[str] = []
     if "S11" in road_geoms and s11_traj is not None and s11_res is not None:
         s11_errors = check_s11_skewed_offset(
@@ -489,16 +916,69 @@ def main() -> int:
         s11_errors.append("S11 geometry or trajectory missing")
     skewed_ok = len(s11_errors) == 0
 
+    # S31 Peak Wet Market verification
+    s31_summary: dict[str, int] = {}
+    s31_errors: list[str] = []
+    if "S31" in road_geoms and s31_traj is not None:
+        s31_summary, s31_errors = check_s31_peak_market(road_geoms["S31"], s31_traj)
+    else:
+        s31_errors.append("S31 geometry or trajectory missing")
+    s31_ok = len(s31_errors) == 0
+
+    # Uniqueness gate
+    uniqueness_errors: list[str] = []
+    unique_fp_count = len(fingerprints)
+    unique_bp_count = len(blueprint_ids)
+    unique_geom_hash_count = len(geom_hashes)
+    unique_road_geometries = min(unique_bp_count, unique_geom_hash_count) if unique_bp_count > 0 else unique_geom_hash_count
+    unique_actor_vectors = len(actor_vectors)
+    unique_climate_combos = len(climate_combos)
+
+    if missing_fp_codes:
+        uniqueness_errors.append(f"Missing fingerprint on scenarios: {missing_fp_codes[:10]}")
+    if unique_fp_count != 40:
+        uniqueness_errors.append(f"unique_fingerprints={unique_fp_count} != 40")
+    if unique_bp_count < 16:
+        uniqueness_errors.append(f"unique_blueprint_ids={unique_bp_count} < 16")
+    if unique_geom_hash_count < 16:
+        uniqueness_errors.append(f"unique_geometry_hashes={unique_geom_hash_count} < 16")
+    if unique_actor_vectors < 32:
+        uniqueness_errors.append(f"unique_actor_count_vectors={unique_actor_vectors} < 32")
+    if unique_climate_combos < 10:
+        uniqueness_errors.append(f"unique_climate_combinations={unique_climate_combos} < 10")
+    missing_weathers = sorted(set(WEATHER_RANGE_M.keys()) - weathers_seen)
+    if missing_weathers:
+        uniqueness_errors.append(f"Missing weather coverage: {missing_weathers}")
+    if len(tods_seen) < 5:
+        uniqueness_errors.append(f"time_of_day coverage={len(tods_seen)} < 5 ({sorted(tods_seen)})")
+
+    uniqueness_ok = len(uniqueness_errors) == 0
+    hygiene_ok = len(hygiene_errors) == 0 and len(cjk_en_violations) == 0 and total_round_err == 0
+
     pass_count = sum(1 for r in results if r["passed"])
     if not skewed_ok and s11_res and s11_res["passed"]:
         s11_res["passed"] = False
         pass_count -= 1
+    if not s31_ok:
+        for r in results:
+            if r["code"] == "S31" and r["passed"]:
+                r["passed"] = False
+                pass_count -= 1
 
-    print("-" * 72)
+    print("-" * 112)
     print(f"overlap_count                      : {total_overlaps}")
     print(f"off_road_or_forbidden_zone_count   : {total_off_road}")
+    print(f"occlusion_violation_count          : {total_occl_err}")
+    print(f"coord_rounding_violation_count     : {total_round_err}")
     print(f"metric_ratio_valid                 : {metric_ratio_valid}")
     print(f"skewed_offset_intersection_verified: {skewed_ok}")
+    print(f"s31_peak_market_verified           : {s31_ok} {s31_summary}")
+    print(f"unique_fingerprints                : {unique_fp_count}/40")
+    print(f"unique_road_geometries             : {unique_road_geometries} (blueprints={unique_bp_count}, geom_hashes={unique_geom_hash_count}, req>=16)")
+    print(f"unique_actor_count_vectors         : {unique_actor_vectors} (req>=32)")
+    print(f"unique_climate_combinations        : {unique_climate_combos} (weathers={len(weathers_seen)}/6, time_of_day={len(tods_seen)}/6)")
+    print(f"scenarios_index_bytes              : {index_bytes} ({index_bytes/1024:.2f} KB, req<80 KB)")
+    print(f"en_fields_scanned / cjk_violations : {total_en_fields + traj_en_count} / {len(cjk_en_violations)}")
 
     if metric_errors:
         print("\n[METRIC RATIO ERRORS]")
@@ -506,13 +986,32 @@ def main() -> int:
             print(f"  - {e}")
 
     if s11_errors:
-        print("\n[S11 SKEWED OFFSET INTERSECTION ERRORS]")
+        print("\n[S11 SKEWED OFFSET ERRORS]")
         for e in s11_errors:
             print(f"  - {e}")
 
+    if s31_errors:
+        print("\n[S31 PEAK MARKET ERRORS]")
+        for e in s31_errors:
+            print(f"  - {e}")
+
+    if uniqueness_errors:
+        print("\n[UNIQUENESS ERRORS]")
+        for e in uniqueness_errors:
+            print(f"  - {e}")
+
+    if hygiene_errors or cjk_en_violations:
+        print("\n[DATA HYGIENE / CJK-IN-EN ERRORS]")
+        for e in hygiene_errors:
+            print(f"  - {e}")
+        for e in cjk_en_violations[:25]:
+            print(f"  - {e}")
+        if len(cjk_en_violations) > 25:
+            print(f"  ... and {len(cjk_en_violations) - 25} more CJK-in-_en violations")
+
     any_failures = [r for r in results if r["failures"]]
     if any_failures:
-        print("\n[FAILURE DETAILS (up to 12 per scenario)]")
+        print("\n[PER-SCENARIO FAILURE DETAILS (up to 16 per scenario)]")
         for r in any_failures:
             for msg in r["failures"]:
                 print(f"  {msg}")
@@ -521,10 +1020,16 @@ def main() -> int:
         pass_count == 40
         and total_overlaps == 0
         and total_off_road == 0
+        and total_occl_err == 0
+        and total_round_err == 0
         and metric_ratio_valid
         and skewed_ok
+        and s31_ok
+        and uniqueness_ok
+        and hygiene_ok
     )
-    print("=" * 72)
+    print("=" * 112)
+    print(f"unique_fingerprints = {unique_fp_count}/40")
     if all_pass:
         print("FINAL VERDICT: 40/40 PASS")
         return 0

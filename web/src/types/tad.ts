@@ -1,5 +1,7 @@
 export type ThemeMode = 'dark' | 'light';
 
+export type Locale = 'zh-TW' | 'en';
+
 export type CameraMode = '2d' | '2.5d';
 
 export type PolicyId =
@@ -8,6 +10,8 @@ export type PolicyId =
   | 'cost_backoff'
   | 'ehmi_intent';
 
+export type EhmiOverrideMode = 'auto' | 'on' | 'off';
+
 export interface OverlayFlags {
   obb: boolean;
   lanes: boolean;
@@ -15,23 +19,76 @@ export interface OverlayFlags {
   meters: boolean;
 }
 
+export type TimeOfDay =
+  | 'dawn_low_sun'
+  | 'noon_harsh'
+  | 'dusk_rush'
+  | 'night_urban'
+  | 'night_glare'
+  | 'tunnel_transition';
+
+export type WeatherKind =
+  | 'clear_dry'
+  | 'humid_haze'
+  | 'light_rain'
+  | 'heavy_downpour'
+  | 'dense_fog'
+  | 'windy_gust';
+
+export interface ClimateProfile {
+  time_of_day: TimeOfDay;
+  weather: WeatherKind;
+  friction_mu: number;
+  misread_delta: number;
+  visibility_m: number;
+  rain_intensity: number;
+  fog_density: number;
+  wind_mps: number;
+}
+
 export type EntityType =
   | 'ego'
   | 'sedan'
+  | 'suv'
+  | 'taxi'
   | 'ambulance'
+  | 'fire_truck'
+  | 'bus'
+  | 'garbage_truck'
   | 'work_truck'
   | 'heavy_truck'
+  | 'semi_truck'
   | 'scooter'
+  | 'bicycle'
   | 'pedestrian'
-  | 'flagger';
+  | 'ped_stroller'
+  | 'ped_wheelchair'
+  | 'flagger'
+  | 'crossing_guard';
 
 export type StaticPropType =
   | 'stall'
+  | 'night_stall'
   | 'umbrella'
   | 'cone'
   | 'sedan'
+  | 'suv'
+  | 'taxi'
   | 'work_truck'
-  | 'island';
+  | 'bus'
+  | 'garbage_truck'
+  | 'island'
+  | 'jersey_barrier'
+  | 'sound_wall'
+  | 'gantry'
+  | 'arcade_pillar'
+  | 'bus_shelter'
+  | 'barricade'
+  | 'arrow_board'
+  | 'garage_pillar'
+  | 'convex_mirror'
+  | 'guardrail'
+  | 'tree';
 
 export type Point2D = [number, number];
 
@@ -60,110 +117,32 @@ export interface DimensionsConfig {
       wheelbase: number;
       min_turn_radius: number;
     };
-    sedan: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      wheelbase: number;
-      min_turn_radius: number;
-    };
-    ambulance: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      wheelbase: number;
-      min_turn_radius: number;
-    };
-    work_truck: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      wheelbase: number;
-      min_turn_radius: number;
-    };
-    heavy_truck: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      wheelbase: number;
-      min_turn_radius: number;
-    };
-    scooter: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      wheelbase: number;
-      min_turn_radius: number;
-    };
-    pedestrian: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      radius: number;
-    };
-    flagger: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-      radius: number;
-    };
-    cone: EntityDimension & {
-      length: number;
-      width: number;
-      height: number;
-    };
-    umbrella: EntityDimension & {
-      diameter: number;
-      radius: number;
-      height: number;
-      pole_radius: number;
-    };
-    stall: EntityDimension & {
-      depth: number;
-      length: number;
-      height: number;
-    };
+    sedan: EntityDimension & { length: number; width: number; height: number };
+    ambulance: EntityDimension & { length: number; width: number; height: number };
+    work_truck: EntityDimension & { length: number; width: number; height: number };
+    heavy_truck: EntityDimension & { length: number; width: number; height: number };
+    scooter: EntityDimension & { length: number; width: number; height: number };
+    pedestrian: EntityDimension & { length: number; width: number; height: number; radius: number };
+    flagger: EntityDimension & { length: number; width: number; height: number; radius: number };
+    cone: EntityDimension & { length: number; width: number; height: number };
+    umbrella: EntityDimension & { diameter: number; radius: number; height: number; pole_radius: number };
+    stall: EntityDimension & { depth: number; length: number; height: number };
     [key: string]: EntityDimension;
   };
   roads: {
-    freeway: {
-      lane_width: number;
-      shoulder_width: number;
-      accel_ramp_width: number;
-    };
-    expressway: {
-      lane_width: number;
-    };
-    urban: {
-      fast_lane: number;
-      mixed_lane: number;
-      scooter_lane: number;
-    };
+    freeway: { lane_width: number; shoulder_width: number; accel_ramp_width: number };
+    expressway: { lane_width: number };
+    urban: { fast_lane: number; mixed_lane: number; scooter_lane: number };
     narrow_alley: {
       total_width_min: number;
       total_width_max: number;
       clear_width_min: number;
       clear_width_max: number;
     };
-    peak_market: {
-      total_width: number;
-      stall_encroachment_each_side: number;
-      clear_width: number;
-    };
-    skewed_offset_junction: {
-      angle_deg: number;
-      centerline_offset_m: number;
-      lane_width: number;
-    };
-    roundabout: {
-      island_radius: number;
-      ring_width: number;
-    };
-    crosswalk: {
-      stripe_width: number;
-      stripe_gap: number;
-      length: number;
-    };
+    peak_market: { total_width: number; stall_encroachment_each_side: number; clear_width: number };
+    skewed_offset_junction: { angle_deg: number; centerline_offset_m: number; lane_width: number };
+    roundabout: { island_radius: number; ring_width: number };
+    crosswalk: { stripe_width: number; stripe_gap: number; length: number };
     [key: string]: Record<string, number>;
   };
 }
@@ -175,6 +154,20 @@ export interface ScenarioRoadSpec {
   offset_m?: number;
   lane_width_m: number;
   summary: string;
+  summary_en?: string;
+}
+
+export interface RoadBlueprint {
+  blueprint_id: string;
+  road_class: string;
+  total_width_m: number;
+  clear_width_m: number;
+  lane_count: number;
+  angle_deg?: number;
+  offset_m?: number;
+  curvature_inv_m?: number;
+  has_forbidden_zone?: boolean;
+  [key: string]: unknown;
 }
 
 export interface ScenarioDefaultParams {
@@ -194,19 +187,29 @@ export interface ScenarioMeta {
   code: string;
   category: string;
   category_label: string;
+  category_label_en?: string;
   is_official_scope: boolean;
   scope_tag: string;
+  scope_tag_en?: string;
   name: string;
+  name_en?: string;
   description: string;
+  description_en?: string;
   template_id: string;
   template_label?: string;
   weather_tint?: string;
+  climate_profile?: ClimateProfile;
+  road_blueprint?: RoadBlueprint;
+  prop_manifest?: Record<string, number>;
+  actor_manifest?: Record<string, number>;
+  fingerprint?: string;
   default_policy?: PolicyId;
   default_ehmi?: boolean;
   default_params?: ScenarioDefaultParams;
   road_spec?: ScenarioRoadSpec;
   source_id?: string;
   source_title: string;
+  source_title_en?: string;
   source_url: string;
   risk_focus?: string;
   taiwan_context?: string;
@@ -215,6 +218,7 @@ export interface ScenarioMeta {
 export interface SourceRegistryItem {
   id: string;
   title: string;
+  title_en?: string;
   url: string;
 }
 
@@ -226,9 +230,12 @@ export interface ScenariosCatalog {
   official_scope_count: number;
   research_extension_count: number;
   disclaimer: string;
-  sources_registry: SourceRegistryItem[];
+  disclaimer_en?: string;
+  sources_registry?: SourceRegistryItem[];
   scenarios: ScenarioMeta[];
 }
+
+export type ScenariosIndexFile = ScenariosCatalog;
 
 export interface RoadBounds {
   minX: number;
@@ -240,6 +247,7 @@ export interface RoadBounds {
 export interface ForbiddenZone {
   id: string;
   label: string;
+  label_en?: string;
   polygon: Point2D[];
 }
 
@@ -290,6 +298,7 @@ export interface MeterAnnotation {
   p1: Point2D;
   p2: Point2D;
   label: string;
+  label_en?: string;
 }
 
 export interface RoadGeometry {
@@ -307,6 +316,7 @@ export interface RoadGeometry {
     angle_deg?: number;
     offset_m?: number;
     clear_width_m?: number;
+    blueprint_id?: string;
     [key: string]: unknown;
   };
 }
@@ -318,6 +328,7 @@ export interface TrajectoryActor {
   type: EntityType;
   role: string;
   label: string;
+  label_en?: string;
   length: number;
   width: number;
   height: number;
@@ -369,6 +380,7 @@ export interface SimEvent {
   actor_id: string;
   kind: string;
   message: string;
+  message_en?: string;
   severity: 'info' | 'yield' | 'alert';
 }
 
@@ -390,6 +402,7 @@ export interface SampleResultRow {
   code: string;
   scenario_id: string;
   name: string;
+  name_en?: string;
   template_id: string;
   is_official_scope: boolean;
   policy: PolicyId;
@@ -412,6 +425,7 @@ export interface SampleResultsFile {
   project?: string;
   data_provenance?: string;
   disclaimer?: string;
+  disclaimer_en?: string;
   generated_at?: string;
   meta?: Record<string, unknown>;
   runs: SampleResultRow[];
@@ -420,6 +434,7 @@ export interface SampleResultsFile {
 export interface HoveredEntity {
   id: string;
   label: string;
+  label_en?: string;
   type: EntityType;
   role: string;
   speed: number;
@@ -428,4 +443,15 @@ export interface HoveredEntity {
   siren?: boolean;
   x?: number;
   y?: number;
+}
+
+export interface ProjectedHudAnnotation {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  anchorX: number;
+  anchorY: number;
+  visible: boolean;
+  clamped: boolean;
 }

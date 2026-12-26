@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n/dict';
 import type { ThemeMode } from '../types/tad';
 
 interface TopNavProps {
@@ -16,6 +17,7 @@ export function TopNav({
   onScrollTop,
   onJumpOpenData,
 }: TopNavProps) {
+  const { t, toggleLocale } = useT();
   const [scrolled, setScrolled] = useState(false);
   const themeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -41,7 +43,7 @@ export function TopNav({
           type="button"
           onClick={onScrollTop}
           className="font-mono-tech text-[12px] tracking-[0.16em] text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
-          aria-label="Scroll to top"
+          aria-label={t('navScrollTopAria')}
         >
           TAD // TW-40
         </button>
@@ -52,7 +54,7 @@ export function TopNav({
             onClick={onOpenCommandPalette}
             data-testid="open-cmdk"
             className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
-            aria-label="Open command palette"
+            aria-label={t('navOpenCmdkAria')}
           >
             [ ⌘K ]
           </button>
@@ -63,7 +65,7 @@ export function TopNav({
             data-testid="nav-open-data"
             className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            [ open data ]
+            {t('navOpenData')}
           </button>
 
           <button
@@ -71,10 +73,20 @@ export function TopNav({
             type="button"
             onClick={() => onToggleTheme(themeBtnRef.current)}
             data-testid="theme-toggle"
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
             className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
           >
-            {theme === 'dark' ? '[ ☾ dark ]' : '[ ☀ light ]'}
+            {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleLocale}
+            data-testid="lang-toggle"
+            aria-label={t('navLangAria')}
+            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+          >
+            {t('navLangLabel')}
           </button>
         </nav>
       </div>

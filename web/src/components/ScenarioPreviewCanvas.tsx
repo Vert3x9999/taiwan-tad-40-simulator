@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Point2D, RoadGeometry, ScenarioMeta, ThemeMode } from '../types/tad';
-import { SCENE_PALETTES } from '../three/themePalette';
+import { DICT, useT } from '../i18n/dict';
+import type { Locale, Point2D, RoadGeometry, ScenarioMeta, ThemeMode } from '../types/tad';
 
 export interface ScenarioPreviewCanvasProps {
   theme: ThemeMode;
@@ -8,6 +8,64 @@ export interface ScenarioPreviewCanvasProps {
   roadGeometry?: RoadGeometry | null;
   className?: string;
 }
+
+interface PreviewPalette {
+  asphalt: string;
+  sidewalk: string;
+  curb: string;
+  markingPrimary: string;
+  markingSecondary: string;
+  redLine: string;
+  alert: string;
+  ehmi: string;
+  textPrimary: string;
+  textMuted: string;
+  stallCounter: string;
+  workTruckCab: string;
+  sedanBody: string;
+  coneBody: string;
+  islandFill: string;
+  islandCurb: string;
+}
+
+const PREVIEW_PALETTES: Record<ThemeMode, PreviewPalette> = {
+  dark: {
+    asphalt: '#1E1D28',
+    sidewalk: '#252432',
+    curb: '#353246',
+    markingPrimary: '#D8D4E3',
+    markingSecondary: '#7A758E',
+    redLine: '#C4554C',
+    alert: '#E06C62',
+    ehmi: '#D99B52',
+    textPrimary: '#EDEAF4',
+    textMuted: '#7C778E',
+    stallCounter: '#64594F',
+    workTruckCab: '#627991',
+    sedanBody: '#8F8C9E',
+    coneBody: '#DC6540',
+    islandFill: '#2A362D',
+    islandCurb: '#323040',
+  },
+  light: {
+    asphalt: '#E6E4DD',
+    sidewalk: '#DAD7CE',
+    curb: '#CBC8BE',
+    markingPrimary: '#3D3B37',
+    markingSecondary: '#8A867D',
+    redLine: '#C84337',
+    alert: '#C84337',
+    ehmi: '#B87A2B',
+    textPrimary: '#141416',
+    textMuted: '#6D6B65',
+    stallCounter: '#7A6D60',
+    workTruckCab: '#4B637A',
+    sedanBody: '#74726C',
+    coneBody: '#D15532',
+    islandFill: '#9AA895',
+    islandCurb: '#B8B4A8',
+  },
+};
 
 interface LaneSample {
   points: Point2D[];
@@ -56,10 +114,16 @@ export function ScenarioPreviewCanvas({
   roadGeometry,
   className = '',
 }: ScenarioPreviewCanvasProps) {
+  const { t, locale } = useT();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawNowRef = useRef<(() => void) | null>(null);
-  const stateRef = useRef({ theme, scenario, roadGeometry });
-  stateRef.current = { theme, scenario, roadGeometry };
+  const stateRef = useRef<{
+    theme: ThemeMode;
+    locale: Locale;
+    scenario: ScenarioMeta | null;
+    roadGeometry?: RoadGeometry | null;
+  }>({ theme, locale, scenario, roadGeometry });
+  stateRef.current = { theme, locale, scenario, roadGeometry };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -88,8 +152,14 @@ export function ScenarioPreviewCanvas({
 
     const drawFrame = (now: number) => {
       const { w, h, dpr } = syncSize();
-      const { theme: curTheme, scenario: curScenario, roadGeometry: curGeom } = stateRef.current;
-      const palette = SCENE_PALETTES[curTheme];
+      const {
+        theme: curTheme,
+        locale: curLocale,
+        scenario: curScenario,
+        roadGeometry: curGeom,
+      } = stateRef.current;
+      const palette = PREVIEW_PALETTES[curTheme];
+      const labels = DICT[curLocale];
       const elapsed = (now - startTime) * 0.001;
 
       if (curGeom !== cachedGeom) {
@@ -106,11 +176,13 @@ export function ScenarioPreviewCanvas({
 
       if (!curGeom) {
         ctx.fillStyle = palette.textMuted;
-        ctx.font = "11px 'JetBrains Mono', ui-monospace, monospace";
+        ctx.font = "11px 'JetBrains Mono', 'Noto Sans TC', ui-monospace, monospace";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(
-          curScenario ? `${curScenario.code} · LOADING GEOMETRY` : 'SELECT SCENARIO',
+          curScenario
+            ? `${curScenario.code} · ${labels.previewLoadingGeom}`
+            : labels.previewSelectPrompt,
           w * 0.5,
           h * 0.5
         );
@@ -176,12 +248,13 @@ export function ScenarioPreviewCanvas({
           ctx.save();
           ctx.beginPath();
           tracePoly(fz.polygon);
-          ctx.fillStyle = curTheme === 'dark' ? 'rgba(224, 108, 98, 0.14)' : 'rgba(200, 67, 55, 0.12)';
+          ctx.fillStyle =
+            curTheme === 'dark' ? 'rgba(224, 108, 98, 0.14)' : 'rgba(200, 67, 55, 0.12)';
           ctx.fill();
           ctx.clip();
 
-          // Diagonal hatch lines inside clipped forbidden polygon
-          ctx.strokeStyle = curTheme === 'dark' ? 'rgba(224, 108, 98, 0.55)' : 'rgba(200, 67, 55, 0.55)';
+          ctx.strokeStyle =
+            curTheme === 'dark' ? 'rgba(224, 108, 98, 0.55)' : 'rgba(200, 67, 55, 0.55)';
           ctx.lineWidth = 1;
           const step = 6;
           ctx.beginPath();
@@ -210,13 +283,17 @@ export function ScenarioPreviewCanvas({
 
         ctx.save();
         ctx.translate(toX(cw.x), toY(cw.y));
-        // Canvas Y is flipped so CCW world heading rotates by -heading in canvas coords
         ctx.rotate(-cw.heading);
         ctx.fillStyle =
           curTheme === 'dark' ? 'rgba(214, 210, 224, 0.72)' : 'rgba(61, 59, 55, 0.55)';
         for (let i = 0; i < count; i++) {
           const yOff = (-totalSpan * 0.5 + i * pitch) * scale;
-          ctx.fillRect(-cw.length * 0.5 * scale, yOff, cw.length * scale, Math.max(1.2, sw * scale));
+          ctx.fillRect(
+            -cw.length * 0.5 * scale,
+            yOff,
+            cw.length * scale,
+            Math.max(1.2, sw * scale)
+          );
         }
         ctx.restore();
       }
@@ -264,7 +341,6 @@ export function ScenarioPreviewCanvas({
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // 2 subtle gliding lane-flow micro-dots per lane
         const speedMps = 4.2 + (li % 3) * 0.7;
         const dotCount = Math.max(1, Math.min(3, Math.floor(lane.totalLen / 16)));
         for (let dIdx = 0; dIdx < dotCount; dIdx++) {
@@ -279,7 +355,7 @@ export function ScenarioPreviewCanvas({
         }
       }
 
-      // 7. Static props (stalls, octagonal umbrellas, cones, parked vehicles, islands)
+      // 7. Static props (stalls, umbrellas, cones, barriers, pillars, parked vehicles, islands, trees)
       for (const prop of curGeom.static_props ?? []) {
         ctx.save();
         ctx.translate(toX(prop.x), toY(prop.y));
@@ -302,11 +378,20 @@ export function ScenarioPreviewCanvas({
           ctx.strokeStyle = palette.markingPrimary;
           ctx.lineWidth = 0.8;
           ctx.stroke();
-        } else if (prop.type === 'cone') {
+        } else if (prop.type === 'tree') {
+          const r = Math.max(3, (prop.radius ?? 1.4) * scale);
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fillStyle = palette.islandFill;
+          ctx.fill();
+          ctx.strokeStyle = palette.islandCurb;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        } else if (prop.type === 'cone' || prop.type === 'convex_mirror') {
           const r = Math.max(2.2, (prop.width ?? 0.38) * 0.55 * scale);
           ctx.beginPath();
           ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fillStyle = palette.coneBody;
+          ctx.fillStyle = prop.type === 'cone' ? palette.coneBody : palette.ehmi;
           ctx.fill();
         } else if (prop.type === 'island') {
           if (prop.radius && prop.radius > 0) {
@@ -324,15 +409,42 @@ export function ScenarioPreviewCanvas({
             ctx.fillRect(-lw * 0.5, -ww * 0.5, lw, ww);
           }
         } else {
-          // stall, parked sedan, work_truck
-          const lw = (prop.length ?? (prop.type === 'work_truck' ? 5.1 : prop.type === 'stall' ? 2.5 : 4.55)) * scale;
-          const ww = (prop.width ?? (prop.type === 'stall' ? 1.4 : 1.9)) * scale;
+          const lw =
+            (prop.length ??
+              (prop.type === 'work_truck' || prop.type === 'garbage_truck'
+                ? 5.1
+                : prop.type === 'bus'
+                ? 11.5
+                : prop.type === 'stall' || prop.type === 'night_stall'
+                ? 2.5
+                : prop.type === 'arcade_pillar' || prop.type === 'garage_pillar'
+                ? 0.7
+                : 4.55)) * scale;
+          const ww =
+            (prop.width ??
+              (prop.type === 'stall' || prop.type === 'night_stall'
+                ? 1.4
+                : prop.type === 'arcade_pillar' || prop.type === 'garage_pillar'
+                ? 0.7
+                : prop.type === 'jersey_barrier' ||
+                  prop.type === 'sound_wall' ||
+                  prop.type === 'guardrail' ||
+                  prop.type === 'barricade'
+                ? 0.65
+                : 1.9)) * scale;
           ctx.fillStyle =
-            prop.type === 'stall'
+            prop.type === 'stall' || prop.type === 'night_stall'
               ? palette.stallCounter
-              : prop.type === 'work_truck'
-                ? palette.workTruckCab
-                : palette.sedanBodies[0];
+              : prop.type === 'work_truck' || prop.type === 'bus' || prop.type === 'garbage_truck'
+              ? palette.workTruckCab
+              : prop.type === 'jersey_barrier' ||
+                prop.type === 'sound_wall' ||
+                prop.type === 'arcade_pillar' ||
+                prop.type === 'garage_pillar' ||
+                prop.type === 'guardrail' ||
+                prop.type === 'barricade'
+              ? palette.curb
+              : palette.sedanBody;
           ctx.fillRect(-lw * 0.5, -ww * 0.5, lw, ww);
           ctx.strokeStyle = palette.curb;
           ctx.lineWidth = 0.8;
@@ -356,16 +468,15 @@ export function ScenarioPreviewCanvas({
       ctx.stroke();
 
       ctx.fillStyle = palette.textMuted;
-      ctx.font = "10px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.font = "10px 'JetBrains Mono', 'Noto Sans TC', ui-monospace, monospace";
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`${barMeters}.0 m`, bx + barPx + 6, by + 2);
 
-      // Top-right north + scale ratio stamp
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText(
-        `${curScenario?.code ?? ''} · 1:1 METRIC CAD`,
+        `${curScenario?.code ?? ''} · ${labels.previewScaleTag}`,
         w - 12,
         10
       );
@@ -423,20 +534,24 @@ export function ScenarioPreviewCanvas({
     };
   }, []);
 
-  // Re-paint immediately when theme/scenario/roadGeometry changes (0ms lag on hover/toggle)
+  // Re-paint immediately when theme/locale/scenario/roadGeometry changes (0ms lag)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas) {
       canvas.dataset.scenario = scenario?.code ?? '';
     }
     drawNowRef.current?.();
-  }, [theme, scenario, roadGeometry]);
+  }, [theme, locale, scenario, roadGeometry]);
 
   return (
     <canvas
       ref={canvasRef}
       className={`block h-full w-full ${className}`}
-      aria-label={scenario ? `${scenario.code} road geometry schematic` : 'Road geometry schematic'}
+      aria-label={
+        scenario
+          ? `${scenario.code} ${t('previewCanvasAriaSuffix')}`
+          : t('previewCanvasAriaFallback')
+      }
     />
   );
 }

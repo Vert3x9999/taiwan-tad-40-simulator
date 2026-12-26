@@ -6,8 +6,27 @@
     <title>TAD // TW-40 — Taiwan 40-Scenario Metric Physics &amp; WebGL Workbench</title>
     <meta
       name="description"
+      content="1:1 metric spatial research workbench benchmarking 40 Taiwan TAD driving scenarios, unsignalised deadlock recovery, 2D occlusion geometry, and eHMI intent clarity."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:title"
+      content="TAD // TW-40 — Taiwan 40-Scenario Metric Physics & WebGL Workbench"
+    />
+    <meta
+      property="og:description"
       content="1:1 metric spatial research workbench benchmarking 40 Taiwan TAD driving scenarios, social navigation deadlock recovery, and eHMI intent clarity."
     />
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="TAD // TW-40 — Taiwan 40-Scenario Metric Physics & WebGL Workbench"
+    />
+    <meta
+      name="twitter:description"
+      content="1:1 metric spatial research workbench benchmarking 40 Taiwan TAD driving scenarios and eHMI intent clarity."
+    />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,6 +41,12 @@
             document.documentElement.setAttribute('data-theme', saved);
           } else {
             document.documentElement.setAttribute('data-theme', 'dark');
+          }
+          var savedLocale = localStorage.getItem('tad-locale');
+          if (savedLocale === 'en') {
+            document.documentElement.lang = 'en';
+          } else {
+            document.documentElement.lang = 'zh-Hant';
           }
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');

@@ -1,8 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SceneCanvas } from './SceneCanvas';
+import {
+  ENTITY_TYPE_LABELS,
+  formatEventKind,
+  MOTION_STATE_LABELS,
+  pickText,
+  POLICY_LABELS,
+  TIME_OF_DAY_LABELS,
+  useT,
+  WEATHER_LABELS,
+} from '../i18n/dict';
+import { useSimStore } from '../store/simStore';
 import type {
   CameraMode,
   DimensionsConfig,
+  EhmiOverrideMode,
   HoveredEntity,
   OverlayFlags,
   PolicyId,
@@ -31,16 +43,16 @@ interface SimulationStageProps {
   onOpenCommandPalette: () => void;
 }
 
-const POLICIES: { id: PolicyId; label: string; zh: string }[] = [
-  { id: 'fixed_priority', label: 'fixed_priority', zh: '固定路權規則' },
-  { id: 'conservative_wait', label: 'conservative_wait', zh: '保守停等防禦' },
-  { id: 'cost_backoff', label: 'cost_backoff', zh: '成本倒車退讓' },
-  { id: 'ehmi_intent', label: 'ehmi_intent', zh: 'eHMI 意圖協商' },
+const POLICY_IDS: PolicyId[] = [
+  'fixed_priority',
+  'conservative_wait',
+  'cost_backoff',
+  'ehmi_intent',
 ];
 
 const SPEEDS = [0.5, 1, 2] as const;
 
-type EhmiOverrideMode = 'auto' | 'on' | 'off';
+const TRAJECTORY_BASE = `${import.meta.env.BASE_URL}data/trajectories/`;
 
 // Module-level trajectory cache so revisiting scenarios is instant
 const trajectoryCache = new Map<string, ScenarioTrajectoryFile>();
@@ -121,6 +133,8 @@ export function SimulationStage({
   onSelectScenario,
   onOpenCommandPalette,
 }: SimulationStageProps) {
+  const { t, locale } = useT();
+
   const [trajectory, setTrajectory] = useState<ScenarioTrajectoryFile | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -128,6 +142,7 @@ export function SimulationStage({
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [playheadSec, setPlayheadSec] = useState(2.8);
+  const [uiFrame, setUiFrame] = useState<SimFrame | null>(null);
   const [railOpen, setRailOpen] = useState(true);
   const [hoveredEntity, setHoveredEntity] = useState<HoveredEntity | null>(null);
 
@@ -137,6 +152,18 @@ export function SimulationStage({
   const [ehmiOverride, setEhmiOverride] = useState<EhmiOverrideMode>('auto');
 
   const code = scenario?.code ?? 'S31';
+  const playheadRef = useRef<number>(2.8);
+  const lastUiSyncRef = useRef<number>(0);
+
+  const handleHoverEntity = useCallback((info: HoveredEntity | null) => {
+    setHoveredEntity(info);
+    useSimStore.getState().setHoveredEntity(info);
+  }, []);
+
+  // Push scenario climate to shared simStore for 3D WeatherClimateRig & Occlusion
+  useEffect(() => {
+    useSimStore.getState().setActiveClimate(scenario?.climate_profile ?? null);
+  }, [scenario]);
 
   // Reset signal sliders when scenario defaults change
   useEffect(() => {
@@ -144,25 +171,28 @@ export function SimulationStage({
     setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
     setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
     setEhmiOverride('auto');
-    setHoveredEntity(null);
-  }, [code, scenario]);
+    handleHoverEntity(null);
+  }, [code, scenario, handleHoverEntity]);
 
-  // Fetch /data/trajectories/{code}.json on demand with in-memory cache
+  // Fetch trajectories/{code}.json on demand with in-memory cache
   useEffect(() => {
     let cancelled = false;
     const cached = trajectoryCache.get(code);
     if (cached) {
+      const startSec = Math.min(3.2, cached.duration * 0.35);
+      playheadRef.current = startSec;
       setTrajectory(cached);
       setLoading(false);
       setLoadError(null);
-      setPlayheadSec(Math.min(3.2, cached.duration * 0.35));
+      setPlayheadSec(startSec);
+      useSimStore.getState().setDuration(cached.duration);
       return;
     }
 
     setLoading(true);
     setLoadError(null);
 
-    fetch(`/data/trajectories/${code}.json`)
+    fetch(`${TRAJECTORY_BASE}${code}.json`)
       .then((res) => {
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -172,13 +202,16 @@ export function SimulationStage({
       .then((data) => {
         if (cancelled) return;
         trajectoryCache.set(code, data);
+        const startSec = Math.min(3.2, data.duration * 0.35);
+        playheadRef.current = startSec;
         setTrajectory(data);
-        setPlayheadSec(Math.min(3.2, data.duration * 0.35));
+        setPlayheadSec(startSec);
+        useSimStore.getState().setDuration(data.duration);
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setLoadError(err instanceof Error ? err.message : 'Load failed');
+        setLoadError(err instanceof Error ? err.message : 'HTTP error');
         setLoading(false);
       });
 
@@ -191,7 +224,34 @@ export function SimulationStage({
   const duration = trajectory?.duration ?? 12.0;
   const dt = trajectory?.dt ?? 0.1;
 
-  // Smooth rAF playback loop
+  // Immediate sync helper when trajectory/policy/ehmiOverride/scrub changes
+  const pushSnapshot = useCallback(
+    (sec: number, syncReact: boolean) => {
+      const actors = trajectory?.actors ?? [];
+      if (!policyData?.frames?.length) {
+        useSimStore.getState().setLiveSnapshot(null, actors);
+        if (syncReact) setUiFrame(null);
+        return;
+      }
+      const frame = interpolateFrame(policyData.frames, sec, dt, ehmiOverride);
+      useSimStore.getState().setLiveSnapshot(frame, actors);
+      if (syncReact) {
+        setPlayheadSec(sec);
+        setUiFrame(frame);
+      }
+    },
+    [policyData, trajectory, dt, ehmiOverride]
+  );
+
+  // Sync immediately when policy, trajectory, or ehmiOverride updates
+  useEffect(() => {
+    const clamped = Math.max(0, Math.min(playheadRef.current, duration));
+    playheadRef.current = clamped;
+    pushSnapshot(clamped, true);
+  }, [pushSnapshot, duration]);
+
+  // High-frequency rAF playback loop: pushes 60fps frames into useSimStore.getState()
+  // with zero per-frame React state updates; UI scrubber/telemetry syncs at ~12 Hz.
   const lastRafRef = useRef<number | null>(null);
   useEffect(() => {
     if (!playing || !policyData?.frames?.length) {
@@ -200,13 +260,23 @@ export function SimulationStage({
     }
 
     let rafId = 0;
+    const actors = trajectory?.actors ?? [];
+
     const tick = (now: number) => {
       if (lastRafRef.current !== null) {
         const deltaSec = Math.min(0.1, (now - lastRafRef.current) / 1000);
-        setPlayheadSec((prev) => {
-          const next = prev + deltaSec * speed;
-          return next >= duration ? next - duration : next;
-        });
+        let next = playheadRef.current + deltaSec * speed;
+        if (next >= duration) next -= duration;
+        playheadRef.current = next;
+
+        const frame = interpolateFrame(policyData.frames, next, dt, ehmiOverride);
+        useSimStore.getState().setLiveSnapshot(frame, actors);
+
+        if (now - lastUiSyncRef.current >= 80) {
+          lastUiSyncRef.current = now;
+          setPlayheadSec(next);
+          setUiFrame(frame);
+        }
       }
       lastRafRef.current = now;
       rafId = requestAnimationFrame(tick);
@@ -217,16 +287,21 @@ export function SimulationStage({
       cancelAnimationFrame(rafId);
       lastRafRef.current = null;
     };
-  }, [playing, speed, duration, policyData]);
+  }, [playing, speed, duration, dt, policyData, trajectory, ehmiOverride]);
 
-  const currentFrame = useMemo(() => {
-    if (!policyData?.frames?.length) return null;
-    return interpolateFrame(policyData.frames, playheadSec, dt, ehmiOverride);
-  }, [policyData, playheadSec, dt, ehmiOverride]);
+  const handleScrub = useCallback(
+    (nextSec: number) => {
+      setPlaying(false);
+      playheadRef.current = nextSec;
+      lastUiSyncRef.current = performance.now();
+      pushSnapshot(nextSec, true);
+    },
+    [pushSnapshot]
+  );
 
   const egoEntity = useMemo(
-    () => currentFrame?.entities.find((e) => e.id === 'EGO') ?? null,
-    [currentFrame]
+    () => uiFrame?.entities.find((e) => e.id === 'EGO') ?? null,
+    [uiFrame]
   );
 
   // Compute signal-adjusted KPIs transparently when user adjusts sensitivity sliders
@@ -283,7 +358,19 @@ export function SimulationStage({
     onSelectScenario(scenarios[nextIdx].code);
   };
 
-  const hasDeadlock = (currentFrame?.wait_edges?.length ?? 0) > 0;
+  const hasDeadlock = (uiFrame?.wait_edges?.length ?? 0) > 0;
+  const scenarioTitle = scenario
+    ? pickText(locale, scenario.name_en, scenario.name, code)
+    : code;
+  const climate = scenario?.climate_profile ?? null;
+  const weatherText = climate
+    ? `${WEATHER_LABELS[locale][climate.weather]} · ${TIME_OF_DAY_LABELS[locale][climate.time_of_day]}`
+    : null;
+  const clearWidthM =
+    roadGeometry?.metadata?.clear_width_m ??
+    scenario?.road_blueprint?.clear_width_m ??
+    scenario?.road_spec?.clear_width_m;
+  const activePolicyShort = POLICY_LABELS[locale][policy].short;
 
   return (
     <section
@@ -297,20 +384,20 @@ export function SimulationStage({
       <div className="max-w-[1440px] mx-auto px-6 lg:px-10 mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase flex items-center gap-3">
-            <span>STAGE // 1:1 METRIC SIMULATION</span>
+            <span>{t('stageEyebrow')}</span>
             <span className="opacity-40">/</span>
             <span className="text-[var(--text)]">{code}</span>
             {scenario && (
               <>
                 <span className="opacity-40">/</span>
                 <span className={scenario.is_official_scope ? '' : 'text-[var(--ehmi)]'}>
-                  {scenario.is_official_scope ? '官方揭露核心維度' : '研究延伸細分情境'}
+                  {scenario.is_official_scope ? t('scopeFullCore') : t('scopeFullExt')}
                 </span>
               </>
             )}
           </div>
           <h2 className="font-display text-[clamp(1.6rem,2.8vw,2.4rem)] text-[var(--text)] mt-2">
-            {scenario?.name ?? code}
+            {scenarioTitle}
           </h2>
         </div>
 
@@ -320,21 +407,21 @@ export function SimulationStage({
             onClick={() => handleStepScenario(-1)}
             className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            [ ← prev ]
+            {t('stagePrev')}
           </button>
           <button
             type="button"
             onClick={() => handleStepScenario(1)}
             className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
-            [ next → ]
+            {t('stageNext')}
           </button>
           <button
             type="button"
             onClick={onOpenCommandPalette}
             className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
           >
-            [ ⌘K switch ]
+            {t('stageSwitch')}
           </button>
         </div>
       </div>
@@ -354,9 +441,9 @@ export function SimulationStage({
               scenario={scenario}
               roadGeometry={roadGeometry}
               actors={trajectory?.actors ?? []}
-              frame={currentFrame}
+              frame={uiFrame}
               dimensions={dimensions}
-              onHoverEntity={setHoveredEntity}
+              onHoverEntity={handleHoverEntity}
             />
 
             {/* Top-Left Minimal Monospace HUD (no stacked road pills) */}
@@ -366,15 +453,25 @@ export function SimulationStage({
                 <span className="opacity-35">|</span>
                 <span>{cameraMode.toUpperCase()}</span>
                 <span className="opacity-35">|</span>
-                <span className="text-[var(--text-muted)]">{policy}</span>
+                <span className="text-[var(--text-muted)]">{activePolicyShort}</span>
               </div>
+
+              {weatherText && (
+                <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text-muted)] inline-flex items-center gap-2 w-fit text-[10.5px]">
+                  <span>{t('railWeatherLabel')}</span>
+                  <span className="opacity-35">|</span>
+                  <span className="text-[var(--text)]">{weatherText}</span>
+                </div>
+              )}
 
               {hasDeadlock && (
                 <div
                   className="px-2.5 py-1 bg-[var(--surface-elevated)] border border-[var(--border)] w-fit"
                   style={{ color: 'var(--alert)' }}
                 >
-                  ● WAIT-FOR DEADLOCK ({currentFrame?.wait_edges.length})
+                  {t('hudDeadlockPrefix')}
+                  {uiFrame?.wait_edges.length}
+                  {t('hudDeadlockSuffix')}
                 </div>
               )}
 
@@ -383,7 +480,7 @@ export function SimulationStage({
                   className="px-2.5 py-1 bg-[var(--surface-elevated)] border border-[var(--border)] w-fit"
                   style={{ color: 'var(--ehmi)' }}
                 >
-                  ◆ eHMI INTENT SIGNAL ACTIVE
+                  {t('hudEhmiActive')}
                 </div>
               )}
             </div>
@@ -396,21 +493,26 @@ export function SimulationStage({
               >
                 <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
                   <span className="text-[var(--text)] font-medium">
-                    {hoveredEntity.id}
+                    {pickText(
+                      locale,
+                      hoveredEntity.label_en,
+                      hoveredEntity.label,
+                      hoveredEntity.id
+                    )}
                   </span>
                   <span className="text-[10px] uppercase text-[var(--text-muted)]">
-                    {hoveredEntity.type}
+                    {ENTITY_TYPE_LABELS[locale][hoveredEntity.type] ?? hoveredEntity.type}
                   </span>
                 </div>
                 <div className="mt-2 space-y-1 text-[11px]">
                   <div className="flex justify-between gap-4">
-                    <span className="text-[var(--text-muted)]">SPEED</span>
+                    <span className="text-[var(--text-muted)]">{t('hoverSpeed')}</span>
                     <span className="text-[var(--text)] tabular-nums">
                       {hoveredEntity.speed.toFixed(2)} m/s
                     </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-[var(--text-muted)]">STATE</span>
+                    <span className="text-[var(--text-muted)]">{t('hoverState')}</span>
                     <span
                       style={{
                         color:
@@ -421,17 +523,18 @@ export function SimulationStage({
                             : 'var(--text)',
                       }}
                     >
-                      {hoveredEntity.state.toUpperCase()}
+                      {MOTION_STATE_LABELS[locale][hoveredEntity.state] ??
+                        hoveredEntity.state}
                     </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-[var(--text-muted)]">eHMI</span>
+                    <span className="text-[var(--text-muted)]">{t('hoverEhmi')}</span>
                     <span
                       style={{
                         color: hoveredEntity.ehmi ? 'var(--ehmi)' : 'var(--text-muted)',
                       }}
                     >
-                      {hoveredEntity.ehmi ? 'ACTIVE' : 'OFF'}
+                      {hoveredEntity.ehmi ? t('hoverEhmiOn') : t('hoverEhmiOff')}
                     </span>
                   </div>
                 </div>
@@ -443,8 +546,8 @@ export function SimulationStage({
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[var(--bg)]/40">
                 <div className="px-4 py-2 border border-[var(--border-strong)] bg-[var(--surface)] font-mono-tech text-[11px] text-[var(--text-muted)]">
                   {loadError
-                    ? `[ trajectory ${code} unavailable: ${loadError} ]`
-                    : `[ loading 10Hz metric trajectory ${code}... ]`}
+                    ? `${t('trajectoryErrorPrefix')}${code}${t('trajectoryErrorMid')}${loadError}${t('trajectoryErrorSuffix')}`
+                    : `${t('loadingTrajectoryPrefix')}${code}${t('loadingTrajectorySuffix')}`}
                 </div>
               </div>
             )}
@@ -456,10 +559,11 @@ export function SimulationStage({
                 <button
                   type="button"
                   data-testid="play-pause"
+                  aria-pressed={playing}
                   onClick={() => setPlaying((p) => !p)}
                   className="text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer shrink-0"
                 >
-                  {playing ? '[ pause ]' : '[ play ]'}
+                  {playing ? t('dockPause') : t('dockPlay')}
                 </button>
 
                 <div className="flex items-center gap-1 shrink-0">
@@ -486,11 +590,8 @@ export function SimulationStage({
                     max={duration}
                     step={0.05}
                     value={playheadSec}
-                    aria-label="Simulation timeline scrubber"
-                    onChange={(e) => {
-                      setPlaying(false);
-                      setPlayheadSec(parseFloat(e.target.value));
-                    }}
+                    aria-label={t('dockScrubberAria')}
+                    onChange={(e) => handleScrub(parseFloat(e.target.value))}
                     className="tad-slider"
                   />
                   <span className="text-[var(--text)] tabular-nums shrink-0 text-[11px]">
@@ -505,6 +606,7 @@ export function SimulationStage({
                   <button
                     type="button"
                     data-testid="camera-2d"
+                    aria-pressed={cameraMode === '2d'}
                     onClick={() => onChangeCameraMode('2d')}
                     className={`cursor-pointer transition-colors ${
                       cameraMode === '2d'
@@ -512,11 +614,12 @@ export function SimulationStage({
                         : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
-                    [ 2d ]
+                    {t('dockCam2d')}
                   </button>
                   <button
                     type="button"
                     data-testid="camera-25d"
+                    aria-pressed={cameraMode === '2.5d'}
                     onClick={() => onChangeCameraMode('2.5d')}
                     className={`cursor-pointer transition-colors ${
                       cameraMode === '2.5d'
@@ -524,7 +627,7 @@ export function SimulationStage({
                         : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
-                    [ 2.5d ]
+                    {t('dockCam25d')}
                   </button>
                 </div>
 
@@ -533,6 +636,7 @@ export function SimulationStage({
                 <button
                   type="button"
                   data-testid="toggle-obb"
+                  aria-pressed={overlays.obb}
                   onClick={() => onToggleOverlay('obb')}
                   className={`cursor-pointer transition-colors ${
                     overlays.obb
@@ -540,12 +644,13 @@ export function SimulationStage({
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  [ obb: {overlays.obb ? 'on' : 'off'} ]
+                  {overlays.obb ? t('dockObbOn') : t('dockObbOff')}
                 </button>
 
                 <button
                   type="button"
                   data-testid="toggle-lanes"
+                  aria-pressed={overlays.lanes}
                   onClick={() => onToggleOverlay('lanes')}
                   className={`cursor-pointer transition-colors ${
                     overlays.lanes
@@ -553,12 +658,13 @@ export function SimulationStage({
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  [ lanes: {overlays.lanes ? 'on' : 'off'} ]
+                  {overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}
                 </button>
 
                 <button
                   type="button"
                   data-testid="toggle-occlusion"
+                  aria-pressed={overlays.occlusion}
                   onClick={() => onToggleOverlay('occlusion')}
                   className={`cursor-pointer transition-colors ${
                     overlays.occlusion
@@ -566,12 +672,13 @@ export function SimulationStage({
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  [ occlusion: {overlays.occlusion ? 'on' : 'off'} ]
+                  {overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff')}
                 </button>
 
                 <button
                   type="button"
                   data-testid="toggle-meters"
+                  aria-pressed={overlays.meters}
                   onClick={() => onToggleOverlay('meters')}
                   className={`cursor-pointer transition-colors ${
                     overlays.meters
@@ -579,12 +686,13 @@ export function SimulationStage({
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  [ meters: {overlays.meters ? 'on' : 'off'} ]
+                  {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
                 </button>
 
                 <button
                   type="button"
                   data-testid="toggle-rail"
+                  aria-pressed={railOpen}
                   onClick={() => setRailOpen((r) => !r)}
                   className={`cursor-pointer transition-colors ${
                     railOpen
@@ -592,7 +700,7 @@ export function SimulationStage({
                       : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  [ rail ]
+                  {t('dockRail')}
                 </button>
               </div>
             </div>
@@ -608,16 +716,21 @@ export function SimulationStage({
               {/* Scenario Summary */}
               <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
                 <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                  <span>TELEMETRY // {code}</span>
-                  <span>0 COLLISIONS</span>
+                  <span>
+                    {t('railTelemetryPrefix')}
+                    {code}
+                  </span>
+                  <span>{t('railZeroCollisions')}</span>
                 </div>
                 <div className="mt-1 text-[12.5px] text-[var(--text)] leading-snug truncate">
-                  {scenario?.name ?? code}
+                  {scenarioTitle}
                 </div>
-                <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)]">
-                  {scenario?.template_id}
-                  {roadGeometry?.metadata?.clear_width_m
-                    ? ` · ${roadGeometry.metadata.clear_width_m.toFixed(2)}m clear`
+                <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] truncate">
+                  {locale === 'en'
+                    ? scenario?.road_blueprint?.blueprint_id ?? scenario?.template_id ?? code
+                    : pickText(locale, scenario?.category_label_en, scenario?.category_label, code)}
+                  {typeof clearWidthM === 'number'
+                    ? ` · ${clearWidthM.toFixed(2)}${t('railClearWidthSuffix')}`
                     : ''}
                 </div>
               </div>
@@ -625,16 +738,16 @@ export function SimulationStage({
               {/* Tabular-Nums KPIs */}
               <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
                 <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-2">
-                  <span>RUN METRICS</span>
+                  <span>{t('railMetricsHeading')}</span>
                   {isAdjusted && (
-                    <span className="text-[var(--ehmi)]">ADJUSTED</span>
+                    <span className="text-[var(--ehmi)]">{t('railMetricsAdjusted')}</span>
                   )}
                 </div>
 
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 font-mono-tech">
                   <div>
                     <div className="text-[9.5px] text-[var(--text-muted)]">
-                      DEADLOCK RATE
+                      {t('kpiDeadlockRate')}
                     </div>
                     <div
                       className="text-[14px] tabular-nums"
@@ -651,7 +764,7 @@ export function SimulationStage({
 
                   <div>
                     <div className="text-[9.5px] text-[var(--text-muted)]">
-                      MEAN RECOVERY
+                      {t('kpiMeanRecovery')}
                     </div>
                     <div className="text-[14px] text-[var(--text)] tabular-nums">
                       {displayedKpis.mean_recovery_sec.toFixed(2)}s
@@ -660,7 +773,7 @@ export function SimulationStage({
 
                   <div>
                     <div className="text-[9.5px] text-[var(--text-muted)]">
-                      P95 WAIT
+                      {t('kpiP95Wait')}
                     </div>
                     <div className="text-[14px] text-[var(--text)] tabular-nums">
                       {displayedKpis.p95_wait_sec.toFixed(2)}s
@@ -669,7 +782,7 @@ export function SimulationStage({
 
                   <div>
                     <div className="text-[9.5px] text-[var(--text-muted)]">
-                      MIN TTC
+                      {t('kpiMinTtc')}
                     </div>
                     <div className="text-[14px] text-[var(--text)] tabular-nums">
                       {displayedKpis.min_ttc_sec.toFixed(2)}s
@@ -679,7 +792,7 @@ export function SimulationStage({
 
                 {/* Live EGO Speed Readout */}
                 <div className="mt-2 pt-2 border-t border-[var(--border)] flex items-center justify-between font-mono-tech text-[10.5px]">
-                  <span className="text-[var(--text-muted)]">LIVE EGO SPEED</span>
+                  <span className="text-[var(--text-muted)]">{t('kpiLiveEgoSpeed')}</span>
                   <span className="text-[var(--text)] tabular-nums">
                     {egoEntity ? `${egoEntity.speed.toFixed(2)} m/s` : '0.00 m/s'}
                   </span>
@@ -689,17 +802,19 @@ export function SimulationStage({
               {/* 4-Policy Selector */}
               <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
                 <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-                  NEGOTIATION POLICY
+                  {t('railPolicyHeading')}
                 </div>
                 <div className="space-y-0.5">
-                  {POLICIES.map((p) => {
-                    const active = policy === p.id;
+                  {POLICY_IDS.map((pid) => {
+                    const active = policy === pid;
+                    const pLabel = POLICY_LABELS[locale][pid];
                     return (
                       <button
-                        key={p.id}
+                        key={pid}
                         type="button"
-                        data-testid={`policy-${p.id}`}
-                        onClick={() => onChangePolicy(p.id)}
+                        data-testid={`policy-${pid}`}
+                        title={pid}
+                        onClick={() => onChangePolicy(pid)}
                         className={`w-full py-1 px-2 flex items-center justify-between text-left font-mono-tech text-[10.5px] border transition-colors cursor-pointer ${
                           active
                             ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
@@ -708,10 +823,7 @@ export function SimulationStage({
                       >
                         <span className="truncate">
                           {active ? '● ' : '○ '}
-                          {p.label}
-                        </span>
-                        <span className="text-[9.5px] opacity-70 shrink-0 ml-2">
-                          {p.zh}
+                          {pLabel.full}
                         </span>
                       </button>
                     );
@@ -722,12 +834,14 @@ export function SimulationStage({
               {/* Signal Sensitivity & eHMI Override Controls */}
               <div className="px-3.5 py-2.5 border-b border-[var(--border)] space-y-1.5">
                 <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                  SIGNAL SENSITIVITY
+                  {t('railSignalHeading')}
                 </div>
 
                 <div>
                   <div className="flex justify-between font-mono-tech text-[10.5px]">
-                    <span className="text-[var(--text-muted)]">detect_rate</span>
+                    <span className="text-[var(--text-muted)]">
+                      {t('signalDetectRate')}
+                    </span>
                     <span className="text-[var(--text)] tabular-nums">
                       {detectRate.toFixed(2)}
                     </span>
@@ -738,7 +852,7 @@ export function SimulationStage({
                     max={1.0}
                     step={0.05}
                     value={detectRate}
-                    aria-label="Signal detection rate"
+                    aria-label={t('signalDetectAria')}
                     onChange={(e) => setDetectRate(parseFloat(e.target.value))}
                     className="tad-slider"
                   />
@@ -746,7 +860,9 @@ export function SimulationStage({
 
                 <div>
                   <div className="flex justify-between font-mono-tech text-[10.5px]">
-                    <span className="text-[var(--text-muted)]">misread_rate</span>
+                    <span className="text-[var(--text-muted)]">
+                      {t('signalMisreadRate')}
+                    </span>
                     <span className="text-[var(--text)] tabular-nums">
                       {misreadRate.toFixed(2)}
                     </span>
@@ -757,14 +873,16 @@ export function SimulationStage({
                     max={0.5}
                     step={0.02}
                     value={misreadRate}
-                    aria-label="Signal misread rate"
+                    aria-label={t('signalMisreadAria')}
                     onChange={(e) => setMisreadRate(parseFloat(e.target.value))}
                     className="tad-slider"
                   />
                 </div>
 
                 <div className="flex items-center justify-between font-mono-tech text-[10.5px] pt-0.5">
-                  <span className="text-[var(--text-muted)]">ehmi_override</span>
+                  <span className="text-[var(--text-muted)]">
+                    {t('signalEhmiOverride')}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     {(['auto', 'on', 'off'] as const).map((m) => (
                       <button
@@ -777,7 +895,11 @@ export function SimulationStage({
                             : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
-                        {m}
+                        {m === 'auto'
+                          ? t('overrideAuto')
+                          : m === 'on'
+                          ? t('overrideOn')
+                          : t('overrideOff')}
                       </button>
                     ))}
                   </div>
@@ -787,12 +909,14 @@ export function SimulationStage({
               {/* Structured Event Log */}
               <div className="px-3.5 py-2.5 flex-1">
                 <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-                  EVENT LOG ({policyData?.events?.length ?? 0})
+                  {t('railEventLogPrefix')}
+                  {policyData?.events?.length ?? 0}
+                  {t('railEventLogSuffix')}
                 </div>
                 <div className="space-y-1 font-mono-tech text-[10.5px]">
                   {(policyData?.events ?? []).length === 0 ? (
                     <div className="text-[var(--text-muted)] text-[10.5px]">
-                      — no discrete events logged
+                      {t('railNoEvents')}
                     </div>
                   ) : (
                     policyData!.events.map((ev, i) => {
@@ -803,14 +927,17 @@ export function SimulationStage({
                           : ev.severity === 'yield'
                           ? 'var(--ehmi)'
                           : 'var(--text-muted)';
+                      const evMsg = pickText(
+                        locale,
+                        ev.message_en,
+                        ev.message,
+                        `${ev.actor_id} · ${formatEventKind(locale, ev.kind)}`
+                      );
                       return (
                         <button
                           key={`${ev.t}-${ev.actor_id}-${i}`}
                           type="button"
-                          onClick={() => {
-                            setPlaying(false);
-                            setPlayheadSec(ev.t);
-                          }}
+                          onClick={() => handleScrub(ev.t)}
                           className={`w-full text-left py-1 border-b border-[var(--border)] transition-opacity cursor-pointer ${
                             isPast ? 'opacity-100' : 'opacity-45 hover:opacity-85'
                           }`}
@@ -822,10 +949,12 @@ export function SimulationStage({
                             <span className="opacity-35">·</span>
                             <span className="text-[var(--text)]">{ev.actor_id}</span>
                             <span className="opacity-35">·</span>
-                            <span style={{ color }}>{ev.kind.toUpperCase()}</span>
+                            <span style={{ color }}>
+                              {formatEventKind(locale, ev.kind)}
+                            </span>
                           </div>
-                          <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 leading-tight truncate">
-                            {ev.message}
+                          <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 break-words">
+                            {evMsg}
                           </div>
                         </button>
                       );

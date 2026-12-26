@@ -1,4 +1,5 @@
 import { Command } from 'cmdk';
+import { pickText, useT } from '../i18n/dict';
 import type { CameraMode, OverlayFlags, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface CommandPaletteProps {
@@ -32,6 +33,8 @@ export function CommandPalette({
   onJumpIndex,
   onJumpOpenData,
 }: CommandPaletteProps) {
+  const { t, locale, toggleLocale } = useT();
+
   const runAndClose = (fn: () => void) => {
     fn();
     onOpenChange(false);
@@ -41,7 +44,7 @@ export function CommandPalette({
     <Command.Dialog
       open={open}
       onOpenChange={onOpenChange}
-      label="TAD 40-Scenario Command Palette"
+      label={t('cmdkDialogLabel')}
       className="fixed inset-0 z-[100]"
     >
       <div
@@ -50,7 +53,7 @@ export function CommandPalette({
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
           <Command.Input
-            placeholder="Search 40 scenarios (S01–S40) or workbench commands..."
+            placeholder={t('cmdkPlaceholder')}
             data-testid="cmdk-input"
             className="w-full bg-transparent text-[13px] font-mono-tech text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
@@ -59,7 +62,7 @@ export function CommandPalette({
             onClick={() => onOpenChange(false)}
             className="ml-3 font-mono-tech text-[10px] text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
           >
-            [ esc ]
+            {t('cmdkClose')}
           </button>
         </div>
 
@@ -68,16 +71,27 @@ export function CommandPalette({
           className="max-h-[420px] overflow-y-auto tad-scroll py-2"
         >
           <Command.Empty className="py-10 text-center font-mono-tech text-[12px] text-[var(--text-muted)]">
-            No matching scenario or command.
+            {t('cmdkEmpty')}
           </Command.Empty>
 
-          <Command.Group heading="SCENARIOS // S01 – S40">
+          <Command.Group heading={t('cmdkGroupScenarios')}>
             {scenarios.map((sc) => {
               const isCurrent = sc.code === activeCode;
+              const nameText = pickText(locale, sc.name_en, sc.name, sc.code);
+              const catText = pickText(
+                locale,
+                sc.category_label_en,
+                sc.category_label,
+                sc.category
+              );
+              const scopeText = sc.is_official_scope
+                ? t('scopeFullCore')
+                : t('scopeFullExt');
+
               return (
                 <Command.Item
                   key={sc.code}
-                  value={`${sc.code} ${sc.name} ${sc.category_label} ${sc.template_id} ${sc.scope_tag}`}
+                  value={`${sc.code} ${nameText} ${catText} ${sc.template_id} ${scopeText}`}
                   onSelect={() => runAndClose(() => onSelectScenario(sc.code))}
                   className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px]"
                 >
@@ -85,12 +99,12 @@ export function CommandPalette({
                     <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-9 shrink-0">
                       {sc.code}
                     </span>
-                    <span className="truncate text-[var(--text)]">{sc.name}</span>
+                    <span className="truncate text-[var(--text)]">{nameText}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 font-mono-tech text-[10px] text-[var(--text-muted)]">
-                    <span className="hidden sm:inline">{sc.category_label}</span>
+                    <span className="hidden sm:inline">{catText}</span>
                     {isCurrent && (
-                      <span className="text-[var(--ehmi)]">[ active ]</span>
+                      <span className="text-[var(--ehmi)]">{t('cmdkActiveTag')}</span>
                     )}
                   </div>
                 </Command.Item>
@@ -98,95 +112,141 @@ export function CommandPalette({
             })}
           </Command.Group>
 
-          <Command.Group heading="WORKBENCH COMMANDS">
+          <Command.Group heading={t('cmdkGroupCommands')}>
             <Command.Item
-              value="Toggle Dark Light Theme mode appearance"
+              data-testid="cmdk-lang-toggle"
+              value={
+                locale === 'en'
+                  ? 'Switch Language English Traditional Chinese locale i18n zh en'
+                  : '切換介面語言 繁體中文 英文 language locale zh en'
+              }
+              onSelect={() => runAndClose(toggleLocale)}
+              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+            >
+              <span>{t('cmdkToggleLang')}</span>
+              <span className="text-[var(--text-muted)]">{t('cmdkToggleLangHint')}</span>
+            </Command.Item>
+
+            <Command.Item
+              value={
+                locale === 'en'
+                  ? 'Toggle Dark Light Theme mode appearance'
+                  : '切換深色 淺色 主題 外觀 dark light theme'
+              }
               onSelect={() => runAndClose(onToggleTheme)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Toggle Dark / Light Theme</span>
+              <span>{t('cmdkToggleTheme')}</span>
               <span className="text-[var(--text-muted)]">
-                [ {theme === 'dark' ? 'dark → light' : 'light → dark'} ]
+                {theme === 'dark' ? t('cmdkThemeDarkToLight') : t('cmdkThemeLightToDark')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Switch 2D CAD 2.5D Isometric Camera projection"
+              value={
+                locale === 'en'
+                  ? 'Switch 2D CAD 2.5D Isometric Camera projection'
+                  : '切換 2D 平面 2.5D 等角 視角 相機 camera'
+              }
               onSelect={() => runAndClose(onToggleCameraMode)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Switch 2D CAD / 2.5D Isometric</span>
+              <span>{t('cmdkToggleCamera')}</span>
               <span className="text-[var(--text-muted)]">
-                [ {cameraMode === '2.5d' ? '2.5d → 2d' : '2d → 2.5d'} ]
+                {cameraMode === '2.5d' ? t('cmdkCam25To2') : t('cmdkCam2To25')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Toggle OBB Wireframes bounding boxes collision"
+              value={
+                locale === 'en'
+                  ? 'Toggle OBB Wireframes bounding boxes collision'
+                  : '切換 OBB 碰撞邊界框線 wireframe'
+              }
               onSelect={() => runAndClose(() => onToggleOverlay('obb'))}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Toggle OBB Wireframes</span>
+              <span>{t('cmdkToggleObb')}</span>
               <span className="text-[var(--text-muted)]">
-                [ obb: {overlays.obb ? 'on' : 'off'} ]
+                {overlays.obb ? t('dockObbOn') : t('dockObbOff')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Toggle Lane Forbidden Zones markings wait edges"
+              value={
+                locale === 'en'
+                  ? 'Toggle Lane Forbidden Zones markings wait edges'
+                  : '切換 車道線 禁行區 圖層 lanes'
+              }
               onSelect={() => runAndClose(() => onToggleOverlay('lanes'))}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Toggle Lane &amp; Forbidden Zones</span>
+              <span>{t('cmdkToggleLanes')}</span>
               <span className="text-[var(--text-muted)]">
-                [ lanes: {overlays.lanes ? 'on' : 'off'} ]
+                {overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Toggle Occlusion Fan blind spot sensor"
+              value={
+                locale === 'en'
+                  ? 'Toggle Occlusion Fan blind spot sensor'
+                  : '切換 視線遮蔽扇形 盲區 occlusion'
+              }
               onSelect={() => runAndClose(() => onToggleOverlay('occlusion'))}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Toggle Occlusion Fan</span>
+              <span>{t('cmdkToggleOcclusion')}</span>
               <span className="text-[var(--text-muted)]">
-                [ occlusion: {overlays.occlusion ? 'on' : 'off'} ]
+                {overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Toggle Metric Dimensions meter CAD labels"
+              value={
+                locale === 'en'
+                  ? 'Toggle Metric Dimensions meter CAD labels'
+                  : '切換 公尺標尺 標註 meters'
+              }
               onSelect={() => runAndClose(() => onToggleOverlay('meters'))}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Toggle Metric Dimensions</span>
+              <span>{t('cmdkToggleMeters')}</span>
               <span className="text-[var(--text-muted)]">
-                [ meters: {overlays.meters ? 'on' : 'off'} ]
+                {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
               </span>
             </Command.Item>
 
             <Command.Item
-              value="Jump to Scenario Index 40 list"
+              value={
+                locale === 'en'
+                  ? 'Jump to Scenario Index 40 list'
+                  : '跳轉 情境索引 40 index'
+              }
               onSelect={() => runAndClose(onJumpIndex)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Jump to Scenario Index (40)</span>
+              <span>{t('cmdkJumpIndex')}</span>
               <span className="text-[var(--text-muted)]">↗</span>
             </Command.Item>
 
             <Command.Item
-              value="Jump to Open Data sample results csv reconciliation"
+              value={
+                locale === 'en'
+                  ? 'Jump to Open Data sample results csv reconciliation'
+                  : '跳轉 公開數據 實車比對 Open Data CSV'
+              }
               onSelect={() => runAndClose(onJumpOpenData)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
-              <span>Jump to Open Data &amp; Sim-to-Real</span>
+              <span>{t('cmdkJumpOpenData')}</span>
               <span className="text-[var(--text-muted)]">↗</span>
             </Command.Item>
           </Command.Group>
         </Command.List>
 
         <div className="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between font-mono-tech text-[10px] text-[var(--text-muted)]">
-          <span>↑↓ navigate · ↵ select · esc close</span>
+          <span>{t('cmdkFooterNav')}</span>
           <span>TAD // TW-40</span>
         </div>
       </div>
