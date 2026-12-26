@@ -770,13 +770,17 @@ export function SimulationStage({
             ...(scenario?.tw_signals ?? []),
             ...(scenario?.tw_hazards ?? []),
           ];
-    const seen = new Set<string>();
+    const seenKeys = new Set<string>();
+    const seenLabels = new Set<string>();
     const out: Array<{ key: string; label: string }> = [];
     for (const tag of raw) {
       const norm = tag.trim().toLowerCase();
-      if (!norm || seen.has(norm)) continue;
-      seen.add(norm);
-      out.push({ key: norm, label: formatTwFeatureTag(locale, norm) });
+      if (!norm || seenKeys.has(norm)) continue;
+      seenKeys.add(norm);
+      const label = formatTwFeatureTag(locale, norm);
+      if (seenLabels.has(label)) continue;
+      seenLabels.add(label);
+      out.push({ key: norm, label });
       if (out.length >= 4) break;
     }
     return out;
@@ -1386,11 +1390,9 @@ export function SimulationStage({
                   : 'bottom-4 left-4 right-4 px-3.5 py-2.5 gap-x-4 gap-y-2'
               } z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-wrap items-center justify-between font-mono-tech text-[11px] max-w-full overflow-hidden`}
             >
-              {/* Left Playback Controls + Timeline Scrubber */}
+              {/* Left Playback Controls + Timeline Scrubber (full-width Row 1 so scrubber & milestone ticks never collapse) */}
               <div
-                className={`flex items-center gap-2 sm:gap-3 flex-1 ${
-                  isMobile ? 'min-w-0 w-full basis-full' : 'min-w-[240px]'
-                }`}
+                className={`flex items-center gap-2 sm:gap-3 w-full basis-full min-w-0`}
               >
                 <button
                   type="button"
