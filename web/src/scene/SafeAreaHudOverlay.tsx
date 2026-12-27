@@ -75,8 +75,8 @@ function solveHudLayout(
   }
 
   const maxLabelW = Math.max(64, containerW - safeInset * 2);
-  // Keep clear of the bottom playback dock on normal heights while always honoring >= safeInset
-  const bottomMargin = containerH >= 420 ? Math.max(safeInset, 72) : safeInset;
+  // Keep clear of the upgraded 2-row Telemetry Scrubber Dock while always honoring >= safeInset
+  const bottomMargin = containerH >= 420 ? Math.max(safeInset, 108) : safeInset;
   const maxBottomY = Math.max(safeInset + DEFAULT_LABEL_HEIGHT, containerH - bottomMargin);
 
   // Top-left HUD chips bounding area (code/policy chip + optional deadlock/eHMI chips)

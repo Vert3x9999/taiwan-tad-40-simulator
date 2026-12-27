@@ -12,6 +12,10 @@ export type PolicyId =
 
 export type EhmiOverrideMode = 'auto' | 'on' | 'off';
 
+export type PlaybackSpeed = 0.25 | 0.5 | 1 | 1.5 | 2;
+
+export type LoopMode = 'all' | 'conflict' | 'once';
+
 export type QualityMode = 'auto' | 'high' | 'eco';
 
 export type ResolvedQuality = 'high' | 'eco';
@@ -500,6 +504,8 @@ export interface SimEntityState {
   id: string;
   x: number;
   y: number;
+  z?: number;
+  pitch?: number;
   heading: number;
   speed: number;
   steer: number;

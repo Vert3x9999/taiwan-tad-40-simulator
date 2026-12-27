@@ -5,7 +5,9 @@ import type {
   EhmiOverrideMode,
   HoveredEntity,
   Locale,
+  LoopMode,
   OverlayFlags,
+  PlaybackSpeed,
   PolicyId,
   ProjectedHudAnnotation,
   QualityMode,
@@ -80,8 +82,14 @@ export interface SimStoreState {
   // Playback & signal controls
   playing: boolean;
   setPlaying: (playing: boolean) => void;
-  speed: 0.5 | 1 | 1.5 | 2;
-  setSpeed: (speed: 0.5 | 1 | 1.5 | 2) => void;
+  speed: PlaybackSpeed;
+  setSpeed: (speed: PlaybackSpeed) => void;
+  autoSlowMo: boolean;
+  setAutoSlowMo: (enabled: boolean) => void;
+  toggleAutoSlowMo: () => void;
+  loopMode: LoopMode;
+  setLoopMode: (mode: LoopMode) => void;
+  cycleLoopMode: () => void;
   playheadSec: number;
   setPlayheadSec: (sec: number) => void;
   duration: number;
@@ -194,6 +202,20 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   setPlaying: (playing) => set({ playing }),
   speed: 1,
   setSpeed: (speed) => set({ speed }),
+  autoSlowMo: false,
+  setAutoSlowMo: (autoSlowMo) => set({ autoSlowMo }),
+  toggleAutoSlowMo: () => set((s) => ({ autoSlowMo: !s.autoSlowMo })),
+  loopMode: 'all',
+  setLoopMode: (loopMode) => set({ loopMode }),
+  cycleLoopMode: () =>
+    set((s) => ({
+      loopMode:
+        s.loopMode === 'all'
+          ? 'conflict'
+          : s.loopMode === 'conflict'
+            ? 'once'
+            : 'all',
+    })),
   playheadSec: 2.8,
   setPlayheadSec: (playheadSec) => set({ playheadSec }),
   duration: 12.0,

@@ -770,31 +770,45 @@ export function OverlayLayers({
     const isPerspective =
       (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true;
 
-    // Project EGO 3D bounding box to 2D screen AABB so meter labels never sit over EGO
-    let hasEgoBox = false;
-    let egoMinX = Infinity;
-    let egoMinY = Infinity;
-    let egoMaxX = -Infinity;
-    let egoMaxY = -Infinity;
+    // Project 3D bounding boxes of ALL visible vehicles (EGO + fleet) to 2D screen AABBs
+    // so meter labels (e.g. "7.50 m 全寬") NEVER sit over any vehicle roof
+    const vehicleBoxes: Array<{ minX: number; minY: number; maxX: number; maxY: number }> = [];
+    const VRU_SET = new Set([
+      'pedestrian',
+      'ped_stroller',
+      'ped_wheelchair',
+      'flagger',
+      'crossing_guard',
+    ]);
 
-    if (egoEntity) {
-      const egoActor = aMap.get('EGO');
-      const egoDim = dims?.entities?.ego;
-      const egoL = egoActor?.length ?? egoDim?.length ?? 4.75;
-      const egoW = egoActor?.width ?? egoDim?.width ?? 1.92;
-      const egoH = egoActor?.height ?? egoDim?.height ?? 1.52;
-      const hl = egoL * 0.5;
-      const hw = egoW * 0.5;
-      const cosH = Math.cos(egoEntity.heading);
-      const sinH = Math.sin(egoEntity.heading);
+    const entsForAvoid = liveFrame?.entities ?? [];
+    for (let ei = 0; ei < entsForAvoid.length; ei++) {
+      const ent = entsForAvoid[ei];
+      const actor = aMap.get(ent.id);
+      const etype = actor?.type ?? (ent.id === 'EGO' ? 'ego' : 'sedan');
+      if (VRU_SET.has(etype)) continue;
 
+      const dSpec = dims?.entities?.[etype];
+      const vL = actor?.length ?? dSpec?.length ?? (etype === 'ego' ? 4.79 : 4.55);
+      const vW = actor?.width ?? dSpec?.width ?? (etype === 'ego' ? 1.92 : 1.85);
+      const vH = actor?.height ?? dSpec?.height ?? (etype === 'ego' ? 1.62 : 1.5);
+      const hl = vL * 0.5;
+      const hw = vW * 0.5;
+      const cosH = Math.cos(ent.heading);
+      const sinH = Math.sin(ent.heading);
+
+      let bMinX = Infinity;
+      let bMinY = Infinity;
+      let bMaxX = -Infinity;
+      let bMaxY = -Infinity;
       let validCorners = 0;
+
       for (let lx = -1; lx <= 1; lx += 2) {
         for (let ly = -1; ly <= 1; ly += 2) {
-          const px = egoEntity.x + lx * hl * cosH - ly * hw * sinH;
-          const py = egoEntity.y + lx * hl * sinH + ly * hw * cosH;
+          const px = ent.x + lx * hl * cosH - ly * hw * sinH;
+          const py = ent.y + lx * hl * sinH + ly * hw * cosH;
           for (let iz = 0; iz <= 1; iz++) {
-            const elev = iz === 0 ? 0.05 : egoH + 0.15;
+            const elev = iz === 0 ? 0.05 : vH + 0.15;
             const cornerWorld = physToThree(px, py, elev);
             scratchWorld.set(cornerWorld[0], cornerWorld[1], cornerWorld[2]);
             scratchView.copy(scratchWorld).applyMatrix4(camera.matrixWorldInverse);
@@ -803,27 +817,29 @@ export function OverlayLayers({
             if (scratchNdc.z < -1 || scratchNdc.z > 1) continue;
             const sx = (scratchNdc.x * 0.5 + 0.5) * w;
             const sy = (-scratchNdc.y * 0.5 + 0.5) * h;
-            if (sx < egoMinX) egoMinX = sx;
-            if (sx > egoMaxX) egoMaxX = sx;
-            if (sy < egoMinY) egoMinY = sy;
-            if (sy > egoMaxY) egoMaxY = sy;
+            if (sx < bMinX) bMinX = sx;
+            if (sx > bMaxX) bMaxX = sx;
+            if (sy < bMinY) bMinY = sy;
+            if (sy > bMaxY) bMaxY = sy;
             validCorners++;
           }
         }
       }
 
       if (validCorners >= 2) {
-        hasEgoBox = true;
-        egoMinX -= 8;
-        egoMaxX += 8;
-        egoMinY -= 8;
-        egoMaxY += 8;
+        const pad = etype === 'ego' ? 10 : 6;
+        vehicleBoxes.push({
+          minX: bMinX - pad,
+          maxX: bMaxX + pad,
+          minY: bMinY - pad,
+          maxY: bMaxY + pad,
+        });
       }
     }
 
     const projected: ProjectedHudAnnotation[] = [];
     const safeTop = 24;
-    const safeBottom = h >= 420 ? Math.max(24, 72) : 24;
+    const safeBottom = h >= 420 ? Math.max(24, 96) : 24;
 
     for (let idx = 0; idx < anns.length; idx++) {
       const ann = anns[idx];
@@ -852,45 +868,53 @@ export function OverlayLayers({
       let targetX = anchorX;
       let targetY = anchorY;
 
-      // Push annotation vertically (24–48px) whenever its nominal box overlaps EGO's projected screen AABB
-      if (inFrustum && hasEgoBox) {
+      // Push annotation vertically clear of ANY colliding vehicle roof screen AABB while staying >=24px inside viewport
+      if (inFrustum && vehicleBoxes.length > 0) {
         const estW = Math.min(estimateHudWidthPx(text), Math.max(64, w - 48));
         const estH = 22;
-        const boxLeft = anchorX - estW * 0.5;
-        const boxRight = anchorX + estW * 0.5;
-        const boxTop = anchorY - estH - 22;
-        const boxBottom = anchorY - 22;
+        let curCenterY = anchorY - estH * 0.5 - 22;
 
-        const overlapsBox =
-          boxLeft < egoMaxX &&
-          boxRight > egoMinX &&
-          boxTop < egoMaxY &&
-          boxBottom > egoMinY;
-        const anchorInsideEgo =
-          anchorX >= egoMinX &&
-          anchorX <= egoMaxX &&
-          anchorY >= egoMinY &&
-          anchorY <= egoMaxY;
+        for (let pass = 0; pass < 3; pass++) {
+          let hitBox: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
+          const boxLeft = targetX - estW * 0.5;
+          const boxRight = targetX + estW * 0.5;
+          const boxTop = curCenterY - estH * 0.5;
+          const boxBottom = curCenterY + estH * 0.5;
 
-        if (overlapsBox || anchorInsideEgo) {
-          const egoCenterY = (egoMinY + egoMaxY) * 0.5;
-          const pushUpCenterY = egoMinY - 34; // 34px clear above EGO screen box (within 24-48px)
-          const pushDownCenterY = egoMaxY + 34; // 34px clear below EGO screen box
+          for (let bi = 0; bi < vehicleBoxes.length; bi++) {
+            const vb = vehicleBoxes[bi];
+            if (
+              boxLeft < vb.maxX &&
+              boxRight > vb.minX &&
+              boxTop < vb.maxY &&
+              boxBottom > vb.minY
+            ) {
+              hitBox = vb;
+              break;
+            }
+          }
+          if (!hitBox) break;
+
+          const vCenterY = (hitBox.minY + hitBox.maxY) * 0.5;
+          const pushUpCenterY = hitBox.minY - 26;
+          const pushDownCenterY = hitBox.maxY + 26;
           const canPushUp = pushUpCenterY - estH * 0.5 >= safeTop;
           const canPushDown = pushDownCenterY + estH * 0.5 <= h - safeBottom;
 
-          if (anchorY <= egoCenterY && canPushUp) {
-            targetY = pushUpCenterY;
+          if (curCenterY <= vCenterY && canPushUp) {
+            curCenterY = pushUpCenterY;
           } else if (canPushDown) {
-            targetY = pushDownCenterY;
+            curCenterY = pushDownCenterY;
           } else if (canPushUp) {
-            targetY = pushUpCenterY;
+            curCenterY = pushUpCenterY;
           } else {
-            targetY = Math.max(
+            curCenterY = Math.max(
               safeTop + estH * 0.5,
               Math.min(h - safeBottom - estH * 0.5, pushUpCenterY)
             );
+            break;
           }
+          targetY = curCenterY;
         }
       }
 

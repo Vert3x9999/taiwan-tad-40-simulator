@@ -266,6 +266,7 @@ export function App() {
           policy={policy}
           cameraMode={cameraMode}
           overlays={overlays}
+          commandPaletteOpen={cmdOpen}
           onChangePolicy={setPolicy}
           onChangeCameraMode={setCameraMode}
           onToggleOverlay={handleToggleOverlay}

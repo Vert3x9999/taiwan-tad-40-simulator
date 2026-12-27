@@ -293,9 +293,11 @@ function DynamicGlbVehicleActor({
     }
 
     root.visible = true;
-    const [px, py, pz] = physToThree(ent.x, ent.y, 0);
+    const zElev = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
+    const pitchRad = typeof ent.pitch === 'number' && Number.isFinite(ent.pitch) ? ent.pitch : 0;
+    const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
     root.position.set(px, py, pz);
-    root.rotation.set(0, ent.heading, 0);
+    root.rotation.set(0, ent.heading, pitchRad);
 
     const simT = live?.t ?? state.clock.elapsedTime;
     const wallT = state.clock.elapsedTime;

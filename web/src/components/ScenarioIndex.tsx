@@ -14,17 +14,21 @@ interface ScenarioIndexProps {
 
 type CategoryFilterId =
   | 'all'
-  | 'weather'
-  | 'junction'
-  | 'highway'
-  | 'mixed'
-  | 'research';
+  | 'junction_turn'
+  | 'bridge_freeway'
+  | 'parking'
+  | 'markets'
+  | 'rural_alley'
+  | 'incident_weather';
 
 interface FilterDef {
   id: CategoryFilterId;
   labelKey: DictKey;
   match: (sc: ScenarioMeta) => boolean;
 }
+
+const bpOf = (sc: ScenarioMeta) =>
+  sc.road_blueprint?.blueprint_id ?? sc.template_id ?? '';
 
 const FILTERS: FilterDef[] = [
   {
@@ -33,56 +37,108 @@ const FILTERS: FilterDef[] = [
     match: () => true,
   },
   {
-    id: 'weather',
-    labelKey: 'filterWeather',
-    match: (sc) =>
-      sc.category === 'weather_lighting' ||
-      sc.category_label.includes('天候') ||
-      (sc.category_label_en ?? '').toLowerCase().includes('weather'),
+    id: 'junction_turn',
+    labelKey: 'filterJunctionTurn',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return (
+        [
+          'tw_standard_4way_signal',
+          'skewed_offset_66deg',
+          'multi_leg_5way_urban',
+          'multi_leg_6way_plaza',
+          'asymmetric_roundabout_tw',
+          'asymmetric_flash_junction_tw',
+          't_junction_blind_alley',
+          'scooter_arterial_3lane',
+          'scooter_waiting_box_junction',
+          'dusk_twilight_crosswalk',
+          'commercial_zebra_plaza',
+          'school_zone_dropoff',
+        ].includes(bp) ||
+        Boolean(sc.tw_markings?.includes('two_stage_turn_box')) ||
+        Boolean(sc.tw_markings?.includes('scooter_stop_box'))
+      );
+    },
   },
   {
-    id: 'junction',
-    labelKey: 'filterJunction',
-    match: (sc) =>
-      [
-        'alley_4way_deadlock',
-        'skewed_offset_junction',
-        'multi_leg_5way_junction',
-        'roundabout_yield',
-      ].includes(sc.template_id) ||
-      sc.category === 'junctions' ||
-      (sc.category_label.includes('路口') &&
-        sc.template_id !== 'freeway_ramp_merge'),
+    id: 'bridge_freeway',
+    labelKey: 'filterBridgeFreeway',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'river_bridge_liling',
+        'freeway_tunnel_portal',
+        'expressway_short_ramp',
+        'freeway_interchange_weave',
+        'freeway_stop_and_go_jam',
+      ].includes(bp);
+    },
   },
   {
-    id: 'highway',
-    labelKey: 'filterHighway',
-    match: (sc) =>
-      sc.template_id === 'freeway_ramp_merge' ||
-      sc.template_id === 'highway_ramp_merge' ||
-      sc.category === 'highway_ramps' ||
-      /國道|匝道|隧道|高架|快速道路/.test(`${sc.name} ${sc.description}`),
+    id: 'parking',
+    labelKey: 'filterParking',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'spiral_parking_ramp_3d',
+        'surface_parking_lot_250',
+        'underground_garage_ramp',
+      ].includes(bp);
+    },
   },
   {
-    id: 'mixed',
-    labelKey: 'filterMixed',
-    match: (sc) =>
-      [
-        'scooter_mixed_arterial',
-        'pedestrian_crosswalk_dart',
-        'peak_market_corridor',
-        'workzone_flagger_single_lane',
-        'emergency_corridor',
-        'market_crowd_occlusion',
-        'scooter_mixed_swarm',
-      ].includes(sc.template_id) ||
-      sc.category === 'mixed_traffic' ||
-      sc.category_label.includes('混流'),
+    id: 'markets',
+    labelKey: 'filterMarkets',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'peak_wet_market_420',
+        'night_market_barricade_dropoff',
+        'night_market_lantern_440',
+        'temple_procession_corridor',
+      ].includes(bp);
+    },
   },
   {
-    id: 'research',
-    labelKey: 'filterResearch',
-    match: (sc) => !sc.is_official_scope || sc.category_label.includes('研究延伸'),
+    id: 'rural_alley',
+    labelKey: 'filterRuralAlley',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'rural_ultra_narrow_farm_300',
+        'hillside_8pct_skew_junction',
+        'mountain_fog_blind_curve',
+        'narrow_alley_4way_270',
+        'narrow_alley_4way_290',
+        'asymmetric_alley_pole_310',
+        'alley_delivery_bottleneck',
+        'community_shared_lane',
+      ].includes(bp);
+    },
+  },
+  {
+    id: 'incident_weather',
+    labelKey: 'filterIncidentWeather',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      const w = sc.climate_profile?.weather;
+      return (
+        [
+          'road_crash_incident_bypass',
+          'workzone_taper_flagger',
+          'double_parked_arterial',
+          'bus_stop_curb_pocket',
+          'emergency_boulevard_wide',
+          'hospital_er_dropoff',
+          'commuter_arterial_dawn',
+        ].includes(bp) ||
+        w === 'heavy_downpour' ||
+        w === 'dense_fog' ||
+        Boolean(sc.tw_hazards?.includes('dooring_event')) ||
+        Boolean(sc.tw_hazards?.includes('double_parking_bypass'))
+      );
+    },
   },
 ];
 

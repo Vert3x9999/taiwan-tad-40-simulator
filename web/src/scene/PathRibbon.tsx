@@ -238,8 +238,8 @@ export function PathRibbon({
       return;
     }
 
-    const egoLen = egoLengthRef.current || 4.75;
-    const egoWid = egoWidthRef.current || 1.88;
+    const egoLen = egoLengthRef.current || 4.79;
+    const egoWid = egoWidthRef.current || 1.92;
     const corridorHalfW = egoWid * 0.88 * 0.5;
 
     // 1. Sample EGO's actual future front-bumper trajectory from livePolicyFrames over 2.5s
@@ -503,19 +503,20 @@ export function PathRibbon({
     coordAttr.needsUpdate = true;
 
     // 5. State-driven color & opacity with smooth damping
+    // Truncation before an approaching scooter/vehicle/pedestrian smoothly shifts to amber (#F2A33C);
+    // muted coral (#D6685E) is reserved for true deadlock or emergency hard-braking.
     const snapEgo = store.telemetrySnapshot?.ego;
     const isHardBrake = snapEgo !== undefined && snapEgo.accelMps2 <= -2.5;
-    const isHoldOrDeadlock =
-      ego.state === 'deadlock' ||
-      ego.state === 'stopped' ||
-      snapEgo?.statusKey === 'deadlock' ||
-      snapEgo?.statusKey === 'hold' ||
-      isHardBrake;
+    const isDeadlock =
+      ego.state === 'deadlock' || snapEgo?.statusKey === 'deadlock';
+    const isHoldOrDeadlock = isDeadlock || (!wasTruncated && isHardBrake);
     const isYieldOrTrunc =
       wasTruncated ||
       ego.state === 'yielding' ||
+      ego.state === 'stopped' ||
       ego.state === 'reversing' ||
-      snapEgo?.statusKey === 'yield';
+      snapEgo?.statusKey === 'yield' ||
+      snapEgo?.statusKey === 'hold';
 
     const targetColor = isHoldOrDeadlock
       ? colorHold

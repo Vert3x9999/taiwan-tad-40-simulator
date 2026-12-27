@@ -369,9 +369,9 @@ export function SceneCanvas({
   const egoDim = useMemo(
     () =>
       getMetricDim(dimensions, 'ego', {
-        length: 4.75,
+        length: 4.79,
         width: 1.92,
-        height: 1.44,
+        height: 1.62,
       }),
     [dimensions]
   );
