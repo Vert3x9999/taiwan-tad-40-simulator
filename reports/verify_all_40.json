@@ -1,0 +1,837 @@
+{
+  "generated_at": "2026-12-27T22:56:46.195331+00:00",
+  "branch": "feat/polish-sprint-1-4",
+  "commit": "6b35ab9",
+  "overall_physics_pass": true,
+  "pass_count": 40,
+  "total_scenarios": 40,
+  "ledger_summary": {
+    "total": 26,
+    "pass": 14,
+    "warn": 5,
+    "fail": 7
+  },
+  "ledger_checks": [
+    {
+      "id": "REG-001",
+      "status": "PASS",
+      "summary": "Model Y origin, zero transmission & zero-GC fade",
+      "details": []
+    },
+    {
+      "id": "REG-002",
+      "status": "PASS",
+      "summary": "Turn signal field coverage 40/40 & shell-mount check",
+      "details": []
+    },
+    {
+      "id": "REG-003",
+      "status": "PASS",
+      "summary": "Standard junction 4-corner turn boxes (S01=4)",
+      "details": []
+    },
+    {
+      "id": "REG-004",
+      "status": "PASS",
+      "summary": "Stop-line / scooter-box / crosswalk sequence (S01 boxes=4)",
+      "details": []
+    },
+    {
+      "id": "REG-005",
+      "status": "PASS",
+      "summary": "Zero lane divider overlap into stop/turn boxes or crosswalks",
+      "details": []
+    },
+    {
+      "id": "REG-006",
+      "status": "WARN",
+      "summary": "Mixed-lane floor arrows contract not yet populated (0/40)",
+      "details": [
+        "Missing explicit 'lane_arrows' contract field across all 40 road_geometries (0/40)"
+      ]
+    },
+    {
+      "id": "REG-007",
+      "status": "FAIL",
+      "summary": "Missing unified road_width_spec SSoT in 40/40 scenarios",
+      "details": [
+        "Missing road_width_spec: S01, S02, S03, S04, S05, S06, S07, S08, S09, S10..."
+      ]
+    },
+    {
+      "id": "REG-008",
+      "status": "PASS",
+      "summary": "Crosswalk center islands & rigid obstacle clearance",
+      "details": []
+    },
+    {
+      "id": "REG-009",
+      "status": "PASS",
+      "summary": "Road-end >= 25m no-build corridor & unobstructed exits",
+      "details": []
+    },
+    {
+      "id": "REG-010",
+      "status": "PASS",
+      "summary": "Zero 4-leg symmetrical parked cars & junction leg reach >= 15m",
+      "details": []
+    },
+    {
+      "id": "REG-011",
+      "status": "PASS",
+      "summary": "3-5 aspect horizontal cantilever signal & visor rig present",
+      "details": []
+    },
+    {
+      "id": "REG-012",
+      "status": "WARN",
+      "summary": "Signal blocklist clean, but unsignalized titles carry flashing_yellow_red",
+      "details": [
+        "S09 title says '無號誌' but has tw_signals=['flashing_yellow_red', 'flashing_yellow_red']",
+        "S29 title says '無號誌' but has tw_signals=['flashing_yellow_red', 'flashing_yellow_red']"
+      ]
+    },
+    {
+      "id": "REG-013",
+      "status": "PASS",
+      "summary": "S02 Liling Bridge 2 car + 1 white-line scooter lane",
+      "details": []
+    },
+    {
+      "id": "REG-014",
+      "status": "FAIL",
+      "summary": "Tunnel/ramp separation, right-side merge & white gore",
+      "details": [
+        "S07 still mixes tunnel portal with ramp lanes: ['L_RAMP_MERGE']"
+      ]
+    },
+    {
+      "id": "REG-015",
+      "status": "FAIL",
+      "summary": "S13 single roundabout & tangent CCW entry",
+      "details": [
+        "S13 EGO radial-inward component 0.94 > 0.72 (non-tangent T-bone entry)"
+      ]
+    },
+    {
+      "id": "REG-016",
+      "status": "WARN",
+      "summary": "S33 3D helical ramp (dz=4.17m)",
+      "details": [
+        "S33 mixes scooters on ramp without explicit car/scooter separation"
+      ]
+    },
+    {
+      "id": "REG-017",
+      "status": "FAIL",
+      "summary": "S35 underground retaining walls, ceiling beams & entry gate",
+      "details": [
+        "UndergroundGarage missing solid side retaining walls",
+        "UndergroundGarage entry gate not wall-flushed/enclosed (verify visually on sheet_05)"
+      ]
+    },
+    {
+      "id": "REG-018",
+      "status": "FAIL",
+      "summary": "S40 3.05m farm road, tree clearance & non_yielding branch",
+      "details": [
+        "S40 missing opponent_mode: 'non_yielding' reverse-yield branch"
+      ]
+    },
+    {
+      "id": "REG-019",
+      "status": "PASS",
+      "summary": "Full drive-to-exit despawn & zero mid-road truncation",
+      "details": []
+    },
+    {
+      "id": "REG-020",
+      "status": "FAIL",
+      "summary": "Rain <= 0.24, ripple <= 0.18 & headlight cone <= 0.14",
+      "details": [
+        "WeatherClimateRig rainOpacity values [0.52, 0.58, 0.42, 0.46, 0.34, 0.4] exceed <= 0.24",
+        "VehicleModels baseBeamOpacity values [0.5, 0.24] exceed <= 0.14"
+      ]
+    },
+    {
+      "id": "REG-021",
+      "status": "WARN",
+      "summary": "Daylight/weather decoupling & clear_dry zero-rain check",
+      "details": [
+        "WeatherClimateRig noon_harsh still uses dark obsidian '#0B0A10' sky/bg under Dark UI (not decoupled to daylight)"
+      ]
+    },
+    {
+      "id": "REG-022",
+      "status": "FAIL",
+      "summary": "Zero horizontal overflow & completion pill gap >= 14px",
+      "details": [
+        "sim-complete-badge uses mb-2 (8px) < required >= 14px clearance above dock"
+      ]
+    },
+    {
+      "id": "REG-023",
+      "status": "PASS",
+      "summary": "Hover default-off/edge-flip, FSD clearance & Light asphalt #C2C8D2",
+      "details": []
+    },
+    {
+      "id": "REG-024",
+      "status": "PASS",
+      "summary": "EN zero-CJK (0 violations) & telemetry SSoT",
+      "details": []
+    },
+    {
+      "id": "REG-025",
+      "status": "WARN",
+      "summary": "40-scenario deduplication (39 unique blueprints)",
+      "details": [
+        "Duplicate road blueprints sharing slots: {'scooter_waiting_box_junction': ['S21', 'S28']}",
+        "Multiple market slots not yet time-of-day consolidated: ['S31', 'S32', 'S34']"
+      ]
+    },
+    {
+      "id": "REG-026",
+      "status": "PASS",
+      "summary": "6 emergency/incident classes covered (6/6)",
+      "details": []
+    }
+  ],
+  "summary_metrics": {
+    "overlap_count": 0,
+    "off_road_or_forbidden_zone_count": 0,
+    "symmetrical_four_leg_parked_car_count": 0,
+    "wrong_way_lane_intrusion_count": 0,
+    "static_island_collision_count": 0,
+    "building_blocking_road_exit_count": 0,
+    "marking_alignment_valid": true,
+    "short_fake_tunnel_count": 0,
+    "parking_or_bridge_traffic_light_count": 0,
+    "spiral_parking_elevation_delta_m": 4.17,
+    "highway_onramp_is_on_driver_right": true,
+    "highway_gore_is_white": true,
+    "unfinished_mid_road_ego_count": 0,
+    "despawn_before_road_end_count": 0,
+    "s40_max_road_width_m": 3.04,
+    "s40_has_passing_bay_bulge": false,
+    "crosswalk_center_island_count": 0,
+    "marking_overlaps_lane_divider_count": 0,
+    "tunnel_pillar_road_clipping_count": 0,
+    "double_roundabout_count": 0,
+    "occlusion_violation_count": 0,
+    "clearance_violation_count": 0,
+    "truncated_mid_conflict_count": 0,
+    "micro_ebike_speed_violation_count": 0,
+    "tw_rule_behavior_violation_count": 0,
+    "unique_fingerprints": 40,
+    "unique_blueprints": 39,
+    "unique_geom_hashes": 36,
+    "unique_actor_vectors": 37,
+    "unique_climate_combinations": 21,
+    "scenarios_index_bytes": 79379,
+    "s31_trajectory_gzip_bytes": 352207,
+    "en_cjk_violations": 0
+  },
+  "scenarios": [
+    {
+      "code": "S01",
+      "passed": true,
+      "blueprint_id": "tw_standard_4way_signal",
+      "weather": "clear_dry",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6954378630609485,
+      "min_veh_vru_m": 1.3299470482856615,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S02",
+      "passed": true,
+      "blueprint_id": "river_bridge_liling",
+      "weather": "heavy_downpour",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.0260983987646726,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S03",
+      "passed": true,
+      "blueprint_id": "mountain_fog_blind_curve",
+      "weather": "dense_fog",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.284614305732739,
+      "min_veh_vru_m": 1.4221225092565877,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S04",
+      "passed": true,
+      "blueprint_id": "commuter_arterial_dawn",
+      "weather": "clear_dry",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.7349999999999994,
+      "min_veh_vru_m": 1.0261328027583103,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S05",
+      "passed": true,
+      "blueprint_id": "narrow_alley_4way_290",
+      "weather": "clear_dry",
+      "tod": "night_glare",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.5050702090756839,
+      "min_veh_vru_m": null,
+      "tight_exception": true,
+      "failures": []
+    },
+    {
+      "code": "S06",
+      "passed": true,
+      "blueprint_id": "asymmetric_alley_pole_310",
+      "weather": "heavy_downpour",
+      "tod": "night_glare",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.5045315705061632,
+      "min_veh_vru_m": 1.5799999999999998,
+      "tight_exception": true,
+      "failures": []
+    },
+    {
+      "code": "S07",
+      "passed": true,
+      "blueprint_id": "freeway_tunnel_portal",
+      "weather": "humid_haze",
+      "tod": "tunnel_transition",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.1399999999999997,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S08",
+      "passed": true,
+      "blueprint_id": "dusk_twilight_crosswalk",
+      "weather": "humid_haze",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.2899999999999991,
+      "min_veh_vru_m": 1.0252199249380398,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S09",
+      "passed": true,
+      "blueprint_id": "narrow_alley_4way_270",
+      "weather": "clear_dry",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.5000315093002574,
+      "min_veh_vru_m": 1.4840733636855397,
+      "tight_exception": true,
+      "failures": []
+    },
+    {
+      "code": "S10",
+      "passed": true,
+      "blueprint_id": "multi_leg_6way_plaza",
+      "weather": "clear_dry",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.690742405865092,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S11",
+      "passed": true,
+      "blueprint_id": "skewed_offset_66deg",
+      "weather": "humid_haze",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6900000000000013,
+      "min_veh_vru_m": 1.0299470482856614,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S12",
+      "passed": true,
+      "blueprint_id": "multi_leg_5way_urban",
+      "weather": "humid_haze",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.35407336368554,
+      "min_veh_vru_m": 1.3299470482856615,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S13",
+      "passed": true,
+      "blueprint_id": "asymmetric_roundabout_tw",
+      "weather": "humid_haze",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6924536474992966,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S14",
+      "passed": true,
+      "blueprint_id": "expressway_short_ramp",
+      "weather": "windy_gust",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.5999999999999999,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S15",
+      "passed": true,
+      "blueprint_id": "freeway_interchange_weave",
+      "weather": "heavy_downpour",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6902577608169587,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S16",
+      "passed": true,
+      "blueprint_id": "hillside_8pct_skew_junction",
+      "weather": "dense_fog",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.8737320784707302,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S17",
+      "passed": true,
+      "blueprint_id": "community_shared_lane",
+      "weather": "light_rain",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.0386151135057016,
+      "min_veh_vru_m": 1.0685501034147733,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S18",
+      "passed": true,
+      "blueprint_id": "t_junction_blind_alley",
+      "weather": "light_rain",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6986560735191483,
+      "min_veh_vru_m": 3.68,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S19",
+      "passed": true,
+      "blueprint_id": "scooter_arterial_3lane",
+      "weather": "clear_dry",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.73,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S20",
+      "passed": true,
+      "blueprint_id": "freeway_stop_and_go_jam",
+      "weather": "humid_haze",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6945363763683972,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S21",
+      "passed": true,
+      "blueprint_id": "scooter_waiting_box_junction",
+      "weather": "light_rain",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.73,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S22",
+      "passed": true,
+      "blueprint_id": "commercial_zebra_plaza",
+      "weather": "light_rain",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.994999999999999,
+      "min_veh_vru_m": 1.0212272640732318,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S23",
+      "passed": true,
+      "blueprint_id": "school_zone_dropoff",
+      "weather": "light_rain",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.693639384161595,
+      "min_veh_vru_m": 1.9594952333423976,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S24",
+      "passed": true,
+      "blueprint_id": "workzone_taper_flagger",
+      "weather": "clear_dry",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6957978250717202,
+      "min_veh_vru_m": 1.5640270344354326,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S25",
+      "passed": true,
+      "blueprint_id": "road_crash_incident_bypass",
+      "weather": "light_rain",
+      "tod": "night_glare",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.694281900479364,
+      "min_veh_vru_m": 1.2569134988277852,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S26",
+      "passed": true,
+      "blueprint_id": "bus_stop_curb_pocket",
+      "weather": "light_rain",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.7350000000000002,
+      "min_veh_vru_m": 1.020955032028652,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S27",
+      "passed": true,
+      "blueprint_id": "double_parked_arterial",
+      "weather": "clear_dry",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6949609102827132,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S28",
+      "passed": true,
+      "blueprint_id": "scooter_waiting_box_junction",
+      "weather": "heavy_downpour",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.73,
+      "min_veh_vru_m": 1.4326391453771727,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S29",
+      "passed": true,
+      "blueprint_id": "asymmetric_flash_junction_tw",
+      "weather": "windy_gust",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6930178583690155,
+      "min_veh_vru_m": 1.5099470482856607,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S30",
+      "passed": true,
+      "blueprint_id": "emergency_boulevard_wide",
+      "weather": "clear_dry",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.7093066151645212,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S31",
+      "passed": true,
+      "blueprint_id": "peak_wet_market_420",
+      "weather": "humid_haze",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.5440733636855398,
+      "min_veh_vru_m": 0.6810233444019264,
+      "tight_exception": true,
+      "failures": []
+    },
+    {
+      "code": "S32",
+      "passed": true,
+      "blueprint_id": "night_market_barricade_dropoff",
+      "weather": "clear_dry",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.9293563470452713,
+      "min_veh_vru_m": 1.7501922323601957,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S33",
+      "passed": true,
+      "blueprint_id": "spiral_parking_ramp_3d",
+      "weather": "clear_dry",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.1356986690132267,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S34",
+      "passed": true,
+      "blueprint_id": "night_market_lantern_440",
+      "weather": "humid_haze",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.6890631787810831,
+      "min_veh_vru_m": 1.8036447428955267,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S35",
+      "passed": true,
+      "blueprint_id": "underground_garage_ramp",
+      "weather": "clear_dry",
+      "tod": "tunnel_transition",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.8186193973265727,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S36",
+      "passed": true,
+      "blueprint_id": "alley_delivery_bottleneck",
+      "weather": "clear_dry",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.5619033698724747,
+      "min_veh_vru_m": 4.660101952596421,
+      "tight_exception": true,
+      "failures": []
+    },
+    {
+      "code": "S37",
+      "passed": true,
+      "blueprint_id": "temple_procession_corridor",
+      "weather": "windy_gust",
+      "tod": "dusk_rush",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.0140733636855397,
+      "min_veh_vru_m": 1.0234491750994539,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S38",
+      "passed": true,
+      "blueprint_id": "hospital_er_dropoff",
+      "weather": "light_rain",
+      "tod": "night_urban",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 0.7075466198578508,
+      "min_veh_vru_m": 2.782850806851044,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S39",
+      "passed": true,
+      "blueprint_id": "surface_parking_lot_250",
+      "weather": "windy_gust",
+      "tod": "noon_harsh",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.3790428156094134,
+      "min_veh_vru_m": 2.3094989095764764,
+      "tight_exception": false,
+      "failures": []
+    },
+    {
+      "code": "S40",
+      "passed": true,
+      "blueprint_id": "rural_ultra_narrow_farm_300",
+      "weather": "dense_fog",
+      "tod": "dawn_low_sun",
+      "overlaps": 0,
+      "off_road": 0,
+      "occl_err": 0,
+      "clr_err": 0,
+      "min_veh_veh_m": 1.0450000000000017,
+      "min_veh_vru_m": null,
+      "tight_exception": false,
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,875 @@
+{
+  "generated_at": "2026-12-27T22:52:07.194Z",
+  "base_url": "http://127.0.0.1:4173",
+  "target_codes": [
+    "S01",
+    "S02",
+    "S03",
+    "S04",
+    "S05",
+    "S06",
+    "S07",
+    "S08",
+    "S09",
+    "S10",
+    "S11",
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S16",
+    "S17",
+    "S18",
+    "S19",
+    "S20",
+    "S21",
+    "S22",
+    "S23",
+    "S24",
+    "S25",
+    "S26",
+    "S27",
+    "S28",
+    "S29",
+    "S30",
+    "S31",
+    "S32",
+    "S33",
+    "S34",
+    "S35",
+    "S36",
+    "S37",
+    "S38",
+    "S39",
+    "S40"
+  ],
+  "hires": false,
+  "viewports": {
+    "1280x720": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "offenders": 0,
+      "bad": []
+    },
+    "1366x768": {
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "offenders": 0,
+      "bad": []
+    },
+    "1440x900": {
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "offenders": 0,
+      "bad": []
+    },
+    "390x844": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "offenders": 0,
+      "bad": []
+    }
+  },
+  "interactions": {
+    "hoverDefaultOff": true,
+    "egoSpeed": {
+      "hover": "0.00 m/s (0.0 km/h)",
+      "rail": "0.00 m/s (0.0 km/h)"
+    },
+    "rightmostTooltip": {
+      "entity": "VEH_E",
+      "tip": {
+        "left": 831,
+        "right": 1059,
+        "top": 455.828125,
+        "bottom": 566.828125
+      },
+      "canvasRight": 1087
+    },
+    "fsdClearance": {
+      "dockTop": 783.828125,
+      "egoRearPy": 733.6977522718669,
+      "clearancePx": 50.1
+    },
+    "enCjk": {
+      "count": 0,
+      "sample": ""
+    }
+  },
+  "scenarios": {
+    "S01": {
+      "midSec": 11.3,
+      "durationSec": 25,
+      "domOffenders": 0,
+      "signalCount": 4,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": true,
+      "midImage": "renders/autoloop_40/S01_mid.png",
+      "endImage": "renders/autoloop_40/S01_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S01: completion badge gap 7px < 14px"
+      ]
+    },
+    "S02": {
+      "midSec": 5.4,
+      "durationSec": 12.1,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S02_mid.png",
+      "endImage": "renders/autoloop_40/S02_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S02: completion badge gap 7px < 14px"
+      ]
+    },
+    "S03": {
+      "midSec": 7.7,
+      "durationSec": 17,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S03_mid.png",
+      "endImage": "renders/autoloop_40/S03_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S03: completion badge gap 7px < 14px"
+      ]
+    },
+    "S04": {
+      "midSec": 7.6,
+      "durationSec": 16.8,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S04_mid.png",
+      "endImage": "renders/autoloop_40/S04_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S04: completion badge gap 7px < 14px"
+      ]
+    },
+    "S05": {
+      "midSec": 11.2,
+      "durationSec": 24.8,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S05_mid.png",
+      "endImage": "renders/autoloop_40/S05_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S05: completion badge gap 7px < 14px"
+      ]
+    },
+    "S06": {
+      "midSec": 7.3,
+      "durationSec": 16.3,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S06_mid.png",
+      "endImage": "renders/autoloop_40/S06_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S06: completion badge gap 7px < 14px"
+      ]
+    },
+    "S07": {
+      "midSec": 6,
+      "durationSec": 13.4,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S07_mid.png",
+      "endImage": "renders/autoloop_40/S07_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S07: completion badge gap 7px < 14px"
+      ]
+    },
+    "S08": {
+      "midSec": 8,
+      "durationSec": 17.8,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S08_mid.png",
+      "endImage": "renders/autoloop_40/S08_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S08: completion badge gap 7px < 14px"
+      ]
+    },
+    "S09": {
+      "midSec": 11.2,
+      "durationSec": 24.8,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S09_mid.png",
+      "endImage": "renders/autoloop_40/S09_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S09: completion badge gap 7px < 14px"
+      ]
+    },
+    "S10": {
+      "midSec": 8.8,
+      "durationSec": 19.6,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S10_mid.png",
+      "endImage": "renders/autoloop_40/S10_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S10: completion badge gap 7px < 14px"
+      ]
+    },
+    "S11": {
+      "midSec": 8.4,
+      "durationSec": 18.6,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S11_mid.png",
+      "endImage": "renders/autoloop_40/S11_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S11: completion badge gap 7px < 14px"
+      ]
+    },
+    "S12": {
+      "midSec": 8.6,
+      "durationSec": 19.2,
+      "domOffenders": 0,
+      "signalCount": 3,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S12_mid.png",
+      "endImage": "renders/autoloop_40/S12_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S12: completion badge gap 7px < 14px"
+      ]
+    },
+    "S13": {
+      "midSec": 7.4,
+      "durationSec": 16.5,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S13_mid.png",
+      "endImage": "renders/autoloop_40/S13_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S13: completion badge gap 7px < 14px"
+      ]
+    },
+    "S14": {
+      "midSec": 5.8,
+      "durationSec": 12.8,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S14_mid.png",
+      "endImage": "renders/autoloop_40/S14_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S14: completion badge gap 7px < 14px"
+      ]
+    },
+    "S15": {
+      "midSec": 6.6,
+      "durationSec": 14.7,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S15_mid.png",
+      "endImage": "renders/autoloop_40/S15_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S15: completion badge gap 7px < 14px"
+      ]
+    },
+    "S16": {
+      "midSec": 8.2,
+      "durationSec": 18.3,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S16_mid.png",
+      "endImage": "renders/autoloop_40/S16_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S16: completion badge gap 7px < 14px"
+      ]
+    },
+    "S17": {
+      "midSec": 10.8,
+      "durationSec": 23.9,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S17_mid.png",
+      "endImage": "renders/autoloop_40/S17_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S17: completion badge gap 7px < 14px"
+      ]
+    },
+    "S18": {
+      "midSec": 7.5,
+      "durationSec": 16.6,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S18_mid.png",
+      "endImage": "renders/autoloop_40/S18_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S18: completion badge gap 7px < 14px"
+      ]
+    },
+    "S19": {
+      "midSec": 5.5,
+      "durationSec": 12.2,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S19_mid.png",
+      "endImage": "renders/autoloop_40/S19_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S19: completion badge gap 7px < 14px"
+      ]
+    },
+    "S20": {
+      "midSec": 16.5,
+      "durationSec": 36.7,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S20_mid.png",
+      "endImage": "renders/autoloop_40/S20_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S20: completion badge gap 7px < 14px"
+      ]
+    },
+    "S21": {
+      "midSec": 7.4,
+      "durationSec": 16.4,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S21_mid.png",
+      "endImage": "renders/autoloop_40/S21_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S21: completion badge gap 7px < 14px"
+      ]
+    },
+    "S22": {
+      "midSec": 9,
+      "durationSec": 20,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S22_mid.png",
+      "endImage": "renders/autoloop_40/S22_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S22: completion badge gap 7px < 14px"
+      ]
+    },
+    "S23": {
+      "midSec": 11,
+      "durationSec": 24.4,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S23_mid.png",
+      "endImage": "renders/autoloop_40/S23_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S23: completion badge gap 7px < 14px"
+      ]
+    },
+    "S24": {
+      "midSec": 9.4,
+      "durationSec": 20.8,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S24_mid.png",
+      "endImage": "renders/autoloop_40/S24_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S24: completion badge gap 7px < 14px"
+      ]
+    },
+    "S25": {
+      "midSec": 9.7,
+      "durationSec": 21.5,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S25_mid.png",
+      "endImage": "renders/autoloop_40/S25_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S25: completion badge gap 7px < 14px"
+      ]
+    },
+    "S26": {
+      "midSec": 8.4,
+      "durationSec": 18.7,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S26_mid.png",
+      "endImage": "renders/autoloop_40/S26_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S26: completion badge gap 7px < 14px"
+      ]
+    },
+    "S27": {
+      "midSec": 6.2,
+      "durationSec": 13.8,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S27_mid.png",
+      "endImage": "renders/autoloop_40/S27_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S27: completion badge gap 7px < 14px"
+      ]
+    },
+    "S28": {
+      "midSec": 7.7,
+      "durationSec": 17,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S28_mid.png",
+      "endImage": "renders/autoloop_40/S28_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S28: completion badge gap 7px < 14px"
+      ]
+    },
+    "S29": {
+      "midSec": 9.5,
+      "durationSec": 21.1,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S29_mid.png",
+      "endImage": "renders/autoloop_40/S29_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S29: completion badge gap 7px < 14px"
+      ]
+    },
+    "S30": {
+      "midSec": 4.5,
+      "durationSec": 10,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S30_mid.png",
+      "endImage": "renders/autoloop_40/S30_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S30: completion badge gap 7px < 14px"
+      ]
+    },
+    "S31": {
+      "midSec": 19.2,
+      "durationSec": 42.7,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S31_mid.png",
+      "endImage": "renders/autoloop_40/S31_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S31: completion badge gap 7px < 14px"
+      ]
+    },
+    "S32": {
+      "midSec": 10.7,
+      "durationSec": 23.7,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "parked_complete",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S32_mid.png",
+      "endImage": "renders/autoloop_40/S32_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S32: completion badge gap 7px < 14px"
+      ]
+    },
+    "S33": {
+      "midSec": 9.1,
+      "durationSec": 20.2,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S33_mid.png",
+      "endImage": "renders/autoloop_40/S33_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S33: completion badge gap 7px < 14px"
+      ]
+    },
+    "S34": {
+      "midSec": 12.7,
+      "durationSec": 28.2,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S34_mid.png",
+      "endImage": "renders/autoloop_40/S34_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S34: completion badge gap 7px < 14px"
+      ]
+    },
+    "S35": {
+      "midSec": 8.4,
+      "durationSec": 18.7,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": false,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "parked_complete",
+      "replayResetOk": true,
+      "midImage": "renders/autoloop_40/S35_mid.png",
+      "endImage": "renders/autoloop_40/S35_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S35: completion badge gap 7px < 14px"
+      ]
+    },
+    "S36": {
+      "midSec": 16.6,
+      "durationSec": 36.8,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S36_mid.png",
+      "endImage": "renders/autoloop_40/S36_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S36: completion badge gap 7px < 14px"
+      ]
+    },
+    "S37": {
+      "midSec": 10.8,
+      "durationSec": 24.1,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S37_mid.png",
+      "endImage": "renders/autoloop_40/S37_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S37: completion badge gap 7px < 14px"
+      ]
+    },
+    "S38": {
+      "midSec": 4.9,
+      "durationSec": 10.9,
+      "domOffenders": 0,
+      "signalCount": 2,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S38_mid.png",
+      "endImage": "renders/autoloop_40/S38_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S38: completion badge gap 7px < 14px"
+      ]
+    },
+    "S39": {
+      "midSec": 11.4,
+      "durationSec": 25.3,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "parked_complete",
+      "replayResetOk": true,
+      "midImage": "renders/autoloop_40/S39_mid.png",
+      "endImage": "renders/autoloop_40/S39_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S39: completion badge gap 7px < 14px"
+      ]
+    },
+    "S40": {
+      "midSec": 16.7,
+      "durationSec": 37.1,
+      "domOffenders": 0,
+      "signalCount": 0,
+      "fogVeilCount": 0,
+      "hasFogExp2": true,
+      "badgePresent": true,
+      "badgeGapPx": 7,
+      "endState": "cleared",
+      "replayResetOk": null,
+      "midImage": "renders/autoloop_40/S40_mid.png",
+      "endImage": "renders/autoloop_40/S40_end.png",
+      "status": "WARN",
+      "failures": [],
+      "warnings": [
+        "REG-022 S40: completion badge gap 7px < 14px"
+      ]
+    }
+  },
+  "runtime": {
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "httpErrors": 0,
+    "samples": {
+      "console": [],
+      "page": [],
+      "http": []
+    }
+  },
+  "failures": [
+    "REG-022: completion pill gap above dock is 7px < 14px (applies to dock spacing)"
+  ],
+  "warnings": []
+}

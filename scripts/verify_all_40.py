@@ -31,8 +31,11 @@ import hashlib
 import json
 import math
 import re
+import struct
+import subprocess
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +57,14 @@ SCENARIOS_PATH = WEB_DATA_DIR / "scenarios_40.json"
 SCENARIOS_INDEX_PATH = WEB_DATA_DIR / "scenarios_index.json"
 SAMPLE_RESULTS_PATH = WEB_DATA_DIR / "sample_results.json"
 TRAJ_DIR = WEB_DATA_DIR / "trajectories"
+REPORTS_DIR = ROOT / "reports"
+VERIFY_REPORT_PATH = REPORTS_DIR / "verify_all_40.json"
+MODELS_DIR = ROOT / "web" / "public" / "models"
+VEHICLE_MODELS_PATH = ROOT / "web" / "src" / "scene" / "models" / "VehicleModels.tsx"
+WEATHER_RIG_PATH = ROOT / "web" / "src" / "scene" / "WeatherClimateRig.tsx"
+THEME_PALETTE_PATH = ROOT / "web" / "src" / "scene" / "themePalette.ts"
+SPIRAL_PARKING_PATH = ROOT / "web" / "src" / "scene" / "SpiralParkingStructure.tsx"
+SIM_STAGE_PATH = ROOT / "web" / "src" / "components" / "SimulationStage.tsx"
 
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
 MULTI_PHASE_CODES = {
@@ -1354,6 +1365,433 @@ def verify_scenario(
     }
 
 
+def evaluate_ledger_checks(
+    scenarios_map: dict[str, dict[str, Any]],
+    road_geoms: dict[str, dict[str, Any]],
+    results: list[dict[str, Any]],
+    metrics: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """
+    Evaluate REG-001 through REG-026 honestly against live data, models, and source files.
+    Missing required schema fields or violated thresholds MUST emit FAIL or WARN (never fake PASS).
+    """
+    checks: list[dict[str, Any]] = []
+
+    def add(reg_id: str, status: str, summary: str, details: list[str] | None = None) -> None:
+        checks.append(
+            {
+                "id": reg_id,
+                "status": status,  # PASS | WARN | FAIL
+                "summary": summary,
+                "details": details or [],
+            }
+        )
+
+    vm_src = VEHICLE_MODELS_PATH.read_text(encoding="utf-8") if VEHICLE_MODELS_PATH.exists() else ""
+    wc_src = WEATHER_RIG_PATH.read_text(encoding="utf-8") if WEATHER_RIG_PATH.exists() else ""
+    tp_src = THEME_PALETTE_PATH.read_text(encoding="utf-8") if THEME_PALETTE_PATH.exists() else ""
+    sr_src = STRUCTURES_RIG_PATH.read_text(encoding="utf-8") if STRUCTURES_RIG_PATH.exists() else ""
+    sig_src = SIGNALS_RIG_PATH.read_text(encoding="utf-8") if SIGNALS_RIG_PATH.exists() else ""
+    sp_src = SPIRAL_PARKING_PATH.read_text(encoding="utf-8") if SPIRAL_PARKING_PATH.exists() else ""
+    stage_src = SIM_STAGE_PATH.read_text(encoding="utf-8") if SIM_STAGE_PATH.exists() else ""
+
+    # REG-001: Model Y origin/dimensions, zero KHR_materials_transmission, zero material.clone() inside useFrame
+    reg001_errs: list[str] = []
+    if not metrics["metric_ratio_valid"]:
+        reg001_errs.append("dimensions.json Model Y metric ratio invalid")
+    if MODELS_DIR.exists():
+        for gp in sorted(MODELS_DIR.glob("*.glb")):
+            raw = gp.read_bytes()
+            if len(raw) >= 20:
+                jlen = struct.unpack_from("<I", raw, 12)[0]
+                chunk = raw[20 : 20 + jlen]
+                if b"KHR_materials_transmission" in chunk:
+                    reg001_errs.append(f"{gp.name} contains forbidden KHR_materials_transmission")
+                if gp.name == "ego_sedan.glb":
+                    try:
+                        gj = json.loads(chunk.decode("utf-8"))
+                        pos_mins = [
+                            a["min"]
+                            for a in gj.get("accessors", [])
+                            if a.get("type") == "VEC3" and isinstance(a.get("min"), list) and len(a["min"]) == 3
+                        ]
+                        pos_maxs = [
+                            a["max"]
+                            for a in gj.get("accessors", [])
+                            if a.get("type") == "VEC3" and isinstance(a.get("max"), list) and len(a["max"]) == 3
+                        ]
+                        if pos_mins and pos_maxs:
+                            min_y = min(v[1] for v in pos_mins)
+                            cx = 0.5 * (min(v[0] for v in pos_mins) + max(v[0] for v in pos_maxs))
+                            cz = 0.5 * (min(v[2] for v in pos_mins) + max(v[2] for v in pos_maxs))
+                            if abs(min_y) > 0.08:
+                                reg001_errs.append(f"ego_sedan.glb min_y={min_y:.3f}m != 0")
+                            if abs(cx) > 0.12 or abs(cz) > 0.12:
+                                reg001_errs.append(f"ego_sedan.glb origin offset cx={cx:.3f}, cz={cz:.3f}")
+                    except Exception as exc:
+                        reg001_errs.append(f"ego_sedan.glb parse error: {exc}")
+    # Ensure no material.clone() inside useFrame block
+    for m_uf in re.finditer(r"useFrame\s*\([^)]*\)\s*=>\s*\{", vm_src):
+        snippet = vm_src[m_uf.start() : m_uf.start() + 3000]
+        if ".clone(" in snippet and "useMemo" not in snippet[: snippet.find(".clone(")]:
+            reg001_errs.append("VehicleModels.tsx calls .clone() inside useFrame")
+            break
+    add("REG-001", "PASS" if not reg001_errs else "FAIL", "Model Y origin, zero transmission & zero-GC fade", reg001_errs)
+
+    # REG-002: Turn signals shell-mounted & right-hand left/right consistency
+    reg002_notes: list[str] = []
+    turn_present_count = 0
+    for code in [f"S{i:02d}" for i in range(1, 41)]:
+        tp = TRAJ_DIR / f"{code}.json"
+        if not tp.exists():
+            continue
+        td = load_json(tp)
+        p_frames = (td.get("policies") or {}).get("ehmi_intent", {}).get("frames") or []
+        if any("turn" in e for fr in p_frames[:30] for e in fr.get("entities", [])):
+            turn_present_count += 1
+    if turn_present_count < 40:
+        reg002_notes.append(f"Only {turn_present_count}/40 trajectories emit explicit turn signal field")
+    if "TurnSignalPod" in vm_src or "boxGeometry" in vm_src.lower():
+        if re.search(r"turn.*boxGeometry|boxGeometry.*turn", vm_src, re.IGNORECASE | re.DOTALL):
+            reg002_notes.append("VehicleModels.tsx uses BoxGeometry for turn signals (verify flush shell mounting)")
+    add(
+        "REG-002",
+        "PASS" if not reg002_notes else "WARN",
+        f"Turn signal field coverage {turn_present_count}/40 & shell-mount check",
+        reg002_notes,
+    )
+
+    # REG-003: Standard junction 4-corner two-stage turn boxes
+    reg003_errs: list[str] = []
+    if not metrics["marking_alignment_valid"]:
+        reg003_errs.append(f"marking_align_err={metrics['total_marking_err']}")
+    s01_tw = [m for m in (road_geoms.get("S01", {}).get("tw_markings") or []) if m.get("kind") == "two_stage_turn_box"]
+    if len(s01_tw) < 4:
+        reg003_errs.append(f"S01 two_stage_turn_box count={len(s01_tw)} < 4")
+    add("REG-003", "PASS" if not reg003_errs else "FAIL", f"Standard junction 4-corner turn boxes (S01={len(s01_tw)})", reg003_errs)
+
+    # REG-004: Stop line -> Scooter stop box -> Crosswalk order + uniform crosswalk style
+    reg004_errs: list[str] = []
+    s01_sb = [m for m in (road_geoms.get("S01", {}).get("tw_markings") or []) if m.get("kind") == "scooter_stop_box"]
+    if len(s01_sb) < 4:
+        reg004_errs.append(f"S01 scooter_stop_box count={len(s01_sb)} < 4")
+    if not metrics["marking_alignment_valid"]:
+        reg004_errs.append("marking alignment order check failed")
+    add("REG-004", "PASS" if not reg004_errs else "FAIL", f"Stop-line / scooter-box / crosswalk sequence (S01 boxes={len(s01_sb)})", reg004_errs)
+
+    # REG-005: Lane divider clipped before stop line (zero overlap)
+    reg005_errs = (
+        []
+        if metrics["marking_overlaps_lane_divider_count"] == 0
+        else [f"marking_overlaps_lane_divider_count={metrics['marking_overlaps_lane_divider_count']}"]
+    )
+    add("REG-005", "PASS" if not reg005_errs else "FAIL", "Zero lane divider overlap into stop/turn boxes or crosswalks", reg005_errs)
+
+    # REG-006: Mixed-lane floor arrows (no single left/right arrow on mixed lanes)
+    reg006_details: list[str] = []
+    explicit_arrow_scenarios = 0
+    bad_mixed_arrows = 0
+    for code, g in road_geoms.items():
+        arrows = g.get("lane_arrows")
+        if isinstance(arrows, list) and len(arrows) > 0:
+            explicit_arrow_scenarios += 1
+            for a in arrows:
+                if a.get("is_mixed_lane") and a.get("arrow") in ("left_only", "right_only"):
+                    bad_mixed_arrows += 1
+                    reg006_details.append(f"{code} mixed lane has forbidden {a.get('arrow')} arrow")
+    if explicit_arrow_scenarios == 0:
+        reg006_details.append("Missing explicit 'lane_arrows' contract field across all 40 road_geometries (0/40)")
+        add("REG-006", "WARN", "Mixed-lane floor arrows contract not yet populated (0/40)", reg006_details)
+    else:
+        add("REG-006", "PASS" if bad_mixed_arrows == 0 else "FAIL", f"Mixed-lane arrows validated ({explicit_arrow_scenarios}/40)", reg006_details)
+
+    # REG-007: road_width_spec SSoT consistency across all 40 scenarios
+    reg007_missing = [
+        c for c in [f"S{i:02d}" for i in range(1, 41)]
+        if "road_width_spec" not in (scenarios_map.get(c) or {}) and "road_width_spec" not in (road_geoms.get(c) or {})
+    ]
+    if reg007_missing:
+        add(
+            "REG-007",
+            "FAIL",
+            f"Missing unified road_width_spec SSoT in {len(reg007_missing)}/40 scenarios",
+            [f"Missing road_width_spec: {', '.join(reg007_missing[:10])}{'...' if len(reg007_missing) > 10 else ''}"],
+        )
+    else:
+        add("REG-007", "PASS", "All 40 scenarios provide unified road_width_spec SSoT")
+
+    # REG-008: Crosswalk center islands & rigid obstacle collision
+    reg008_errs: list[str] = []
+    if metrics["crosswalk_center_island_count"] != 0:
+        reg008_errs.append(f"crosswalk_center_island_count={metrics['crosswalk_center_island_count']}")
+    if metrics["total_island_coll"] != 0:
+        reg008_errs.append(f"static_island_collision_count={metrics['total_island_coll']}")
+    add("REG-008", "PASS" if not reg008_errs else "FAIL", "Crosswalk center islands & rigid obstacle clearance", reg008_errs)
+
+    # REG-009: Road-end >= 25m exclusion corridor & prop placement
+    reg009_errs = (
+        []
+        if metrics["total_road_exit_block"] == 0
+        else [f"building_blocking_road_exit_count={metrics['total_road_exit_block']}"]
+    )
+    add("REG-009", "PASS" if not reg009_errs else "FAIL", "Road-end >= 25m no-build corridor & unobstructed exits", reg009_errs)
+
+    # REG-010: Zero 4-leg symmetrical parked cars & leg length >= 15m
+    reg010_errs: list[str] = []
+    if metrics["total_sym_4leg"] != 0:
+        reg010_errs.append(f"symmetrical_four_leg_parked_car_count={metrics['total_sym_4leg']}")
+    for code in STANDARD_ZERO_PARKED_LEG_CODES:
+        b = (road_geoms.get(code) or {}).get("bounds") or {}
+        span_x = float(b.get("maxX", 0)) - float(b.get("minX", 0))
+        span_y = float(b.get("maxY", 0)) - float(b.get("minY", 0))
+        if span_x < 30.0 or span_y < 30.0:
+            reg010_errs.append(f"{code} junction span ({span_x:.1f}x{span_y:.1f}m) < 30m (legs < 15m)")
+    add("REG-010", "PASS" if not reg010_errs else "FAIL", "Zero 4-leg symmetrical parked cars & junction leg reach >= 15m", reg010_errs)
+
+    # REG-011: Traffic signal visor +Y facing oncoming & 3-5 aspects
+    reg011_errs: list[str] = []
+    if "TaiwanSignalsRig" not in sig_src and "CantileverSignal" not in sig_src:
+        reg011_errs.append("TaiwanSignalsRig.tsx missing cantilever signal implementation")
+    add("REG-011", "PASS" if not reg011_errs else "FAIL", "3-5 aspect horizontal cantilever signal & visor rig present", reg011_errs)
+
+    # REG-012: Signal prohibition allowlist & unsignalized title/signal consistency
+    reg012_errs: list[str] = []
+    if metrics["parking_or_bridge_traffic_light_count"] != 0:
+        reg012_errs.append(f"parking_or_bridge_traffic_light_count={metrics['parking_or_bridge_traffic_light_count']}")
+    # Check unsignalized title scenarios that still declare flashing signals (note: S09/S29 say 無號誌 while carrying flashing_yellow_red)
+    unsig_conflicts: list[str] = []
+    for code, sc in scenarios_map.items():
+        name = str(sc.get("name", ""))
+        tw_sigs = (road_geoms.get(code) or {}).get("tw_signals") or []
+        if "無號誌" in name and len(tw_sigs) > 0:
+            unsig_conflicts.append(f"{code} title says '無號誌' but has tw_signals={[s.get('kind') for s in tw_sigs]}")
+    if reg012_errs:
+        add("REG-012", "FAIL", "Forbidden signals on parking/bridge/highway/farm", reg012_errs + unsig_conflicts)
+    elif unsig_conflicts:
+        add("REG-012", "WARN", "Signal blocklist clean, but unsignalized titles carry flashing_yellow_red", unsig_conflicts)
+    else:
+        add("REG-012", "PASS", "Signal blocklist and title/signal consistency verified")
+
+    # REG-013: Liling Bridge (S02) layout
+    reg013_errs: list[str] = []
+    s02_g = road_geoms.get("S02") or {}
+    if (s02_g.get("tw_signals") or []):
+        reg013_errs.append("S02 Liling Bridge has traffic signals")
+    if "LilingBridgeStructure" not in sr_src:
+        reg013_errs.append("TaiwanStructuresRig.tsx missing LilingBridgeStructure")
+    s02_lanes = s02_g.get("lanes") or []
+    if len(s02_lanes) < 3:
+        reg013_errs.append(f"S02 lane count={len(s02_lanes)} < 3 (expected 2 car + 1 white-line scooter)")
+    add("REG-013", "PASS" if not reg013_errs else "FAIL", "S02 Liling Bridge 2 car + 1 white-line scooter lane", reg013_errs)
+
+    # REG-014: Tunnel & ramp separation (S07 pure tunnel; independent right-merge white gore)
+    reg014_errs: list[str] = []
+    if metrics["total_short_tunnel"] != 0:
+        reg014_errs.append(f"short_fake_tunnel_count={metrics['total_short_tunnel']}")
+    if not metrics["highway_onramp_is_on_driver_right"]:
+        reg014_errs.append("highway_onramp_is_on_driver_right=False")
+    if not metrics["highway_gore_is_white"]:
+        reg014_errs.append("highway_gore_is_white=False")
+    s07_lanes = (road_geoms.get("S07") or {}).get("lanes") or []
+    s07_ramps = [ln.get("id") for ln in s07_lanes if "ramp" in str(ln.get("id", "")).lower() or "ramp" in str(ln.get("kind", "")).lower()]
+    if s07_ramps:
+        reg014_errs.append(f"S07 still mixes tunnel portal with ramp lanes: {s07_ramps}")
+    add("REG-014", "PASS" if not reg014_errs else "FAIL", "Tunnel/ramp separation, right-side merge & white gore", reg014_errs)
+
+    # REG-015: Roundabout (S13) single ring & tangent entry
+    reg015_errs: list[str] = []
+    if metrics["double_roundabout_count"] != 0:
+        reg015_errs.append(f"double_roundabout_count={metrics['double_roundabout_count']}")
+    s13_tp = TRAJ_DIR / "S13.json"
+    if s13_tp.exists():
+        s13_t = load_json(s13_tp)
+        frames = (s13_t.get("policies") or {}).get("ehmi_intent", {}).get("frames") or []
+        island_r = 7.5
+        max_radial_dot = 0.0
+        for fr in frames:
+            ego = next((e for e in fr.get("entities", []) if e.get("id") == "EGO"), None)
+            if not ego:
+                continue
+            r = math.hypot(float(ego["x"]), float(ego["y"]))
+            if island_r + 0.5 <= r <= island_r + 5.5 and float(ego.get("speed", 0.0)) > 1.5:
+                rx, ry = float(ego["x"]) / r, float(ego["y"]) / r
+                hx, hy = math.cos(float(ego["heading"])), math.sin(float(ego["heading"]))
+                radial_inward = -(rx * hx + ry * hy)
+                if radial_inward > max_radial_dot:
+                    max_radial_dot = radial_inward
+        if max_radial_dot > 0.72:  # > ~46 deg directly toward island center
+            reg015_errs.append(f"S13 EGO radial-inward component {max_radial_dot:.2f} > 0.72 (non-tangent T-bone entry)")
+    add("REG-015", "PASS" if not reg015_errs else "FAIL", "S13 single roundabout & tangent CCW entry", reg015_errs)
+
+    # REG-016: Spiral parking (S33) 3D elevation >= 3.2m, car/scooter split & outer-wall mirrors
+    reg016_errs: list[str] = []
+    if metrics["spiral_parking_elevation_delta_m"] < 3.2:
+        reg016_errs.append(f"spiral_parking_elevation_delta_m={metrics['spiral_parking_elevation_delta_m']:.2f}m < 3.20m")
+    if not sp_src:
+        reg016_errs.append("SpiralParkingStructure.tsx missing")
+    s33_tp = TRAJ_DIR / "S33.json"
+    s33_has_scooter = False
+    if s33_tp.exists():
+        s33_actors = load_json(s33_tp).get("actors") or []
+        s33_has_scooter = any(a.get("type") == "scooter" for a in s33_actors)
+    if s33_has_scooter and "scooter" not in sp_src.lower():
+        reg016_errs.append("S33 mixes scooters on ramp without explicit car/scooter separation")
+    add("REG-016", "PASS" if not reg016_errs else "WARN", f"S33 3D helical ramp (dz={metrics['spiral_parking_elevation_delta_m']:.2f}m)", reg016_errs)
+
+    # REG-017: Underground garage ramp (S35) retaining walls, ceiling beam lights & flush gate
+    reg017_notes: list[str] = []
+    idx_ug = sr_src.find("UndergroundGarage")
+    if idx_ug < 0:
+        reg017_notes.append("TaiwanStructuresRig.tsx missing UndergroundGarage component")
+    else:
+        ug_block = sr_src[idx_ug : idx_ug + 9000].lower()
+        if not any(k in ug_block for k in ("retaining", "sidewall", "retainingwall")):
+            reg017_notes.append("UndergroundGarage missing solid side retaining walls")
+        if not any(k in ug_block for k in ("ceiling", "fluorescent", "beamlight", "overheadbeam")):
+            reg017_notes.append("UndergroundGarage missing overhead ceiling beams & mounted tube lights")
+        if not any(k in ug_block for k in ("flushgate", "enclosedgate", "portalwall", "gateframe")):
+            reg017_notes.append("UndergroundGarage entry gate not wall-flushed/enclosed (verify visually on sheet_05)")
+    add("REG-017", "PASS" if not reg017_notes else "FAIL", "S35 underground retaining walls, ceiling beams & entry gate", reg017_notes)
+
+    # REG-018: S40 ultra-narrow farm road 3.05m uniform, tree >= 0.6m, opponent_mode="non_yielding"
+    reg018_errs: list[str] = []
+    if metrics["s40_max_road_width_m"] > 3.25:
+        reg018_errs.append(f"s40_max_road_width_m={metrics['s40_max_road_width_m']:.2f}m > 3.25m")
+    if metrics["s40_has_passing_bay_bulge"]:
+        reg018_errs.append("s40_has_passing_bay_bulge=True")
+    s40_g = road_geoms.get("S40") or {}
+    s40_poly = ensure_valid_polygon(s40_g.get("drivable_polygon", []), s40_g.get("drivable_holes") or [])
+    for p in s40_g.get("static_props") or []:
+        if p.get("type") == "tree":
+            d_edge = s40_poly.distance(Point(float(p["x"]), float(p["y"])))
+            if d_edge < 0.60 - 1e-3:
+                reg018_errs.append(f"S40 tree {p.get('id')} distance to road edge={d_edge:.2f}m < 0.60m")
+    s40_sc = scenarios_map.get("S40") or {}
+    s40_tp = TRAJ_DIR / "S40.json"
+    s40_t = load_json(s40_tp) if s40_tp.exists() else {}
+    has_non_yielding = (
+        s40_sc.get("opponent_mode") == "non_yielding"
+        or s40_t.get("opponent_mode") == "non_yielding"
+        or "non_yielding" in (s40_t.get("opponent_modes") or {})
+        or any(
+            isinstance(v, dict) and v.get("opponent_mode") == "non_yielding"
+            for v in (s40_t.get("policies") or {}).values()
+        )
+    )
+    if not has_non_yielding:
+        reg018_errs.append("S40 missing opponent_mode: 'non_yielding' reverse-yield branch")
+    add("REG-018", "PASS" if not reg018_errs else "FAIL", f"S40 3.05m farm road, tree clearance & non_yielding branch", reg018_errs)
+
+    # REG-019: Complete lifecycle & exit despawn
+    reg019_errs: list[str] = []
+    if metrics["unfinished_mid_road_ego_count"] != 0:
+        reg019_errs.append(f"unfinished_mid_road_ego_count={metrics['unfinished_mid_road_ego_count']}")
+    if metrics["despawn_before_road_end_count"] != 0:
+        reg019_errs.append(f"despawn_before_road_end_count={metrics['despawn_before_road_end_count']}")
+    if metrics["total_trunc_err"] != 0:
+        reg019_errs.append(f"truncated_mid_conflict_count={metrics['total_trunc_err']}")
+    add("REG-019", "PASS" if not reg019_errs else "FAIL", "Full drive-to-exit despawn & zero mid-road truncation", reg019_errs)
+
+    # REG-020: Rain streaks <= 0.24, ripples <= 0.18, headlight cones <= 0.14
+    reg020_errs: list[str] = []
+    # Check rainOpacity in WeatherClimateRig.tsx
+    m_rain_block = re.search(r"const\s+rainOpacity\s*=([^;]+);", wc_src)
+    if m_rain_block:
+        rain_nums = [float(x) for x in re.findall(r"0\.\d+", m_rain_block.group(1))]
+        if any(v > 0.24 + 1e-6 for v in rain_nums):
+            reg020_errs.append(f"WeatherClimateRig rainOpacity values {rain_nums} exceed <= 0.24")
+    # Check ripple opacity near SplashRipples / RingGeometry
+    m_rip = re.search(r"SplashRipples[\s\S]{0,2500}?opacity=\{([^}]+)\}", wc_src)
+    if m_rip:
+        rip_nums = [float(x) for x in re.findall(r"0\.\d+", m_rip.group(1))]
+        if any(v > 0.18 + 1e-6 for v in rip_nums):
+            reg020_errs.append(f"WeatherClimateRig ripple opacity values {rip_nums} exceed <= 0.18")
+    # Check headlight beam opacity in VehicleModels.tsx
+    m_beam = re.search(r"baseBeamOpacity\s*=([^;]+);", vm_src)
+    if m_beam:
+        beam_nums = [float(x) for x in re.findall(r"0\.\d+", m_beam.group(1))]
+        if any(v > 0.14 + 1e-6 for v in beam_nums):
+            reg020_errs.append(f"VehicleModels baseBeamOpacity values {beam_nums} exceed <= 0.14")
+    add("REG-020", "PASS" if not reg020_errs else "FAIL", "Rain <= 0.24, ripple <= 0.18 & headlight cone <= 0.14", reg020_errs)
+
+    # REG-021: Weather & lighting decoupled from Dark UI; clear_dry never rains
+    reg021_errs: list[str] = []
+    for code, sc in scenarios_map.items():
+        cp = sc.get("climate_profile") or {}
+        if cp.get("weather") == "clear_dry" and float(cp.get("rain_intensity", 0.0)) > 0.0:
+            reg021_errs.append(f"{code} weather=clear_dry has rain_intensity={cp.get('rain_intensity')} > 0")
+    # Check WeatherClimateRig noon_harsh dark background tint / exposure decoupling
+    if "bgTint: isDark ? '#0B0A10'" in wc_src:
+        reg021_errs.append("WeatherClimateRig noon_harsh still uses dark obsidian '#0B0A10' sky/bg under Dark UI (not decoupled to daylight)")
+    add("REG-021", "PASS" if not reg021_errs else "WARN", "Daylight/weather decoupling & clear_dry zero-rain check", reg021_errs)
+
+    # REG-022: Layout zero-overflow & completion pill gap >= 14px (static guard; DOM verified in autoloop)
+    reg022_notes: list[str] = []
+    if "overflow-x-hidden" not in stage_src:
+        reg022_notes.append("SimulationStage.tsx missing overflow-x-hidden")
+    if 'data-testid="sim-complete-badge"' in stage_src:
+        idx_b = stage_src.find('data-testid="sim-complete-badge"')
+        snippet_b = stage_src[idx_b : idx_b + 350]
+        if "mb-2" in snippet_b and "mb-4" not in snippet_b and "mb-[14px]" not in snippet_b and "mb-[16px]" not in snippet_b:
+            reg022_notes.append("sim-complete-badge uses mb-2 (8px) < required >= 14px clearance above dock")
+    add("REG-022", "PASS" if not reg022_notes else "FAIL", "Zero horizontal overflow & completion pill gap >= 14px", reg022_notes)
+
+    # REG-023: Hover edge-flip, FSD clearance, Light asphalt #C2C8D2
+    reg023_errs: list[str] = []
+    if "#C2C8D2" not in tp_src.upper():
+        reg023_errs.append("themePalette.ts missing Light Mode asphalt '#C2C8D2'")
+    if "tooltipAnchor" not in stage_src:
+        reg023_errs.append("SimulationStage.tsx missing edge-flipping tooltipAnchor")
+    add("REG-023", "PASS" if not reg023_errs else "FAIL", "Hover default-off/edge-flip, FSD clearance & Light asphalt #C2C8D2", reg023_errs)
+
+    # REG-024: Bilingual zero-CJK & telemetry SSoT (runtime verified in autoloop)
+    reg024_errs = [] if metrics["cjk_violation_count"] == 0 else [f"cjk_violations={metrics['cjk_violation_count']}"]
+    add("REG-024", "PASS" if not reg024_errs else "FAIL", f"EN zero-CJK ({metrics['cjk_violation_count']} violations) & telemetry SSoT", reg024_errs)
+
+    # REG-025: Scenario deduplication & day/night market consolidation
+    reg025_notes: list[str] = []
+    bp_to_codes: dict[str, list[str]] = {}
+    for code, sc in scenarios_map.items():
+        bp = str((sc.get("road_blueprint") or {}).get("blueprint_id") or "")
+        if bp:
+            bp_to_codes.setdefault(bp, []).append(code)
+    dup_bps = {bp: cs for bp, cs in bp_to_codes.items() if len(cs) > 1}
+    if dup_bps:
+        reg025_notes.append(f"Duplicate road blueprints sharing slots: {dup_bps}")
+    market_codes = [c for c, sc in scenarios_map.items() if "market" in str((sc.get("road_blueprint") or {}).get("blueprint_id") or "")]
+    if len(market_codes) >= 3:
+        reg025_notes.append(f"Multiple market slots not yet time-of-day consolidated: {market_codes}")
+    add("REG-025", "PASS" if not reg025_notes else "WARN", f"40-scenario deduplication ({len(bp_to_codes)} unique blueprints)", reg025_notes)
+
+    # REG-026: 6 emergency & sudden-incident scenario classes with non-zero maneuver/yield events
+    incident_map = {
+        "crash_bypass": [c for c, sc in scenarios_map.items() if "crash" in str((sc.get("road_blueprint") or {}).get("blueprint_id") or "")],
+        "workzone": [c for c, sc in scenarios_map.items() if "workzone" in str((sc.get("road_blueprint") or {}).get("blueprint_id") or "")],
+        "dooring": [c for c, sc in scenarios_map.items() if "dooring_event" in (sc.get("tw_hazards") or [])],
+        "ambulance_yield": [c for c, sc in scenarios_map.items() if "emergency" in str((sc.get("road_blueprint") or {}).get("blueprint_id") or "")],
+        "rail_crossing": [c for c, sc in scenarios_map.items() if "rail_crossing" in (sc.get("tw_signals") or [])],
+        "off_tracking": [c for c, sc in scenarios_map.items() if "off_tracking_blindspot" in (sc.get("tw_hazards") or [])],
+    }
+    reg026_errs: list[str] = []
+    for label, codes in incident_map.items():
+        if not codes:
+            reg026_errs.append(f"Missing incident class '{label}'")
+        else:
+            # Verify trajectory has events and zero overlaps
+            c0 = codes[0]
+            res_c = next((r for r in results if r["code"] == c0), None)
+            if not res_c or not res_c.get("passed"):
+                reg026_errs.append(f"Incident class '{label}' ({c0}) failed physics pass")
+    add(
+        "REG-026",
+        "PASS" if not reg026_errs else "FAIL",
+        f"6 emergency/incident classes covered ({sum(1 for v in incident_map.values() if v)}/6)",
+        reg026_errs,
+    )
+
+    return checks
+
+
 def main() -> int:
     dim_path = WEB_DIM_PATH if WEB_DIM_PATH.exists() else CONSTANTS_DIM_PATH
     if not dim_path.exists():
@@ -2031,9 +2469,132 @@ def main() -> int:
         and uniqueness_ok
         and hygiene_ok
     )
+
+    ledger_metrics = {
+        "metric_ratio_valid": metric_ratio_valid,
+        "marking_alignment_valid": marking_alignment_valid,
+        "total_marking_err": total_marking_err,
+        "marking_overlaps_lane_divider_count": marking_overlaps_lane_divider_count,
+        "crosswalk_center_island_count": crosswalk_center_island_count,
+        "total_island_coll": total_island_coll,
+        "total_road_exit_block": total_road_exit_block,
+        "total_sym_4leg": total_sym_4leg,
+        "parking_or_bridge_traffic_light_count": parking_or_bridge_traffic_light_count,
+        "total_short_tunnel": total_short_tunnel,
+        "highway_onramp_is_on_driver_right": highway_onramp_is_on_driver_right,
+        "highway_gore_is_white": highway_gore_is_white,
+        "double_roundabout_count": double_roundabout_count,
+        "spiral_parking_elevation_delta_m": spiral_parking_elevation_delta_m,
+        "s40_max_road_width_m": s40_max_road_width_m,
+        "s40_has_passing_bay_bulge": s40_has_passing_bay_bulge,
+        "unfinished_mid_road_ego_count": unfinished_mid_road_ego_count,
+        "despawn_before_road_end_count": despawn_before_road_end_count,
+        "total_trunc_err": total_trunc_err,
+        "cjk_violation_count": len(cjk_en_violations),
+    }
+    ledger_checks = evaluate_ledger_checks(scenarios_map, road_geoms, results, ledger_metrics)
+    ledger_counts = Counter(c["status"] for c in ledger_checks)
+
+    git_branch = ""
+    git_commit = ""
+    try:
+        git_branch = subprocess.check_output(
+            ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+        git_commit = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+    except Exception:
+        pass
+
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    report_payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "branch": git_branch,
+        "commit": git_commit,
+        "overall_physics_pass": all_pass,
+        "pass_count": pass_count,
+        "total_scenarios": 40,
+        "ledger_summary": {
+            "total": len(ledger_checks),
+            "pass": ledger_counts.get("PASS", 0),
+            "warn": ledger_counts.get("WARN", 0),
+            "fail": ledger_counts.get("FAIL", 0),
+        },
+        "ledger_checks": ledger_checks,
+        "summary_metrics": {
+            "overlap_count": total_overlaps,
+            "off_road_or_forbidden_zone_count": total_off_road,
+            "symmetrical_four_leg_parked_car_count": total_sym_4leg,
+            "wrong_way_lane_intrusion_count": total_wrong_way,
+            "static_island_collision_count": total_island_coll,
+            "building_blocking_road_exit_count": total_road_exit_block,
+            "marking_alignment_valid": marking_alignment_valid,
+            "short_fake_tunnel_count": total_short_tunnel,
+            "parking_or_bridge_traffic_light_count": parking_or_bridge_traffic_light_count,
+            "spiral_parking_elevation_delta_m": round(spiral_parking_elevation_delta_m, 3),
+            "highway_onramp_is_on_driver_right": highway_onramp_is_on_driver_right,
+            "highway_gore_is_white": highway_gore_is_white,
+            "unfinished_mid_road_ego_count": unfinished_mid_road_ego_count,
+            "despawn_before_road_end_count": despawn_before_road_end_count,
+            "s40_max_road_width_m": round(s40_max_road_width_m, 3),
+            "s40_has_passing_bay_bulge": s40_has_passing_bay_bulge,
+            "crosswalk_center_island_count": crosswalk_center_island_count,
+            "marking_overlaps_lane_divider_count": marking_overlaps_lane_divider_count,
+            "tunnel_pillar_road_clipping_count": tunnel_pillar_road_clipping_count,
+            "double_roundabout_count": double_roundabout_count,
+            "occlusion_violation_count": total_occl_err,
+            "clearance_violation_count": total_clr_err,
+            "truncated_mid_conflict_count": total_trunc_err,
+            "micro_ebike_speed_violation_count": total_ebike_err,
+            "tw_rule_behavior_violation_count": total_tw_rule_err,
+            "unique_fingerprints": unique_fp_count,
+            "unique_blueprints": unique_bp_count,
+            "unique_geom_hashes": unique_geom_hash_count,
+            "unique_actor_vectors": unique_actor_vectors,
+            "unique_climate_combinations": unique_climate_combos,
+            "scenarios_index_bytes": index_bytes,
+            "s31_trajectory_gzip_bytes": s31_gzip_bytes,
+            "en_cjk_violations": len(cjk_en_violations),
+        },
+        "scenarios": [
+            {
+                "code": r["code"],
+                "passed": r["passed"],
+                "blueprint_id": r["blueprint_id"],
+                "weather": r["weather"],
+                "tod": r["tod"],
+                "overlaps": r["overlaps"],
+                "off_road": r["off_road"],
+                "occl_err": r["occl_err"],
+                "clr_err": r["clr_err"],
+                "min_veh_veh_m": r["min_veh_veh_m"],
+                "min_veh_vru_m": r["min_veh_vru_m"],
+                "tight_exception": r["exception_triggered"],
+                "failures": r["failures"],
+            }
+            for r in results
+        ],
+    }
+    VERIFY_REPORT_PATH.write_text(
+        json.dumps(report_payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    print("\n[QA REGRESSION LEDGER AUDIT (REG-001 .. REG-026)]")
+    for chk in ledger_checks:
+        tag = chk["status"]
+        det = f" :: {'; '.join(chk['details'][:2])}" if chk["details"] else ""
+        print(f"  {chk['id']} [{tag:<4}] {chk['summary']}{det}")
+    print(
+        f"Ledger Summary: PASS={ledger_counts.get('PASS', 0)}, "
+        f"WARN={ledger_counts.get('WARN', 0)}, FAIL={ledger_counts.get('FAIL', 0)} "
+        f"-> written to {VERIFY_REPORT_PATH}"
+    )
+
     print("=" * 128)
     print(f"unique_fingerprints = {unique_fp_count}/40")
-    if all_pass:
+    strict_ledger = "--strict-ledger" in sys.argv
+    if all_pass and (not strict_ledger or ledger_counts.get("FAIL", 0) == 0):
         print("FINAL VERDICT: 40/40 PASS")
         return 0
     else:
