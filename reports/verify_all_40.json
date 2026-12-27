@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-27T23:09:23.894014+00:00",
+  "generated_at": "2026-12-27T23:16:53.815441+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "1d1dd2d",
+  "commit": "8e72fa6",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 26,
-    "pass": 26,
+    "total": 28,
+    "pass": 28,
     "warn": 0,
     "fail": 0
   },
@@ -166,6 +166,18 @@
       "id": "REG-026",
       "status": "PASS",
       "summary": "6 emergency/incident classes covered (6/6)",
+      "details": []
+    },
+    {
+      "id": "REG-027",
+      "status": "PASS",
+      "summary": "S35 continuous seamless curved retaining wall geometry",
+      "details": []
+    },
+    {
+      "id": "REG-028",
+      "status": "PASS",
+      "summary": "Autoloop --only writes qa_targeted_dom.json without clobbering full 40 report",
       "details": []
     }
   ],

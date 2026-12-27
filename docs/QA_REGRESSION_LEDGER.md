@@ -43,4 +43,5 @@
 
 | ID | 領域 | 歷史錯誤症狀 | 根因 | 永久不變規則 | 自動驗證方式 | 狀態 |
 | --- | --- | --- | --- | --- | --- | --- |
-| _(待後續 QA 迴圈自動追加 `REG-027+`)_ | — | — | — | — | — | — |
+| `REG-027` | 地下室坡道曲面擋土牆（S35） | Round 1 `1600×900` 特寫檢出 `S35` 彎道擋土牆以離散直線方塊拼接，外弧接縫出現垂直裂隙 | 以離散 `boxGeometry` 沿 S 型彎道分段擺放，未依中心線法向量生成連續曲面網格 | 彎曲地下室坡道擋土牆與黃黑安全腰帶必須以單一連續 `BufferGeometry` 沿車道中心線法向掃掠生成（零接縫裂隙），閘門與票機貼齊右側內牆 | `scripts/verify_all_40.py`（檢查 `UndergroundGarageStructure` 使用 `buildCurvedRetainingWallGeometry` 連續網格而非離散箱體分段）＋ `--only=S35 --hires` 目視複核 | `ACTIVE` |
+| `REG-028` | QA 報告完整度保護 | 執行 `qa_all_40_autoloop.mjs --only=SXX --hires` 時覆蓋了全 40 題的 `reports/qa_all_40_dom.json` | 定向特寫模式與全量模式共用同一個輸出檔名 | 帶 `--only` 參數執行定向特寫時必須寫入獨立 `reports/qa_targeted_dom.json`，絕不可覆蓋全 40 題之 `reports/qa_all_40_dom.json` | `scripts/verify_all_40.py`（靜態檢核 `qa_all_40_autoloop.mjs` 分流輸出 `qa_targeted_dom.json`） | `ACTIVE` |

@@ -2,6 +2,7 @@
 assets_raw/
 renders/
 reports/contact_sheets/
+reports/qa_targeted_dom.json
 *.blend1
 *.tmp
 

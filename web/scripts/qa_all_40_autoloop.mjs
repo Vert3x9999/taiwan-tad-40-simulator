@@ -28,7 +28,11 @@ const WEB_DIR = path.join(ROOT_DIR, 'web');
 const CAPTURES_DIR = path.join(ROOT_DIR, 'renders', 'autoloop_40');
 const HIRES_DIR = path.join(CAPTURES_DIR, 'hires');
 const REPORTS_DIR = path.join(ROOT_DIR, 'reports');
-const OUT_JSON = path.join(REPORTS_DIR, 'qa_all_40_dom.json');
+const onlyArg = process.argv.find((a) => a.startsWith('--only='));
+const OUT_JSON = path.join(
+  REPORTS_DIR,
+  onlyArg ? 'qa_targeted_dom.json' : 'qa_all_40_dom.json'
+);
 
 const PORT = Number(process.env.QA_PORT || 4173);
 const REMOTE = process.env.QA_BASE_URL || '';
@@ -37,7 +41,6 @@ const STRICT_EXIT = process.argv.includes('--strict');
 const HIRES = process.argv.includes('--hires');
 const SKIP_4VP = process.argv.includes('--skip-4vp');
 
-const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 const TARGET_CODES = onlyArg
   ? onlyArg
       .slice('--only='.length)

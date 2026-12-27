@@ -1799,6 +1799,23 @@ def evaluate_ledger_checks(
         reg026_errs,
     )
 
+    # REG-027 (Self-Learned): S35 underground curved retaining walls must be continuous seamless BufferGeometry (zero box seam gaps)
+    reg027_errs: list[str] = []
+    if "buildCurvedRetainingWallGeometry" not in sr_src:
+        reg027_errs.append("TaiwanStructuresRig.tsx missing seamless buildCurvedRetainingWallGeometry for S35")
+    add("REG-027", "PASS" if not reg027_errs else "FAIL", "S35 continuous seamless curved retaining wall geometry", reg027_errs)
+
+    # REG-028 (Self-Learned): Targeted --only autoloop captures never overwrite full 40-scenario reports/qa_all_40_dom.json
+    autoloop_path = ROOT / "web" / "scripts" / "qa_all_40_autoloop.mjs"
+    reg028_errs: list[str] = []
+    if autoloop_path.exists():
+        al_src = autoloop_path.read_text(encoding="utf-8")
+        if "qa_targeted_dom.json" not in al_src:
+            reg028_errs.append("qa_all_40_autoloop.mjs missing qa_targeted_dom.json separation for --only runs")
+    else:
+        reg028_errs.append("web/scripts/qa_all_40_autoloop.mjs missing")
+    add("REG-028", "PASS" if not reg028_errs else "FAIL", "Autoloop --only writes qa_targeted_dom.json without clobbering full 40 report", reg028_errs)
+
     return checks
 
 

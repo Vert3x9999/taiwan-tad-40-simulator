@@ -1405,8 +1405,110 @@ export function SurfaceParkingScenarioRig({
 }
 
 // ---------------------------------------------------------------------------
-// 6. Underground Garage Structure (Rule 9: barrier gate, clearance bar, B1 numbered columns, epoxy bays)
+// 6. Underground Garage Structure (Rule 9 + REG-017 + REG-027: seamless curved retaining walls, ceiling beams, flush gate)
 // ---------------------------------------------------------------------------
+
+/** Build a single continuous seamless extruded curved concrete wall ribbon along a 2D physics centerline (ZERO vertical seam gaps!). */
+function buildCurvedRetainingWallGeometry(
+  centerline: Point2D[],
+  offsetM: number,
+  thicknessM: number,
+  yBottom: number,
+  yTop: number
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  if (centerline.length < 2) return new THREE.BufferGeometry();
+
+  // Compute smooth vertex normals along the polyline
+  const innerPts: Point2D[] = [];
+  const outerPts: Point2D[] = [];
+  const cumLen: number[] = [0];
+  const halfT = thicknessM * 0.5;
+  const sign = offsetM >= 0 ? 1 : -1;
+  const rInner = Math.abs(offsetM) - halfT;
+  const rOuter = Math.abs(offsetM) + halfT;
+
+  for (let i = 0; i < centerline.length; i++) {
+    const pPrev = centerline[Math.max(0, i - 1)];
+    const pNext = centerline[Math.min(centerline.length - 1, i + 1)];
+    let dx = pNext[0] - pPrev[0];
+    let dy = pNext[1] - pPrev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    const nx = -dy * sign;
+    const ny = dx * sign;
+    const [cx, cy] = centerline[i];
+    innerPts.push([cx + nx * rInner, cy + ny * rInner]);
+    outerPts.push([cx + nx * rOuter, cy + ny * rOuter]);
+    if (i > 0) {
+      const prev = centerline[i - 1];
+      cumLen.push(cumLen[i - 1] + Math.hypot(cx - prev[0], cy - prev[1]));
+    }
+  }
+
+  const pushQuad = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+    u0: number,
+    u1: number
+  ) => {
+    const base = positions.length / 3;
+    positions.push(...a, ...b, ...c, ...d);
+    uvs.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+
+  for (let i = 0; i < centerline.length - 1; i++) {
+    const u0 = cumLen[i] * 0.25;
+    const u1 = cumLen[i + 1] * 0.25;
+    const i0b = physToThree(innerPts[i][0], innerPts[i][1], yBottom) as [number, number, number];
+    const i1b = physToThree(innerPts[i + 1][0], innerPts[i + 1][1], yBottom) as [number, number, number];
+    const i0t = physToThree(innerPts[i][0], innerPts[i][1], yTop) as [number, number, number];
+    const i1t = physToThree(innerPts[i + 1][0], innerPts[i + 1][1], yTop) as [number, number, number];
+
+    const o0b = physToThree(outerPts[i][0], outerPts[i][1], yBottom) as [number, number, number];
+    const o1b = physToThree(outerPts[i + 1][0], outerPts[i + 1][1], yBottom) as [number, number, number];
+    const o0t = physToThree(outerPts[i][0], outerPts[i][1], yTop) as [number, number, number];
+    const o1t = physToThree(outerPts[i + 1][0], outerPts[i + 1][1], yTop) as [number, number, number];
+
+    if (sign > 0) {
+      pushQuad(i0b, i1b, i1t, i0t, u0, u1); // inner face
+      pushQuad(o1b, o0b, o0t, o1t, u0, u1); // outer face
+      pushQuad(i0t, i1t, o1t, o0t, u0, u1); // top cap
+    } else {
+      pushQuad(i1b, i0b, i0t, i1t, u0, u1); // inner face
+      pushQuad(o0b, o1b, o1t, o0t, u0, u1); // outer face
+      pushQuad(o0t, o1t, i1t, i0t, u0, u1); // top cap
+    }
+  }
+
+  // End caps
+  const nLast = centerline.length - 1;
+  const s0iB = physToThree(innerPts[0][0], innerPts[0][1], yBottom) as [number, number, number];
+  const s0oB = physToThree(outerPts[0][0], outerPts[0][1], yBottom) as [number, number, number];
+  const s0oT = physToThree(outerPts[0][0], outerPts[0][1], yTop) as [number, number, number];
+  const s0iT = physToThree(innerPts[0][0], innerPts[0][1], yTop) as [number, number, number];
+  pushQuad(s0iB, s0oB, s0oT, s0iT, 0, 1);
+
+  const e0iB = physToThree(innerPts[nLast][0], innerPts[nLast][1], yBottom) as [number, number, number];
+  const e0oB = physToThree(outerPts[nLast][0], outerPts[nLast][1], yBottom) as [number, number, number];
+  const e0oT = physToThree(outerPts[nLast][0], outerPts[nLast][1], yTop) as [number, number, number];
+  const e0iT = physToThree(innerPts[nLast][0], innerPts[nLast][1], yTop) as [number, number, number];
+  pushQuad(e0oB, e0iB, e0iT, e0oT, 0, 1);
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
 
 export function UndergroundGarageStructure({
   roadGeometry,
@@ -1449,18 +1551,13 @@ export function UndergroundGarageStructure({
     boomPivotRef.current.rotation.x += (targetRot - boomPivotRef.current.rotation.x) * blend;
   });
 
-  // Derive gate, retaining walls, ceiling cross-beams & column positions from S35 roadGeometry
+  // Derive gate, seamless retaining walls, ceiling cross-beams & column positions from S35 roadGeometry
   const layout = useMemo(() => {
     if (roadGeometry) {
       const b = roadGeometry.bounds;
       const pillars = (roadGeometry.static_props ?? []).filter((p) => p.type === 'garage_pillar');
       const lanePts = roadGeometry.lanes?.[0]?.centerline ?? [];
       const halfSpanY = 4.65; // Solid retaining sidewalls strictly outside 5.4m curved ramp throat
-      const wallSegs: Array<{
-        pos: [number, number, number];
-        yaw: number;
-        len: number;
-      }> = [];
       const ceilingBeams: Array<{
         pos: [number, number, number];
         yaw: number;
@@ -1468,32 +1565,20 @@ export function UndergroundGarageStructure({
       }> = [];
 
       if (lanePts.length >= 2) {
-        const stride = Math.max(1, Math.floor(lanePts.length / 8));
-        for (let i = 0; i < lanePts.length - 1; i += stride) {
-          const j = Math.min(lanePts.length - 1, i + stride);
-          const p0 = lanePts[i];
+        const stride = Math.max(1, Math.floor(lanePts.length / 7));
+        for (let i = stride; i < lanePts.length - 1; i += stride) {
+          const j = Math.min(lanePts.length - 1, i + 1);
+          const p0 = lanePts[Math.max(0, i - 1)];
           const p1 = lanePts[j];
           const dx = p1[0] - p0[0];
           const dy = p1[1] - p0[1];
           const segLen = Math.hypot(dx, dy);
-          if (segLen < 0.8) continue;
-          const mx = (p0[0] + p1[0]) * 0.5;
-          const my = (p0[1] + p1[1]) * 0.5;
+          if (segLen < 0.2) continue;
           const yaw = Math.atan2(dy, dx);
-          const nx = -dy / segLen;
-          const ny = dx / segLen;
-          // North & South solid concrete retaining walls flanking the underground ramp
-          for (const side of [-1, 1]) {
-            wallSegs.push({
-              pos: physToThree(mx + nx * halfSpanY * side, my + ny * halfSpanY * side, 0) as [number, number, number],
-              yaw,
-              len: segLen + 0.45,
-            });
-          }
           ceilingBeams.push({
-            pos: physToThree(mx, my, 0) as [number, number, number],
+            pos: physToThree(lanePts[i][0], lanePts[i][1], 0) as [number, number, number],
             yaw,
-            span: halfSpanY * 2 + 0.5,
+            span: halfSpanY * 2 + 0.45,
           });
         }
       }
@@ -1505,11 +1590,12 @@ export function UndergroundGarageStructure({
       const portalX = startPt[0] + Math.cos(gateYaw) * 2.2;
       const portalY = startPt[1] + Math.sin(gateYaw) * 2.2;
       return {
-        gatePos: physToThree(portalX - gnx * 3.1, portalY - gny * 3.1, 0) as [number, number, number],
+        gatePos: physToThree(portalX + Math.cos(gateYaw) * 0.95 - gnx * 3.55, portalY + Math.sin(gateYaw) * 0.95 - gny * 3.55, 0) as [number, number, number],
         beamPos: physToThree(portalX, portalY, 0) as [number, number, number],
         portalYaw: gateYaw,
         beamSpan: halfSpanY * 2,
-        wallSegs,
+        wallCenterline: lanePts,
+        halfSpanY,
         ceilingBeams,
         pillars: pillars.map((p, i) => ({
           pos: physToThree(p.x, p.y, 0) as [number, number, number],
@@ -1520,15 +1606,14 @@ export function UndergroundGarageStructure({
         isStandalone: false,
       };
     }
+    const standaloneLine: Point2D[] = [[-9.0, 0], [12.0, 0]];
     return {
-      gatePos: [-7.0, 0, 2.2] as [number, number, number],
+      gatePos: [-6.1, 0, 2.5] as [number, number, number],
       beamPos: [-7.0, 0, 0] as [number, number, number],
       portalYaw: 0,
       beamSpan: 7.4,
-      wallSegs: [
-        { pos: [1.5, 0, -5.6] as [number, number, number], yaw: 0, len: 21 },
-        { pos: [1.5, 0, 5.6] as [number, number, number], yaw: 0, len: 21 },
-      ],
+      wallCenterline: standaloneLine,
+      halfSpanY: 5.6,
       ceilingBeams: [-4, 1.5, 7].map((x) => ({
         pos: [x, 0, 0] as [number, number, number],
         yaw: 0,
@@ -1548,6 +1633,27 @@ export function UndergroundGarageStructure({
     };
   }, [roadGeometry]);
 
+  // REG-027: Single continuous seamless curved concrete retaining walls + continuous yellow-black dado strips (ZERO seam slits!)
+  const wallGeoms = useMemo(() => {
+    const pts = layout.wallCenterline;
+    const hSpan = layout.halfSpanY;
+    return {
+      leftWall: buildCurvedRetainingWallGeometry(pts, hSpan, 0.44, 0, 3.7),
+      rightWall: buildCurvedRetainingWallGeometry(pts, -hSpan, 0.44, 0, 3.7),
+      leftDado: buildCurvedRetainingWallGeometry(pts, hSpan, 0.48, 0.28, 0.56),
+      rightDado: buildCurvedRetainingWallGeometry(pts, -hSpan, 0.48, 0.28, 0.56),
+    };
+  }, [layout.wallCenterline, layout.halfSpanY]);
+
+  useEffect(() => {
+    return () => {
+      wallGeoms.leftWall.dispose();
+      wallGeoms.rightWall.dispose();
+      wallGeoms.leftDado.dispose();
+      wallGeoms.rightDado.dispose();
+    };
+  }, [wallGeoms]);
+
   const concreteColor = theme === 'dark' ? '#4C5260' : '#BFBDB6';
   const retainingWallColor = theme === 'dark' ? '#3E4553' : '#B4B2AA';
   const epoxyColor = theme === 'dark' ? '#1E252D' : '#899199';
@@ -1562,21 +1668,20 @@ export function UndergroundGarageStructure({
         </mesh>
       )}
 
-      {/* REG-017: Solid concrete side retaining walls flanking both sides of S35 ramp with safety dado */}
+      {/* REG-017 + REG-027: Seamless continuous curved concrete side retaining walls with safety dado */}
       <group name="underground-retaining-sidewalls">
-        {layout.wallSegs.map((w, idx) => (
-          <group key={idx} position={w.pos} rotation={[0, w.yaw, 0]}>
-            <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
-              <boxGeometry args={[w.len, 3.7, 0.42]} />
-              <meshStandardMaterial color={retainingWallColor} roughness={0.86} />
-            </mesh>
-            {/* Yellow-black lower safety warning dado band */}
-            <mesh position={[0, 0.42, 0]}>
-              <boxGeometry args={[w.len - 0.04, 0.28, 0.46]} />
-              <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.55} />
-            </mesh>
-          </group>
-        ))}
+        <mesh geometry={wallGeoms.leftWall} castShadow receiveShadow>
+          <meshStandardMaterial color={retainingWallColor} roughness={0.86} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={wallGeoms.rightWall} castShadow receiveShadow>
+          <meshStandardMaterial color={retainingWallColor} roughness={0.86} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={wallGeoms.leftDado}>
+          <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.55} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh geometry={wallGeoms.rightDado}>
+          <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.55} side={THREE.DoubleSide} />
+        </mesh>
       </group>
 
       {/* REG-017: Wall-flushed enclosed entry portal frame (FlushPortalGate) + suspended 2.1M clearance bar */}
