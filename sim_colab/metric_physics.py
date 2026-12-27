@@ -93,7 +93,7 @@ CREEP_AND_PEEK_SCENARIOS = {"S06", "S16", "S18"}
 # Full 40-scenario Taiwan overlay map (strictly 40 scenarios, zero redundant clones)
 TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
     "S01": {
-        "markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "green_crosswalk_refuge", "offset_left_turn"],
+        "markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "offset_left_turn"],
         "signals": ["leading_ped_interval"],
     },
     "S02": {"noise": ["wet_ghost_reflection", "drain_manhole", "asphalt_patch", "elevated_bridge_stripes"]},
@@ -3485,19 +3485,22 @@ def attach_taiwan_overlays(
         if mk in precomputed_kinds:
             continue
         if mk == "two_stage_turn_box":
+            # Taiwan standard: long side (`width`) parallel & flush behind crosswalk, short side (`length`) perpendicular!
             if bp_id == "tw_standard_4way_signal":
-                bx, by, bh, sx, sy = 5.05, -10.40, math.pi / 2, 8.0, -13.8
+                bx, by, bh, bw, bl, sx, sy = 3.25, -11.35, math.pi / 2, trs.TWO_STAGE_BOX_WIDTH_M, trs.TWO_STAGE_BOX_LENGTH_M, 8.0, -13.8
             elif bp_id == "multi_leg_6way_plaza":
-                bx, by, bh, sx, sy = 13.40, 5.05, math.pi, 16.0, 8.2
+                # NE corner directly left of East crosswalk (x=18.0, inner 16.1), vertical N-S 4.60m x E-W 2.00m, faces West
+                bx, by, bh, bw, bl, sx, sy = 14.35, 3.25, math.pi, 4.60, 2.00, 16.0, 8.2
             elif bp_id == "multi_leg_5way_urban":
-                bx, by, bh, sx, sy = 4.95, -7.90, math.pi / 2, 8.0, -10.2
-            else:  # S19, S21, S28 scooter arterials (East crosswalk at x=18.8, inner edge 20.7) -> launches North (+pi/2)
-                bx, by, bh, sx, sy = 22.20, -1.25, math.pi / 2, 24.4, -4.65
+                # SE corner directly above South crosswalk (y=-12.5, inner -10.6), single-lane horizontal 2.90m x 1.75m, faces North
+                bx, by, bh, bw, bl, sx, sy = 1.62, -8.98, math.pi / 2, 2.90, 1.75, 5.2, -10.2
+            else:  # S19, S21, S28 scooter arterials (East crosswalk at x=18.8, inner +20.7, SW-side vertical box ahead facing East)
+                bx, by, bh, bw, bl, sx, sy = 22.45, -1.25, 0.0, 4.50, 2.00, 24.4, -4.65
             tw_markings.append({
                 "id": f"TWM_2STAGE_{code}",
                 "kind": "two_stage_turn_box",
                 "x": r2(bx), "y": r2(by), "heading": r3(bh),
-                "width": trs.TWO_STAGE_BOX_WIDTH_M, "length": trs.TWO_STAGE_BOX_LENGTH_M,
+                "width": r2(bw), "length": r2(bl),
                 "label": "待轉區",
                 "overflow": (code == "S21"),
                 "sign_pos": [r2(sx), r2(sy)],

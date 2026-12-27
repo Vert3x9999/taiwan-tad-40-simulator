@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-27T23:29:59+08:00",
+  "updated_at": "2026-12-28T00:46:03+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -206,7 +206,6 @@
         "two_stage_turn_box",
         "no_motorcycle_lane",
         "scooter_stop_box",
-        "green_crosswalk_refuge",
         "offset_left_turn"
       ],
       "tw_signals": [

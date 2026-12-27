@@ -1009,6 +1009,7 @@ export function RoadSurfaceMesh({
               roughnessMap={asphaltTextures?.roughnessMap ?? null}
               roughness={surface.roughness}
               metalness={surface.metalness}
+              envMapIntensity={theme === 'light' ? 0.25 : 0.75}
             />
           ) : (
             <meshPhysicalMaterial
@@ -1020,7 +1021,8 @@ export function RoadSurfaceMesh({
               metalness={surface.metalness}
               clearcoat={surface.clearcoat}
               clearcoatRoughness={surface.clearcoatRoughness}
-              reflectivity={surface.hasPuddles ? 0.85 : 0.45}
+              reflectivity={surface.hasPuddles ? 0.85 : 0.35}
+              envMapIntensity={theme === 'light' ? 0.25 : 0.75}
             />
           )}
         </mesh>

@@ -103,11 +103,11 @@ def build_tw_standard_4way_signal(code: str, dims: Dict[str, Any], mp: Any) -> T
         },
     }
 
-    # EGO stops cleanly behind car stop line (x=-20.95 -> center -24.6 -> stop_s=6.4, bumper >= 1.25m behind)
+    # EGO & VEH_E hold cleanly behind their car stop lines (x=+-20.95 -> center +-24.6 -> stop_s=6.4, bumper >= 1.25m behind)
     # Orthogonal VEH_S/VEH_N hold cleanly behind stop lines (y=+-19.95 -> center +-23.7 -> stop_s=3.8)
     actors = [
         mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 5.2, s_init=0.8, priority=2, stop_s=6.4, can_reverse=False),
-        mp.ActorSpec("VEH_E", "sedan", "human", "東向對向轎車", "Westbound Opposing Sedan", mp.SplinePath(vehe_pts), 5.4, s_init=2.0, priority=1, stop_s=6.4),
+        mp.ActorSpec("VEH_E", "sedan", "human", "東向對向轎車", "Westbound Opposing Sedan", mp.SplinePath(vehe_pts), 5.4, s_init=0.8, priority=3, stop_s=6.4, start_delay=2.4),
         mp.ActorSpec("VEH_S", "taxi", "human", "南向停等計程車", "South-Approach Waiting Taxi", mp.SplinePath(vehs_pts), 4.8, s_init=0.6, priority=3, stop_s=3.8, start_delay=8.2),
         mp.ActorSpec("VEH_N", "suv", "human", "北向停等休旅車", "North-Approach Waiting SUV", mp.SplinePath(vehn_pts), 4.6, s_init=0.6, priority=3, stop_s=3.8, start_delay=8.5),
         mp.ActorSpec("SCOOT_1", "scooter", "scooter", "停等區領先起步機車", "Lead-Launch Stop-Box Scooter", mp.SplinePath(scoot1_pts), 6.2, s_init=3.6, priority=1),

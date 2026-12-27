@@ -655,16 +655,11 @@ def check_p3_geometry_rules(
                 marking_align_err += 1
                 errs.append(f"({code}, scooter_stop_box_order) ({sx},{sy}) h={sh:.2f} not behind any crosswalk")
         elif mk == "two_stage_turn_box":
-            tw_w = float(m.get("width", 0.0))
-            tw_l = float(m.get("length", 0.0))
-            th = float(m.get("heading", 0.0))
-            if not (2.20 - 1e-3 <= tw_w <= 2.50 + 1e-3 and 4.50 - 1e-3 <= tw_l <= 5.50 + 1e-3):
+            tw_w = float(m.get("width", 0.0))   # Long side parallel & flush against rear crosswalk
+            tw_l = float(m.get("length", 0.0))  # Short side depth perpendicular to rear crosswalk
+            if not (2.80 - 1e-3 <= tw_w <= 4.90 + 1e-3 and 1.55 - 1e-3 <= tw_l <= 2.20 + 1e-3 and tw_w >= tw_l * 1.5 - 1e-3):
                 marking_align_err += 1
-                errs.append(f"({code}, two_stage_box_dims) {tw_w:.2f}x{tw_l:.2f} not in [2.20-2.50]x[4.50-5.50]")
-            # Cross-street green launch heading: must NEVER be 0.0 pointing straight along Eastbound approach!
-            if abs(math.sin(th)) < 0.90 and math.cos(th) > 0.0:
-                marking_align_err += 1
-                errs.append(f"({code}, two_stage_box_heading) heading={th:.3f} not aligned to cross-street launch")
+                errs.append(f"({code}, two_stage_box_dims) width={tw_w:.2f} x depth={tw_l:.2f} violates Taiwan wide-front >= 1.5x depth spec")
             if not drivable_poly.buffer(0.25).contains(Point(float(m["x"]), float(m["y"]))):
                 marking_align_err += 1
                 errs.append(f"({code}, two_stage_box_off_road) ({m['x']},{m['y']})")

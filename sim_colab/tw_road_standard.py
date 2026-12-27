@@ -26,8 +26,9 @@ SCOOTER_STOP_BOX_SIDE_INSET_M = 0.15
 CROSSWALK_DEPTH_M = 3.80
 CROSSWALK_STRIPE_W_M = 0.40
 CROSSWALK_STRIPE_GAP_M = 0.40
-TWO_STAGE_BOX_WIDTH_M = 2.40   # Perpendicular to cross-street
-TWO_STAGE_BOX_LENGTH_M = 4.80  # Parallel to cross-street
+TWO_STAGE_BOX_WIDTH_M = 4.60   # Long side parallel & flush against rear crosswalk (4.20-4.80m multi-lane)
+TWO_STAGE_BOX_LENGTH_M = 2.00  # Short side depth perpendicular to rear crosswalk (1.80-2.10m)
+TWO_STAGE_BOX_GAP_M = 0.75     # Rear edge gap ahead of crosswalk inner edge (0.60-0.90m)
 DOUBLE_YELLOW_WIDTH_M = 0.10
 DOUBLE_YELLOW_GAP_M = 0.10
 DASHED_LANE_DASH_M = 4.0
@@ -235,37 +236,59 @@ def build_standard_4way_intersection_markings(
     ]
 
     if include_two_stage:
-        # Inner edges of crosswalks
+        # Inner edges of the 4 crosswalks
         cw_inner_x = cw_x - cw_len * 0.5  # 14.10
         cw_inner_y = cw_y - cw_len * 0.5  # 13.10
-        tb_w = TWO_STAGE_BOX_WIDTH_M      # 2.40 (perpendicular to cross-street)
-        tb_l = TWO_STAGE_BOX_LENGTH_M     # 4.80 (parallel to cross-street)
-        tb_gap = 0.30
+        tb_w = TWO_STAGE_BOX_WIDTH_M      # 4.60m LONG side parallel to crosswalk (never crosses double-yellow or curb!)
+        tb_l = TWO_STAGE_BOX_LENGTH_M     # 2.00m SHORT side depth perpendicular to crosswalk (ratio 2.30 >= 1.5!)
+        tb_gap = TWO_STAGE_BOX_GAP_M      # 0.75m rear edge clearance from crosswalk inner edge
+        lat_c = _r2(half_w * 0.5)         # 3.25m centered cleanly inside [0.95, 5.55] on right half
 
-        # SE corner: directly ahead of South crosswalk, right-side curb of Northbound cross-street, launches North (+pi/2)
-        se_x = _r2(half_w - 0.25 - tb_w * 0.5)            # 5.05
-        se_y = _r2(-cw_inner_y + tb_gap + tb_l * 0.5)     # -10.40
-        # NE corner: directly ahead of East crosswalk, right-side curb of Westbound cross-street, launches West (pi)
-        ne_x = _r2(cw_inner_x - tb_gap - tb_l * 0.5)      # 11.40
-        ne_y = _r2(half_w - 0.25 - tb_w * 0.5)            # 5.05
+        # 4-Quadrant Taiwan Standard Two-Stage Left-Turn Boxes (absolute 2D top-down orientation):
+        # 1. NW (top-left): directly below North crosswalk, West half, HORIZONTAL (E-W 4.60m > N-S 2.00m), faces South (-pi/2)
+        nw_y = _r2(cw_inner_y - tb_gap - tb_l * 0.5)      # +11.35
+        # 2. NE (top-right): directly left of East crosswalk, North half, VERTICAL (N-S 4.60m > E-W 2.00m), faces West (pi)
+        ne_x = _r2(cw_inner_x - tb_gap - tb_l * 0.5)      # +12.35
+        # 3. SE (bottom-right): directly above South crosswalk, East half, HORIZONTAL (E-W 4.60m > N-S 2.00m), faces North (+pi/2)
+        se_y = _r2(-cw_inner_y + tb_gap + tb_l * 0.5)     # -11.35
+        # 4. SW (bottom-left): directly right of West crosswalk, South half, VERTICAL (N-S 4.60m > E-W 2.00m), faces East (0.0)
+        sw_x = _r2(-cw_inner_x + tb_gap + tb_l * 0.5)     # -12.35
 
-        tw_markings.append({
-            "id": f"TWM_2STAGE_{code}_SE",
-            "kind": "two_stage_turn_box",
-            "x": se_x, "y": se_y, "heading": _r3(math.pi / 2),
-            "width": tb_w, "length": tb_l,
-            "label": "待轉區",
-            "overflow": False,
-            "sign_pos": [_r2(half_w + 1.5), _r2(-cw_y + 1.2)],
-        })
-        tw_markings.append({
-            "id": f"TWM_2STAGE_{code}_NE",
-            "kind": "two_stage_turn_box",
-            "x": ne_x, "y": ne_y, "heading": _r3(math.pi),
-            "width": tb_w, "length": tb_l,
-            "label": "待轉區",
-            "overflow": False,
-        })
+        tw_markings.extend([
+            {
+                "id": f"TWM_2STAGE_{code}_NW",
+                "kind": "two_stage_turn_box",
+                "x": -lat_c, "y": nw_y, "heading": _r3(-math.pi / 2),
+                "width": tb_w, "length": tb_l,
+                "label": "待轉區",
+                "overflow": False,
+            },
+            {
+                "id": f"TWM_2STAGE_{code}_NE",
+                "kind": "two_stage_turn_box",
+                "x": ne_x, "y": lat_c, "heading": _r3(math.pi),
+                "width": tb_w, "length": tb_l,
+                "label": "待轉區",
+                "overflow": False,
+            },
+            {
+                "id": f"TWM_2STAGE_{code}_SE",
+                "kind": "two_stage_turn_box",
+                "x": lat_c, "y": se_y, "heading": _r3(math.pi / 2),
+                "width": tb_w, "length": tb_l,
+                "label": "待轉區",
+                "overflow": False,
+                "sign_pos": [_r2(half_w + 1.5), _r2(-cw_y + 1.2)],
+            },
+            {
+                "id": f"TWM_2STAGE_{code}_SW",
+                "kind": "two_stage_turn_box",
+                "x": sw_x, "y": -lat_c, "heading": 0.0,
+                "width": tb_w, "length": tb_l,
+                "label": "待轉區",
+                "overflow": False,
+            },
+        ])
 
     if include_no_moto:
         tw_markings.append({

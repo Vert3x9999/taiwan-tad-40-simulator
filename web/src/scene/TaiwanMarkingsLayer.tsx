@@ -55,10 +55,10 @@ const TW_PALETTES: Record<ThemeMode, TwPalette> = {
     doorAmber: '#F5A63B',
   },
   light: {
-    paintWhite: '#F7F8FA',
-    paintWhiteAlpha: 0.92,
+    paintWhite: '#FFFFFF',
+    paintWhiteAlpha: 0.96,
     yellowBox: '#C49A28',
-    yellowBoxAlpha: 0.84,
+    yellowBoxAlpha: 0.86,
     greenCrosswalk: '#2B7A5B',
     greenCrosswalkAlpha: 0.84,
     refugeConcrete: '#B5B2A8',
@@ -144,42 +144,38 @@ function getTwoStageTurnBoxTexture(
   label = '待轉區'
 ): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  // Strictly proportional 1:2 canvas (1024x2048) matching Taiwan 2.40m x 4.80m two-stage turn box (ZERO aspect distortion!)
-  return getCachedTexture(`tw_two_stage_1x2_${theme}_${label}`, 1024, 2048, (ctx, w, h) => {
-    ctx.strokeStyle = pal.paintWhite;
-    ctx.fillStyle = pal.paintWhite;
+  // Taiwan wide-front proportion: 2048x1024 horizontal canvas matching 4.60m (width parallel to rear crosswalk) x 2.00m (depth perp to crosswalk)
+  // Top of canvas (y=0) points strictly along +heading (rider green-light launch direction); bottom (y=h) sits facing rear crosswalk.
+  return getCachedTexture(`tw_two_stage_wide_2x1_${theme}_${label}`, 2048, 1024, (ctx, w, h) => {
+    const strokeCol = theme === 'light' ? '#FFFFFF' : pal.paintWhite;
+    ctx.strokeStyle = strokeCol;
+    ctx.fillStyle = strokeCol;
 
-    // Outer white box border (~0.15m thermoplastic stroke)
-    const pad = 44;
-    ctx.lineWidth = 64;
+    // Crisp 0.15m pure white rectangular box border
+    const pad = 38;
+    ctx.lineWidth = 68;
     ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-    // Straight launch arrow aligned strictly with cross-street green launch direction (+heading -> top of canvas)
+    // Compact straight launch arrow on left side pointing straight UP toward +heading (cross-street green launch)
+    const ax = w * 0.22;
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, h * 0.10);
-    ctx.lineTo(w * 0.78, h * 0.25);
-    ctx.lineTo(w * 0.61, h * 0.25);
-    ctx.lineTo(w * 0.61, h * 0.43);
-    ctx.lineTo(w * 0.39, h * 0.43);
-    ctx.lineTo(w * 0.39, h * 0.25);
-    ctx.lineTo(w * 0.22, h * 0.25);
+    ctx.moveTo(ax, h * 0.17);
+    ctx.lineTo(ax + 125, h * 0.44);
+    ctx.lineTo(ax + 52, h * 0.44);
+    ctx.lineTo(ax + 52, h * 0.83);
+    ctx.lineTo(ax - 52, h * 0.83);
+    ctx.lineTo(ax - 52, h * 0.44);
+    ctx.lineTo(ax - 125, h * 0.44);
     ctx.closePath();
     ctx.fill();
 
-    // Upright proportional 「待轉區」 reading cleanly along cross-street green launch direction
-    const chars = Array.from(label);
-    ctx.font = '800 265px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    // Bold horizontal 「待轉區」 lettering centered cleanly to the right of launch arrow
+    ctx.font = '800 340px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if (chars.length === 3) {
-      ctx.fillText(chars[0], w * 0.5, h * 0.56);
-      ctx.fillText(chars[1], w * 0.5, h * 0.72);
-      ctx.fillText(chars[2], w * 0.5, h * 0.87);
-    } else {
-      ctx.fillText(label, w * 0.5, h * 0.70);
-    }
+    ctx.fillText(label, w * 0.61, h * 0.52);
 
-    applyWornAsphaltWear(ctx, w, h, 17, 0.18);
+    applyWornAsphaltWear(ctx, w, h, 17, theme === 'light' ? 0.05 : 0.14);
   });
 }
 
@@ -266,7 +262,7 @@ function getScooterStopBoxTexture(theme: ThemeMode): THREE.CanvasTexture | null 
     ctx.textBaseline = 'middle';
     ctx.fillText('機車停等區', w * 0.5, h * 0.50);
 
-    applyWornAsphaltWear(ctx, w, h, 43, 0.18);
+    applyWornAsphaltWear(ctx, w, h, 43, theme === 'light' ? 0.05 : 0.16);
   });
 }
 
@@ -561,7 +557,7 @@ function buildYellowBoxGeometry(item: TwMarkingItem): THREE.BufferGeometry | nul
 // Individual Marking Renderers
 // ---------------------------------------------------------------------------
 
-/** Two-stage scooter left-turn box (「待轉區」, 2.40m x 4.80m long edge parallel to cross-street). */
+/** Two-stage scooter left-turn box (「待轉區」, wide-front 4.20-4.80m parallel to rear crosswalk x 1.80-2.10m depth). */
 function TwoStageTurnBox({
   item,
   theme,
@@ -570,9 +566,9 @@ function TwoStageTurnBox({
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
-  // Taiwan standard proportion: width 2.20-2.50m (perp to cross-street) x length 4.50-5.50m (parallel to cross-street)
-  const width = item.width ?? 2.4;
-  const length = item.length ?? 4.8;
+  // Taiwan standard proportion: width (long side parallel to rear crosswalk) >= 1.5x length (short side depth)
+  const width = item.width ?? 4.6;
+  const length = item.length ?? 2.0;
   const boxTex = useMemo(
     () => getTwoStageTurnBoxTexture(theme, item.label || '待轉區'),
     [theme, item.label]
@@ -601,16 +597,17 @@ function TwoStageTurnBox({
       {/* Upright non-mirrored ground marking: arrow & 「待轉區」 strictly aligned with cross-street green launch heading */}
       <group position={pos} rotation={[0, item.heading, 0]}>
         <group rotation={[0, -Math.PI / 2, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
             <planeGeometry args={[width, length]} />
             <meshBasicMaterial
               map={boxTex ?? undefined}
               transparent
-              opacity={pal.paintWhiteAlpha}
+              opacity={Math.max(0.92, pal.paintWhiteAlpha)}
+              toneMapped={theme !== 'light'}
               depthWrite={false}
               polygonOffset
-              polygonOffsetFactor={-1}
-              polygonOffsetUnits={-1}
+              polygonOffsetFactor={-2}
+              polygonOffsetUnits={-2}
             />
           </mesh>
         </group>
@@ -749,16 +746,17 @@ function ScooterStopBox({
       rotation={[0, item.heading, 0]}
     >
       <group rotation={[0, -Math.PI / 2, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
           <planeGeometry args={[width, depth]} />
           <meshBasicMaterial
             map={tex ?? undefined}
             transparent
-            opacity={pal.paintWhiteAlpha}
+            opacity={Math.max(0.92, pal.paintWhiteAlpha)}
+            toneMapped={theme !== 'light'}
             depthWrite={false}
             polygonOffset
-            polygonOffsetFactor={-1}
-            polygonOffsetUnits={-1}
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
           />
         </mesh>
       </group>
