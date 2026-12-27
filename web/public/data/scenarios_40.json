@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-27T19:18:13+08:00",
+  "updated_at": "2026-12-27T23:29:59+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -107,7 +107,7 @@
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
       "name": "標準台灣多燈大十字路口待轉與左轉交織（正午強逆光）",
-      "description": "對標台北內湖／高雄左營 4 線分隔大十字路口，含 3–5 燈懸臂號誌、機車停等區領先起步、禁行機車道、偏心左轉與橫向斑馬線前待轉區交織。",
+      "description": "對標台北內湖／高雄左營 4 線等寬大十字路口（每道 3.25m），含 3–5 燈懸臂號誌、四向機車停等區領先起步、禁行機車道、偏心左轉與橫向斑馬線前 2.4×4.8m 待轉區交織。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "conservative_wait",
@@ -122,7 +122,7 @@
       "source_title": "中央通訊社（CNA）：交通部核定特斯拉 TAD 在台 5,600 公里路測（涵蓋晴雨霧與早中晚時段）",
       "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
       "template_id": "tw_standard_4way_signal",
-      "template_label": "標準台灣四線分隔大十字路口（3–5 燈懸臂號誌、機車停等區、待轉區與庇護島）",
+      "template_label": "標準台灣四線等寬大十字路口（3.25m 對稱車道、3–5 燈懸臂號誌、四向機車停等區與兩段式待轉區）",
       "weather_tint": "glare",
       "default_policy": "conservative_wait",
       "default_ehmi": false,
@@ -160,15 +160,15 @@
       ],
       "road_spec": {
         "road_class": "urban_arterial_4way",
-        "clear_width_m": 14.6,
+        "clear_width_m": 13.0,
         "lane_width_m": 3.25,
-        "summary": "標準台灣四線分隔大十字路口（3–5 燈懸臂號誌、機車停等區、待轉區與庇護島）",
-        "summary_en": "Standard Taiwan 4-lane divided signalized intersection (3-5 aspect cantilever signals, scooter stop box, two-stage turn box, refuge island)"
+        "summary": "標準台灣四線等寬大十字路口（3.25m 對稱車道、3–5 燈懸臂號誌、四向機車停等區與兩段式待轉區）",
+        "summary_en": "Standard Taiwan symmetric 4-lane signalized intersection (3.25 m equal lanes, 3-5 aspect signals, 4-way scooter stop boxes & two-stage turn boxes)"
       },
       "category_label_en": "Weather & Lighting",
       "scope_tag_en": "Officially disclosed core dimension",
       "name_en": "Standard Taiwan 3-5 Signal 4-Way Junction (Noon Glare)",
-      "description_en": "Neihu/Zuoying-standard 4-lane divided Taiwan intersection with 3-5 aspect cantilever signals, lead-launch scooter stop box, two-stage turn box, offset left-turn, and central refuge island under harsh noon glare.",
+      "description_en": "Neihu/Zuoying-standard symmetric 4-lane (3.25 m/lane) Taiwan intersection with 3-5 aspect cantilever signals, 4-way scooter stop boxes, two-stage turn boxes, and offset left-turn under harsh noon glare.",
       "source_title_en": "CNA: MOTC Approves Tesla TAD 5,600 km Road Test (Sunny, Rainy, Foggy & Day/Night)",
       "climate_profile": {
         "time_of_day": "noon_harsh",
@@ -183,8 +183,8 @@
       "road_blueprint": {
         "blueprint_id": "tw_standard_4way_signal",
         "road_class": "urban_arterial_4way",
-        "total_width_m": 14.6,
-        "clear_width_m": 14.6,
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
         "lane_count": 4,
         "has_forbidden_zone": false
       },
@@ -201,7 +201,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "31f08a7dad2a00ea",
+      "fingerprint": "0a0caf7f0f4961d6",
       "tw_markings": [
         "two_stage_turn_box",
         "no_motorcycle_lane",
@@ -222,9 +222,9 @@
       ],
       "end_state": "cleared",
       "timeline_milestones": {
-        "conflict_start_s": 0.8,
-        "yield_trigger_s": 0.1,
-        "cleared_s": 17.9,
+        "conflict_start_s": 0.7,
+        "yield_trigger_s": 0.6,
+        "cleared_s": 19.3,
         "special_event_s": 2.5,
         "special_event_key": "leading_ped_interval"
       }
@@ -236,8 +236,8 @@
       "category_label": "天候與日夜",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "跨河長橋汽機車實體分隔與強側風暴雨匯流（里嶺大橋型）",
-      "description": "里嶺大橋型跨河長橋面臨暴雨積水與強側風，快慢車道以實體護欄隔開外側機車道，並於橋頭多車道交織段旁設 3.00m 橋上緊急避車帶。",
+      "name": "跨河長橋白實線機車道與強側風暴雨匯流（里嶺大橋型）",
+      "description": "里嶺大橋型跨河長橋面臨暴雨積水與強側風，同向採 2 條 3.25m 標準汽車道＋1 條 2.25m 最外側白實線機車道（無汽機車實體水泥分隔島與左側避車彎）。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "conservative_wait",
@@ -252,7 +252,7 @@
       "source_title": "NOWnews：TAD 涵蓋晴雨霧日夜時段與無號誌路口實測",
       "source_url": "https://www.nownews.com/news/6903546",
       "template_id": "river_bridge_liling",
-      "template_label": "跨河長橋（里嶺大橋型）：汽機車實體分隔護欄、強側風暴雨與橋上 3.00m 緊急避車帶",
+      "template_label": "里嶺大橋型跨河長橋：2 條 3.25m 汽車道＋1 條 2.25m 外側白實線機車道，無實體汽機車分隔島與左側避車彎",
       "weather_tint": "rain",
       "default_policy": "conservative_wait",
       "default_ehmi": false,
@@ -290,15 +290,15 @@
       ],
       "road_spec": {
         "road_class": "river_bridge",
-        "clear_width_m": 12.0,
-        "lane_width_m": 3.5,
-        "summary": "跨河長橋（里嶺大橋型）：汽機車實體分隔護欄、強側風暴雨與橋上 3.00m 緊急避車帶",
-        "summary_en": "Long river bridge (Liling archetype): physical car/scooter divider barrier, heavy rain crosswind, and 3.00 m emergency pull-over bay"
+        "clear_width_m": 8.75,
+        "lane_width_m": 3.25,
+        "summary": "里嶺大橋型跨河長橋：2 條 3.25m 汽車道＋1 條 2.25m 外側白實線機車道，無實體汽機車分隔島與左側避車彎",
+        "summary_en": "Liling Bridge archetype: two 3.25 m car lanes + one 2.25 m outermost white-line scooter lane (no physical scooter divider or left pull-over bay)"
       },
       "category_label_en": "Weather & Lighting",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Long River Bridge Divided Car-Scooter Lanes & Heavy Rain Crosswind",
-      "description_en": "Liling-archetype long river bridge in heavy rain and crosswinds with a physical car/scooter divider barrier, bridgehead multi-lane weave, and 3.00 m emergency pull-over bay.",
+      "name_en": "Liling River Bridge White-Line Scooter Lane & Heavy Rain Crosswind",
+      "description_en": "Liling-archetype long river bridge in heavy rain and crosswinds featuring two 3.25 m car lanes and one 2.25 m outermost white-line motorcycle lane with no physical scooter divider barrier.",
       "source_title_en": "NOWnews: TAD Road Testing Across Weather Conditions and Unsignalized Junctions",
       "climate_profile": {
         "time_of_day": "dusk_rush",
@@ -313,16 +313,12 @@
       "road_blueprint": {
         "blueprint_id": "river_bridge_liling",
         "road_class": "river_bridge",
-        "total_width_m": 15.0,
-        "clear_width_m": 12.0,
+        "total_width_m": 8.75,
+        "clear_width_m": 8.75,
         "lane_count": 3,
         "has_forbidden_zone": false
       },
-      "prop_manifest": {
-        "gantry": 1,
-        "guardrail": 4,
-        "jersey_barrier": 12
-      },
+      "prop_manifest": {},
       "actor_manifest": {
         "ego": 1,
         "heavy_truck": 1,
@@ -330,7 +326,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "25ac73ad5451390c",
+      "fingerprint": "7ceb3027d1ae6faa",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -932,7 +928,6 @@
         "has_forbidden_zone": true
       },
       "prop_manifest": {
-        "gantry": 2,
         "jersey_barrier": 1,
         "sound_wall": 3
       },
@@ -943,7 +938,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "ada6fa9725d5dc83",
+      "fingerprint": "d76d26c93256b36a",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -1779,7 +1774,6 @@
         "has_forbidden_zone": true
       },
       "prop_manifest": {
-        "gantry": 1,
         "jersey_barrier": 2,
         "sound_wall": 3
       },
@@ -1790,7 +1784,7 @@
         "taxi": 1,
         "work_truck": 1
       },
-      "fingerprint": "20eb1dc7e2d0ca9b",
+      "fingerprint": "1496facb17e8d334",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -1896,7 +1890,6 @@
         "has_forbidden_zone": true
       },
       "prop_manifest": {
-        "gantry": 1,
         "guardrail": 4,
         "jersey_barrier": 1
       },
@@ -1907,7 +1900,7 @@
         "semi_truck": 1,
         "suv": 2
       },
-      "fingerprint": "60dd4fc0c6a2c66a",
+      "fingerprint": "029444b003fb976d",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
@@ -2525,7 +2518,6 @@
         "has_forbidden_zone": true
       },
       "prop_manifest": {
-        "gantry": 1,
         "guardrail": 3
       },
       "actor_manifest": {
@@ -2535,7 +2527,7 @@
         "taxi": 1,
         "work_truck": 1
       },
-      "fingerprint": "373295937f205e8e",
+      "fingerprint": "af74b98edb5da077",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -2823,7 +2815,7 @@
       "source_title": "交通部道安總動員：行人與學區周邊交通安全統計快覽",
       "source_url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD",
       "template_id": "school_zone_dropoff",
-      "template_label": "13.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側遮擋行人突竄",
+      "template_label": "13.00m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側遮擋行人突竄",
       "weather_tint": "rain",
       "default_policy": "conservative_wait",
       "default_ehmi": true,
@@ -2861,10 +2853,10 @@
       ],
       "road_spec": {
         "road_class": "urban_crosswalk",
-        "clear_width_m": 13.5,
-        "lane_width_m": 6.75,
-        "summary": "13.50m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側遮擋行人突竄",
-        "summary_en": "13.50 m two-way arterial with 3.50 m zebra crosswalk (0.40 m stripes) and curbside occlusion"
+        "clear_width_m": 13.0,
+        "lane_width_m": 6.5,
+        "summary": "13.00m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側遮擋行人突竄",
+        "summary_en": "13.00 m two-way arterial with 3.50 m zebra crosswalk (0.40 m stripes) and curbside occlusion"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -2884,8 +2876,8 @@
       "road_blueprint": {
         "blueprint_id": "school_zone_dropoff",
         "road_class": "urban_crosswalk",
-        "total_width_m": 13.5,
-        "clear_width_m": 13.5,
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
         "lane_count": 2,
         "has_forbidden_zone": false
       },
@@ -2904,7 +2896,7 @@
         "scooter": 2,
         "suv": 1
       },
-      "fingerprint": "e82a66a79e7d5d66",
+      "fingerprint": "63563f072ca9d178",
       "tw_markings": [
         "green_crosswalk_refuge",
         "optical_speed_bars"
@@ -2926,7 +2918,7 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.9,
-        "cleared_s": 20.7,
+        "cleared_s": 20.2,
         "special_event_s": 5.4,
         "special_event_key": "dooring_event"
       }
@@ -4143,16 +4135,13 @@
         "curvature_inv_m": 0.097,
         "helical_rise_m": 3.5
       },
-      "prop_manifest": {
-        "convex_mirror": 3,
-        "garage_pillar": 4
-      },
+      "prop_manifest": {},
       "actor_manifest": {
         "ego": 1,
         "scooter": 1,
         "suv": 1
       },
-      "fingerprint": "b53318402c5089e9",
+      "fingerprint": "b0271d5f2a60fd1e",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -4161,7 +4150,7 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 6.8,
+        "yield_trigger_s": 6.1,
         "cleared_s": 13.9
       }
     },
@@ -4895,7 +4884,7 @@
       "source_title": "交通部運輸研究所（運研所）：非都會窄道會車行為與外部意圖介面研究",
       "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
       "template_id": "rural_ultra_narrow_farm_300",
-      "template_label": "3.05m 鄉間極窄農路（僅容單車、無標準避車彎），靠農路口退縮角慢速倒車讓行",
+      "template_label": "全線等寬 3.05m 鄉間極窄農路（僅容單車、無任何避車彎），正面相遇以 eHMI 協商倒車退回農路口讓行",
       "weather_tint": "fog",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -4935,8 +4924,8 @@
         "road_class": "rural_ultra_narrow_farm",
         "clear_width_m": 3.05,
         "lane_width_m": 3.05,
-        "summary": "3.05m 鄉間極窄農路（僅容單車、無標準避車彎），靠農路口退縮角慢速倒車讓行",
-        "summary_en": "3.05 m ultra-narrow single-car rural farm road (no standard passing bay); reverse yield at field-junction apron"
+        "summary": "全線等寬 3.05m 鄉間極窄農路（僅容單車、無任何避車彎），正面相遇以 eHMI 協商倒車退回農路口讓行",
+        "summary_en": "Uniform 3.05 m ultra-narrow single-car rural farm road (zero passing bays); head-on reverse yield via eHMI negotiation"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
@@ -4962,7 +4951,8 @@
         "has_forbidden_zone": false
       },
       "prop_manifest": {
-        "tree": 3,
+        "guardrail": 4,
+        "tree": 4,
         "utility_pole_box": 1
       },
       "actor_manifest": {
@@ -4970,7 +4960,7 @@
         "scooter": 1,
         "work_truck": 1
       },
-      "fingerprint": "4748ba9f46f3ceb7",
+      "fingerprint": "00d811dc1e3d5ace",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -4978,9 +4968,9 @@
       "tw_feature_tags": [],
       "end_state": "cleared",
       "timeline_milestones": {
-        "conflict_start_s": 0.9,
-        "yield_trigger_s": 1.2,
-        "cleared_s": 18.9
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 0.1,
+        "cleared_s": 19.4
       }
     }
   ],

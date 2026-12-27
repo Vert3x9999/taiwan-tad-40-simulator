@@ -423,6 +423,7 @@ export interface CrosswalkSpec {
 
 export type MarkingKind =
   | 'solid'
+  | 'double_yellow'
   | 'dashed'
   | 'stop_line'
   | 'curb'

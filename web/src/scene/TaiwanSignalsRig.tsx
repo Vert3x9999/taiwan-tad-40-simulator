@@ -413,13 +413,13 @@ function FlashingYellowRedSignal({
           <boxGeometry args={[0.42, 0.46, 0.42]} />
           <meshStandardMaterial color="#181C24" roughness={0.62} metalness={0.22} />
         </mesh>
-        {/* Cylindrical sun visors */}
-        <mesh position={[-0.29, 0.05, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.16, 0.16, 0.18, 16, 1, true, -Math.PI * 0.55, Math.PI * 1.1]} />
+        {/* Cylindrical sun visors strictly over TOP (+Y upper half-circle), protruding 0.22m outward */}
+        <mesh position={[-0.32, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.22, 18, 1, true, -Math.PI * 0.08, Math.PI * 1.16]} />
           <meshStandardMaterial color="#12151C" roughness={0.7} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, 0.05, -0.29]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.16, 0.16, 0.18, 16, 1, true, -Math.PI * 0.55, Math.PI * 1.1]} />
+        <mesh position={[0, 0, -0.32]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.22, 18, 1, true, Math.PI * 0.42, Math.PI * 1.16]} />
           <meshStandardMaterial color="#12151C" roughness={0.7} side={THREE.DoubleSide} />
         </mesh>
         {/* Major-road aspect (-X) */}
@@ -805,10 +805,10 @@ export function StandardTaiwanCantileverSignal({
     key?: string
   ) => (
     <group key={key} position={[0, 0, zOff]}>
-      {/* Black cylindrical overhead visor hood protruding toward oncoming traffic (-X) */}
-      <mesh position={[-0.26, 0.03, 0]} rotation={[0, 0, Math.PI / 2]}>
+      {/* Black cylindrical overhead visor hood strictly over TOP (+Y upper half-circle), protruding 0.22m outward (-X) */}
+      <mesh position={[-0.25, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry
-          args={[0.155, 0.155, 0.24, 16, 1, true, -Math.PI * 0.58, Math.PI * 1.16]}
+          args={[0.156, 0.156, 0.22, 18, 1, true, -Math.PI * 0.08, Math.PI * 1.16]}
         />
         <meshStandardMaterial
           color="#101319"
@@ -961,10 +961,55 @@ export function StandardTaiwanCantileverSignal({
 }
 
 /**
- * Determine authentic Taiwan 3–5 aspect horizontal cantilever signal placements for signalized
- * urban intersections & arterials (Rule 4). Strictly excludes unsignalized flashing-only junctions,
- * freeways, narrow alleys, wet markets, roundabouts, and rural roads.
+ * Absolute Traffic Signal Prohibition Blocklist (Rule 4 / Problems 2, 7, 9):
+ * ZERO intersection traffic lights or green street-name plaques allowed on ANY parking lot/garage/ramp,
+ * river bridge, freeway/expressway, rural farm road, mountain road, narrow alley, wet/night market,
+ * roundabout, workzone, or crash scene.
  */
+const SIGNAL_FORBIDDEN_TOKENS = [
+  'river_bridge',
+  'bridge',
+  'spiral_parking',
+  'surface_parking',
+  'underground_garage',
+  'parking',
+  'garage',
+  'freeway',
+  'expressway',
+  'rural',
+  'farm',
+  'mountain',
+  'hillside',
+  'roundabout',
+  'narrow_alley',
+  't_junction_alley',
+  'community_lane',
+  'alley_bottleneck',
+  'asymmetric_alley',
+  'peak_market',
+  'night_market',
+  'old_street',
+  'temple_procession',
+  'workzone',
+  'road_crash',
+] as const;
+
+function isTrafficSignalForbidden(
+  roadGeometry: RoadGeometry,
+  scenario?: ScenarioMeta | null
+): boolean {
+  const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '').toLowerCase();
+  const structureType = String(roadGeometry.metadata?.structure_type ?? '').toLowerCase();
+  const roadClass = (
+    scenario?.road_blueprint?.road_class ??
+    scenario?.road_spec?.road_class ??
+    ''
+  ).toLowerCase();
+  const templateId = (scenario?.template_id ?? '').toLowerCase();
+  const combined = `${blueprintId} ${structureType} ${roadClass} ${templateId}`;
+  return SIGNAL_FORBIDDEN_TOKENS.some((tok) => combined.includes(tok));
+}
+
 function buildStandardCantileverSignals(
   roadGeometry: RoadGeometry,
   scenario?: ScenarioMeta | null
@@ -975,35 +1020,11 @@ function buildStandardCantileverSignals(
     return [];
   }
 
-  const code = scenario?.code ?? '';
-  const roadClass = (
-    scenario?.road_blueprint?.road_class ??
-    scenario?.road_spec?.road_class ??
-    ''
-  ).toLowerCase();
-  const templateId = (scenario?.template_id ?? '').toLowerCase();
-  const combined = `${roadClass} ${templateId}`;
-
-  if (
-    combined.includes('freeway') ||
-    combined.includes('expressway') ||
-    combined.includes('mountain') ||
-    combined.includes('rural') ||
-    combined.includes('roundabout') ||
-    combined.includes('narrow_alley') ||
-    combined.includes('t_junction_alley') ||
-    combined.includes('community_lane') ||
-    combined.includes('alley_bottleneck') ||
-    combined.includes('peak_market') ||
-    combined.includes('night_market') ||
-    combined.includes('old_street') ||
-    combined.includes('temple_procession') ||
-    combined.includes('underground_garage') ||
-    combined.includes('workzone')
-  ) {
+  if (isTrafficSignalForbidden(roadGeometry, scenario)) {
     return [];
   }
 
+  const code = scenario?.code ?? '';
   const b = roadGeometry.bounds;
   const spanY = b.maxY - b.minY;
   const cws = roadGeometry.crosswalks ?? [];
@@ -1012,21 +1033,21 @@ function buildStandardCantileverSignals(
   const hasOffsetLeft = marks.some((m) => m.kind === 'offset_left_turn');
   const isWideArterial = (roadGeometry.lanes?.length ?? 0) >= 4 || spanY >= 16;
 
-  // Multi-leg wide intersections (S10 6-way Zuoying, S12 5-way Neihu, S11 66° skewed)
+  // Multi-leg wide intersections (S01 standard 4-way, S10 6-way Zuoying, S12 5-way Neihu, S11 66° skewed)
   if (spanY >= 36 && cws.length >= 2) {
     const eastCw = cws.find((c) => c.x > 8) ?? cws[0];
     const westCw = cws.find((c) => c.x < -8) ?? cws[1];
     const halfW = Math.max(4.0, (eastCw.width ?? 12.0) * 0.5);
     const majorAspects: 3 | 4 | 5 =
-      code === 'S12' ? 5 : hasOffsetLeft || isWideArterial ? 4 : 3;
+      code === 'S01' || code === 'S12' ? 5 : hasOffsetLeft || isWideArterial ? 4 : 3;
     const majorRoadZh =
-      code === 'S10' ? '博愛二路' : code === 'S12' ? '瑞光路' : '中正路';
+      code === 'S01' ? '民權東路六段' : code === 'S10' ? '博愛二路' : code === 'S12' ? '瑞光路' : '中正路';
     const majorRoadEn =
-      code === 'S10' ? "Bo'ai 2nd Rd." : code === 'S12' ? 'Ruiguang Rd.' : 'Zhongzheng Rd.';
+      code === 'S01' ? 'Minquan E. Rd. Sec. 6' : code === 'S10' ? "Bo'ai 2nd Rd." : code === 'S12' ? 'Ruiguang Rd.' : 'Zhongzheng Rd.';
     const crossRoadZh =
-      code === 'S10' ? '裕誠路' : code === 'S12' ? '港墘路' : '民生東路';
+      code === 'S01' ? '成功路二段' : code === 'S10' ? '裕誠路' : code === 'S12' ? '港墘路' : '民生東路';
     const crossRoadEn =
-      code === 'S10' ? 'Yucheng Rd.' : code === 'S12' ? 'Gangqian Rd.' : 'Minsheng E. Rd.';
+      code === 'S01' ? 'Chenggong Rd. Sec. 2' : code === 'S10' ? 'Yucheng Rd.' : code === 'S12' ? 'Gangqian Rd.' : 'Minsheng E. Rd.';
 
     const list: CantileverSignalSpec[] = [
       // Far-NE corner facing Eastbound oncoming traffic (heading = 0 -> lenses face -X)
@@ -1059,19 +1080,37 @@ function buildStandardCantileverSignals(
       },
     ];
 
-    // Orthogonal South-leg cantilever signal on S12 (Northbound approach facing -Y)
+    // Orthogonal South-leg cantilever signal (Northbound approach facing -Y)
     const southCw = cws.find((c) => Math.abs(Math.sin(c.heading)) > 0.7 && c.y < -5);
     if (southCw) {
       const southHalfW = Math.max(3.4, (southCw.width ?? 6.6) * 0.5);
       list.push({
         id: `${code}_cant_s_ortho`,
-        x: southCw.x + southHalfW + 2.8,
-        y: halfW + 1.5,
+        x: southCw.x + southHalfW + 1.4,
+        y: halfW + 1.6,
         heading: Math.PI / 2,
         armDirZ: -1, // reaches West (-X) over northbound lane
-        armLength: 5.2,
-        aspectCount: 3,
+        armLength: Math.min(6.0, southHalfW * 0.9),
+        aspectCount: code === 'S01' ? 4 : 3,
         phaseOffsetS: 8.5, // Orthogonal phase (Red while EW is Green)
+        roadNameZh: crossRoadZh,
+        roadNameEn: crossRoadEn,
+        includeTwoStageSign: false,
+      });
+    }
+    // Orthogonal North-leg cantilever signal on 4-way S01 (Southbound approach facing +Y)
+    const northCw = cws.find((c) => Math.abs(Math.sin(c.heading)) > 0.7 && c.y > 5);
+    if (northCw) {
+      const northHalfW = Math.max(3.4, (northCw.width ?? 6.6) * 0.5);
+      list.push({
+        id: `${code}_cant_n_ortho`,
+        x: northCw.x - northHalfW - 1.4,
+        y: -(halfW + 1.6),
+        heading: -Math.PI / 2,
+        armDirZ: -1,
+        armLength: Math.min(6.0, northHalfW * 0.9),
+        aspectCount: code === 'S01' ? 4 : 3,
+        phaseOffsetS: 8.5,
         roadNameZh: crossRoadZh,
         roadNameEn: crossRoadEn,
         includeTwoStageSign: false,

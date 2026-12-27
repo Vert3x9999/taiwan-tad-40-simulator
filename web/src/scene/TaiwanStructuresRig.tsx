@@ -6,6 +6,7 @@ import { physToThree } from './coords';
 import { useSimStore } from '../store/simStore';
 import { getParkingBayTexture } from './TaiwanMarkingsLayer';
 import { useClonedGlbModel } from './ModelLoader';
+import { SpiralParkingStructure } from './SpiralParkingStructure';
 
 export interface TaiwanStructuresRigProps {
   roadGeometry: RoadGeometry;
@@ -312,42 +313,45 @@ export function OpenHighwayInterchangeRig({
 
   const spanX = b.maxX - b.minX;
   const topEdgeY = b.maxY;
-  const shoulderW = 3.0;
-  const gantryX = isFwy3 ? 8.5 : 6.0;
-  const gantryCenterY = (topEdgeY + Math.max(b.minY, -4.0)) * 0.5;
-  const gantrySpan = Math.max(15.0, topEdgeY - Math.max(b.minY, -4.0) + 2.4);
+  const gantryX = scenario.code === 'S07' ? 14.0 : isFwy3 ? 8.5 : scenario.code === 'S20' ? -12.0 : 6.0;
+
+  // Dynamically compute ACTUAL road + ramp + gore Y extent near gantryX so BOTH steel towers sit >= 1.25m OUTSIDE drivable & forbidden zones (ZERO road/ramp clipping!)
+  const { gantryCenterY, gantrySpan } = useMemo(() => {
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const scanRing = (pts?: Point2D[]) => {
+      if (!pts) return;
+      for (const [px, py] of pts) {
+        if (Math.abs(px - gantryX) <= 10.0) {
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+    };
+    scanRing(roadGeometry.drivable_polygon);
+    for (const fz of roadGeometry.forbidden_zones ?? []) {
+      scanRing(fz.polygon);
+    }
+    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) {
+      minY = b.minY;
+      maxY = b.maxY;
+    }
+    const yNorth = Math.max(maxY, topEdgeY) + 1.25;
+    const ySouth = minY - 1.25;
+    return {
+      gantryCenterY: (yNorth + ySouth) * 0.5,
+      gantrySpan: Math.max(14.0, yNorth - ySouth),
+    };
+  }, [roadGeometry.drivable_polygon, roadGeometry.forbidden_zones, gantryX, b.minY, b.maxY, topEdgeY]);
+
   const gantryPos = physToThree(gantryX, gantryCenterY, 0);
-  const shoulderPos = physToThree((b.minX + b.maxX) * 0.5, topEdgeY + shoulderW * 0.5, 0.002);
   const steelColor = theme === 'dark' ? '#6B7485' : '#6A717E';
 
   return (
     <group name="tw-open-highway-interchange">
-      {/* 3.00m Paved Outer Freeway Emergency Shoulder along north edge + 0.15m solid edge line */}
-      <mesh position={shoulderPos} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[spanX, shoulderW]} />
-        <meshStandardMaterial
-          color={theme === 'dark' ? '#242731' : '#B9B8B2'}
-          roughness={0.86}
-          metalness={0.04}
-        />
-      </mesh>
+      {/* Outer continuous concrete New Jersey barrier backing north edge strictly outside drivable_polygon */}
       <mesh
-        position={physToThree((b.minX + b.maxX) * 0.5, topEdgeY + 0.08, 0.006)}
-        rotation={[-Math.PI / 2, 0, 0]}
-      >
-        <planeGeometry args={[spanX, 0.16]} />
-        <meshStandardMaterial
-          color={theme === 'dark' ? '#D4DAE2' : '#F4F3EE'}
-          roughness={0.55}
-          depthWrite={false}
-          polygonOffset
-          polygonOffsetFactor={-1}
-        />
-      </mesh>
-
-      {/* Outer continuous concrete New Jersey barrier backing the 3.00m shoulder */}
-      <mesh
-        position={physToThree((b.minX + b.maxX) * 0.5, topEdgeY + shoulderW + 0.35, 0.5)}
+        position={physToThree((b.minX + b.maxX) * 0.5, topEdgeY + 0.65, 0.5)}
         castShadow
         receiveShadow
       >
@@ -369,7 +373,7 @@ export function OpenHighwayInterchangeRig({
               metalness={0.12}
             />
           </mesh>
-          {/* Reflective blue-white gore chevron nose sign */}
+          {/* Reflective yellow-black gore chevron nose sign */}
           <mesh position={[1.15, 1.15, 0]} castShadow>
             <boxGeometry args={[0.08, 0.62, 0.62]} />
             <meshStandardMaterial
@@ -382,30 +386,30 @@ export function OpenHighwayInterchangeRig({
         </group>
       )}
 
-      {/* Authentic Taiwan Freeway Overhead Green Portal Gantry (2048px sign, clearance 6.0m) */}
+      {/* Authentic Taiwan Freeway Overhead Green Portal Gantry (2048px sign, clearance 6.15m, towers strictly outside road/ramp) */}
       <group position={gantryPos}>
-        {/* Twin steel truss portal towers */}
-        <mesh position={[0, 3.3, -gantrySpan * 0.5]} castShadow>
-          <boxGeometry args={[0.48, 6.6, 0.48]} />
+        {/* Twin steel truss portal towers (strictly outside road edges) */}
+        <mesh position={[0, 3.35, -gantrySpan * 0.5]} castShadow>
+          <boxGeometry args={[0.48, 6.7, 0.48]} />
           <meshStandardMaterial color={steelColor} roughness={0.46} metalness={0.62} />
         </mesh>
-        <mesh position={[0, 3.3, gantrySpan * 0.5]} castShadow>
-          <boxGeometry args={[0.48, 6.6, 0.48]} />
+        <mesh position={[0, 3.35, gantrySpan * 0.5]} castShadow>
+          <boxGeometry args={[0.48, 6.7, 0.48]} />
           <meshStandardMaterial color={steelColor} roughness={0.46} metalness={0.62} />
         </mesh>
         {/* Overhead steel truss box beam */}
-        <mesh position={[0, 6.45, 0]} castShadow>
+        <mesh position={[0, 6.5, 0]} castShadow>
           <boxGeometry args={[0.44, 0.56, gantrySpan + 0.5]} />
           <meshStandardMaterial color={steelColor} roughness={0.44} metalness={0.65} />
         </mesh>
         {/* Green Taiwan Freeway Destination Sign Board facing approaching traffic (-X) */}
-        <group position={[-0.28, 6.35, 0]}>
+        <group position={[-0.28, 6.4, 0]}>
           <mesh castShadow>
-            <boxGeometry args={[0.12, 1.95, Math.min(gantrySpan * 0.62, 8.6)]} />
+            <boxGeometry args={[0.12, 1.95, Math.min(gantrySpan * 0.56, 8.6)]} />
             <meshStandardMaterial color="#0A452A" roughness={0.55} />
           </mesh>
           <mesh position={[-0.068, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-            <planeGeometry args={[Math.min(gantrySpan * 0.62, 8.6), 1.92]} />
+            <planeGeometry args={[Math.min(gantrySpan * 0.56, 8.6), 1.92]} />
             <meshStandardMaterial
               map={gantryTex ?? undefined}
               roughness={0.38}
@@ -419,10 +423,231 @@ export function OpenHighwayInterchangeRig({
 }
 
 // ---------------------------------------------------------------------------
-// 2. Real Long Tunnel Structure (Rule 6: STRICTLY >= 58m continuous coverage!)
+// 2. Solid Opaque Arched Long Tunnel Structure (Rule 6: >= 58m concrete vault, ZERO translucent glass/floating bars!)
 // ---------------------------------------------------------------------------
 
+function buildArchedTunnelVaultGeometry(
+  innerHalfW: number,
+  outerHalfW: number,
+  wallH: number,
+  innerCrownH: number,
+  outerCrownH: number,
+  tunnelLen: number,
+  arcSegs = 28
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  // Outer arch profile CCW
+  shape.moveTo(-outerHalfW, 0);
+  shape.lineTo(-outerHalfW, wallH);
+  for (let i = 0; i <= arcSegs; i++) {
+    const a = Math.PI - (Math.PI * i) / arcSegs;
+    shape.lineTo(
+      outerHalfW * Math.cos(a),
+      wallH + (outerCrownH - wallH) * Math.sin(a)
+    );
+  }
+  shape.lineTo(outerHalfW, 0);
+  // Inner bore profile CW
+  shape.lineTo(innerHalfW, 0);
+  shape.lineTo(innerHalfW, wallH);
+  for (let i = 0; i <= arcSegs; i++) {
+    const a = (Math.PI * i) / arcSegs;
+    shape.lineTo(
+      innerHalfW * Math.cos(a),
+      wallH + (innerCrownH - wallH) * Math.sin(a)
+    );
+  }
+  shape.lineTo(-innerHalfW, 0);
+  shape.closePath();
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: tunnelLen,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  // Rotate +PI/2 around Y: extrusion +Z -> world +X (0..tunnelLen), shape X -> -Z, shape Y -> +Y!
+  geom.rotateY(Math.PI / 2);
+  return geom;
+}
+
 export function LongTunnelStructure({
+  roadGeometry: _roadGeometry,
+  theme,
+}: {
+  roadGeometry: RoadGeometry;
+  theme: ThemeMode;
+}) {
+  const tunnelLen = Math.max(MIN_LEGAL_TUNNEL_LENGTH_M, 58.0); // Strictly 58m solid concrete vault
+  const portalX = -10.0; // Opens cleanly at x = -10.0 onto merge section, completely clearing ramp merge
+  const centerY = 4.425; // Inner bore strictly encloses mainline y in [0.00, 8.85] (south wall [-0.625, 0.00], north wall [8.85, 9.475]!)
+  const innerHalfW = 4.425;
+  const outerHalfW = 5.05;
+  const wallH = 3.4;
+  const innerCrownH = 5.85;
+  const outerCrownH = 6.55;
+
+  const vaultGeom = useMemo(
+    () =>
+      buildArchedTunnelVaultGeometry(
+        innerHalfW,
+        outerHalfW,
+        wallH,
+        innerCrownH,
+        outerCrownH,
+        tunnelLen,
+        28
+      ),
+    [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH, tunnelLen]
+  );
+
+  // Solid architectural concrete portal headwall framing the arch mouth
+  const headwallGeom = useMemo(() => {
+    const hw = outerHalfW + 0.9;
+    const hh = outerCrownH + 1.35;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw, 0);
+    shape.lineTo(hw, 0);
+    shape.lineTo(hw, hh);
+    shape.lineTo(-hw, hh);
+    shape.closePath();
+
+    const hole = new THREE.Path();
+    hole.moveTo(-innerHalfW, 0);
+    hole.lineTo(-innerHalfW, wallH);
+    for (let i = 0; i <= 24; i++) {
+      const a = Math.PI - (Math.PI * i) / 24;
+      hole.lineTo(
+        innerHalfW * Math.cos(a),
+        wallH + (innerCrownH - wallH) * Math.sin(a)
+      );
+    }
+    hole.lineTo(innerHalfW, 0);
+    hole.closePath();
+    shape.holes.push(hole);
+
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.25, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    return g;
+  }, [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH]);
+
+  useEffect(() => () => vaultGeom.dispose(), [vaultGeom]);
+  useEffect(() => () => headwallGeom.dispose(), [headwallGeom]);
+
+  const plaqueTex = useMemo(
+    () => getTunnelPlaqueTex('自強隧道', 'Ziqiang Tunnel · 限高 4.6m'),
+    []
+  );
+  const hazardTex = useMemo(() => getHazardStripeTex(), []);
+
+  const luminaireXs = useMemo(() => {
+    const arr: number[] = [];
+    for (let x = 3.0; x <= tunnelLen - 2.0; x += 5.0) {
+      arr.push(x);
+    }
+    return arr;
+  }, [tunnelLen]);
+
+  // Group origin sits at western entrance x = portalX - tunnelLen, centered at centerY
+  const originPos = physToThree(portalX - tunnelLen, centerY, 0);
+  const shellColor = theme === 'dark' ? '#3B4250' : '#B7B5AE';
+  const headwallColor = theme === 'dark' ? '#495060' : '#C6C4BC';
+  const tileColor = theme === 'dark' ? '#6D7482' : '#DCDAD4';
+  const curbColor = theme === 'dark' ? '#525866' : '#B2B0A9';
+
+  return (
+    <group name="tw-long-tunnel-58m" position={originPos}>
+      {/* 100% Opaque Solid Arched Concrete Tunnel Vault (ZERO translucent roof!) */}
+      <mesh geometry={vaultGeom} castShadow receiveShadow>
+        <meshStandardMaterial color={shellColor} roughness={0.86} metalness={0.04} />
+      </mesh>
+
+      {/* Architectural Concrete Portal Headwall Collar at exit mouth (x_local = tunnelLen) */}
+      <mesh geometry={headwallGeom} position={[tunnelLen - 1.15, 0, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={headwallColor} roughness={0.82} />
+      </mesh>
+
+      {/* Green Taiwan Tunnel Name & 4.6m Clearance Plaque mounted on solid portal crown (+X face) */}
+      <mesh position={[tunnelLen + 0.14, outerCrownH + 0.48, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[5.4, 1.25]} />
+        <meshStandardMaterial map={plaqueTex ?? undefined} roughness={0.4} />
+      </mesh>
+
+      {/* Yellow-black portal cheek hazard plates flanking tunnel bore */}
+      {[-(innerHalfW + 0.45), innerHalfW + 0.45].map((zOff, idx) => (
+        <mesh key={idx} position={[tunnelLen + 0.12, 1.45, zOff]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[0.78, 2.5]} />
+          <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.48} />
+        </mesh>
+      ))}
+
+      {/* Interior lower ceramic-tile wainscoting bands & raised concrete safety curbs inside the solid vault */}
+      {[-(innerHalfW - 0.04), innerHalfW - 0.04].map((zWall, idx) => {
+        const sign = idx === 0 ? 1 : -1;
+        return (
+          <group key={idx}>
+            <mesh position={[tunnelLen * 0.5, 1.65, zWall]}>
+              <boxGeometry args={[tunnelLen - 0.4, 2.35, 0.08]} />
+              <meshStandardMaterial color={tileColor} roughness={0.42} metalness={0.06} />
+            </mesh>
+            <mesh position={[tunnelLen * 0.5, 0.22, zWall + sign * 0.18]} receiveShadow>
+              <boxGeometry args={[tunnelLen - 0.2, 0.44, 0.36]} />
+              <meshStandardMaterial color={curbColor} roughness={0.84} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Recessed ceiling luminaire housings tucked inside the solid concrete crown (never floating!) */}
+      {luminaireXs.map((lx, idx) => (
+        <group key={idx} position={[lx, innerCrownH - 0.18, 0]}>
+          <mesh position={[0, 0.06, 0]}>
+            <boxGeometry args={[2.2, 0.1, 1.1]} />
+            <meshStandardMaterial color="#202530" roughness={0.65} metalness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.01, -0.32]}>
+            <boxGeometry args={[2.0, 0.05, 0.18]} />
+            <meshStandardMaterial
+              color="#FFF4DC"
+              emissive="#FFE1A8"
+              emissiveIntensity={1.5}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh position={[0, -0.01, 0.32]}>
+            <boxGeometry args={[2.0, 0.05, 0.18]} />
+            <meshStandardMaterial
+              color="#FFF4DC"
+              emissive="#FFE1A8"
+              emissiveIntensity={1.5}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Subtle interior luminance transition shadow & portal warm fill light */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tunnelLen * 0.46, 0.005, 0]}>
+        <planeGeometry args={[tunnelLen - 4.0, innerHalfW * 2 - 0.4]} />
+        <meshBasicMaterial color="#05070E" transparent opacity={0.32} depthWrite={false} />
+      </mesh>
+      <pointLight
+        position={[tunnelLen - 4.5, innerCrownH - 0.8, 0]}
+        color="#FFE7C4"
+        intensity={18}
+        distance={24}
+        decay={2}
+      />
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 2B. Authentic Kaohsiung-Pingtung Liling Bridge Structure (S02)
+//     2 x 3.25m car lanes + 1 x 2.25m outermost white-line motorcycle lane
+//     ZERO physical car/scooter divider barrier, ZERO left-side bay, ZERO traffic lights!
+// ---------------------------------------------------------------------------
+
+export function LilingBridgeStructure({
   roadGeometry,
   theme,
 }: {
@@ -430,110 +655,123 @@ export function LongTunnelStructure({
   theme: ThemeMode;
 }) {
   const b = roadGeometry.bounds;
-  const tunnelLen = Math.max(MIN_LEGAL_TUNNEL_LENGTH_M, 58.0); // Strictly >= 55m!
-  const portalX = -8.0; // Portal opens cleanly onto open acceleration merge section on S07
-  const centerX = portalX - tunnelLen * 0.5;
-  const minLaneY = -1.2;
-  const maxLaneY = Math.max(b.maxY, 9.6);
-  const centerY = (minLaneY + maxLaneY) * 0.5;
-  const clearW = Math.max(10.8, maxLaneY - minLaneY + 1.4);
-  const clearH = 5.4;
+  const bridgeLen = b.maxX - b.minX + 12.0; // 88m continuous river span
+  const centerX = (b.minX + b.maxX) * 0.5;
+  const centerY = -0.025; // Carriageway y in [-4.40, +4.35] -> width 8.75m
+  const deckW = 9.85; // 8.75m carriageway + north median + south parapet
+  const concreteColor = theme === 'dark' ? '#586070' : '#C6C3BB';
+  const steelColor = theme === 'dark' ? '#7D8798' : '#737B88';
+  const riverColor = theme === 'dark' ? '#121D2D' : '#7A9CB2';
+  const bankColor = theme === 'dark' ? '#1E242E' : '#C9C7BF';
 
-  const plaqueTex = useMemo(
-    () => getTunnelPlaqueTex('自強長隧道', 'Ziqiang Tunnel · 58m+'),
-    []
-  );
-  const hazardTex = useMemo(() => getHazardStripeTex(), []);
-
-  const stripOffsets = useMemo(() => {
-    const arr: number[] = [];
-    for (let x = -tunnelLen * 0.46; x <= tunnelLen * 0.46; x += 4.2) {
-      arr.push(x);
-    }
-    return arr;
-  }, [tunnelLen]);
-
+  const pierXs = [-28, -9.5, 9.5, 28];
+  const lampXs = [-30, -15, 0, 15, 30];
   const pos = physToThree(centerX, centerY, 0);
-  const wallColor = theme === 'dark' ? '#3B414E' : '#B5B4AE';
-  const liningColor = theme === 'dark' ? '#2A2F3B' : '#9E9E98';
 
   return (
-    <group name="tw-long-tunnel-58m" position={pos}>
-      {/* Far (North) solid concrete tunnel lining wall */}
-      <mesh position={[0, clearH * 0.5, -(clearW * 0.5 + 0.55)]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen, clearH, 1.1]} />
-        <meshStandardMaterial color={wallColor} roughness={0.86} />
-      </mesh>
-      {/* Near (South) low architectural cutaway retaining wall (full height near portal, lower inside for 2.5D sightlines) */}
-      <mesh position={[tunnelLen * 0.38, clearH * 0.5, clearW * 0.5 + 0.55]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen * 0.24, clearH, 1.1]} />
-        <meshStandardMaterial color={wallColor} roughness={0.86} />
-      </mesh>
-      <mesh position={[-tunnelLen * 0.12, 1.4, clearW * 0.5 + 0.55]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen * 0.76, 2.8, 0.95]} />
-        <meshStandardMaterial color={liningColor} roughness={0.86} />
+    <group name="tw-liling-bridge-s02" position={pos}>
+      {/* Expansive Gaoping River water surface beneath bridge piers */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -5.4, 0]} receiveShadow>
+        <planeGeometry args={[bridgeLen + 140, 180]} />
+        <meshStandardMaterial color={riverColor} roughness={0.2} metalness={0.32} />
       </mesh>
 
-      {/* Portal concrete headwall crown with Taiwan green tunnel plaque */}
-      <mesh position={[tunnelLen * 0.5 - 0.6, clearH + 0.75, 0]} castShadow>
-        <boxGeometry args={[1.3, 1.6, clearW + 2.4]} />
-        <meshStandardMaterial color={wallColor} roughness={0.82} />
-      </mesh>
-      {/* Green Taiwan Tunnel Name Plaque facing exit side (+X) */}
-      <mesh position={[tunnelLen * 0.5 + 0.08, clearH + 0.78, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <planeGeometry args={[5.4, 1.25]} />
-        <meshStandardMaterial map={plaqueTex ?? undefined} roughness={0.42} />
-      </mesh>
-      {/* Yellow-black portal cheek hazard plates */}
-      {[-clearW * 0.5 - 0.1, clearW * 0.5 + 0.1].map((zOff, idx) => (
-        <mesh key={idx} position={[tunnelLen * 0.5 + 0.06, 1.35, zOff]} rotation={[0, Math.PI / 2, 0]}>
-          <planeGeometry args={[0.85, 2.4]} />
-          <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.5} />
+      {/* Distant riverbank embankments at both bridge ends */}
+      {[-bridgeLen * 0.5 - 16, bridgeLen * 0.5 + 16].map((bx, idx) => (
+        <mesh key={idx} position={[bx, -2.9, 0]} receiveShadow>
+          <boxGeometry args={[34, 5.2, 160]} />
+          <meshStandardMaterial color={bankColor} roughness={0.94} />
         </mesh>
       ))}
 
-      {/* Continuous structural roof canopy (semi-translucent architectural deck so 2.5D view tracks traffic inside) */}
-      <mesh position={[0, clearH + 0.14, 0]}>
-        <boxGeometry args={[tunnelLen, 0.22, clearW + 1.6]} />
-        <meshStandardMaterial
-          color={liningColor}
-          transparent
-          opacity={0.34}
-          roughness={0.85}
-          depthWrite={false}
-        />
+      {/* Prestressed concrete box-girder superstructure beneath asphalt carriageway (y = -0.02m down to -1.05m) */}
+      <mesh position={[0, -0.54, 0]} castShadow receiveShadow>
+        <boxGeometry args={[bridgeLen, 1.04, deckW]} />
+        <meshStandardMaterial color={concreteColor} roughness={0.86} />
+      </mesh>
+      {/* Opposing-direction parallel concrete viaduct hint across central median (pure background context, north of y=+4.65) */}
+      <mesh position={[0, -0.54, -9.6]} receiveShadow>
+        <boxGeometry args={[bridgeLen, 1.04, 8.6]} />
+        <meshStandardMaterial color={concreteColor} roughness={0.88} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, -9.6]} receiveShadow>
+        <planeGeometry args={[bridgeLen, 8.0]} />
+        <meshStandardMaterial color={theme === 'dark' ? '#20242E' : '#B8BBC2'} roughness={0.86} />
       </mesh>
 
-      {/* Continuous overhead linear ceiling LED tunnel lighting fixtures every 4.2m */}
-      {stripOffsets.map((xOff, idx) => (
-        <group key={idx} position={[xOff, clearH - 0.06, 0]}>
-          <mesh position={[0, 0, -clearW * 0.24]}>
-            <boxGeometry args={[2.6, 0.08, 0.2]} />
-            <meshStandardMaterial
-              color="#FFF4DC"
-              emissive="#FFE1A8"
-              emissiveIntensity={1.6}
-              toneMapped={false}
-            />
+      {/* Twin reinforced concrete cylindrical river piers & hammerhead pier caps */}
+      {pierXs.map((px, idx) => (
+        <group key={idx} position={[px, 0, 0]}>
+          <mesh position={[0, -1.4, 0]} castShadow>
+            <boxGeometry args={[1.55, 0.78, deckW - 0.8]} />
+            <meshStandardMaterial color={concreteColor} roughness={0.88} />
           </mesh>
-          <mesh position={[0, 0, clearW * 0.24]}>
-            <boxGeometry args={[2.6, 0.08, 0.2]} />
+          <mesh position={[0, -3.65, -deckW * 0.28]} castShadow>
+            <cylinderGeometry args={[0.76, 0.86, 4.4, 16]} />
+            <meshStandardMaterial color={concreteColor} roughness={0.88} />
+          </mesh>
+          <mesh position={[0, -3.65, deckW * 0.28]} castShadow>
+            <cylinderGeometry args={[0.76, 0.86, 4.4, 16]} />
+            <meshStandardMaterial color={concreteColor} roughness={0.88} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* North (Left) Central Concrete Median Barrier separating opposing carriageway (y = +4.65 -> z = -4.675) — NO left bay! */}
+      <group position={[0, 0, -(deckW * 0.5 - 0.26)]}>
+        <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
+          <boxGeometry args={[bridgeLen, 0.96, 0.52]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.84} />
+        </mesh>
+        {/* Anti-glare median screen paddles */}
+        <mesh position={[0, 1.12, 0]}>
+          <boxGeometry args={[bridgeLen, 0.34, 0.08]} />
+          <meshStandardMaterial color={steelColor} roughness={0.55} metalness={0.45} />
+        </mesh>
+      </group>
+
+      {/* South (Right) Outer Bridge Parapet + Steel Wind Railing outside the 2.25m white-line scooter lane (y = -4.65 -> z = +4.675) */}
+      <group position={[0, 0, deckW * 0.5 - 0.24]}>
+        <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
+          <boxGeometry args={[bridgeLen, 0.96, 0.46]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.84} />
+        </mesh>
+        <mesh position={[0, 1.18, 0]}>
+          <boxGeometry args={[bridgeLen, 0.09, 0.09]} />
+          <meshStandardMaterial color={steelColor} roughness={0.42} metalness={0.68} />
+        </mesh>
+      </group>
+
+      {/* Transverse steel bridge expansion joints */}
+      {[-34, 34].map((jx, idx) => (
+        <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[jx, 0.007, 0]}>
+          <planeGeometry args={[0.3, deckW - 1.1]} />
+          <meshStandardMaterial color={steelColor} roughness={0.38} metalness={0.72} />
+        </mesh>
+      ))}
+
+      {/* Tall tapered aluminum bridge light masts along central median (ZERO traffic lights!) */}
+      {lampXs.map((lx, idx) => (
+        <group key={idx} position={[lx, 0.95, -(deckW * 0.5 - 0.26)]}>
+          <mesh position={[0, 3.0, 0]} castShadow>
+            <cylinderGeometry args={[0.06, 0.095, 6.0, 8]} />
+            <meshStandardMaterial color={steelColor} roughness={0.45} metalness={0.62} />
+          </mesh>
+          <mesh position={[0, 5.9, 0.9]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.04, 0.05, 1.8, 8]} />
+            <meshStandardMaterial color={steelColor} roughness={0.45} metalness={0.62} />
+          </mesh>
+          <mesh position={[0, 5.85, 1.75]}>
+            <boxGeometry args={[0.42, 0.09, 0.22]} />
             <meshStandardMaterial
-              color="#FFF4DC"
-              emissive="#FFE1A8"
-              emissiveIntensity={1.6}
+              color="#FFF0D2"
+              emissive="#FFE1A6"
+              emissiveIntensity={1.45}
               toneMapped={false}
             />
           </mesh>
         </group>
       ))}
-
-      {/* Portal luminance transition interior shading */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-4.0, 0.005, 0]}>
-        <planeGeometry args={[tunnelLen - 4.0, clearW]} />
-        <meshBasicMaterial color="#05070E" transparent opacity={0.34} depthWrite={false} />
-      </mesh>
-      <pointLight position={[tunnelLen * 0.35, clearH - 0.6, 0]} color="#FFE7C4" intensity={18} distance={26} decay={2} />
     </group>
   );
 }
@@ -616,7 +854,7 @@ export function LongRiverBridgeStructure({
         </mesh>
       </group>
 
-      {/* Outer concrete bridge parapets + steel wind-railing */}
+      {/* Outer concrete bridge parapets + steel wind-railing (no inaccurate left-side emergency bay) */}
       {[-width * 0.5 + 0.22, width * 0.5 - 0.22].map((zOff, idx) => (
         <group key={idx} position={[0, 0, zOff]}>
           <mesh position={[0, 0.48, 0]} castShadow receiveShadow>
@@ -629,40 +867,6 @@ export function LongRiverBridgeStructure({
           </mesh>
         </group>
       ))}
-
-      {/* Bridge Deck Emergency Pull-Over Bay (橋上緊急避車帶, widened +3.00m on north side) */}
-      <group position={[2.5, 0, -(width * 0.5 + 1.5)]}>
-        <mesh position={[0, -0.45, 0]} castShadow receiveShadow>
-          <boxGeometry args={[14.0, 0.9, 3.0]} />
-          <meshStandardMaterial color={concreteColor} roughness={0.86} />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0]} receiveShadow>
-          <planeGeometry args={[13.6, 2.75]} />
-          <meshStandardMaterial color={deckColor} roughness={0.8} />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.009, 0]}>
-          <planeGeometry args={[10.5, 2.25]} />
-          <meshBasicMaterial
-            map={emergBayTex ?? undefined}
-            transparent
-            opacity={0.86}
-            depthWrite={false}
-          />
-        </mesh>
-        {/* Outer safety parapet & orange SOS emergency telephone kiosk */}
-        <mesh position={[0, 0.48, -1.35]} castShadow>
-          <boxGeometry args={[14.0, 0.96, 0.34]} />
-          <meshStandardMaterial color={concreteColor} roughness={0.84} />
-        </mesh>
-        <mesh position={[0, 1.25, -1.05]} castShadow>
-          <boxGeometry args={[0.42, 1.1, 0.34]} />
-          <meshStandardMaterial color="#E06D2B" roughness={0.48} />
-        </mesh>
-        <mesh position={[-6.7, 0.52, -0.1]} castShadow>
-          <boxGeometry args={[0.45, 0.92, 0.65]} />
-          <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.5} />
-        </mesh>
-      </group>
 
       {/* Transverse steel expansion joints */}
       {[-length * 0.47, length * 0.47].map((jx, idx) => (
@@ -1357,13 +1561,24 @@ export function TaiwanStructuresRig({
 }: TaiwanStructuresRigProps) {
   const code = scenario.code;
   const tpl = (scenario.template_id ?? '').toLowerCase();
+  const bpId = String(roadGeometry.metadata?.blueprint_id ?? '').toLowerCase();
   const roadClass = (
     scenario.road_blueprint?.road_class ??
     scenario.road_spec?.road_class ??
     ''
   ).toLowerCase();
 
-  // S07: Real >= 58m Long Tunnel opening onto freeway merge ramp (NEVER a <45m toy box!)
+  // S02: Authentic Kaohsiung-Pingtung Liling River Bridge (NO physical scooter divider, NO left bay, NO traffic lights)
+  if (code === 'S02' || bpId === 'river_bridge_liling' || roadClass.includes('river_bridge')) {
+    return <LilingBridgeStructure roadGeometry={roadGeometry} theme={theme} />;
+  }
+
+  // S33: Real 3D Multi-Story Concrete Helical Parking Building (ZERO flat ghost ring, ZERO traffic lights)
+  if (code === 'S33' || bpId === 'spiral_parking_ramp_3d' || roadClass.includes('spiral_parking')) {
+    return <SpiralParkingStructure roadGeometry={roadGeometry} theme={theme} />;
+  }
+
+  // S07: Real >= 58m Solid Arched Long Tunnel opening onto freeway merge ramp (ZERO translucent box!)
   if (code === 'S07' || tpl.includes('tunnel_portal')) {
     return (
       <group name="tw-structures-s07">
@@ -1373,10 +1588,11 @@ export function TaiwanStructuresRig({
     );
   }
 
-  // S14 / S15: Pure Open Highway Interchange (3.65m lanes + 3.00m shoulder + gore island + green gantry, ZERO tunnel!)
+  // S14 / S15 / S20: Pure Open Highway Interchange (3.65m lanes + 3.00m shoulder + gore island + off-road gantry, ZERO tunnel!)
   if (
     code === 'S14' ||
     code === 'S15' ||
+    code === 'S20' ||
     roadClass.includes('freeway') ||
     roadClass.includes('expressway')
   ) {

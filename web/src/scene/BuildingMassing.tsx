@@ -275,8 +275,12 @@ function classifyBuildingMode(
     combined.includes('freeway') ||
     combined.includes('expressway') ||
     combined.includes('mountain') ||
+    combined.includes('hillside') ||
     combined.includes('tunnel') ||
     combined.includes('underground_garage') ||
+    combined.includes('spiral_parking') ||
+    combined.includes('surface_parking') ||
+    combined.includes('river_bridge') ||
     combined.includes('rural')
   ) {
     return 'off';

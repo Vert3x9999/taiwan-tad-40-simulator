@@ -144,32 +144,40 @@ function getTwoStageTurnBoxTexture(
   label = '待轉區'
 ): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_two_stage_2k_${theme}_${label}`, 2048, 2048, (ctx, w, h) => {
+  // Strictly proportional 1:2 canvas (1024x2048) matching Taiwan 2.40m x 4.80m two-stage turn box (ZERO aspect distortion!)
+  return getCachedTexture(`tw_two_stage_1x2_${theme}_${label}`, 1024, 2048, (ctx, w, h) => {
     ctx.strokeStyle = pal.paintWhite;
     ctx.fillStyle = pal.paintWhite;
 
-    // Outer white box border (exact 0.15m real-world thermoplastic stroke width)
-    const pad = 64;
-    ctx.lineWidth = 68;
+    // Outer white box border (~0.15m thermoplastic stroke)
+    const pad = 44;
+    ctx.lineWidth = 64;
     ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
     // Straight launch arrow aligned strictly with cross-street green launch direction (+heading -> top of canvas)
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, h * 0.12);
-    ctx.lineTo(w * 0.69, h * 0.30);
-    ctx.lineTo(w * 0.57, h * 0.30);
-    ctx.lineTo(w * 0.57, h * 0.48);
-    ctx.lineTo(w * 0.43, h * 0.48);
-    ctx.lineTo(w * 0.43, h * 0.30);
-    ctx.lineTo(w * 0.31, h * 0.30);
+    ctx.moveTo(w * 0.5, h * 0.10);
+    ctx.lineTo(w * 0.78, h * 0.25);
+    ctx.lineTo(w * 0.61, h * 0.25);
+    ctx.lineTo(w * 0.61, h * 0.43);
+    ctx.lineTo(w * 0.39, h * 0.43);
+    ctx.lineTo(w * 0.39, h * 0.25);
+    ctx.lineTo(w * 0.22, h * 0.25);
     ctx.closePath();
     ctx.fill();
 
-    // Upright non-mirrored 「待轉區」 reading along cross-street green launch direction
-    ctx.font = '800 390px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    // Upright proportional 「待轉區」 reading cleanly along cross-street green launch direction
+    const chars = Array.from(label);
+    ctx.font = '800 265px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, w * 0.5, h * 0.72);
+    if (chars.length === 3) {
+      ctx.fillText(chars[0], w * 0.5, h * 0.56);
+      ctx.fillText(chars[1], w * 0.5, h * 0.72);
+      ctx.fillText(chars[2], w * 0.5, h * 0.87);
+    } else {
+      ctx.fillText(label, w * 0.5, h * 0.70);
+    }
 
     applyWornAsphaltWear(ctx, w, h, 17, 0.18);
   });
@@ -244,40 +252,21 @@ function getNoMotorcycleTextTexture(theme: ThemeMode): THREE.CanvasTexture | nul
 
 function getScooterStopBoxTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_scooter_stop_2k_${theme}`, 2048, 1024, (ctx, w, h) => {
+  return getCachedTexture(`tw_scooter_stop_clean_2k_${theme}`, 2048, 1024, (ctx, w, h) => {
     ctx.strokeStyle = pal.paintWhite;
     ctx.fillStyle = pal.paintWhite;
 
-    // Top of canvas = front line directly behind crosswalk (0.15m white frame)
-    ctx.lineWidth = 54;
-    ctx.beginPath();
-    ctx.moveTo(28, 36);
-    ctx.lineTo(w - 28, 36);
-    ctx.stroke();
-
-    // Left & right side borders (0.15m white frame)
-    ctx.lineWidth = 48;
-    ctx.beginPath();
-    ctx.moveTo(44, 36);
-    ctx.lineTo(44, h - 68);
-    ctx.moveTo(w - 44, 36);
-    ctx.lineTo(w - 44, h - 68);
-    ctx.stroke();
-
-    // Bottom of canvas = authoritative 0.35m car stop line (cars strictly stop behind this line!)
-    ctx.lineWidth = 118;
-    ctx.beginPath();
-    ctx.moveTo(16, h - 62);
-    ctx.lineTo(w - 16, h - 62);
-    ctx.stroke();
+    // Uniform crisp 0.15m white rectangular box border (single authoritative 0.35m car stop line sits flush behind rear edge in RoadSurfaceMesh)
+    ctx.lineWidth = 52;
+    ctx.strokeRect(32, 32, w - 64, h - 64);
 
     // Crisp upright 「機車停等區」 text facing oncoming approach traffic (ZERO 90° rotation)
     ctx.font = '800 250px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('機車停等區', w * 0.5, h * 0.47);
+    ctx.fillText('機車停等區', w * 0.5, h * 0.50);
 
-    applyWornAsphaltWear(ctx, w, h, 43, 0.20);
+    applyWornAsphaltWear(ctx, w, h, 43, 0.18);
   });
 }
 
@@ -572,7 +561,7 @@ function buildYellowBoxGeometry(item: TwMarkingItem): THREE.BufferGeometry | nul
 // Individual Marking Renderers
 // ---------------------------------------------------------------------------
 
-/** Two-stage scooter left-turn box (「待轉區」, 2.4m x 4.5m long edge parallel to cross-street). */
+/** Two-stage scooter left-turn box (「待轉區」, 2.40m x 4.80m long edge parallel to cross-street). */
 function TwoStageTurnBox({
   item,
   theme,
@@ -581,9 +570,9 @@ function TwoStageTurnBox({
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
-  // Rule 1 exact box geometry: 2.40m x 4.50m (long edge parallel to cross-street launch direction)
-  const width = 2.4;
-  const length = 4.5;
+  // Taiwan standard proportion: width 2.20-2.50m (perp to cross-street) x length 4.50-5.50m (parallel to cross-street)
+  const width = item.width ?? 2.4;
+  const length = item.length ?? 4.8;
   const boxTex = useMemo(
     () => getTwoStageTurnBoxTexture(theme, item.label || '待轉區'),
     [theme, item.label]
@@ -684,12 +673,13 @@ function NoMotorcycleLane({
     if (item.points && item.points.length >= 2) {
       lines.push(item.points);
     } else {
-      const hl = length * 0.95;
-      const hw = (item.width ?? 3.2) * 0.5;
+      // Strictly bounded within text span (hl = length * 0.48) so it NEVER extends past stop lines into scooter stop boxes!
+      const hl = length * 0.48;
+      const hw = (item.width ?? 3.0) * 0.5;
       const c = Math.cos(item.heading);
       const s = Math.sin(item.heading);
       // Solid double white line on outer/right side separating motorcycle lane
-      for (const offset of [hw - 0.08, hw + 0.12]) {
+      for (const offset of [hw - 0.06, hw + 0.1]) {
         lines.push([
           [item.x - hl * c + offset * s, item.y - hl * s - offset * c],
           [item.x + hl * c + offset * s, item.y + hl * s - offset * c],
@@ -894,22 +884,18 @@ function YellowBoxJunction({
 
 /**
  * Recessed green crosswalk (3.80m depth, 0.40m zebra stripes).
- * Rule 5 strict gating: raised concrete pedestrian refuge island (>= 1.80m wide + yellow-black chevron bollards)
- * is ONLY generated on wide >= 4-lane divided arterials (crosswalk span >= 11.5m), NEVER on 2-lane narrow roads!
+ * Road Overhaul Rule: ZERO crosswalk center islands — continuous unobstructed zebra stripes across all lanes.
  */
 function GreenCrosswalkRefuge({
   item,
   theme,
-  allowRefugeIsland,
 }: {
   item: TwMarkingItem;
   theme: ThemeMode;
-  allowRefugeIsland: boolean;
 }) {
   const pal = TW_PALETTES[theme];
   const length = Math.max(3.8, item.length ?? 3.8);
   const width = item.width ?? 10.5;
-  const bollardTex = useMemo(() => getChevronBollardTexture(), []);
 
   const stripeOffsets = useMemo(() => {
     const stripeW = 0.4;
@@ -924,13 +910,6 @@ function GreenCrosswalkRefuge({
   }, [width]);
 
   const pos = physToThree(item.x, item.y, MARKING_Y);
-  const refuge = item.refuge_island;
-  const refugeW = Math.max(1.85, refuge?.width ?? 1.9);
-  const refugeL = Math.max(2.4, refuge?.length ?? Math.min(length + 1.0, 4.6));
-  const refugePos = refuge
-    ? physToThree(refuge.x, refuge.y, 0)
-    : physToThree(item.x, item.y, 0);
-  const refugeHeading = refuge?.heading ?? item.heading;
 
   return (
     <group name={`tw-green-crosswalk-${item.id ?? 'cw'}`}>
@@ -969,50 +948,6 @@ function GreenCrosswalkRefuge({
           </mesh>
         ))}
       </group>
-
-      {/* Rule 5: Raised central pedestrian refuge island ONLY on wide >= 4-lane divided arterials */}
-      {allowRefugeIsland && (
-        <group position={refugePos} rotation={[0, refugeHeading, 0]}>
-          <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
-            <boxGeometry args={[refugeL, 0.16, refugeW]} />
-            <meshStandardMaterial
-              color={pal.refugeConcrete}
-              roughness={0.86}
-              metalness={0.04}
-            />
-          </mesh>
-          {/* Subtle inset refuge top cap */}
-          <mesh position={[0, 0.168, 0]} receiveShadow>
-            <boxGeometry args={[refugeL - 0.18, 0.02, refugeW - 0.18]} />
-            <meshStandardMaterial
-              color={pal.greenCrosswalk}
-              roughness={0.88}
-            />
-          </mesh>
-          {/* Yellow-black diagonal chevron bollards at both ends of refuge island */}
-          {[-refugeL * 0.42, refugeL * 0.42].map((xOff, bi) => (
-            <group key={bi} position={[xOff, 0.16, 0]}>
-              <mesh position={[0, 0.44, 0]} castShadow>
-                <cylinderGeometry args={[0.085, 0.095, 0.88, 12]} />
-                <meshStandardMaterial
-                  map={bollardTex ?? undefined}
-                  roughness={0.48}
-                  metalness={0.1}
-                />
-              </mesh>
-              <mesh position={[0, 0.9, 0]}>
-                <cylinderGeometry args={[0.086, 0.086, 0.05, 12]} />
-                <meshStandardMaterial
-                  color="#D2A63C"
-                  emissive="#D2A63C"
-                  emissiveIntensity={0.3}
-                  roughness={0.35}
-                />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      )}
     </group>
   );
 }
@@ -1774,213 +1709,20 @@ interface NormalizedMarkingsBundle {
 }
 
 /**
- * Enforces Rule 1 (Neihu/Zuoying intersection sequence: Car Stop Line 0.35m -> Scooter Stop Box 2.80m
- * -> Zebra Crosswalk 3.80m -> Intersection Conflict Square, and Two-Stage Turn Box 2.4m x 4.5m in inner
- * right corner directly ahead of cross-street crosswalk facing cross-street green launch direction)
- * and Rule 5 (Pedestrian Refuge Island ONLY on >= 4-lane divided wide arterials, width >= 11.5m).
+ * Pass through authoritative Python-computed Taiwan markings (verified & divider-clipped by tw_road_standard.py).
+ * Never overwrites exact Python coordinates or injects unclipped duplicate boxes over lane dividers.
  */
 function normalizeTaiwanMarkings(roadGeometry: RoadGeometry): NormalizedMarkingsBundle {
   const rawMarkings = roadGeometry.tw_markings ?? [];
-  const crosswalks = roadGeometry.crosswalks ?? [];
-  const bounds = roadGeometry.bounds;
-  const spanX = bounds.maxX - bounds.minX;
-  const spanY = bounds.maxY - bounds.minY;
-  const isMultiLeg = spanY >= 36 && crosswalks.length >= 2;
-  const cwHalfDepth = 1.9; // 3.80m zebra crosswalk half-depth
-  const boxGap = 0.35;
-  const scooterBoxHalfDepth = 1.4; // 2.80m scooter stop box half-depth
-  const behindCwDist = cwHalfDepth + boxGap + scooterBoxHalfDepth; // 3.65m behind crosswalk center
-  const twoStageHalfLen = 2.25; // 4.50m two-stage turn box half-length
-  const aheadCwDist = cwHalfDepth + boxGap + twoStageHalfLen; // 4.50m ahead of crosswalk center
-
-  const out: TwMarkingItem[] = [];
-  const synthCrosswalks: Array<{ x: number; y: number; heading: number; width: number }> = [];
-
-  // Track which crosswalk approaches already received a scooter stop box
-  const coveredApproaches = new Set<string>();
-
-  for (const item of rawMarkings) {
-    if (item.kind === 'scooter_stop_box') {
-      // Find matching crosswalk along this approach
-      let matchedCw = null as (typeof crosswalks)[number] | null;
-      let bestDist = Infinity;
-      for (const cw of crosswalks) {
-        const d = Math.hypot(cw.x - item.x, cw.y - item.y);
-        if (d < 12.0 && d < bestDist) {
-          bestDist = d;
-          matchedCw = cw;
-        }
+  return {
+    markings: rawMarkings.map((item) => {
+      if (item.kind === 'green_crosswalk_refuge') {
+        return { ...item, refuge_island: undefined };
       }
-
-      if (matchedCw) {
-        // Place scooter stop box STRICTLY on the outer (-heading) side behind the crosswalk!
-        const c = Math.cos(item.heading);
-        const s = Math.sin(item.heading);
-        const nx = matchedCw.x - c * behindCwDist;
-        const ny = matchedCw.y - s * behindCwDist;
-        // Keep lateral offset on the right-hand approach half of the road
-        const latOffset =
-          -(item.x - matchedCw.x) * s + (item.y - matchedCw.y) * c;
-        const halfRoad = Math.max(2.6, (matchedCw.width ?? 6.0) * 0.25);
-        const clampedLat =
-          Math.abs(latOffset) > 0.4
-            ? Math.sign(latOffset) * Math.min(Math.abs(latOffset), halfRoad)
-            : -halfRoad;
-        const boxX = nx - s * clampedLat;
-        const boxY = ny + c * clampedLat;
-        const boxW = Math.min(
-          Math.max(item.width ?? halfRoad * 1.9, 3.0),
-          Math.max(3.2, (matchedCw.width ?? 6.0) * 0.47)
-        );
-        coveredApproaches.add(
-          `${Math.round(matchedCw.x)},${Math.round(matchedCw.y)},${Math.round(item.heading * 10)}`
-        );
-        out.push({
-          ...item,
-          x: boxX,
-          y: boxY,
-          width: boxW,
-          length: 2.8,
-        });
-      } else {
-        // Corridor arterial (e.g. S19/S21/S28): ensure crosswalk sits AHEAD of scooter_stop_box
-        const c = Math.cos(item.heading);
-        const s = Math.sin(item.heading);
-        const roadCenterY = (bounds.minY + bounds.maxY) * 0.5;
-        const roadW = Math.max(6.0, Math.min(13.0, spanY - 1.2));
-        const cwX = Math.min(bounds.maxX - 9.5, item.x + behindCwDist);
-        const boxX = cwX - behindCwDist;
-        const synthKey = `${Math.round(cwX)},${Math.round(roadCenterY)}`;
-        if (!coveredApproaches.has(`synth:${synthKey}`)) {
-          coveredApproaches.add(`synth:${synthKey}`);
-          synthCrosswalks.push({
-            x: cwX,
-            y: roadCenterY,
-            heading: item.heading,
-            width: roadW,
-          });
-        }
-        out.push({
-          ...item,
-          x: boxX,
-          y: item.y,
-          length: 2.8,
-        });
-      }
-      continue;
-    }
-
-    if (item.kind === 'two_stage_turn_box') {
-      if (isMultiLeg) {
-        // Place two-stage turn box in inner right-side corner directly AHEAD of wide cross-street crosswalks
-        // (width >= 10m) so it never blocks a narrow 1-lane leg and strictly aligns with cross-street launch!
-        const eastCw = crosswalks.find(
-          (cw) => Math.abs(Math.cos(cw.heading)) > 0.7 && cw.x > 8 && (cw.width ?? 0) >= 10.0
-        );
-        const southWideCw = crosswalks.find(
-          (cw) => Math.abs(Math.sin(cw.heading)) > 0.7 && cw.y < -5 && (cw.width ?? 0) >= 10.0
-        );
-
-        if (eastCw) {
-          // NE inner corner directly AHEAD of East-leg crosswalk, facing WEST (PI) launch direction
-          out.push({
-            ...item,
-            id: `${item.id ?? '2stage'}_ne`,
-            x: eastCw.x - aheadCwDist,
-            y: eastCw.y + Math.min(4.85, (eastCw.width ?? 12.4) * 0.37),
-            heading: Math.PI,
-            width: 2.4,
-            length: 4.5,
-            sign_pos: [eastCw.x - 1.2, eastCw.y + (eastCw.width ?? 12.4) * 0.5 + 1.15],
-          });
-        }
-        if (southWideCw) {
-          // SE inner corner directly AHEAD of wide South-leg crosswalk, facing NORTH (+PI/2) launch direction
-          out.push({
-            ...item,
-            id: `${item.id ?? '2stage'}_se`,
-            x: southWideCw.x + Math.min(4.2, (southWideCw.width ?? 12.0) * 0.34),
-            y: southWideCw.y + aheadCwDist,
-            heading: Math.PI / 2,
-            width: 2.4,
-            length: 4.5,
-            sign_pos: undefined,
-          });
-        }
-        if (!eastCw && !southWideCw) {
-          out.push({ ...item, width: 2.4, length: 4.5, heading: item.heading + Math.PI / 2 });
-        }
-      } else {
-        // Straight corridor arterial (S19/S21/S28): place AHEAD of east crosswalk in right-side inner corner
-        // facing cross-street NORTH launch (+PI/2) with long 4.5m edge parallel to cross-street
-        const cwX = synthCrosswalks.length > 0 ? synthCrosswalks[0].x : 18.8;
-        const boxX = Math.min(bounds.maxX - 3.0, cwX + cwHalfDepth + boxGap + 1.35);
-        const boxY = Math.max(bounds.minY + 2.45, Math.min(bounds.maxY - 2.45, -1.0));
-        out.push({
-          ...item,
-          x: boxX,
-          y: boxY,
-          heading: Math.PI / 2,
-          width: 2.4,
-          length: 4.5,
-          sign_pos: [boxX + 1.7, bounds.minY + 0.4],
-        });
-      }
-      continue;
-    }
-
-    out.push(item);
-  }
-
-  // On wide multi-leg intersections (e.g. S10, S12), auto-complete matching outer-to-inner
-  // Scooter Stop Boxes + 0.35m Car Stop Lines on EVERY crosswalk approach that lacks one!
-  if (isMultiLeg && spanX >= 45) {
-    for (const cw of crosswalks) {
-      const isEastWestArm = Math.abs(Math.cos(cw.heading)) > 0.7;
-      if (isEastWestArm) {
-        // East arm (x > 0): westbound approach has heading PI, right half is y > 0
-        // West arm (x < 0): eastbound approach has heading 0, right half is y < 0
-        const approachHeading = cw.x > 0 ? Math.PI : 0;
-        const key = `${Math.round(cw.x)},${Math.round(cw.y)},${Math.round(approachHeading * 10)}`;
-        if (!coveredApproaches.has(key) && cw.width >= 8.0) {
-          coveredApproaches.add(key);
-          const dirX = Math.cos(approachHeading);
-          const rightY = cw.x > 0 ? cw.width * 0.25 : -cw.width * 0.25;
-          out.push({
-            id: `TWM_SBOX_AUTO_${cw.x > 0 ? 'E' : 'W'}`,
-            kind: 'scooter_stop_box',
-            x: cw.x - dirX * behindCwDist,
-            y: cw.y + rightY,
-            heading: approachHeading,
-            width: Math.min(6.2, cw.width * 0.46),
-            length: 2.8,
-            label: '機車停等區',
-          });
-        }
-      } else {
-        // South arm (y < 0): northbound approach has heading +PI/2, right half is x > 0
-        const approachHeading = cw.y < 0 ? Math.PI / 2 : -Math.PI / 2;
-        const key = `${Math.round(cw.x)},${Math.round(cw.y)},${Math.round(approachHeading * 10)}`;
-        if (!coveredApproaches.has(key) && cw.width >= 5.5) {
-          coveredApproaches.add(key);
-          const dirY = Math.sin(approachHeading);
-          const rightX = cw.y < 0 ? cw.width * 0.25 : -cw.width * 0.25;
-          out.push({
-            id: `TWM_SBOX_AUTO_${cw.y < 0 ? 'S' : 'N'}`,
-            kind: 'scooter_stop_box',
-            x: cw.x + rightX,
-            y: cw.y - dirY * behindCwDist,
-            heading: approachHeading,
-            width: Math.min(5.6, cw.width * 0.45),
-            length: 2.8,
-            label: '機車停等區',
-          });
-        }
-      }
-    }
-  }
-
-  return { markings: out, synthCrosswalks };
+      return item;
+    }),
+    synthCrosswalks: [],
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -2018,9 +1760,13 @@ export function TaiwanMarkingsLayer({
   );
 
   const showOffTracking = Boolean(overlays?.lanes) && offTrackingHazards.length > 0;
-  const hasCurbsideCars = (roadGeometry.static_props ?? []).some(
-    (p) => p.type === 'sedan' || p.type === 'suv' || p.type === 'taxi'
-  );
+  const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '');
+  const hasCurbsideCars =
+    blueprintId !== 'surface_parking_lot_250' &&
+    blueprintId !== 'road_crash_incident_bypass' &&
+    (roadGeometry.static_props ?? []).some(
+      (p) => p.type === 'sedan' || p.type === 'suv' || p.type === 'taxi'
+    );
 
   if (
     !visible ||
@@ -2059,18 +1805,14 @@ export function TaiwanMarkingsLayer({
             return <SlowVehicleLane key={key} item={item} theme={theme} />;
           case 'yellow_box_junction':
             return <YellowBoxJunction key={key} item={item} theme={theme} />;
-          case 'green_crosswalk_refuge': {
-            // Rule 5 strict gate: ONLY wide >= 4-lane divided arterials (span >= 11.5m) get a concrete refuge island!
-            const allowRefugeIsland = (item.width ?? 0) >= 11.5;
+          case 'green_crosswalk_refuge':
             return (
               <GreenCrosswalkRefuge
                 key={key}
                 item={item}
                 theme={theme}
-                allowRefugeIsland={allowRefugeIsland}
               />
             );
-          }
           case 'offset_left_turn':
             return <OffsetLeftTurn key={key} item={item} theme={theme} />;
           case 'optical_speed_bars':

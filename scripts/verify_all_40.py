@@ -36,9 +36,14 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 from shapely.validation import make_valid
+
+_SIM_COLAB_DIR = str(Path(__file__).resolve().parent.parent / "sim_colab")
+if _SIM_COLAB_DIR not in sys.path:
+    sys.path.insert(0, _SIM_COLAB_DIR)
+import tw_road_standard as trs
 
 ROOT = Path(r"d:\TAD")
 WEB_DATA_DIR = ROOT / "web" / "public" / "data"
@@ -84,6 +89,8 @@ PARKED_VEHICLE_TYPES = {"sedan", "suv", "taxi", "work_truck"}
 ISLAND_OBSTACLE_TYPES = {"island", "refuge_island", "divider_island"}
 BUILDING_MASSING_PATH = ROOT / "web" / "src" / "scene" / "BuildingMassing.tsx"
 STRUCTURES_RIG_PATH = ROOT / "web" / "src" / "scene" / "TaiwanStructuresRig.tsx"
+SIGNALS_RIG_PATH = ROOT / "web" / "src" / "scene" / "TaiwanSignalsRig.tsx"
+MARKINGS_LAYER_PATH = ROOT / "web" / "src" / "scene" / "TaiwanMarkingsLayer.tsx"
 VALID_END_STATES = {"cleared", "deadlock_timeout", "parked_complete"}
 SCOOTER_4_MARKINGS = {
     "two_stage_turn_box",
@@ -620,17 +627,16 @@ def check_p3_geometry_rules(
             sym_4leg_parked += 1
             errs.append(f"({code}, symmetrical_four_leg_parked_car) legs={sorted(legs_hit)}")
 
-    # 2. Rule 5: Refuge island strictly gated to >= 4-lane wide divided roads (crosswalk span >= 11.5m)
+    # 2. Road Overhaul: ZERO crosswalk center islands across ALL 40 scenarios!
     tw_markings = geom.get("tw_markings") or []
     crosswalks = geom.get("crosswalks") or []
     for m in tw_markings:
         mk = str(m.get("kind", ""))
         if mk == "green_crosswalk_refuge":
-            gw = float(m.get("width", 0.0))
             ri = m.get("refuge_island")
-            if ri is not None and gw < 11.5:
+            if ri is not None:
                 invalid_refuge_island += 1
-                errs.append(f"({code}, rule5_narrow_refuge_island) span={gw:.2f}m < 11.5m")
+                errs.append(f"({code}, crosswalk_center_island_prohibited) refuge_island must be None")
         elif mk == "scooter_stop_box":
             sl = float(m.get("length", 0.0))
             if abs(sl - 2.80) > 0.05:
@@ -652,9 +658,9 @@ def check_p3_geometry_rules(
             tw_w = float(m.get("width", 0.0))
             tw_l = float(m.get("length", 0.0))
             th = float(m.get("heading", 0.0))
-            if abs(tw_w - 2.40) > 0.05 or abs(tw_l - 4.50) > 0.05:
+            if not (2.20 - 1e-3 <= tw_w <= 2.50 + 1e-3 and 4.50 - 1e-3 <= tw_l <= 5.50 + 1e-3):
                 marking_align_err += 1
-                errs.append(f"({code}, two_stage_box_dims) {tw_w:.2f}x{tw_l:.2f} != 2.40x4.50")
+                errs.append(f"({code}, two_stage_box_dims) {tw_w:.2f}x{tw_l:.2f} not in [2.20-2.50]x[4.50-5.50]")
             # Cross-street green launch heading: must NEVER be 0.0 pointing straight along Eastbound approach!
             if abs(math.sin(th)) < 0.90 and math.cos(th) > 0.0:
                 marking_align_err += 1
@@ -1635,7 +1641,119 @@ def main() -> int:
         and total_tw_rule_err == 0
     )
 
-    # Verify P2/P3 architectural guards in frontend BuildingMassing & TaiwanStructuresRig
+    # Verify P2/P3 architectural guards & 5 Road Overhaul Hard Gates
+    parking_or_bridge_traffic_light_count = 0
+    crosswalk_center_island_count = 0
+    marking_overlaps_lane_divider_count = 0
+    s40_has_passing_bay_bulge = False
+    tunnel_pillar_road_clipping_count = 0
+    overhaul_errors: list[str] = []
+
+    for code in [f"S{i:02d}" for i in range(1, 41)]:
+        g = road_geoms.get(code)
+        if not g:
+            continue
+        sc_m = scenarios_map.get(code) or {}
+        bp = str(((sc_m.get("road_blueprint") or {}).get("blueprint_id")) or ((g.get("metadata") or {}).get("blueprint_id")) or "")
+        rc = str((sc_m.get("road_blueprint") or {}).get("road_class") or "")
+
+        # Gate 1: Zero traffic lights on parking lots/garages/ramps, bridges, freeways, or rural farm roads
+        strict_no_sig_classes = {
+            "spiral_parking_ramp", "surface_parking_lot", "underground_garage",
+            "river_bridge", "freeway", "expressway", "rural_ultra_narrow_farm",
+        }
+        if bp in trs.SIGNAL_FORBIDDEN_BLUEPRINTS or rc in strict_no_sig_classes:
+            tw_sigs = g.get("tw_signals") or []
+            if len(tw_sigs) > 0:
+                parking_or_bridge_traffic_light_count += len(tw_sigs)
+                overhaul_errors.append(f"{code} ({bp}/{rc}) has {len(tw_sigs)} forbidden tw_signals")
+
+        # Gate 2: Zero crosswalk center islands across all 40 scenarios
+        for m in g.get("tw_markings") or []:
+            if m.get("kind") == "green_crosswalk_refuge" and m.get("refuge_island") is not None:
+                crosswalk_center_island_count += 1
+                overhaul_errors.append(f"{code} has forbidden crosswalk center refuge_island")
+
+        # Gate 3: Zero lane divider / double-yellow / solid line penetrating any crosswalk, scooter stop box, or two-stage turn box
+        excl_polys = trs.build_marking_exclusion_polygons(
+            g.get("crosswalks") or [],
+            g.get("tw_markings") or [],
+            pad=-0.06,  # Interior check (6cm inset so flush stop-line boundaries never false-trigger)
+        )
+        if excl_polys:
+            excl_union = unary_union(excl_polys)
+            for mk in g.get("markings") or []:
+                if mk.get("kind") not in ("solid", "double_yellow", "dashed"):
+                    continue
+                pts = mk.get("points") or []
+                if len(pts) < 2:
+                    continue
+                line = LineString([(float(p[0]), float(p[1])) for p in pts])
+                inter = line.intersection(excl_union)
+                if not inter.is_empty and inter.length > 0.05:
+                    marking_overlaps_lane_divider_count += 1
+                    overhaul_errors.append(
+                        f"{code} {mk.get('kind')} marking overlaps crosswalk/stop-box/turn-box by {inter.length:.2f}m"
+                    )
+
+        # Gate 4: S40 narrow farm road strictly uniform 3.05m end-to-end (ZERO passing-bay bulge)
+        if code == "S40":
+            d_poly = ensure_valid_polygon(g.get("drivable_polygon", []), g.get("drivable_holes") or [])
+            for sx in range(-30, 31, 2):
+                slice_line = LineString([(float(sx), -20.0), (float(sx), 20.0)])
+                inter = d_poly.intersection(slice_line)
+                w_slice = inter.length
+                if abs(w_slice - 3.05) > 0.05:
+                    s40_has_passing_bay_bulge = True
+                    overhaul_errors.append(f"S40 x={sx} road width={w_slice:.3f}m != 3.05m (passing-bay bulge!)")
+                    break
+
+        # Gate 5: Zero gantry pillar / highway wall / tunnel wall clipping into drivable lanes
+        if code in ("S02", "S07", "S14", "S15", "S20"):
+            d_poly = ensure_valid_polygon(g.get("drivable_polygon", []), g.get("drivable_holes") or [])
+            fz_polys = [ensure_valid_polygon(fz["polygon"]) for fz in (g.get("forbidden_zones") or [])]
+            fz_u = unary_union(fz_polys) if fz_polys else Polygon()
+            open_lanes = d_poly.difference(fz_u) if not fz_u.is_empty else d_poly
+            for p in g.get("static_props") or []:
+                pt = str(p.get("type", ""))
+                if pt not in ("gantry", "sound_wall", "guardrail", "garage_pillar", "jersey_barrier"):
+                    continue
+                p_obb = make_obb(
+                    float(p["x"]),
+                    float(p["y"]),
+                    float(p.get("heading", 0.0)),
+                    float(p.get("length", 1.0)),
+                    float(p.get("width", 0.5)),
+                )
+                clip_area = p_obb.intersection(d_poly).area
+                if clip_area > 0.02:
+                    tunnel_pillar_road_clipping_count += 1
+                    overhaul_errors.append(
+                        f"{code} prop {p.get('id')} ({pt}) clips drivable_polygon area={clip_area:.3f}m2"
+                    )
+            if code == "S07":
+                # Verify S07 solid arched concrete tunnel walls (x in [-68, -10], south [-0.625, 0.00], north [8.85, 9.475]) clear open drivable lanes!
+                south_wall = Polygon([(-68.0, -0.625), (-10.0, -0.625), (-10.0, -0.02), (-68.0, -0.02)])
+                north_wall = Polygon([(-68.0, 8.85), (-10.0, 8.85), (-10.0, 9.475), (-68.0, 9.475)])
+                for w_name, w_poly in (("south_tunnel_wall", south_wall), ("north_tunnel_wall", north_wall)):
+                    clip_area = w_poly.intersection(open_lanes).area
+                    if clip_area > 0.05:
+                        tunnel_pillar_road_clipping_count += 1
+                        overhaul_errors.append(f"S07 {w_name} clips open drivable lanes area={clip_area:.3f}m2")
+
+    # Static source-code verification of frontend prohibition & zero-clipping guards
+    if SIGNALS_RIG_PATH.exists():
+        sig_src = SIGNALS_RIG_PATH.read_text(encoding="utf-8")
+        for tok in ("river_bridge", "spiral_parking", "surface_parking", "underground_garage", "freeway", "rural"):
+            if tok not in sig_src:
+                parking_or_bridge_traffic_light_count += 1
+                overhaul_errors.append(f"TaiwanSignalsRig.tsx missing forbidden signal guard token: {tok}")
+    if MARKINGS_LAYER_PATH.exists():
+        ml_src = MARKINGS_LAYER_PATH.read_text(encoding="utf-8")
+        if "allowRefugeIsland" in ml_src:
+            crosswalk_center_island_count += 1
+            overhaul_errors.append("TaiwanMarkingsLayer.tsx still contains allowRefugeIsland rendering path")
+
     if BUILDING_MASSING_PATH.exists():
         bm_src = BUILDING_MASSING_PATH.read_text(encoding="utf-8")
         m_ex = re.search(r"ROAD_END_EXCLUSION_LEN_M\s*=\s*([0-9.]+)", bm_src)
@@ -1648,6 +1766,9 @@ def main() -> int:
         if not m_tun or float(m_tun.group(1)) < 45.0:
             total_short_tunnel += 1
             hygiene_errors.append("TaiwanStructuresRig.tsx missing MIN_LEGAL_TUNNEL_LENGTH_M >= 45.0 Rule 6 guard")
+        if "buildArchedTunnelVaultGeometry" not in sr_src or "LilingBridgeStructure" not in sr_src:
+            tunnel_pillar_road_clipping_count += 1
+            overhaul_errors.append("TaiwanStructuresRig.tsx missing arched tunnel vault or LilingBridgeStructure")
 
     marking_alignment_valid = (total_marking_err == 0)
     missing_p3_bps = sorted(REQUIRED_P3_BLUEPRINTS - blueprint_ids)
@@ -1665,6 +1786,11 @@ def main() -> int:
     print(f"building_blocking_road_exit_count     : {total_road_exit_block} (req==0)")
     print(f"marking_alignment_valid               : {marking_alignment_valid} (errors={total_marking_err}, req==True)")
     print(f"short_fake_tunnel_count               : {total_short_tunnel} (req==0)")
+    print(f"parking_or_bridge_traffic_light_count : {parking_or_bridge_traffic_light_count} (req==0)")
+    print(f"crosswalk_center_island_count         : {crosswalk_center_island_count} (req==0)")
+    print(f"marking_overlaps_lane_divider_count   : {marking_overlaps_lane_divider_count} (req==0)")
+    print(f"s40_has_passing_bay_bulge             : {s40_has_passing_bay_bulge} (req==False)")
+    print(f"tunnel_pillar_road_clipping_count     : {tunnel_pillar_road_clipping_count} (req==0)")
     print(f"double_roundabout_count               : {double_roundabout_count} (req==0)")
     print(f"p3_localized_tw_blueprints            : {len(REQUIRED_P3_BLUEPRINTS) - len(missing_p3_bps)}/{len(REQUIRED_P3_BLUEPRINTS)}")
     print(f"occlusion_violation_count             : {total_occl_err}")
@@ -1737,6 +1863,11 @@ def main() -> int:
         if len(cjk_en_violations) > 25:
             print(f"  ... and {len(cjk_en_violations) - 25} more CJK-in-_en violations")
 
+    if overhaul_errors:
+        print("\n[ROAD OVERHAUL HARD GATE ERRORS]")
+        for e in overhaul_errors[:25]:
+            print(f"  - {e}")
+
     any_failures = [r for r in results if r["failures"]]
     if any_failures:
         print("\n[PER-SCENARIO FAILURE DETAILS (up to 16 per scenario)]")
@@ -1754,6 +1885,11 @@ def main() -> int:
         and total_road_exit_block == 0
         and marking_alignment_valid
         and total_short_tunnel == 0
+        and parking_or_bridge_traffic_light_count == 0
+        and crosswalk_center_island_count == 0
+        and marking_overlaps_lane_divider_count == 0
+        and (not s40_has_passing_bay_bulge)
+        and tunnel_pillar_road_clipping_count == 0
         and p3_scenarios_ok
         and total_occl_err == 0
         and total_clr_err == 0

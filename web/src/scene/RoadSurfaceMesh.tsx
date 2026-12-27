@@ -877,10 +877,11 @@ export function RoadSurfaceMesh({
   }, [roadGeometry.pedestrian_walkable]);
 
   // 4. Base thermoplastic road markings (exact Z-layer y = 0.006m, depthWrite: false, polygonOffsetFactor: -1)
-  // Auto-promotes opposing-flow centerlines into authentic Taiwan double-yellow solid lines (0.10m x 2, 0.20m pitch)
+  // Supports explicit Taiwan double-yellow solid lines (0.10m width, 0.10m gap -> +-0.10m offset) and 4m/6m dashed lines
   const markingGeoms = useMemo(() => {
     const grouped: Record<RoadMarking['kind'], Point2D[][]> = {
       solid: [],
+      double_yellow: [],
       dashed: [],
       stop_line: [],
       curb: [],
@@ -933,10 +934,11 @@ export function RoadSurfaceMesh({
       });
 
     for (const m of roadGeometry.markings ?? []) {
-      if (!m.points || m.points.length < 2 || !grouped[m.kind]) continue;
-      if (m.kind === 'solid' && isNearCenterAxis(m.points)) {
-        doubleYellow.push(offsetPoly(m.points, -0.11), offsetPoly(m.points, 0.11));
-      } else {
+      if (!m.points || m.points.length < 2) continue;
+      if (m.kind === 'double_yellow' || (m.kind === 'solid' && isNearCenterAxis(m.points))) {
+        // Authentic Taiwan double-yellow solid line: 0.10m line width, 0.10m gap -> +-0.10m center offset
+        doubleYellow.push(offsetPoly(m.points, -0.1), offsetPoly(m.points, 0.1));
+      } else if (grouped[m.kind]) {
         grouped[m.kind].push(m.points);
       }
     }
@@ -945,8 +947,8 @@ export function RoadSurfaceMesh({
       solid: buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
       double_yellow: buildPolylineRibbonGeometry(doubleYellow, 0.1, 0.0061),
       dashed: buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
-        dashLen: 2.0,
-        gapLen: 2.0,
+        dashLen: 4.0,
+        gapLen: 6.0,
       }),
       stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.35, 0.0062),
       curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
@@ -968,29 +970,36 @@ export function RoadSurfaceMesh({
   const groundPos = physToThree(cx, cy, -0.06);
   const plinthPos = physToThree(cx, cy, -0.032);
   const thermoplasticRoughness = Math.max(0.22, surface.roughness * 0.54);
+  const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '');
+  const isSpiral3D = blueprintId === 'spiral_parking_ramp_3d';
+  const isRiverBridge = blueprintId === 'river_bridge_liling';
 
   return (
     <group name="road-surface-root">
-      {/* Expansive matte architectural ground surround plane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={groundPos} receiveShadow>
-        <planeGeometry args={[spanX + 260, spanY + 260]} />
-        <meshStandardMaterial color={palette.ground} roughness={0.97} metalness={0} />
-      </mesh>
+      {/* Expansive matte architectural ground surround plane (omitted under river bridge so deep river channel shows) */}
+      {!isRiverBridge && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={groundPos} receiveShadow>
+            <planeGeometry args={[spanX + 260, spanY + 260]} />
+            <meshStandardMaterial color={palette.ground} roughness={0.97} metalness={0} />
+          </mesh>
 
-      {/* Architectural scale-model presentation plinth/mat */}
-      <mesh position={plinthPos} receiveShadow>
-        <boxGeometry args={[plinthW, 0.054, plinthD]} />
-        <meshStandardMaterial color={palette.plinth} roughness={0.93} metalness={0} />
-      </mesh>
-      <lineSegments geometry={plinthBorderGeom}>
-        <lineBasicMaterial color={palette.plinthBorder} transparent opacity={0.7} />
-      </lineSegments>
-      <lineSegments geometry={draftingTicksGeom}>
-        <lineBasicMaterial color={palette.draftingTick} transparent opacity={0.055} />
-      </lineSegments>
+          {/* Architectural scale-model presentation plinth/mat */}
+          <mesh position={plinthPos} receiveShadow>
+            <boxGeometry args={[plinthW, 0.054, plinthD]} />
+            <meshStandardMaterial color={palette.plinth} roughness={0.93} metalness={0} />
+          </mesh>
+          <lineSegments geometry={plinthBorderGeom}>
+            <lineBasicMaterial color={palette.plinthBorder} transparent opacity={0.7} />
+          </lineSegments>
+          <lineSegments geometry={draftingTicksGeom}>
+            <lineBasicMaterial color={palette.draftingTick} transparent opacity={0.055} />
+          </lineSegments>
+        </>
+      )}
 
-      {/* Main metric drivable asphalt surface — procedural micro-grain normalMap + roughnessMap */}
-      {drivableGeom && (
+      {/* Main metric drivable asphalt surface — omitted on S33 (SpiralParkingStructure renders full 3D helical concrete deck) */}
+      {!isSpiral3D && drivableGeom && (
         <mesh geometry={drivableGeom} position={[0, 0, 0]} receiveShadow>
           {lowPower ? (
             <meshStandardMaterial
@@ -1018,10 +1027,12 @@ export function RoadSurfaceMesh({
       )}
 
       {/* Wet puddle reflective patches in heavy_downpour */}
-      {surface.hasPuddles && <WetPuddlePatches roadGeometry={roadGeometry} theme={theme} />}
+      {!isSpiral3D && surface.hasPuddles && (
+        <WetPuddlePatches roadGeometry={roadGeometry} theme={theme} />
+      )}
 
-      {/* Chamfered 3D concrete curbs along road edges & roundabout islands */}
-      {chamferedCurbGeom && (
+      {/* Chamfered 3D concrete curbs along road edges & roundabout islands (omitted on S33 3D spiral & S02 bridge parapets) */}
+      {!isSpiral3D && !isRiverBridge && chamferedCurbGeom && (
         <mesh geometry={chamferedCurbGeom} receiveShadow castShadow>
           <meshStandardMaterial
             color={palette.curb}
@@ -1032,35 +1043,39 @@ export function RoadSurfaceMesh({
       )}
 
       {/* Subtle Taiwan roadside slotted storm drain grates */}
-      <RoadsideDrainGratesInstanced
-        outerPoly={roadGeometry.drivable_polygon}
-        theme={theme}
-        roughness={surface.roughness}
-      />
-
-      {/* Raised pedestrian sidewalks with chamfered edge */}
-      {sidewalkGeoms.map((geom, idx) => (
-        <mesh key={idx} geometry={geom} position={[0, -0.01, 0]} receiveShadow castShadow>
-          <meshStandardMaterial
-            color={palette.sidewalk}
-            roughness={Math.max(0.45, surface.roughness)}
-            metalness={0}
-          />
-        </mesh>
-      ))}
-
-      {/* Zebra crosswalks with raised thermoplastic stripes */}
-      {(roadGeometry.crosswalks ?? []).map((cw, idx) => (
-        <CrosswalkMesh
-          key={idx}
-          spec={cw}
-          palette={palette}
+      {!isSpiral3D && !isRiverBridge && (
+        <RoadsideDrainGratesInstanced
+          outerPoly={roadGeometry.drivable_polygon}
+          theme={theme}
           roughness={surface.roughness}
         />
-      ))}
+      )}
+
+      {/* Raised pedestrian sidewalks with chamfered edge */}
+      {!isSpiral3D &&
+        sidewalkGeoms.map((geom, idx) => (
+          <mesh key={idx} geometry={geom} position={[0, -0.01, 0]} receiveShadow castShadow>
+            <meshStandardMaterial
+              color={palette.sidewalk}
+              roughness={Math.max(0.45, surface.roughness)}
+              metalness={0}
+            />
+          </mesh>
+        ))}
+
+      {/* Zebra crosswalks with raised thermoplastic stripes */}
+      {!isSpiral3D &&
+        (roadGeometry.crosswalks ?? []).map((cw, idx) => (
+          <CrosswalkMesh
+            key={idx}
+            spec={cw}
+            palette={palette}
+            roughness={surface.roughness}
+          />
+        ))}
 
       {/* Base thermoplastic road markings (y = 0.006m, depthWrite: false, polygonOffsetFactor: -1) */}
-      {markingGeoms.curb && (
+      {!isSpiral3D && markingGeoms.curb && (
         <mesh geometry={markingGeoms.curb} receiveShadow>
           <meshStandardMaterial
             color={palette.curb}
@@ -1072,7 +1087,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.dashed && (
+      {!isSpiral3D && markingGeoms.dashed && (
         <mesh geometry={markingGeoms.dashed} receiveShadow>
           <meshStandardMaterial
             color={palette.markingSecondary}
@@ -1085,7 +1100,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.solid && (
+      {!isSpiral3D && markingGeoms.solid && (
         <mesh geometry={markingGeoms.solid} receiveShadow>
           <meshStandardMaterial
             color={palette.markingPrimary}
@@ -1098,7 +1113,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.double_yellow && (
+      {!isSpiral3D && markingGeoms.double_yellow && (
         <mesh geometry={markingGeoms.double_yellow} receiveShadow>
           <meshStandardMaterial
             color={theme === 'dark' ? '#D6AC46' : '#C2962E'}
@@ -1111,7 +1126,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.stop_line && (
+      {!isSpiral3D && markingGeoms.stop_line && (
         <mesh geometry={markingGeoms.stop_line} receiveShadow>
           <meshStandardMaterial
             color={palette.markingPrimary}
@@ -1124,7 +1139,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.red_line && (
+      {!isSpiral3D && markingGeoms.red_line && (
         <mesh geometry={markingGeoms.red_line} receiveShadow>
           <meshStandardMaterial
             color={theme === 'dark' ? '#B85A56' : '#A8443F'}
@@ -1139,7 +1154,7 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
-      {markingGeoms.gore_hatch && (
+      {!isSpiral3D && markingGeoms.gore_hatch && (
         <mesh geometry={markingGeoms.gore_hatch} receiveShadow>
           <meshStandardMaterial
             color={palette.alert}
