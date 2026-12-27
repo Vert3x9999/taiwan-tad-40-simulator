@@ -277,8 +277,7 @@ function DynamicGlbVehicleActor({
   const isStrongBeam =
     climate.time_of_day === 'night_urban' ||
     climate.time_of_day === 'night_glare' ||
-    climate.time_of_day === 'tunnel_transition' ||
-    climate.weather === 'dense_fog';
+    climate.time_of_day === 'tunnel_transition';
 
   useFrame((state) => {
     const live = useSimStore.getState().liveFrame ?? fallbackFrameRef.current;

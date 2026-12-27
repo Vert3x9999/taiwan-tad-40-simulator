@@ -38,6 +38,9 @@ DASHED_LANE_GAP_M = 6.0
 SPIRAL_INNER_R_M = 5.0
 SPIRAL_OUTER_R_M = 12.2
 SPIRAL_THETA_START_RAD = -math.pi * 0.5
+SPIRAL_THETA_BEGIN_RAD = -math.pi * 0.55
+SPIRAL_THETA_END_RAD = math.pi * 2.20
+SPIRAL_TURNS = 1.35
 SPIRAL_RISE_PER_TURN_M = 3.50
 
 # Absolute Traffic Signal Prohibition Blocklists (Rule 4 / Problems 2, 7, 9)

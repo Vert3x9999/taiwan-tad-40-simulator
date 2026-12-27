@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-28T00:46:03+08:00",
+  "updated_at": "2026-12-28T01:08:10+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -329,12 +329,7 @@
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
-      "visual_noise": [
-        "wet_ghost_reflection",
-        "drain_manhole",
-        "asphalt_patch",
-        "elevated_bridge_stripes"
-      ],
+      "visual_noise": [],
       "tw_feature_tags": [],
       "end_state": "cleared",
       "timeline_milestones": {
@@ -4149,8 +4144,8 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 6.1,
-        "cleared_s": 13.9
+        "yield_trigger_s": 7.1,
+        "cleared_s": 13.4
       }
     },
     {

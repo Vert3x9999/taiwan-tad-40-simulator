@@ -97,22 +97,86 @@ function computeTopDownPlanFit(
   return { position, target, fov: fovDeg };
 }
 
+type CameraPresetKey =
+  | 'default'
+  | 'parking_spiral'
+  | 'bridge'
+  | 'tunnel'
+  | 'highway'
+  | 'narrow_farm';
+
+interface CameraPresetConfig {
+  elevDeg: number;
+  azimDeg: number;
+  targetY: number;
+  pad: number;
+  zShift: number;
+}
+
+const CAMERA_PRESETS: Record<CameraPresetKey, CameraPresetConfig> = {
+  default: { elevDeg: 41, azimDeg: -20, targetY: 0.35, pad: 0.96, zShift: 0.04 },
+  parking_spiral: { elevDeg: 37, azimDeg: -26, targetY: 1.75, pad: 0.86, zShift: 0.01 },
+  bridge: { elevDeg: 25, azimDeg: -44, targetY: 0.55, pad: 0.80, zShift: 0.0 },
+  tunnel: { elevDeg: 27, azimDeg: 32, targetY: 1.25, pad: 0.78, zShift: 0.01 },
+  highway: { elevDeg: 28, azimDeg: -34, targetY: 1.0, pad: 0.82, zShift: 0.02 },
+  narrow_farm: { elevDeg: 21, azimDeg: -50, targetY: 0.5, pad: 0.78, zShift: 0.0 },
+};
+
+function resolveCameraPresetKey(
+  scenario?: ScenarioMeta | null,
+  roadGeometry?: RoadGeometry | null
+): CameraPresetKey {
+  const code = scenario?.code ?? '';
+  const bp = String(roadGeometry?.metadata?.blueprint_id ?? '').toLowerCase();
+  const rc = (
+    scenario?.road_blueprint?.road_class ??
+    scenario?.road_spec?.road_class ??
+    ''
+  ).toLowerCase();
+
+  if (code === 'S33' || bp.includes('spiral_parking') || rc.includes('spiral_parking')) {
+    return 'parking_spiral';
+  }
+  if (code === 'S02' || bp.includes('river_bridge') || rc.includes('river_bridge')) {
+    return 'bridge';
+  }
+  if (code === 'S07' || bp.includes('tunnel_portal')) {
+    return 'tunnel';
+  }
+  if (
+    code === 'S14' ||
+    code === 'S15' ||
+    code === 'S20' ||
+    bp.includes('freeway') ||
+    bp.includes('expressway') ||
+    rc.includes('freeway') ||
+    rc.includes('expressway')
+  ) {
+    return 'highway';
+  }
+  if (code === 'S40' || bp.includes('rural_ultra_narrow_farm') || rc.includes('rural_ultra_narrow_farm')) {
+    return 'narrow_farm';
+  }
+  return 'default';
+}
+
 function computePerspectiveFit(
   bounds: RoadBounds,
   width: number,
   height: number,
-  fovDeg: number
+  fovDeg: number,
+  presetKey: CameraPresetKey = 'default'
 ) {
+  const preset = CAMERA_PRESETS[presetKey] ?? CAMERA_PRESETS.default;
   const cx = (bounds.minX + bounds.maxX) * 0.5;
   const cy = (bounds.minY + bounds.maxY) * 0.5;
   const spanY = Math.max(bounds.maxY - bounds.minY, 12);
   const [tx, , rawTz] = physToThree(cx, cy, 0);
   // Subtle +Z target shift so bottom playback dock never crowds the foreground road edge
-  const tz = rawTz + spanY * 0.04;
+  const tz = rawTz + spanY * preset.zShift;
 
-  // Heroic Tesla/Waymo architectural isometric angle: 41° elevation, -20° azimuth from South
-  const elev = THREE.MathUtils.degToRad(41);
-  const azim = THREE.MathUtils.degToRad(-20);
+  const elev = THREE.MathUtils.degToRad(preset.elevDeg);
+  const azim = THREE.MathUtils.degToRad(preset.azimDeg);
   const dir = new THREE.Vector3(
     Math.cos(elev) * Math.sin(azim),
     Math.sin(elev),
@@ -128,10 +192,10 @@ function computePerspectiveFit(
   const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
   const tanH = tanV * aspect;
 
-  const pad = 0.96;
-  const targetY = 0.35;
+  const pad = preset.pad;
+  const targetY = preset.targetY;
   const xs = [bounds.minX, bounds.maxX];
-  const ys = [0, 3.2];
+  const ys = [0, presetKey === 'parking_spiral' ? 5.2 : 3.2];
   const zs = [-bounds.maxY, -bounds.minY];
 
   let reqDist = 14;
@@ -159,14 +223,15 @@ function computePerspectiveFit(
 interface SmoothCameraRigProps {
   cameraMode: CameraMode;
   scenarioCode: string;
+  presetKey: CameraPresetKey;
   bounds: RoadBounds;
 }
 
 /**
  * Smooth 2D-plan <-> 2.5D-isometric camera transition powered by maath/easing damp
- * (zero camera-swap popping; auto-frames cleanly to road bounds).
+ * (zero camera-swap popping; auto-frames cleanly to road bounds and special scenario presets).
  */
-function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigProps) {
+function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: SmoothCameraRigProps) {
   const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const initializedRef = useRef(false);
@@ -178,8 +243,8 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   );
 
   const fit25d = useMemo(
-    () => computePerspectiveFit(bounds, size.width, size.height, FOV_25D),
-    [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height]
+    () => computePerspectiveFit(bounds, size.width, size.height, FOV_25D, presetKey),
+    [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height, presetKey]
   );
 
   const goal = cameraMode === '2d' ? fit2d : fit25d;
@@ -338,6 +403,54 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   );
 }
 
+/** Read-only Three.js scene-tree audit bridge for Playwright verification of zero forbidden traffic signals & fog cleanliness. */
+function SceneAuditBridge({
+  scenarioCode,
+  presetKey,
+}: {
+  scenarioCode: string;
+  presetKey: CameraPresetKey;
+}) {
+  const { scene } = useThree();
+  useEffect(() => {
+    const win = window as unknown as Record<string, unknown>;
+    win.__TAD_SCENE_AUDIT__ = () => {
+      const signalNodes: string[] = [];
+      const structureNodes: string[] = [];
+      let fogVeilCount = 0;
+      scene.traverse((obj) => {
+        const n = obj.name || '';
+        if (
+          n.startsWith('tw-cantilever-signal-') ||
+          n === 'tw-signals-rig' ||
+          n.startsWith('signal-')
+        ) {
+          signalNodes.push(n);
+        }
+        if (n.startsWith('tw-')) {
+          structureNodes.push(n);
+        }
+        if (n === 'fog-veil-layers') {
+          fogVeilCount += 1;
+        }
+      });
+      return {
+        scenarioCode,
+        presetKey,
+        signalCount: signalNodes.length,
+        signalNodes,
+        structureNodes,
+        fogVeilCount,
+        hasFogExp2: scene.fog instanceof THREE.FogExp2,
+      };
+    };
+    return () => {
+      delete win.__TAD_SCENE_AUDIT__;
+    };
+  }, [scene, scenarioCode, presetKey]);
+  return null;
+}
+
 export function SceneCanvas({
   theme,
   cameraMode,
@@ -359,6 +472,13 @@ export function SceneCanvas({
     ? { minX: -28, maxX: 28, minY: -24, maxY: 24 }
     : roadGeometry?.bounds ?? DEFAULT_BOUNDS;
   const scenarioCode = isStructureShowcase ? 'SHOWCASE' : scenario?.code ?? 'NONE';
+  const cameraPresetKey = useMemo<CameraPresetKey>(
+    () =>
+      isStructureShowcase
+        ? 'default'
+        : resolveCameraPresetKey(scenario, roadGeometry),
+    [isStructureShowcase, scenario, roadGeometry]
+  );
 
   const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
   const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
@@ -493,7 +613,13 @@ export function SceneCanvas({
           <SmoothCameraRig
             cameraMode={cameraMode}
             scenarioCode={scenarioCode}
+            presetKey={cameraPresetKey}
             bounds={bounds}
+          />
+
+          <SceneAuditBridge
+            scenarioCode={scenarioCode}
+            presetKey={cameraPresetKey}
           />
 
           {isStructureShowcase ? (

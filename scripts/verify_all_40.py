@@ -1636,13 +1636,39 @@ def main() -> int:
         and total_tw_rule_err == 0
     )
 
-    # Verify P2/P3 architectural guards & 5 Road Overhaul Hard Gates
+    # Verify P2/P3 architectural guards & Hard Gates
     parking_or_bridge_traffic_light_count = 0
     crosswalk_center_island_count = 0
     marking_overlaps_lane_divider_count = 0
     s40_has_passing_bay_bulge = False
+    s40_max_road_width_m = 0.0
+    spiral_parking_elevation_delta_m = 0.0
+    highway_onramp_is_on_driver_right = True
+    highway_gore_is_white = False
     tunnel_pillar_road_clipping_count = 0
     overhaul_errors: list[str] = []
+
+    # Measure S33 spiral parking vertical elevation delta directly from generated trajectory frames
+    s33_traj_path = TRAJ_DIR / "S33.json"
+    if s33_traj_path.exists():
+        s33_t = load_json(s33_traj_path)
+        ego_deltas: list[float] = []
+        for pol in POLICIES:
+            p_frames = (s33_t.get("policies") or {}).get(pol, {}).get("frames") or []
+            ego_zs = [
+                float(e["z"])
+                for fr in p_frames
+                for e in fr.get("entities", [])
+                if e.get("id") == "EGO" and "z" in e
+            ]
+            if ego_zs:
+                ego_deltas.append(max(ego_zs) - min(ego_zs))
+        if ego_deltas:
+            spiral_parking_elevation_delta_m = min(ego_deltas)
+    if spiral_parking_elevation_delta_m < 3.2:
+        overhaul_errors.append(
+            f"S33 spiral_parking_elevation_delta_m={spiral_parking_elevation_delta_m:.2f}m < 3.20m"
+        )
 
     for code in [f"S{i:02d}" for i in range(1, 41)]:
         g = road_geoms.get(code)
@@ -1691,17 +1717,41 @@ def main() -> int:
                         f"{code} {mk.get('kind')} marking overlaps crosswalk/stop-box/turn-box by {inter.length:.2f}m"
                     )
 
-        # Gate 4: S40 narrow farm road strictly uniform 3.05m end-to-end (ZERO passing-bay bulge)
+        # Gate 4: S40 narrow farm road strictly uniform <= 3.25m (3.05m end-to-end, ZERO passing-bay bulge)
         if code == "S40":
             d_poly = ensure_valid_polygon(g.get("drivable_polygon", []), g.get("drivable_holes") or [])
             for sx in range(-30, 31, 2):
                 slice_line = LineString([(float(sx), -20.0), (float(sx), 20.0)])
                 inter = d_poly.intersection(slice_line)
                 w_slice = inter.length
-                if abs(w_slice - 3.05) > 0.05:
+                if w_slice > s40_max_road_width_m:
+                    s40_max_road_width_m = w_slice
+                if abs(w_slice - 3.05) > 0.05 or w_slice > 3.25:
                     s40_has_passing_bay_bulge = True
                     overhaul_errors.append(f"S40 x={sx} road width={w_slice:.3f}m != 3.05m (passing-bay bulge!)")
-                    break
+
+        # Gate 4B: Taiwan right-hand driving highway ramp check (on-ramp / exit-ramp MUST sit on driver's RIGHT side!)
+        if code in ("S07", "S14", "S15", "S20"):
+            lanes = g.get("lanes") or []
+            main_lane = next((ln for ln in lanes if "slow" in str(ln.get("id", "")).lower() or "main" in str(ln.get("kind", "")).lower()), None)
+            ramp_lane = next((ln for ln in lanes if "ramp" in str(ln.get("id", "")).lower() or "exit" in str(ln.get("id", "")).lower()), None)
+            if main_lane and ramp_lane:
+                m_pts = main_lane.get("centerline") or []
+                r_pts = ramp_lane.get("centerline") or []
+                if len(m_pts) >= 2 and len(r_pts) >= 2:
+                    vmx = float(m_pts[-1][0]) - float(m_pts[0][0])
+                    vmy = float(m_pts[-1][1]) - float(m_pts[0][1])
+                    # Use outer entry end of accel ramp (r_pts[0]) or exit end of exit ramp (r_pts[-1])
+                    ref_r = r_pts[-1] if code == "S20" else r_pts[0]
+                    dx = float(ref_r[0]) - float(m_pts[0][0])
+                    dy = float(ref_r[1]) - float(m_pts[0][1])
+                    # In right-handed 2D (X=East, Y=North), driver's RIGHT of heading v_main has cross(v_main, offset) < 0!
+                    cross_z = vmx * dy - vmy * dx
+                    if cross_z >= 0.0:
+                        highway_onramp_is_on_driver_right = False
+                        overhaul_errors.append(
+                            f"{code} highway ramp is on driver's LEFT (cross_z={cross_z:.2f} >= 0)!"
+                        )
 
         # Gate 5: Zero gantry pillar / highway wall / tunnel wall clipping into drivable lanes
         if code in ("S02", "S07", "S14", "S15", "S20"):
@@ -1736,13 +1786,20 @@ def main() -> int:
                         tunnel_pillar_road_clipping_count += 1
                         overhaul_errors.append(f"S07 {w_name} clips open drivable lanes area={clip_area:.3f}m2")
 
-    # Static source-code verification of frontend prohibition & zero-clipping guards
+    # Static source-code verification of frontend prohibition, white highway gore & zero-clipping guards
     if SIGNALS_RIG_PATH.exists():
         sig_src = SIGNALS_RIG_PATH.read_text(encoding="utf-8")
-        for tok in ("river_bridge", "spiral_parking", "surface_parking", "underground_garage", "freeway", "rural"):
+        for tok in ("isHardSignalBlocklisted", "river_bridge", "spiral_parking", "surface_parking", "underground_garage", "freeway", "rural"):
             if tok not in sig_src:
                 parking_or_bridge_traffic_light_count += 1
                 overhaul_errors.append(f"TaiwanSignalsRig.tsx missing forbidden signal guard token: {tok}")
+    road_surf_path = ROOT / "web" / "src" / "scene" / "RoadSurfaceMesh.tsx"
+    if road_surf_path.exists():
+        rs_src = road_surf_path.read_text(encoding="utf-8")
+        if "isHighwayGore" in rs_src and "'#FFFFFF'" in rs_src:
+            highway_gore_is_white = True
+        else:
+            overhaul_errors.append("RoadSurfaceMesh.tsx highway gore_hatch must render Taiwan standard WHITE (#FFFFFF)")
     if MARKINGS_LAYER_PATH.exists():
         ml_src = MARKINGS_LAYER_PATH.read_text(encoding="utf-8")
         if "allowRefugeIsland" in ml_src:
@@ -1761,9 +1818,9 @@ def main() -> int:
         if not m_tun or float(m_tun.group(1)) < 45.0:
             total_short_tunnel += 1
             hygiene_errors.append("TaiwanStructuresRig.tsx missing MIN_LEGAL_TUNNEL_LENGTH_M >= 45.0 Rule 6 guard")
-        if "buildArchedTunnelVaultGeometry" not in sr_src or "LilingBridgeStructure" not in sr_src:
+        if "buildCutawayTunnelVaultGeometry" not in sr_src or "LilingBridgeStructure" not in sr_src or "SurfaceParkingScenarioRig" not in sr_src:
             tunnel_pillar_road_clipping_count += 1
-            overhaul_errors.append("TaiwanStructuresRig.tsx missing arched tunnel vault or LilingBridgeStructure")
+            overhaul_errors.append("TaiwanStructuresRig.tsx missing cutaway tunnel vault, LilingBridgeStructure, or SurfaceParkingScenarioRig")
 
     marking_alignment_valid = (total_marking_err == 0)
     missing_p3_bps = sorted(REQUIRED_P3_BLUEPRINTS - blueprint_ids)
@@ -1782,6 +1839,10 @@ def main() -> int:
     print(f"marking_alignment_valid               : {marking_alignment_valid} (errors={total_marking_err}, req==True)")
     print(f"short_fake_tunnel_count               : {total_short_tunnel} (req==0)")
     print(f"parking_or_bridge_traffic_light_count : {parking_or_bridge_traffic_light_count} (req==0)")
+    print(f"spiral_parking_elevation_delta_m      : {spiral_parking_elevation_delta_m:.2f}m (req>=3.20m)")
+    print(f"highway_onramp_is_on_driver_right     : {highway_onramp_is_on_driver_right} (req==True)")
+    print(f"highway_gore_is_white                 : {highway_gore_is_white} (req==True)")
+    print(f"s40_max_road_width_m                  : {s40_max_road_width_m:.2f}m (req<=3.25m)")
     print(f"crosswalk_center_island_count         : {crosswalk_center_island_count} (req==0)")
     print(f"marking_overlaps_lane_divider_count   : {marking_overlaps_lane_divider_count} (req==0)")
     print(f"s40_has_passing_bay_bulge             : {s40_has_passing_bay_bulge} (req==False)")
@@ -1881,6 +1942,10 @@ def main() -> int:
         and marking_alignment_valid
         and total_short_tunnel == 0
         and parking_or_bridge_traffic_light_count == 0
+        and spiral_parking_elevation_delta_m >= 3.2
+        and highway_onramp_is_on_driver_right
+        and highway_gore_is_white
+        and s40_max_road_width_m <= 3.25
         and crosswalk_center_island_count == 0
         and marking_overlaps_lane_divider_count == 0
         and (not s40_has_passing_bay_bulge)

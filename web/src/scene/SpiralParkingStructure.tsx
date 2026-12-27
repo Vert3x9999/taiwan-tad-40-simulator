@@ -63,6 +63,33 @@ function getChevronTex(): THREE.CanvasTexture | null {
   return tex;
 }
 
+function getHelixArrowTex(
+  key: string,
+  label: string,
+  theme: ThemeMode
+): THREE.CanvasTexture | null {
+  return getSpiralTex(`${key}_${theme}`, 512, 1024, (ctx, w, h) => {
+    const paint = theme === 'dark' ? '#E4EAF2' : '#FFFFFF';
+    ctx.fillStyle = paint;
+    // Bold Taiwan parking ramp pavement arrow pointing UP (-Y on canvas -> forward along travel heading)
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 58);
+    ctx.lineTo(w * 0.84, 340);
+    ctx.lineTo(w * 0.64, 340);
+    ctx.lineTo(w * 0.64, 650);
+    ctx.lineTo(w * 0.36, 650);
+    ctx.lineTo(w * 0.36, 340);
+    ctx.lineTo(w * 0.16, 340);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 132px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(label, w * 0.5, 845);
+  });
+}
+
 function getFloorSignTex(
   key: string,
   topText: string,
@@ -268,20 +295,29 @@ export function SpiralParkingStructure({
   const outerR = Number(meta.helix_outer_r ?? 12.2);
   const risePerTurn = Number(meta.helical_rise_m ?? 3.5);
   const thetaStart = Number(meta.helix_theta_start ?? -Math.PI * 0.5);
-  const thetaBegin = thetaStart - Math.PI * 0.08;
-  const thetaEnd = thetaStart + Math.PI * 2.02;
+  const thetaBegin = Number(meta.helix_theta_begin ?? -Math.PI * 0.55);
+  const thetaEnd = Number(meta.helix_theta_end ?? Math.PI * 2.0);
+  const maxHelixH = helixHeight(thetaEnd, thetaStart, risePerTurn);
 
   const chevronTex = useMemo(() => getChevronTex(), []);
   const sign2FTex = useMemo(
-    () => getFloorSignTex('spiral_sign_2f', '2F ↑', '上坡停車 · 慢行', '#2A72B5'),
+    () => getFloorSignTex('spiral_sign_2f', '1F→2F ↑', '外圈上坡 · 慢行', '#2A72B5'),
     []
   );
   const signB1Tex = useMemo(
-    () => getFloorSignTex('spiral_sign_b1', 'B1 ↓', '下坡出口 · 注意來車', '#C88428'),
+    () => getFloorSignTex('spiral_sign_b1', '2F→1F ↓', '內圈下坡 · 注意來車', '#C88428'),
     []
   );
+  const upArrowTex = useMemo(
+    () => getHelixArrowTex('helix_arrow_up', '上坡', theme),
+    [theme]
+  );
+  const downArrowTex = useMemo(
+    () => getHelixArrowTex('helix_arrow_dn', '下坡', theme),
+    [theme]
+  );
 
-  // 1. Continuous helical concrete ramp slab (top surface strictly at z(theta) = 0.00m -> 3.50m!)
+  // 1. Continuous 1.25+ turn helical concrete ramp slab (top surface strictly matches Python z(theta))
   const rampDeckGeom = useMemo(
     () =>
       buildHelicalSolidGeometry(
@@ -293,13 +329,13 @@ export function SpiralParkingStructure({
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156,
+        192,
         1
       ),
     [innerR, outerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
 
-  // 2. Continuous 1.15m solid outer concrete guardwall hugging the outer rim (R = 12.20..12.60m)
+  // 2. Continuous 1.15m solid outer concrete guardwall hugging outer rim (R = 12.20..12.60m)
   const outerWallGeom = useMemo(
     () =>
       buildHelicalSolidGeometry(
@@ -311,7 +347,7 @@ export function SpiralParkingStructure({
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156,
+        192,
         1
       ),
     [outerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
@@ -329,8 +365,8 @@ export function SpiralParkingStructure({
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156,
-        24
+        192,
+        30
       ),
     [outerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
@@ -338,45 +374,45 @@ export function SpiralParkingStructure({
     () =>
       buildHelicalSolidGeometry(
         innerR - 0.02,
-        innerR + 0.08,
+        innerR + 0.06,
         0.46,
         0.84,
         thetaStart,
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156,
-        14
+        192,
+        18
       ),
     [innerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
 
-  // 4. Helical pavement markings floating cleanly 0.015m above concrete deck
+  // 4. Helical pavement markings (double-yellow center, white edge stripes, subtle concrete tire wear tracks)
   const centerLineLeftGeom = useMemo(
     () =>
       buildHelicalStripeGeometry(
-        8.45,
+        8.5,
         0.1,
         0.016,
         thetaStart,
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156
+        192
       ),
     [thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
   const centerLineRightGeom = useMemo(
     () =>
       buildHelicalStripeGeometry(
-        8.65,
+        8.7,
         0.1,
         0.016,
         thetaStart,
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156
+        192
       ),
     [thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
@@ -390,7 +426,7 @@ export function SpiralParkingStructure({
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156
+        192
       ),
     [innerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
@@ -404,18 +440,40 @@ export function SpiralParkingStructure({
         thetaBegin,
         thetaEnd,
         risePerTurn,
-        156
+        192
       ),
     [outerR, thetaStart, thetaBegin, thetaEnd, risePerTurn]
   );
 
-  // 5. Cutaway rear upper 2F parking floor slab (rear NW-NE sector only so camera view stays 100% open)
+  // Subtle dark rubber tire wear tracks centered in outer ascending (R=10.35m) & inner descending (R=6.95m) lanes
+  const tireTrackGeoms = useMemo(
+    () =>
+      [6.23, 7.67, 9.63, 11.07].map((rTrack) =>
+        buildHelicalStripeGeometry(
+          rTrack,
+          0.42,
+          0.011,
+          thetaStart,
+          thetaBegin,
+          thetaEnd,
+          risePerTurn,
+          160
+        )
+      ),
+    [thetaStart, thetaBegin, thetaEnd, risePerTurn]
+  );
+
+  // 5. Cutaway rear upper 2F deck & elevated roof canopy slab (rear NW-NE sector only -> foreground stays wide open cutaway!)
   const upperSlabGeom = useMemo(
-    () => buildCutawayUpperSlab(outerR + 0.1, outerR + 6.2, 3.46, 3.82, Math.PI * 0.15, Math.PI * 1.05, 42),
+    () => buildCutawayUpperSlab(outerR + 0.1, outerR + 6.4, 3.46, 3.82, Math.PI * 0.12, Math.PI * 1.05, 42),
     [outerR]
   );
   const upperParapetGeom = useMemo(
-    () => buildCutawayUpperSlab(outerR + 5.8, outerR + 6.2, 3.82, 4.92, Math.PI * 0.15, Math.PI * 1.05, 42),
+    () => buildCutawayUpperSlab(outerR + 6.0, outerR + 6.4, 3.82, 4.92, Math.PI * 0.12, Math.PI * 1.05, 42),
+    [outerR]
+  );
+  const cutawayRoofGeom = useMemo(
+    () => buildCutawayUpperSlab(outerR + 0.15, outerR + 6.4, 7.15, 7.48, Math.PI * 0.14, Math.PI * 1.02, 42),
     [outerR]
   );
 
@@ -427,15 +485,19 @@ export function SpiralParkingStructure({
   useEffect(() => () => centerLineRightGeom.dispose(), [centerLineRightGeom]);
   useEffect(() => () => innerEdgeGeom.dispose(), [innerEdgeGeom]);
   useEffect(() => () => outerEdgeGeom.dispose(), [outerEdgeGeom]);
+  useEffect(() => () => tireTrackGeoms.forEach((g) => g.dispose()), [tireTrackGeoms]);
   useEffect(() => () => upperSlabGeom.dispose(), [upperSlabGeom]);
   useEffect(() => () => upperParapetGeom.dispose(), [upperParapetGeom]);
+  useEffect(() => () => cutawayRoofGeom.dispose(), [cutawayRoofGeom]);
 
-  // Perimeter structural columns around R = 12.75m (12 columns framing the real building facade)
+  // Perimeter ventilated structural columns ONLY along rear/side arcs (foreground camera-facing South cutaway arc kept unobstructed!)
   const perimeterColumns = useMemo(() => {
     const arr: Array<{ pos: [number, number, number]; angle: number }> = [];
-    const count = 12;
+    const count = 14;
     for (let i = 0; i < count; i++) {
       const th = (i / count) * Math.PI * 2;
+      // Cutaway foreground open window: omit tall outer columns in southern camera sightline [1.18*pi .. 1.85*pi]
+      if (th > Math.PI * 1.18 && th < Math.PI * 1.85) continue;
       const r = outerR + 0.52;
       const p = physToThree(r * Math.cos(th), r * Math.sin(th), 0);
       arr.push({ pos: p, angle: th });
@@ -443,12 +505,45 @@ export function SpiralParkingStructure({
     return arr;
   }, [outerR]);
 
-  // Blind-corner convex mirrors mounted on inner core wall at exact helical elevation z(theta) + 2.05m
+  // Painted directional pavement arrows flush on helical deck (outer R=10.35m ascending ↑ CCW, inner R=6.95m descending ↓ CW)
+  const laneArrows = useMemo(() => {
+    const out: Array<{
+      pos: [number, number, number];
+      heading: number;
+      pitch: number;
+      isUp: boolean;
+    }> = [];
+    const upThetas = [-Math.PI * 0.22, Math.PI * 0.25, Math.PI * 0.72, Math.PI * 1.2, Math.PI * 1.68];
+    const upSlope = Math.atan(risePerTurn / (2 * Math.PI * 10.35));
+    for (const th of upThetas) {
+      const z = helixHeight(th, thetaStart, risePerTurn);
+      out.push({
+        pos: physToThree(10.35 * Math.cos(th), 10.35 * Math.sin(th), z + 0.019),
+        heading: th + Math.PI * 0.5,
+        pitch: upSlope,
+        isUp: true,
+      });
+    }
+    const dnThetas = [-Math.PI * 0.12, Math.PI * 0.45, Math.PI * 0.98, Math.PI * 1.52];
+    const dnSlope = Math.atan(risePerTurn / (2 * Math.PI * 6.95));
+    for (const th of dnThetas) {
+      const z = helixHeight(th, thetaStart, risePerTurn);
+      out.push({
+        pos: physToThree(6.95 * Math.cos(th), 6.95 * Math.sin(th), z + 0.019),
+        heading: th - Math.PI * 0.5,
+        pitch: -dnSlope,
+        isUp: false,
+      });
+    }
+    return out;
+  }, [thetaStart, risePerTurn]);
+
+  // Blind-corner convex mirrors strictly mounted on inner concrete core wall at z(theta) + 2.25m (ZERO lane encroachment!)
   const convexMirrors = useMemo(() => {
-    const thetas = [-Math.PI * 0.15, Math.PI * 0.35, Math.PI * 0.85, Math.PI * 1.25];
+    const thetas = [-Math.PI * 0.15, Math.PI * 0.38, Math.PI * 0.92, Math.PI * 1.48];
     return thetas.map((th) => {
       const z = helixHeight(th, thetaStart, risePerTurn);
-      const p = physToThree((innerR + 0.25) * Math.cos(th), (innerR + 0.25) * Math.sin(th), z + 2.05);
+      const p = physToThree((innerR + 0.1) * Math.cos(th), (innerR + 0.1) * Math.sin(th), z + 2.25);
       return { pos: p, yaw: th };
     });
   }, [innerR, thetaStart, risePerTurn]);
@@ -458,23 +553,35 @@ export function SpiralParkingStructure({
   const coreColor = theme === 'dark' ? '#3B414F' : '#BEB9AF';
   const louverColor = theme === 'dark' ? '#6B7486' : '#7E8592';
   const yellowPaint = theme === 'dark' ? '#D6AC46' : '#C2962E';
-  const whitePaint = theme === 'dark' ? '#D4DAE2' : '#F3F2EC';
+  const whitePaint = theme === 'dark' ? '#D4DAE2' : '#FFFFFF';
 
   return (
     <group name="tw-spiral-parking-3d-building">
       {/* Ground foundation apron beneath the spiral tower */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <circleGeometry args={[outerR + 3.2, 48]} />
+        <circleGeometry args={[outerR + 3.4, 48]} />
         <meshStandardMaterial
           color={theme === 'dark' ? '#1A1D26' : '#D5D4CE'}
           roughness={0.94}
         />
       </mesh>
 
-      {/* Continuous helical concrete ramp deck (top surface strictly matches Python z(theta)) */}
+      {/* Continuous 1.25+ turn helical concrete ramp deck (top surface strictly matches Python z(theta)) */}
       <mesh geometry={rampDeckGeom} castShadow receiveShadow>
         <meshStandardMaterial color={deckColor} roughness={0.82} metalness={0.04} />
       </mesh>
+
+      {/* Subtle rubber tire wear ribbons along inner & outer concrete lanes */}
+      {tireTrackGeoms.map((tg, idx) => (
+        <mesh key={idx} geometry={tg}>
+          <meshBasicMaterial
+            color="#11141C"
+            transparent
+            opacity={theme === 'dark' ? 0.22 : 0.14}
+            depthWrite={false}
+          />
+        </mesh>
+      ))}
 
       {/* Continuous 1.15m solid concrete outer guardwall */}
       <mesh geometry={outerWallGeom} castShadow receiveShadow>
@@ -503,83 +610,88 @@ export function SpiralParkingStructure({
         <meshStandardMaterial color={whitePaint} roughness={0.5} depthWrite={false} polygonOffset polygonOffsetFactor={-1} />
       </mesh>
 
-      {/* Solid cylindrical central concrete core shaft (with architectural floor bands & roof cap) */}
-      <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[innerR - 0.04, innerR - 0.04, 7.2, 40]} />
+      {/* Painted Taiwan right-hand directional arrows (↑ 上坡 outer / ↓ 下坡 inner) flush on helical deck */}
+      {laneArrows.map((ar, idx) => (
+        <group key={idx} position={ar.pos} rotation={[0, ar.heading, ar.pitch]}>
+          <mesh rotation={[-Math.PI / 2, 0, -Math.PI / 2]} renderOrder={1}>
+            <planeGeometry args={[1.55, 3.1]} />
+            <meshBasicMaterial
+              map={(ar.isUp ? upArrowTex : downArrowTex) ?? undefined}
+              transparent
+              opacity={theme === 'dark' ? 0.86 : 0.92}
+              toneMapped={theme !== 'light'}
+              depthWrite={false}
+              polygonOffset
+              polygonOffsetFactor={-2}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Solid cylindrical central concrete core shaft (full 2-story height >= maxHelixH + 3.0m) */}
+      <mesh position={[0, (maxHelixH + 3.1) * 0.5, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[innerR - 0.04, innerR - 0.04, maxHelixH + 3.1, 40]} />
         <meshStandardMaterial color={coreColor} roughness={0.88} />
       </mesh>
-      <mesh position={[0, 7.28, 0]} castShadow receiveShadow>
+      <mesh position={[0, maxHelixH + 3.22, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[innerR + 0.18, innerR + 0.06, 0.28, 40]} />
         <meshStandardMaterial color={concreteWallColor} roughness={0.84} />
       </mesh>
 
-      {/* Core shaft 2F / B1 directional signage plaques */}
+      {/* Core shaft 1F→2F ↑ / 2F→1F ↓ directional signage plaques */}
       {[
         { th: -Math.PI * 0.25, y: 2.35, tex: sign2FTex },
-        { th: Math.PI * 0.45, y: 3.45, tex: sign2FTex },
-        { th: Math.PI * 1.15, y: 4.55, tex: signB1Tex },
+        { th: Math.PI * 0.45, y: 3.65, tex: sign2FTex },
+        { th: Math.PI * 1.15, y: 4.85, tex: signB1Tex },
         { th: -Math.PI * 0.65, y: 2.15, tex: signB1Tex },
       ].map((s, idx) => {
         const p = physToThree((innerR + 0.06) * Math.cos(s.th), (innerR + 0.06) * Math.sin(s.th), s.y);
         return (
           <mesh key={idx} position={p} rotation={[0, s.th + Math.PI / 2, 0]}>
-            <planeGeometry args={[2.1, 1.05]} />
+            <planeGeometry args={[2.25, 1.12]} />
             <meshStandardMaterial map={s.tex ?? undefined} roughness={0.38} />
           </mesh>
         );
       })}
 
-      {/* 12 Perimeter structural concrete columns + ventilated daylighting railing rings */}
+      {/* Ventilated rear/side perimeter structural columns (foreground South cutaway stays 100% open to camera) */}
       {perimeterColumns.map((col, idx) => (
         <group key={idx} position={col.pos} rotation={[0, col.angle, 0]}>
-          <mesh position={[0, 3.55, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.52, 7.1, 0.58]} />
+          <mesh position={[0, 3.7, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.52, 7.4, 0.58]} />
             <meshStandardMaterial color={concreteWallColor} roughness={0.86} />
           </mesh>
-          {/* Steel vertical daylighting louver fin */}
-          <mesh position={[0.28, 3.55, 0]}>
-            <boxGeometry args={[0.08, 6.8, 0.12]} />
+          <mesh position={[0.28, 3.7, 0]}>
+            <boxGeometry args={[0.08, 7.0, 0.12]} />
             <meshStandardMaterial color={louverColor} roughness={0.48} metalness={0.55} />
           </mesh>
         </group>
       ))}
 
-      {/* Exterior horizontal architectural spandrel ring beams (ventilated multi-story facade) */}
-      {[3.65, 5.45, 7.05].map((ringY, idx) => (
-        <mesh key={idx} position={[0, ringY, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <torusGeometry args={[outerR + 0.54, idx === 2 ? 0.22 : 0.14, 10, 64]} />
-          <meshStandardMaterial
-            color={idx === 1 ? louverColor : concreteWallColor}
-            roughness={idx === 1 ? 0.45 : 0.85}
-            metalness={idx === 1 ? 0.55 : 0.05}
-          />
-        </mesh>
-      ))}
-
-      {/* Cutaway rear 2F upper parking floor deck (open in foreground so 2.5D view tracks cars cleanly) */}
+      {/* Cutaway rear 2F upper parking deck + elevated architectural roof canopy slab */}
       <mesh geometry={upperSlabGeom} castShadow receiveShadow>
         <meshStandardMaterial color={deckColor} roughness={0.86} />
       </mesh>
       <mesh geometry={upperParapetGeom} castShadow receiveShadow>
         <meshStandardMaterial color={concreteWallColor} roughness={0.86} />
       </mesh>
+      <mesh geometry={cutawayRoofGeom} castShadow receiveShadow>
+        <meshStandardMaterial color={concreteWallColor} roughness={0.86} />
+      </mesh>
 
-      {/* Blind-corner convex mirrors mounted on inner core at exact helical elevation */}
+      {/* Blind-corner convex mirrors mounted flush on inner core wall at z(theta) + 2.25m (ZERO lane encroachment) */}
       {convexMirrors.map((m, idx) => (
         <group key={idx} position={m.pos} rotation={[0, m.yaw, 0]}>
-          {/* Steel mounting arm */}
-          <mesh position={[-0.18, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.035, 0.035, 0.36, 8]} />
+          <mesh position={[-0.1, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.032, 0.032, 0.2, 8]} />
             <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.65} />
           </mesh>
-          {/* Orange safety hood rim */}
           <mesh rotation={[0, Math.PI / 2, 0]}>
-            <cylinderGeometry args={[0.46, 0.48, 0.12, 20]} />
+            <cylinderGeometry args={[0.42, 0.44, 0.1, 20]} />
             <meshStandardMaterial color="#D96828" roughness={0.45} />
           </mesh>
-          {/* Reflective convex mirror dome */}
-          <mesh position={[0.06, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <sphereGeometry args={[0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
+          <mesh position={[0.05, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <sphereGeometry args={[0.38, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
             <meshStandardMaterial color="#E5EDF5" roughness={0.08} metalness={0.92} />
           </mesh>
         </group>

@@ -96,7 +96,7 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
         "markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "offset_left_turn"],
         "signals": ["leading_ped_interval"],
     },
-    "S02": {"noise": ["wet_ghost_reflection", "drain_manhole", "asphalt_patch", "elevated_bridge_stripes"]},
+    # S02 Liling Bridge kept strictly free of asphalt_patch/drain_manhole/bridge-stripe dark blocks
     "S03": {"markings": ["optical_speed_bars"]},
     "S04": {
         "markings": ["no_motorcycle_lane", "scooter_stop_box", "slow_vehicle_lane", "reversible_lane"],
@@ -2069,9 +2069,11 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
     ]
     if n_main == 3:
         markings.append({"kind": "dashed", "points": [[-38.0, lw * 2.0], [38.0, lw * 2.0]]})
-    for gx in range(-32, -8, 3):
-        bot_y = -0.15 - (-6.2 - gx) * 0.255
-        markings.append({"kind": "gore_hatch", "points": [[float(gx), -0.2], [float(gx - 2.0), r2(max(-7.4, bot_y))]]})
+    gore_inner = gore_poly.buffer(-0.08)
+    for gx in range(-36, -8, 3):
+        stripe = LineString([(float(gx), 0.1), (float(gx - 3.6), -8.0)]).intersection(gore_inner)
+        if not stripe.is_empty and stripe.geom_type == "LineString" and stripe.length >= 0.35:
+            markings.append({"kind": "gore_hatch", "points": [[r2(p[0]), r2(p[1])] for p in stripe.coords]})
 
     forbidden_zones = [
         {
@@ -4565,12 +4567,20 @@ def simulate_policy(
                 ent_out["z"] = r2(max(0.0, (x + 32.0) * grade))
                 ent_out["pitch"] = r3(math.atan(grade * math.cos(h)))
             elif bp_id == "spiral_parking_ramp_3d":
-                # Single-truth helical elevation z(theta) shared 1:1 with SpiralParkingStructure.tsx
-                th_u = trs.unwrap_spiral_theta(x, y)
+                # Single-truth monotonic helical elevation z(s) shared 1:1 with SpiralParkingStructure.tsx (zero atan2 wrap-around for >1 turn)
+                actor_thetas = (geom.get("metadata") or {}).get("helix_actor_thetas") or {}
+                if a.id in actor_thetas:
+                    th0, th1 = float(actor_thetas[a.id][0]), float(actor_thetas[a.id][1])
+                    frac_s = max(0.0, min(1.0, float(s_arr[i]) / max(1e-6, float(a.path.total_len))))
+                    th_u = th0 + frac_s * (th1 - th0)
+                    is_desc = th1 < th0
+                else:
+                    th_u = trs.unwrap_spiral_theta(x, y)
+                    is_desc = a.id == "VEH_DN"
                 r_ent = max(5.5, math.hypot(x, y))
                 slope = trs.SPIRAL_RISE_PER_TURN_M / (2.0 * math.pi * r_ent)
                 ent_out["z"] = r2(max(0.0, trs.tw_helix_z(th_u)))
-                ent_out["pitch"] = r3(-math.atan(slope) if a.id == "VEH_DN" else math.atan(slope))
+                ent_out["pitch"] = r3(-math.atan(slope) if is_desc else math.atan(slope))
             frame_entities[i] = ent_out
 
         if yield_trigger_s is None and frame_entities[ego_idx]["state"] in ("yielding", "deadlock", "reversing"):

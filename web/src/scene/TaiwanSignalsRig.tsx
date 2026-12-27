@@ -966,6 +966,47 @@ export function StandardTaiwanCantileverSignal({
  * river bridge, freeway/expressway, rural farm road, mountain road, narrow alley, wet/night market,
  * roundabout, workzone, or crash scene.
  */
+/**
+ * Strict Code-Level Hard Signal Blocklist (P2 Item 1):
+ * Intercepts IMMEDIATELY at TaiwanSignalsRig entry (returns null) so ZERO traffic lights
+ * and ZERO green street-name plaques (e.g. 仁愛路) ever enter the Three.js scene graph on
+ * parking_spiral, parking_flat, parking_underground, bridge, highway, or narrow_farm.
+ */
+const HARD_SIGNAL_BLOCKLIST_TOKENS = [
+  'parking_spiral',
+  'parking_flat',
+  'parking_underground',
+  'spiral_parking',
+  'surface_parking',
+  'underground_garage',
+  'parking',
+  'garage',
+  'river_bridge',
+  'bridge',
+  'highway',
+  'freeway',
+  'expressway',
+  'tunnel_portal',
+  'narrow_farm',
+  'rural_ultra_narrow_farm',
+] as const;
+
+export function isHardSignalBlocklisted(
+  roadGeometry: RoadGeometry,
+  scenario?: ScenarioMeta | null
+): boolean {
+  const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '').toLowerCase();
+  const structureType = String(roadGeometry.metadata?.structure_type ?? '').toLowerCase();
+  const roadClass = (
+    scenario?.road_blueprint?.road_class ??
+    scenario?.road_spec?.road_class ??
+    ''
+  ).toLowerCase();
+  const templateId = (scenario?.template_id ?? '').toLowerCase();
+  const combined = `${blueprintId} ${structureType} ${roadClass} ${templateId}`;
+  return HARD_SIGNAL_BLOCKLIST_TOKENS.some((tok) => combined.includes(tok));
+}
+
 const SIGNAL_FORBIDDEN_TOKENS = [
   'river_bridge',
   'bridge',
@@ -1187,11 +1228,17 @@ export function TaiwanSignalsRig({
   scenario,
   theme,
 }: TaiwanSignalsRigProps) {
-  const signals = roadGeometry.tw_signals ?? [];
+  // Code-level absolute traffic signal blocklist: guarantee 0 signals & 0 street plaques in scene graph
+  const blocked = isHardSignalBlocklisted(roadGeometry, scenario);
+  const signals = blocked ? [] : roadGeometry.tw_signals ?? [];
   const cantileverSignals = useMemo(
-    () => buildStandardCantileverSignals(roadGeometry, scenario),
-    [roadGeometry, scenario]
+    () => (blocked ? [] : buildStandardCantileverSignals(roadGeometry, scenario)),
+    [blocked, roadGeometry, scenario]
   );
+
+  if (blocked) {
+    return null;
+  }
 
   if (signals.length === 0 && cantileverSignals.length === 0) return null;
 

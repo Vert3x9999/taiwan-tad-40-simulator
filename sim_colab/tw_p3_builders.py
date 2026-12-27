@@ -449,6 +449,11 @@ def build_freeway_stop_and_go_jam(code: str, dims: Dict[str, Any], mp: Any) -> T
         {"kind": "solid", "points": [[-38.0, 0.08], [-4.0, 0.08]]},
         {"kind": "gore_hatch", "points": mp.poly_to_coords(gore_poly)},
     ]
+    gore_inner = gore_poly.buffer(-0.08)
+    for gx in range(15, 39, 3):
+        stripe = LineString([(float(gx), 0.2), (float(gx + 3.2), -6.8)]).intersection(gore_inner)
+        if not stripe.is_empty and stripe.geom_type == "LineString" and stripe.length >= 0.4:
+            markings.append({"kind": "gore_hatch", "points": [[mp.r2(p[0]), mp.r2(p[1])] for p in stripe.coords]})
     meter_annotations = [
         {"p1": [-24.0, 0.0], "p2": [-24.0, lane_w], "label": "3.65 m 國道主線車道", "label_en": "3.65 m freeway lane"},
         {"p1": [22.0, lane_w * 3.0], "p2": [22.0, main_y_top], "label": "3.00 m 路肩", "label_en": "3.00 m shoulder"},
@@ -726,30 +731,34 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
     inner_core = Point(0.0, 0.0).buffer(r_inner, quad_segs=32)
     drivable = outer_ring.difference(inner_core).buffer(0)
 
-    # Single shared helical concrete deck: theta in [-0.50*pi, +1.50*pi], z(theta) = ((theta + pi/2)/(2*pi)) * 3.50m
-    # Ascending outer right-hand lane (R=10.3m, CCW) vs descending inner right-hand lane (R=6.8m, CW)
-    # Lateral separation = 3.50m -> OBB clearance >= 1.40m everywhere on helical curve!
-    thetas_up = np.linspace(-math.pi * 0.45, math.pi * 1.38, 130)
-    ego_pts = np.column_stack([10.3 * np.cos(thetas_up), 10.3 * np.sin(thetas_up)])
+    # Single shared 1.25+ turn helical concrete deck: theta in [-0.55*pi, +2.00*pi], rise = 3.50m/turn (total 4.46m)
+    # Taiwan right-hand helical lanes: outer ascending (R=10.35m, CCW) vs inner descending (R=6.95m, CW)
+    # Radial separation = 3.40m -> OBB clearance >= 1.48m everywhere, inner core clearance >= 1.01m, outer wall >= 0.89m!
+    ego_th0, ego_th1 = -math.pi * 0.45, math.pi * 1.95
+    dn_th0, dn_th1 = math.pi * 1.95, -math.pi * 0.45
+    sc_th0, sc_th1 = math.pi * 1.95, -math.pi * 0.45
 
-    thetas_dn = np.linspace(math.pi * 1.38, -math.pi * 0.45, 130)
-    opp_pts = np.column_stack([6.8 * np.cos(thetas_dn), 6.8 * np.sin(thetas_dn)])
+    thetas_up = np.linspace(ego_th0, ego_th1, 185)
+    ego_pts = np.column_stack([10.35 * np.cos(thetas_up), 10.35 * np.sin(thetas_up)])
 
-    thetas_sc = np.linspace(-math.pi * 0.48, math.pi * 1.15, 120)
-    scoot_pts = np.column_stack([10.3 * np.cos(thetas_sc), 10.3 * np.sin(thetas_sc)])
+    thetas_dn = np.linspace(dn_th0, dn_th1, 185)
+    opp_pts = np.column_stack([6.95 * np.cos(thetas_dn), 6.95 * np.sin(thetas_dn)])
+
+    thetas_sc = np.linspace(sc_th0, sc_th1, 165)
+    scoot_pts = np.column_stack([6.95 * np.cos(thetas_sc), 6.95 * np.sin(thetas_sc)])
 
     # Structural columns, outer guardwall, central core, and blind-corner convex mirrors are built in 3D at helical height by SpiralParkingStructure.tsx
     static_props: List[Dict[str, Any]] = []
 
     mid_thetas = np.linspace(0.0, 2.0 * math.pi, 72)
-    mid_ring = [[mp.r2(8.55 * math.cos(a)), mp.r2(8.55 * math.sin(a))] for a in mid_thetas]
+    mid_ring = [[mp.r2(8.60 * math.cos(a)), mp.r2(8.60 * math.sin(a))] for a in mid_thetas]
     lanes = [
         {"id": "L_SPIRAL_UP", "kind": "spiral_ramp_up", "width": 3.55, "centerline": mp.subsample_polyline(ego_pts, 5)},
         {"id": "L_SPIRAL_DN", "kind": "spiral_ramp_dn", "width": 3.55, "centerline": mp.subsample_polyline(opp_pts, 5)},
     ]
     markings = [{"kind": "solid", "points": mid_ring}]
     meter_annotations = [
-        {"p1": [5.0, 0.0], "p2": [12.2, 0.0], "label": "7.20 m 雙向螺旋斜坡（升程 3.5m）", "label_en": "7.20 m two-way spiral ramp (3.5 m rise)"},
+        {"p1": [5.0, 0.0], "p2": [12.2, 0.0], "label": "7.20 m 雙向 1.25 圈螺旋斜坡（升程 3.5m/圈）", "label_en": "7.20 m 1.25-turn two-way spiral ramp (3.5 m/turn)"},
     ]
 
     geom = {
@@ -768,7 +777,15 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
             "structure_type": "spiral_parking_ramp",
             "clear_width_m": 7.20,
             "helical_rise_m": trs.SPIRAL_RISE_PER_TURN_M,
+            "helix_turns": trs.SPIRAL_TURNS,
             "helix_theta_start": mp.r3(trs.SPIRAL_THETA_START_RAD),
+            "helix_theta_begin": mp.r3(trs.SPIRAL_THETA_BEGIN_RAD),
+            "helix_theta_end": mp.r3(trs.SPIRAL_THETA_END_RAD),
+            "helix_actor_thetas": {
+                "EGO": [mp.r3(ego_th0), mp.r3(ego_th1)],
+                "VEH_DN": [mp.r3(dn_th0), mp.r3(dn_th1)],
+                "SCOOT_1": [mp.r3(sc_th0), mp.r3(sc_th1)],
+            },
             "helix_inner_r": trs.SPIRAL_INNER_R_M,
             "helix_outer_r": trs.SPIRAL_OUTER_R_M,
             "curvature_inv_m": 0.097,
@@ -776,9 +793,9 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
     }
 
     actors = [
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Ascending)", mp.SplinePath(ego_pts), 3.1, s_init=8.5, priority=2, stop_s=28.0),
-        mp.ActorSpec("VEH_DN", "suv", "human", "螺旋下坡盲角休旅車", "Descending Blind-Corner SUV", mp.SplinePath(opp_pts), 2.8, s_init=1.5, priority=1),
-        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "立體停車場上坡機車", "Spiral Ramp Ascending Scooter", mp.SplinePath(scoot_pts), 3.2, s_init=0.5, priority=3, start_delay=2.0),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Ascending)", mp.SplinePath(ego_pts), 4.6, s_init=0.6, priority=2, stop_s=34.0),
+        mp.ActorSpec("VEH_DN", "suv", "human", "螺旋下坡盲角休旅車", "Descending Blind-Corner SUV", mp.SplinePath(opp_pts), 3.6, s_init=8.5, priority=1),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "立體停車場下坡機車", "Spiral Ramp Descending Scooter", mp.SplinePath(scoot_pts), 3.4, s_init=0.2, priority=3, start_delay=1.8),
     ]
 
     bp = mp.make_blueprint("spiral_parking_ramp_3d", "spiral_parking_ramp", 7.20, 7.20, 2, curvature_inv_m=0.097)
@@ -915,11 +932,11 @@ def build_rural_ultra_narrow_farm_300(code: str, dims: Dict[str, Any], mp: Any) 
         mp.make_prop("TREE_R2", "tree", 14.0, 3.4, dims, 0.0, "foliage"),
         mp.make_prop("TREE_R3", "tree", 6.0, -3.5, dims, 0.0, "foliage"),
         mp.make_prop("TREE_R4", "tree", -18.0, -3.5, dims, 0.0, "foliage"),
-        mp.make_prop("POLE_FARM", "utility_pole_box", -14.0, 2.7, dims, 0.0, "concrete", length=0.8, width=0.75, height=4.2),
-        mp.make_prop("GR_DITCH_N1", "guardrail", -20.0, 2.05, dims, 0.0, "galvanized"),
-        mp.make_prop("GR_DITCH_N2", "guardrail", 4.0, 2.05, dims, 0.0, "galvanized"),
-        mp.make_prop("GR_DITCH_S1", "guardrail", -4.0, -2.05, dims, 0.0, "galvanized"),
-        mp.make_prop("GR_DITCH_S2", "guardrail", 20.0, -2.05, dims, 0.0, "galvanized"),
+        mp.make_prop("POLE_FARM", "utility_pole_box", -14.0, 2.75, dims, 0.0, "concrete", length=0.8, width=0.75, height=4.2),
+        mp.make_prop("GR_DITCH_N1", "guardrail", -20.0, 2.20, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_DITCH_N2", "guardrail", 4.0, 2.20, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_DITCH_S1", "guardrail", -4.0, -2.20, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_DITCH_S2", "guardrail", 20.0, -2.20, dims, 0.0, "galvanized"),
     ]
     lanes = [
         {"id": "L_FARM_E", "kind": "rural_single_lane", "width": 3.05, "centerline": mp.subsample_polyline(ego_pts, 6)},

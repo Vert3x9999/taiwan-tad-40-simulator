@@ -271,6 +271,17 @@ function getEmergencyBayTex(theme: ThemeMode): THREE.CanvasTexture | null {
   });
 }
 
+/** Subtle light-grey painted parking stall number decal (e.g. A01..A12, B01..B12). */
+function getStallNumberTex(label: string, theme: ThemeMode): THREE.CanvasTexture | null {
+  return getStructTex(`tw_stall_num_${label}_${theme}`, 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = theme === 'dark' ? 'rgba(205,213,225,0.68)' : 'rgba(92,98,108,0.62)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 110px "JetBrains Mono", "Inter", monospace';
+    ctx.fillText(label, w * 0.5, h * 0.52);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // 1. Open Highway Interchange Rig (Rule 6: ZERO fake tunnels; 3.65m + 3.00m shoulder + gore island)
 // ---------------------------------------------------------------------------
@@ -470,6 +481,55 @@ function buildArchedTunnelVaultGeometry(
   return geom;
 }
 
+/**
+ * Architectural Cutaway Thick-Walled Solid Concrete Tunnel Vault (P2 Item 4):
+ * - Far-side (North, sx = +outerHalfW -> -Z) full vertical wall + curved arch spanning past top crown (0° -> 114°)
+ *   sheltering recessed ceiling luminaires inside solid >=0.65m concrete (ZERO floating bars, ZERO translucent glass!)
+ * - Near-side (South, sx = -outerHalfW -> +Z) cleanly cut away down to a 1.50m solid concrete safety wall so 2.5D
+ *   viewers see unobstructed tile-lined tunnel interior & emerging cars!
+ */
+function buildCutawayTunnelVaultGeometry(
+  innerHalfW: number,
+  outerHalfW: number,
+  wallH: number,
+  innerCrownH: number,
+  outerCrownH: number,
+  tunnelLen: number,
+  cutAngleRad = Math.PI * 0.64,
+  arcSegs = 24
+): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  // Start at North outer floor (+outerHalfW, 0) -> climb North outer wall -> follow outer arch to cutAngleRad
+  shape.moveTo(outerHalfW, 0);
+  shape.lineTo(outerHalfW, wallH);
+  for (let i = 0; i <= arcSegs; i++) {
+    const a = (cutAngleRad * i) / arcSegs;
+    shape.lineTo(
+      outerHalfW * Math.cos(a),
+      wallH + (outerCrownH - wallH) * Math.sin(a)
+    );
+  }
+  // Clean solid radial architectural section cut down to inner arch at cutAngleRad
+  for (let i = arcSegs; i >= 0; i--) {
+    const a = (cutAngleRad * i) / arcSegs;
+    shape.lineTo(
+      innerHalfW * Math.cos(a),
+      wallH + (innerCrownH - wallH) * Math.sin(a)
+    );
+  }
+  shape.lineTo(innerHalfW, 0);
+  shape.closePath();
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: tunnelLen,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  // rotateY(+PI/2): extrusion +Z -> world +X (0..tunnelLen), shape +X -> -Z (North far side)
+  geom.rotateY(Math.PI / 2);
+  return geom;
+}
+
 export function LongTunnelStructure({
   roadGeometry: _roadGeometry,
   theme,
@@ -477,16 +537,19 @@ export function LongTunnelStructure({
   roadGeometry: RoadGeometry;
   theme: ThemeMode;
 }) {
-  const tunnelLen = Math.max(MIN_LEGAL_TUNNEL_LENGTH_M, 58.0); // Strictly 58m solid concrete vault
+  const tunnelLen = Math.max(MIN_LEGAL_TUNNEL_LENGTH_M, 58.0); // Strictly 58m thick-walled solid concrete vault
+  const portalHoodLen = 6.2; // Full 360° solid concrete arch collar at tunnel mouth
+  const cutawayLen = tunnelLen - portalHoodLen;
   const portalX = -10.0; // Opens cleanly at x = -10.0 onto merge section, completely clearing ramp merge
-  const centerY = 4.425; // Inner bore strictly encloses mainline y in [0.00, 8.85] (south wall [-0.625, 0.00], north wall [8.85, 9.475]!)
+  const centerY = 4.425; // Inner bore encloses mainline y in [0.00, 8.85]; walls strictly outside at [-0.65, 0.00] & [8.85, 9.50]!
   const innerHalfW = 4.425;
-  const outerHalfW = 5.05;
+  const outerHalfW = 5.075; // Strictly 0.65m solid concrete wall thickness (>= 0.60m!)
   const wallH = 3.4;
   const innerCrownH = 5.85;
   const outerCrownH = 6.55;
 
-  const vaultGeom = useMemo(
+  // Full 360° solid arch portal hood at exit mouth (x_local in [cutawayLen, tunnelLen])
+  const portalHoodGeom = useMemo(
     () =>
       buildArchedTunnelVaultGeometry(
         innerHalfW,
@@ -494,10 +557,26 @@ export function LongTunnelStructure({
         wallH,
         innerCrownH,
         outerCrownH,
-        tunnelLen,
+        portalHoodLen,
         28
       ),
-    [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH, tunnelLen]
+    [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH, portalHoodLen]
+  );
+
+  // Thick-walled architectural cutaway vault behind portal hood (far-side wall + full top crown solid!)
+  const cutawayVaultGeom = useMemo(
+    () =>
+      buildCutawayTunnelVaultGeometry(
+        innerHalfW,
+        outerHalfW,
+        wallH,
+        innerCrownH,
+        outerCrownH,
+        cutawayLen,
+        Math.PI * 0.64,
+        24
+      ),
+    [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH, cutawayLen]
   );
 
   // Solid architectural concrete portal headwall framing the arch mouth
@@ -525,12 +604,13 @@ export function LongTunnelStructure({
     hole.closePath();
     shape.holes.push(hole);
 
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.25, bevelEnabled: false });
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1.35, bevelEnabled: false });
     g.rotateY(Math.PI / 2);
     return g;
   }, [innerHalfW, outerHalfW, wallH, innerCrownH, outerCrownH]);
 
-  useEffect(() => () => vaultGeom.dispose(), [vaultGeom]);
+  useEffect(() => () => portalHoodGeom.dispose(), [portalHoodGeom]);
+  useEffect(() => () => cutawayVaultGeom.dispose(), [cutawayVaultGeom]);
   useEffect(() => () => headwallGeom.dispose(), [headwallGeom]);
 
   const plaqueTex = useMemo(
@@ -541,7 +621,7 @@ export function LongTunnelStructure({
 
   const luminaireXs = useMemo(() => {
     const arr: number[] = [];
-    for (let x = 3.0; x <= tunnelLen - 2.0; x += 5.0) {
+    for (let x = 3.5; x <= tunnelLen - 2.5; x += 5.5) {
       arr.push(x);
     }
     return arr;
@@ -551,18 +631,36 @@ export function LongTunnelStructure({
   const originPos = physToThree(portalX - tunnelLen, centerY, 0);
   const shellColor = theme === 'dark' ? '#3B4250' : '#B7B5AE';
   const headwallColor = theme === 'dark' ? '#495060' : '#C6C4BC';
-  const tileColor = theme === 'dark' ? '#6D7482' : '#DCDAD4';
+  const cutCapColor = theme === 'dark' ? '#636B7B' : '#A4A29B';
+  const tileColor = theme === 'dark' ? '#7B8392' : '#E3E1DB';
   const curbColor = theme === 'dark' ? '#525866' : '#B2B0A9';
+  const southWallMidZ = (innerHalfW + outerHalfW) * 0.5; // +Z is South (near side)
 
   return (
     <group name="tw-long-tunnel-58m" position={originPos}>
-      {/* 100% Opaque Solid Arched Concrete Tunnel Vault (ZERO translucent roof!) */}
-      <mesh geometry={vaultGeom} castShadow receiveShadow>
+      {/* Thick-walled architectural cutaway vault (far/North solid arch + full overhead crown sheltering luminaires) */}
+      <mesh geometry={cutawayVaultGeom} castShadow receiveShadow>
+        <meshStandardMaterial color={shellColor} roughness={0.86} metalness={0.04} />
+      </mesh>
+
+      {/* Near-side (South, +Z) solid 0.65m-thick lower cutaway concrete retaining wall (height 1.50m) */}
+      <mesh position={[cutawayLen * 0.5, 0.75, southWallMidZ]} castShadow receiveShadow>
+        <boxGeometry args={[cutawayLen, 1.5, outerHalfW - innerHalfW]} />
+        <meshStandardMaterial color={shellColor} roughness={0.86} />
+      </mesh>
+      {/* Crisp architectural section-cut bevel cap atop near-side retaining wall */}
+      <mesh position={[cutawayLen * 0.5, 1.52, southWallMidZ]}>
+        <boxGeometry args={[cutawayLen, 0.06, outerHalfW - innerHalfW + 0.04]} />
+        <meshStandardMaterial color={cutCapColor} roughness={0.72} />
+      </mesh>
+
+      {/* Full 360° solid concrete arch portal hood at exit mouth (last 6.2m) */}
+      <mesh geometry={portalHoodGeom} position={[cutawayLen, 0, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={shellColor} roughness={0.86} metalness={0.04} />
       </mesh>
 
       {/* Architectural Concrete Portal Headwall Collar at exit mouth (x_local = tunnelLen) */}
-      <mesh geometry={headwallGeom} position={[tunnelLen - 1.15, 0, 0]} castShadow receiveShadow>
+      <mesh geometry={headwallGeom} position={[tunnelLen - 1.25, 0, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={headwallColor} roughness={0.82} />
       </mesh>
 
@@ -580,45 +678,51 @@ export function LongTunnelStructure({
         </mesh>
       ))}
 
-      {/* Interior lower ceramic-tile wainscoting bands & raised concrete safety curbs inside the solid vault */}
-      {[-(innerHalfW - 0.04), innerHalfW - 0.04].map((zWall, idx) => {
-        const sign = idx === 0 ? 1 : -1;
-        return (
-          <group key={idx}>
-            <mesh position={[tunnelLen * 0.5, 1.65, zWall]}>
-              <boxGeometry args={[tunnelLen - 0.4, 2.35, 0.08]} />
-              <meshStandardMaterial color={tileColor} roughness={0.42} metalness={0.06} />
-            </mesh>
-            <mesh position={[tunnelLen * 0.5, 0.22, zWall + sign * 0.18]} receiveShadow>
-              <boxGeometry args={[tunnelLen - 0.2, 0.44, 0.36]} />
-              <meshStandardMaterial color={curbColor} roughness={0.84} />
-            </mesh>
-          </group>
-        );
-      })}
+      {/* Interior light-grey ceramic-tile wainscoting + reflective concrete safety curbs along far/North wall & near/South lower wall */}
+      <mesh position={[tunnelLen * 0.5, 1.85, -(innerHalfW - 0.04)]}>
+        <boxGeometry args={[tunnelLen - 0.4, 2.65, 0.08]} />
+        <meshStandardMaterial color={tileColor} roughness={0.38} metalness={0.08} />
+      </mesh>
+      <mesh position={[tunnelLen * 0.5, 0.92, innerHalfW - 0.04]}>
+        <boxGeometry args={[tunnelLen - 0.4, 0.95, 0.08]} />
+        <meshStandardMaterial color={tileColor} roughness={0.38} metalness={0.08} />
+      </mesh>
+      {/* Reflective safety curbs & yellow reflector strips flanking both tunnel walls */}
+      {[-(innerHalfW - 0.18), innerHalfW - 0.18].map((zCurb, idx) => (
+        <group key={idx}>
+          <mesh position={[tunnelLen * 0.5, 0.22, zCurb]} receiveShadow>
+            <boxGeometry args={[tunnelLen - 0.2, 0.44, 0.34]} />
+            <meshStandardMaterial color={curbColor} roughness={0.84} />
+          </mesh>
+          <mesh position={[tunnelLen * 0.5, 0.45, zCurb]}>
+            <boxGeometry args={[tunnelLen - 0.6, 0.04, 0.1]} />
+            <meshStandardMaterial color="#E0AF34" emissive="#D4A028" emissiveIntensity={0.45} roughness={0.4} />
+          </mesh>
+        </group>
+      ))}
 
-      {/* Recessed ceiling luminaire housings tucked inside the solid concrete crown (never floating!) */}
+      {/* Recessed ceiling luminaire housings tucked solidly inside the concrete crown (NEVER floating!) */}
       {luminaireXs.map((lx, idx) => (
-        <group key={idx} position={[lx, innerCrownH - 0.18, 0]}>
-          <mesh position={[0, 0.06, 0]}>
-            <boxGeometry args={[2.2, 0.1, 1.1]} />
+        <group key={idx} position={[lx, innerCrownH - 0.18, -0.35]}>
+          <mesh position={[0, 0.08, 0]}>
+            <boxGeometry args={[2.2, 0.14, 1.15]} />
             <meshStandardMaterial color="#202530" roughness={0.65} metalness={0.3} />
           </mesh>
-          <mesh position={[0, -0.01, -0.32]}>
-            <boxGeometry args={[2.0, 0.05, 0.18]} />
+          <mesh position={[0, -0.01, -0.3]}>
+            <boxGeometry args={[1.95, 0.05, 0.16]} />
             <meshStandardMaterial
               color="#FFF4DC"
               emissive="#FFE1A8"
-              emissiveIntensity={1.5}
+              emissiveIntensity={1.45}
               toneMapped={false}
             />
           </mesh>
-          <mesh position={[0, -0.01, 0.32]}>
-            <boxGeometry args={[2.0, 0.05, 0.18]} />
+          <mesh position={[0, -0.01, 0.3]}>
+            <boxGeometry args={[1.95, 0.05, 0.16]} />
             <meshStandardMaterial
               color="#FFF4DC"
               emissive="#FFE1A8"
-              emissiveIntensity={1.5}
+              emissiveIntensity={1.45}
               toneMapped={false}
             />
           </mesh>
@@ -626,9 +730,9 @@ export function LongTunnelStructure({
       ))}
 
       {/* Subtle interior luminance transition shadow & portal warm fill light */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tunnelLen * 0.46, 0.005, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tunnelLen * 0.46, 0.0045, 0]}>
         <planeGeometry args={[tunnelLen - 4.0, innerHalfW * 2 - 0.4]} />
-        <meshBasicMaterial color="#05070E" transparent opacity={0.32} depthWrite={false} />
+        <meshBasicMaterial color="#05070E" transparent opacity={0.26} depthWrite={false} />
       </mesh>
       <pointLight
         position={[tunnelLen - 4.5, innerCrownH - 0.8, 0]}
@@ -672,14 +776,14 @@ export function LilingBridgeStructure({
     <group name="tw-liling-bridge-s02" position={pos}>
       {/* Expansive Gaoping River water surface beneath bridge piers */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -5.4, 0]} receiveShadow>
-        <planeGeometry args={[bridgeLen + 140, 180]} />
-        <meshStandardMaterial color={riverColor} roughness={0.2} metalness={0.32} />
+        <planeGeometry args={[bridgeLen + 360, 360]} />
+        <meshStandardMaterial color={riverColor} roughness={0.22} metalness={0.28} />
       </mesh>
 
       {/* Distant riverbank embankments at both bridge ends */}
-      {[-bridgeLen * 0.5 - 16, bridgeLen * 0.5 + 16].map((bx, idx) => (
+      {[-bridgeLen * 0.5 - 48, bridgeLen * 0.5 + 48].map((bx, idx) => (
         <mesh key={idx} position={[bx, -2.9, 0]} receiveShadow>
-          <boxGeometry args={[34, 5.2, 160]} />
+          <boxGeometry args={[96, 5.2, 360]} />
           <meshStandardMaterial color={bankColor} roughness={0.94} />
         </mesh>
       ))}
@@ -742,15 +846,20 @@ export function LilingBridgeStructure({
         </mesh>
       </group>
 
-      {/* Transverse steel bridge expansion joints */}
-      {[-34, 34].map((jx, idx) => (
-        <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[jx, 0.007, 0]}>
-          <planeGeometry args={[0.3, deckW - 1.1]} />
-          <meshStandardMaterial color={steelColor} roughness={0.38} metalness={0.72} />
+      {/* Subtle dark iron-grey bridge expansion joints every 30m (x = -30, 0, +30) */}
+      {[-30, 0, 30].map((jx, idx) => (
+        <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[jx, 0.0052, 0]}>
+          <planeGeometry args={[0.26, deckW - 1.12]} />
+          <meshStandardMaterial
+            color={theme === 'dark' ? '#323742' : '#4E5562'}
+            roughness={0.55}
+            metalness={0.48}
+            depthWrite={false}
+          />
         </mesh>
       ))}
 
-      {/* Tall tapered aluminum bridge light masts along central median (ZERO traffic lights!) */}
+      {/* Tall tapered aluminum bridge light masts along central median top & outer parapet outer edge (NEVER blocking scooter lane!) */}
       {lampXs.map((lx, idx) => (
         <group key={idx} position={[lx, 0.95, -(deckW * 0.5 - 0.26)]}>
           <mesh position={[0, 3.0, 0]} castShadow>
@@ -1142,6 +1251,141 @@ export function SurfaceParkingLotStructure({
           </group>
         );
       })}
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 5B. S39 Surface Parking Scenario Rig (Wheel Stops + Subtle Bay Numbers + Exit Barrier Gate; ZERO Traffic Lights!)
+// ---------------------------------------------------------------------------
+
+export function SurfaceParkingScenarioRig({
+  theme,
+}: {
+  roadGeometry: RoadGeometry;
+  theme: ThemeMode;
+}) {
+  const exitBoomRef = useRef<THREE.Group>(null);
+  const bayCentersX = useMemo(
+    () => [-12.6, -10.0, -7.4, -4.8, -2.2, 0.4, 3.0, 5.6, 8.2, 10.8, 13.4, 16.0],
+    []
+  );
+  const northLabels = useMemo(
+    () => bayCentersX.map((_, i) => getStallNumberTex(`A${String(i + 1).padStart(2, '0')}`, theme)),
+    [bayCentersX, theme]
+  );
+  const southLabels = useMemo(
+    () => bayCentersX.map((_, i) => getStallNumberTex(`B${String(i + 1).padStart(2, '0')}`, theme)),
+    [bayCentersX, theme]
+  );
+
+  // Subtle exit barrier animation at west exit lane (ready for Sprint 3 exit gate連動)
+  useFrame(() => {
+    if (!exitBoomRef.current) return;
+    const t = useSimStore.getState().liveFrame?.t ?? 0;
+    const isOpen = t >= 12.0 && t <= 22.0;
+    const targetRot = isOpen ? Math.PI * 0.44 : 0.03;
+    exitBoomRef.current.rotation.x += (targetRot - exitBoomRef.current.rotation.x) * 0.1;
+  });
+
+  const wheelStopColor = theme === 'dark' ? '#8E94A0' : '#B5B2AA';
+  const concreteColor = theme === 'dark' ? '#4C5260' : '#C2C0B8';
+  // West exit barrier sits cleanly on north curb apron (x=-23.5, y=+3.85) outside driving aisle
+  const exitGatePos = physToThree(-23.5, 3.85, 0);
+
+  return (
+    <group name="tw-surface-parking-s39-rig">
+      {/* Concrete wheel stops (輪擋) + subtle light-grey bay numbers across all 12 North & 12 South bays */}
+      {bayCentersX.map((bx, idx) => {
+        const nStopPos = physToThree(bx, 8.05, 0);
+        const sStopPos = physToThree(bx, -8.05, 0);
+        const nNumPos = physToThree(bx, 4.05, 0.009);
+        const sNumPos = physToThree(bx, -4.05, 0.009);
+        return (
+          <group key={idx}>
+            {/* North bay rear wheel stop */}
+            <group position={nStopPos}>
+              <mesh position={[0, 0.065, 0]} castShadow receiveShadow>
+                <boxGeometry args={[1.8, 0.13, 0.16]} />
+                <meshStandardMaterial color={wheelStopColor} roughness={0.85} />
+              </mesh>
+              {[-0.78, 0.78].map((sx, si) => (
+                <mesh key={si} position={[sx, 0.07, 0]}>
+                  <boxGeometry args={[0.24, 0.136, 0.168]} />
+                  <meshStandardMaterial color="#D9A832" roughness={0.5} />
+                </mesh>
+              ))}
+            </group>
+            {/* South bay rear wheel stop */}
+            <group position={sStopPos}>
+              <mesh position={[0, 0.065, 0]} castShadow receiveShadow>
+                <boxGeometry args={[1.8, 0.13, 0.16]} />
+                <meshStandardMaterial color={wheelStopColor} roughness={0.85} />
+              </mesh>
+              {[-0.78, 0.78].map((sx, si) => (
+                <mesh key={si} position={[sx, 0.07, 0]}>
+                  <boxGeometry args={[0.24, 0.136, 0.168]} />
+                  <meshStandardMaterial color="#D9A832" roughness={0.5} />
+                </mesh>
+              ))}
+            </group>
+            {/* Subtle painted light-grey bay numbers */}
+            <mesh position={nNumPos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+              <planeGeometry args={[1.05, 1.05]} />
+              <meshBasicMaterial
+                map={northLabels[idx] ?? undefined}
+                transparent
+                depthWrite={false}
+                polygonOffset
+                polygonOffsetFactor={-1}
+              />
+            </mesh>
+            <mesh position={sNumPos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+              <planeGeometry args={[1.05, 1.05]} />
+              <meshBasicMaterial
+                map={southLabels[idx] ?? undefined}
+                transparent
+                depthWrite={false}
+                polygonOffset
+                polygonOffsetFactor={-1}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Simple Taiwan Red-White Surface Parking Exit Barrier Gate (出口柵欄機) */}
+      <group position={exitGatePos}>
+        <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
+          <boxGeometry args={[2.0, 0.16, 0.68]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.86} />
+        </mesh>
+        {/* Payment / eTag scanner kiosk */}
+        <mesh position={[0.55, 0.72, 0]} castShadow>
+          <boxGeometry args={[0.38, 1.18, 0.42]} />
+          <meshStandardMaterial color="#253447" roughness={0.44} metalness={0.32} />
+        </mesh>
+        {/* Barrier motor housing */}
+        <mesh position={[-0.42, 0.6, 0]} castShadow>
+          <boxGeometry args={[0.38, 0.94, 0.38]} />
+          <meshStandardMaterial color="#D99B2A" roughness={0.42} metalness={0.25} />
+        </mesh>
+        {/* Red-white striped exit barrier boom reaching across west exit half-aisle (+Z = South) */}
+        <group ref={exitBoomRef} position={[-0.42, 0.92, 0.2]}>
+          <mesh position={[0, 0, 1.5]} castShadow>
+            <boxGeometry args={[0.06, 0.095, 3.0]} />
+            <meshStandardMaterial color="#E53E38" roughness={0.42} />
+          </mesh>
+          <mesh position={[0, 0, 0.75]}>
+            <boxGeometry args={[0.064, 0.1, 0.6]} />
+            <meshStandardMaterial color="#F2F4F8" roughness={0.42} />
+          </mesh>
+          <mesh position={[0, 0, 2.15]}>
+            <boxGeometry args={[0.064, 0.1, 0.6]} />
+            <meshStandardMaterial color="#F2F4F8" roughness={0.42} />
+          </mesh>
+        </group>
+      </group>
     </group>
   );
 }
@@ -1600,6 +1844,16 @@ export function TaiwanStructuresRig({
       <OpenHighwayInterchangeRig
         roadGeometry={roadGeometry}
         scenario={scenario}
+        theme={theme}
+      />
+    );
+  }
+
+  // S39: Surface Parking Lot (2.50m x 5.50m bays + concrete wheel stops + stall numbers + red-white exit barrier gate, ZERO traffic lights!)
+  if (code === 'S39' || bpId === 'surface_parking_lot_250' || roadClass.includes('surface_parking')) {
+    return (
+      <SurfaceParkingScenarioRig
+        roadGeometry={roadGeometry}
         theme={theme}
       />
     );

@@ -959,8 +959,10 @@ export function OverlayLayers({
             </lineSegments>
           )}
 
-          {forbiddenParts.map((part) => (
-            <group key={part.id}>
+          {forbiddenParts
+            .filter((part) => part.id !== 'FZ_GORE' && part.id !== 'FZ_EXIT_GORE')
+            .map((part) => (
+              <group key={part.id}>
               {part.fillGeom && (
                 <mesh geometry={part.fillGeom} position={[0, 0.017, 0]}>
                   <meshBasicMaterial

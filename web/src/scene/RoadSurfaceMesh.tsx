@@ -678,6 +678,22 @@ function CrosswalkMesh({
   );
 }
 
+/** Fast 2D point-in-polygon check for keeping puddles strictly inside road / bridge deck. */
+function pointInPoly2D(x: number, y: number, ring?: Point2D[]): boolean {
+  if (!ring || ring.length < 3) return true;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersect =
+      yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
 /** Subtle reflective wet puddle patches visible during heavy_downpour */
 function WetPuddlePatches({
   roadGeometry,
@@ -688,6 +704,9 @@ function WetPuddlePatches({
 }) {
   const puddles = useMemo(() => {
     const lanes = roadGeometry.lanes ?? [];
+    const ring = roadGeometry.drivable_polygon;
+    const isBridge =
+      String(roadGeometry.metadata?.blueprint_id ?? '').toLowerCase() === 'river_bridge_liling';
     const list: { x: number; y: number; rx: number; rz: number; rot: number }[] = [];
     for (let i = 0; i < lanes.length && list.length < 10; i++) {
       const pts = lanes[i].centerline;
@@ -698,17 +717,28 @@ function WetPuddlePatches({
       for (const [idx, p] of [q1, mid, q3].entries()) {
         if (list.length >= 10) break;
         const seed = Math.abs(Math.sin(p[0] * 1.7 + p[1] * 2.9 + idx));
-        list.push({
-          x: p[0] + (seed - 0.5) * 1.1,
-          y: p[1] + ((seed * 3.7) % 1 - 0.5) * 0.8,
-          rx: 1.5 + seed * 1.8,
-          rz: 0.7 + seed * 0.85,
-          rot: seed * Math.PI,
-        });
+        const px = p[0] + (seed - 0.5) * 0.9;
+        const py = p[1] + ((seed * 3.7) % 1 - 0.5) * (isBridge ? 0.35 : 0.75);
+        const rx = isBridge ? 1.15 + seed * 0.9 : 1.5 + seed * 1.8;
+        const rz = isBridge ? 0.45 + seed * 0.35 : 0.7 + seed * 0.85;
+        const margin = Math.max(rz, 0.55);
+        if (
+          pointInPoly2D(px, py, ring) &&
+          pointInPoly2D(px, py + margin, ring) &&
+          pointInPoly2D(px, py - margin, ring)
+        ) {
+          list.push({
+            x: px,
+            y: py,
+            rx,
+            rz,
+            rot: isBridge ? (seed - 0.5) * 0.25 : seed * Math.PI,
+          });
+        }
       }
     }
     return list;
-  }, [roadGeometry.lanes]);
+  }, [roadGeometry.lanes, roadGeometry.drivable_polygon, roadGeometry.metadata]);
 
   const puddleTex = useMemo(() => {
     if (typeof document === 'undefined') return null;
@@ -973,6 +1003,12 @@ export function RoadSurfaceMesh({
   const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '');
   const isSpiral3D = blueprintId === 'spiral_parking_ramp_3d';
   const isRiverBridge = blueprintId === 'river_bridge_liling';
+  const isHighwayGore =
+    blueprintId.includes('freeway') ||
+    blueprintId.includes('expressway') ||
+    (roadGeometry.forbidden_zones ?? []).some(
+      (fz) => fz.id === 'FZ_GORE' || fz.id === 'FZ_EXIT_GORE'
+    );
 
   return (
     <group name="road-surface-root">
@@ -1159,10 +1195,17 @@ export function RoadSurfaceMesh({
       {!isSpiral3D && markingGeoms.gore_hatch && (
         <mesh geometry={markingGeoms.gore_hatch} receiveShadow>
           <meshStandardMaterial
-            color={palette.alert}
+            color={
+              isHighwayGore
+                ? theme === 'dark'
+                  ? '#E8EEF5'
+                  : '#FFFFFF'
+                : palette.alert
+            }
             transparent
-            opacity={0.78}
-            roughness={Math.max(0.3, thermoplasticRoughness * 1.15)}
+            opacity={isHighwayGore ? (theme === 'light' ? 0.96 : 0.9) : 0.78}
+            roughness={Math.max(0.28, thermoplasticRoughness * 1.05)}
+            toneMapped={!(isHighwayGore && theme === 'light')}
             depthWrite={false}
             polygonOffset
             polygonOffsetFactor={-1}
