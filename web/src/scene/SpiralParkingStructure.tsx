@@ -538,15 +538,15 @@ export function SpiralParkingStructure({
     return out;
   }, [thetaStart, risePerTurn]);
 
-  // Blind-corner convex mirrors strictly mounted on inner concrete core wall at z(theta) + 2.25m (ZERO lane encroachment!)
+  // REG-016: Blind-corner convex mirrors strictly mounted atop outer concrete guardwall / perimeter columns (ZERO lane encroachment!)
   const convexMirrors = useMemo(() => {
-    const thetas = [-Math.PI * 0.15, Math.PI * 0.38, Math.PI * 0.92, Math.PI * 1.48];
+    const thetas = [-Math.PI * 0.1, Math.PI * 0.38, Math.PI * 0.9, Math.PI * 1.45];
     return thetas.map((th) => {
       const z = helixHeight(th, thetaStart, risePerTurn);
-      const p = physToThree((innerR + 0.1) * Math.cos(th), (innerR + 0.1) * Math.sin(th), z + 2.25);
-      return { pos: p, yaw: th };
+      const p = physToThree((outerR - 0.08) * Math.cos(th), (outerR - 0.08) * Math.sin(th), z + 1.52);
+      return { pos: p, yaw: th + Math.PI };
     });
-  }, [innerR, thetaStart, risePerTurn]);
+  }, [outerR, thetaStart, risePerTurn]);
 
   const deckColor = theme === 'dark' ? '#2B303C' : '#9FA3AB';
   const concreteWallColor = theme === 'dark' ? '#4C5362' : '#CBC7BE';
@@ -679,19 +679,19 @@ export function SpiralParkingStructure({
         <meshStandardMaterial color={concreteWallColor} roughness={0.86} />
       </mesh>
 
-      {/* Blind-corner convex mirrors mounted flush on inner core wall at z(theta) + 2.25m (ZERO lane encroachment) */}
+      {/* Blind-corner convex mirrors mounted atop outer concrete guardwall rim (REG-016: outer wall/pillar only, facing inward) */}
       {convexMirrors.map((m, idx) => (
-        <group key={idx} position={m.pos} rotation={[0, m.yaw, 0]}>
-          <mesh position={[-0.1, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.032, 0.032, 0.2, 8]} />
+        <group key={idx} position={m.pos} rotation={[0, m.yaw, 0]} name="outer-wall-convex-mirror">
+          <mesh position={[-0.1, -0.22, 0]}>
+            <cylinderGeometry args={[0.032, 0.036, 0.44, 8]} />
             <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.65} />
           </mesh>
           <mesh rotation={[0, Math.PI / 2, 0]}>
-            <cylinderGeometry args={[0.42, 0.44, 0.1, 20]} />
+            <cylinderGeometry args={[0.38, 0.4, 0.09, 20]} />
             <meshStandardMaterial color="#D96828" roughness={0.45} />
           </mesh>
-          <mesh position={[0.05, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <sphereGeometry args={[0.38, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
+          <mesh position={[0.045, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <sphereGeometry args={[0.34, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
             <meshStandardMaterial color="#E5EDF5" roughness={0.08} metalness={0.92} />
           </mesh>
         </group>

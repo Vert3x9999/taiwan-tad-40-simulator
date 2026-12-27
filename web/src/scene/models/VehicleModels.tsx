@@ -118,7 +118,7 @@ function HeadlightGroundCone({
         map={beamTex ?? undefined}
         color="#FFF5DC"
         transparent
-        opacity={strong ? 0.5 : 0.24}
+        opacity={strong ? 0.13 : 0.08}
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
@@ -295,7 +295,7 @@ function DynamicGlbVehicleActor({
     climate.time_of_day === 'night_urban' ||
     climate.time_of_day === 'night_glare' ||
     climate.time_of_day === 'tunnel_transition';
-  const baseBeamOpacity = isStrongBeam ? 0.5 : 0.24;
+  const baseBeamOpacity = isStrongBeam ? 0.13 : 0.08;
 
   // Hard reset cached fade materials whenever model/actor mounts or switches (zero residual ghost cars!)
   useEffect(() => {
@@ -588,30 +588,30 @@ function DynamicGlbVehicleActor({
         </group>
       )}
 
-      {/* Lightweight low-key amber left (-Z) & right (+Z) corner turn indicators (~1.5Hz) */}
+      {/* Flush shell-mounted amber left (-Z = up x forward) & right (+Z) lamp bezel turn indicators (~1.5Hz, ZERO floating boxes) */}
       {actor.type !== 'bicycle' && (
         <>
           <group ref={turnLeftGroupRef} visible={false} name="micro-turn-left">
-            {[L * 0.485, -L * 0.485].map((xOff, idx) => (
-              <mesh key={idx} position={[xOff, Math.min(0.82, H * 0.42), -W * 0.43]}>
-                <boxGeometry args={[0.07, 0.065, 0.11]} />
+            {[L * 0.478, -L * 0.478].map((xOff, idx) => (
+              <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), -W * 0.39]}>
+                <boxGeometry args={[0.018, 0.042, 0.1]} />
                 <meshStandardMaterial
                   color="#F5A63B"
                   emissive="#F59E2D"
-                  emissiveIntensity={2.2}
+                  emissiveIntensity={2.1}
                   toneMapped={false}
                 />
               </mesh>
             ))}
           </group>
           <group ref={turnRightGroupRef} visible={false} name="micro-turn-right">
-            {[L * 0.485, -L * 0.485].map((xOff, idx) => (
-              <mesh key={idx} position={[xOff, Math.min(0.82, H * 0.42), W * 0.43]}>
-                <boxGeometry args={[0.07, 0.065, 0.11]} />
+            {[L * 0.478, -L * 0.478].map((xOff, idx) => (
+              <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), W * 0.39]}>
+                <boxGeometry args={[0.018, 0.042, 0.1]} />
                 <meshStandardMaterial
                   color="#F5A63B"
                   emissive="#F59E2D"
-                  emissiveIntensity={2.2}
+                  emissiveIntensity={2.1}
                   toneMapped={false}
                 />
               </mesh>

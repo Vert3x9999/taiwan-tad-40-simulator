@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-27T22:56:46.195331+00:00",
+  "generated_at": "2026-12-27T23:09:23.894014+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "6b35ab9",
+  "commit": "1d1dd2d",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
     "total": 26,
-    "pass": 14,
-    "warn": 5,
-    "fail": 7
+    "pass": 26,
+    "warn": 0,
+    "fail": 0
   },
   "ledger_checks": [
     {
@@ -44,19 +44,15 @@
     },
     {
       "id": "REG-006",
-      "status": "WARN",
-      "summary": "Mixed-lane floor arrows contract not yet populated (0/40)",
-      "details": [
-        "Missing explicit 'lane_arrows' contract field across all 40 road_geometries (0/40)"
-      ]
+      "status": "PASS",
+      "summary": "Mixed-lane arrows validated (40/40)",
+      "details": []
     },
     {
       "id": "REG-007",
-      "status": "FAIL",
-      "summary": "Missing unified road_width_spec SSoT in 40/40 scenarios",
-      "details": [
-        "Missing road_width_spec: S01, S02, S03, S04, S05, S06, S07, S08, S09, S10..."
-      ]
+      "status": "PASS",
+      "summary": "All 40 scenarios provide unified road_width_spec SSoT",
+      "details": []
     },
     {
       "id": "REG-008",
@@ -84,12 +80,9 @@
     },
     {
       "id": "REG-012",
-      "status": "WARN",
-      "summary": "Signal blocklist clean, but unsignalized titles carry flashing_yellow_red",
-      "details": [
-        "S09 title says '無號誌' but has tw_signals=['flashing_yellow_red', 'flashing_yellow_red']",
-        "S29 title says '無號誌' but has tw_signals=['flashing_yellow_red', 'flashing_yellow_red']"
-      ]
+      "status": "PASS",
+      "summary": "Signal blocklist and title/signal consistency verified",
+      "details": []
     },
     {
       "id": "REG-013",
@@ -99,44 +92,33 @@
     },
     {
       "id": "REG-014",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "Tunnel/ramp separation, right-side merge & white gore",
-      "details": [
-        "S07 still mixes tunnel portal with ramp lanes: ['L_RAMP_MERGE']"
-      ]
+      "details": []
     },
     {
       "id": "REG-015",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "S13 single roundabout & tangent CCW entry",
-      "details": [
-        "S13 EGO radial-inward component 0.94 > 0.72 (non-tangent T-bone entry)"
-      ]
+      "details": []
     },
     {
       "id": "REG-016",
-      "status": "WARN",
-      "summary": "S33 3D helical ramp (dz=4.17m)",
-      "details": [
-        "S33 mixes scooters on ramp without explicit car/scooter separation"
-      ]
+      "status": "PASS",
+      "summary": "S33 3D helical ramp (dz=3.69m)",
+      "details": []
     },
     {
       "id": "REG-017",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "S35 underground retaining walls, ceiling beams & entry gate",
-      "details": [
-        "UndergroundGarage missing solid side retaining walls",
-        "UndergroundGarage entry gate not wall-flushed/enclosed (verify visually on sheet_05)"
-      ]
+      "details": []
     },
     {
       "id": "REG-018",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "S40 3.05m farm road, tree clearance & non_yielding branch",
-      "details": [
-        "S40 missing opponent_mode: 'non_yielding' reverse-yield branch"
-      ]
+      "details": []
     },
     {
       "id": "REG-019",
@@ -146,28 +128,21 @@
     },
     {
       "id": "REG-020",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "Rain <= 0.24, ripple <= 0.18 & headlight cone <= 0.14",
-      "details": [
-        "WeatherClimateRig rainOpacity values [0.52, 0.58, 0.42, 0.46, 0.34, 0.4] exceed <= 0.24",
-        "VehicleModels baseBeamOpacity values [0.5, 0.24] exceed <= 0.14"
-      ]
+      "details": []
     },
     {
       "id": "REG-021",
-      "status": "WARN",
+      "status": "PASS",
       "summary": "Daylight/weather decoupling & clear_dry zero-rain check",
-      "details": [
-        "WeatherClimateRig noon_harsh still uses dark obsidian '#0B0A10' sky/bg under Dark UI (not decoupled to daylight)"
-      ]
+      "details": []
     },
     {
       "id": "REG-022",
-      "status": "FAIL",
+      "status": "PASS",
       "summary": "Zero horizontal overflow & completion pill gap >= 14px",
-      "details": [
-        "sim-complete-badge uses mb-2 (8px) < required >= 14px clearance above dock"
-      ]
+      "details": []
     },
     {
       "id": "REG-023",
@@ -183,12 +158,9 @@
     },
     {
       "id": "REG-025",
-      "status": "WARN",
-      "summary": "40-scenario deduplication (39 unique blueprints)",
-      "details": [
-        "Duplicate road blueprints sharing slots: {'scooter_waiting_box_junction': ['S21', 'S28']}",
-        "Multiple market slots not yet time-of-day consolidated: ['S31', 'S32', 'S34']"
-      ]
+      "status": "PASS",
+      "summary": "40-scenario deduplication (40 unique blueprints)",
+      "details": []
     },
     {
       "id": "REG-026",
@@ -207,7 +179,7 @@
     "marking_alignment_valid": true,
     "short_fake_tunnel_count": 0,
     "parking_or_bridge_traffic_light_count": 0,
-    "spiral_parking_elevation_delta_m": 4.17,
+    "spiral_parking_elevation_delta_m": 3.69,
     "highway_onramp_is_on_driver_right": true,
     "highway_gore_is_white": true,
     "unfinished_mid_road_ego_count": 0,
@@ -224,11 +196,11 @@
     "micro_ebike_speed_violation_count": 0,
     "tw_rule_behavior_violation_count": 0,
     "unique_fingerprints": 40,
-    "unique_blueprints": 39,
-    "unique_geom_hashes": 36,
-    "unique_actor_vectors": 37,
-    "unique_climate_combinations": 21,
-    "scenarios_index_bytes": 79379,
+    "unique_blueprints": 40,
+    "unique_geom_hashes": 37,
+    "unique_actor_vectors": 38,
+    "unique_climate_combinations": 19,
+    "scenarios_index_bytes": 79290,
     "s31_trajectory_gzip_bytes": 352207,
     "en_cjk_violations": 0
   },
@@ -333,7 +305,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 1.1399999999999997,
+      "min_veh_veh_m": 0.7049999999999983,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -423,7 +395,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6924536474992966,
+      "min_veh_veh_m": 0.6910256537790901,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -641,7 +613,7 @@
     {
       "code": "S28",
       "passed": true,
-      "blueprint_id": "scooter_waiting_box_junction",
+      "blueprint_id": "arcade_counterflow_curb_28",
       "weather": "heavy_downpour",
       "tod": "night_urban",
       "overlaps": 0,
@@ -723,7 +695,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 1.1356986690132267,
+      "min_veh_veh_m": 0.6929013735200436,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -731,15 +703,15 @@
     {
       "code": "S34",
       "passed": true,
-      "blueprint_id": "night_market_lantern_440",
+      "blueprint_id": "mobile_workzone_arrow_truck",
       "weather": "humid_haze",
-      "tod": "night_urban",
+      "tod": "dusk_rush",
       "overlaps": 0,
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6890631787810831,
-      "min_veh_vru_m": 1.8036447428955267,
+      "min_veh_veh_m": 0.6901310175815234,
+      "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
     },
@@ -807,14 +779,14 @@
       "code": "S39",
       "passed": true,
       "blueprint_id": "surface_parking_lot_250",
-      "weather": "windy_gust",
+      "weather": "clear_dry",
       "tod": "noon_harsh",
       "overlaps": 0,
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
       "min_veh_veh_m": 1.3790428156094134,
-      "min_veh_vru_m": 2.3094989095764764,
+      "min_veh_vru_m": 2.2895090936514895,
       "tight_exception": false,
       "failures": []
     },

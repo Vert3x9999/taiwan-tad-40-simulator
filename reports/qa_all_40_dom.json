@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T22:52:07.194Z",
+  "generated_at": "2026-12-27T23:09:43.146Z",
   "base_url": "http://127.0.0.1:4173",
   "target_codes": [
     "S01",
@@ -105,16 +105,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": true,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S01_mid.png",
       "endImage": "renders/autoloop_40/S01_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S01: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S02": {
       "midSec": 5.4,
@@ -124,16 +123,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S02_mid.png",
       "endImage": "renders/autoloop_40/S02_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S02: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S03": {
       "midSec": 7.7,
@@ -143,16 +141,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S03_mid.png",
       "endImage": "renders/autoloop_40/S03_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S03: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S04": {
       "midSec": 7.6,
@@ -162,16 +159,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S04_mid.png",
       "endImage": "renders/autoloop_40/S04_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S04: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S05": {
       "midSec": 11.2,
@@ -181,16 +177,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S05_mid.png",
       "endImage": "renders/autoloop_40/S05_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S05: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S06": {
       "midSec": 7.3,
@@ -200,35 +195,33 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S06_mid.png",
       "endImage": "renders/autoloop_40/S06_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S06: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S07": {
-      "midSec": 6,
-      "durationSec": 13.4,
+      "midSec": 5.1,
+      "durationSec": 11.4,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S07_mid.png",
       "endImage": "renders/autoloop_40/S07_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S07: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S08": {
       "midSec": 8,
@@ -238,16 +231,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S08_mid.png",
       "endImage": "renders/autoloop_40/S08_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S08: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S09": {
       "midSec": 11.2,
@@ -257,16 +249,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S09_mid.png",
       "endImage": "renders/autoloop_40/S09_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S09: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S10": {
       "midSec": 8.8,
@@ -276,16 +267,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S10_mid.png",
       "endImage": "renders/autoloop_40/S10_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S10: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S11": {
       "midSec": 8.4,
@@ -295,16 +285,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S11_mid.png",
       "endImage": "renders/autoloop_40/S11_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S11: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S12": {
       "midSec": 8.6,
@@ -314,35 +303,33 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S12_mid.png",
       "endImage": "renders/autoloop_40/S12_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S12: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S13": {
       "midSec": 7.4,
-      "durationSec": 16.5,
+      "durationSec": 16.4,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S13_mid.png",
       "endImage": "renders/autoloop_40/S13_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S13: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S14": {
       "midSec": 5.8,
@@ -352,16 +339,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S14_mid.png",
       "endImage": "renders/autoloop_40/S14_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S14: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S15": {
       "midSec": 6.6,
@@ -371,16 +357,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S15_mid.png",
       "endImage": "renders/autoloop_40/S15_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S15: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S16": {
       "midSec": 8.2,
@@ -390,16 +375,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S16_mid.png",
       "endImage": "renders/autoloop_40/S16_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S16: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S17": {
       "midSec": 10.8,
@@ -409,16 +393,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S17_mid.png",
       "endImage": "renders/autoloop_40/S17_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S17: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S18": {
       "midSec": 7.5,
@@ -428,16 +411,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S18_mid.png",
       "endImage": "renders/autoloop_40/S18_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S18: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S19": {
       "midSec": 5.5,
@@ -447,16 +429,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S19_mid.png",
       "endImage": "renders/autoloop_40/S19_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S19: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S20": {
       "midSec": 16.5,
@@ -466,16 +447,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S20_mid.png",
       "endImage": "renders/autoloop_40/S20_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S20: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S21": {
       "midSec": 7.4,
@@ -485,16 +465,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S21_mid.png",
       "endImage": "renders/autoloop_40/S21_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S21: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S22": {
       "midSec": 9,
@@ -504,16 +483,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S22_mid.png",
       "endImage": "renders/autoloop_40/S22_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S22: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S23": {
       "midSec": 11,
@@ -523,16 +501,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S23_mid.png",
       "endImage": "renders/autoloop_40/S23_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S23: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S24": {
       "midSec": 9.4,
@@ -542,16 +519,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S24_mid.png",
       "endImage": "renders/autoloop_40/S24_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S24: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S25": {
       "midSec": 9.7,
@@ -561,16 +537,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S25_mid.png",
       "endImage": "renders/autoloop_40/S25_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S25: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S26": {
       "midSec": 8.4,
@@ -580,16 +555,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S26_mid.png",
       "endImage": "renders/autoloop_40/S26_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S26: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S27": {
       "midSec": 6.2,
@@ -599,16 +573,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S27_mid.png",
       "endImage": "renders/autoloop_40/S27_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S27: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S28": {
       "midSec": 7.7,
@@ -618,16 +591,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S28_mid.png",
       "endImage": "renders/autoloop_40/S28_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S28: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S29": {
       "midSec": 9.5,
@@ -637,16 +609,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S29_mid.png",
       "endImage": "renders/autoloop_40/S29_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S29: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S30": {
       "midSec": 4.5,
@@ -656,16 +627,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S30_mid.png",
       "endImage": "renders/autoloop_40/S30_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S30: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S31": {
       "midSec": 19.2,
@@ -675,16 +645,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": true,
       "midImage": "renders/autoloop_40/S31_mid.png",
       "endImage": "renders/autoloop_40/S31_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S31: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S32": {
       "midSec": 10.7,
@@ -694,16 +663,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "parked_complete",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S32_mid.png",
       "endImage": "renders/autoloop_40/S32_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S32: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S33": {
       "midSec": 9.1,
@@ -713,35 +681,33 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S33_mid.png",
       "endImage": "renders/autoloop_40/S33_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S33: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S34": {
-      "midSec": 12.7,
-      "durationSec": 28.2,
+      "midSec": 7.7,
+      "durationSec": 17,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S34_mid.png",
       "endImage": "renders/autoloop_40/S34_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S34: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S35": {
       "midSec": 8.4,
@@ -751,16 +717,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "parked_complete",
       "replayResetOk": true,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S35_mid.png",
       "endImage": "renders/autoloop_40/S35_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S35: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S36": {
       "midSec": 16.6,
@@ -770,16 +735,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S36_mid.png",
       "endImage": "renders/autoloop_40/S36_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S36: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S37": {
       "midSec": 10.8,
@@ -789,16 +753,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S37_mid.png",
       "endImage": "renders/autoloop_40/S37_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S37: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S38": {
       "midSec": 4.9,
@@ -808,35 +771,33 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S38_mid.png",
       "endImage": "renders/autoloop_40/S38_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S38: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S39": {
-      "midSec": 11.4,
-      "durationSec": 25.3,
+      "midSec": 11.2,
+      "durationSec": 24.8,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
-      "hasFogExp2": true,
+      "hasFogExp2": false,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "parked_complete",
       "replayResetOk": true,
+      "extraToggleOk": null,
       "midImage": "renders/autoloop_40/S39_mid.png",
       "endImage": "renders/autoloop_40/S39_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S39: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     },
     "S40": {
       "midSec": 16.7,
@@ -846,16 +807,15 @@
       "fogVeilCount": 0,
       "hasFogExp2": true,
       "badgePresent": true,
-      "badgeGapPx": 7,
+      "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
+      "extraToggleOk": true,
       "midImage": "renders/autoloop_40/S40_mid.png",
       "endImage": "renders/autoloop_40/S40_end.png",
-      "status": "WARN",
+      "status": "PASS",
       "failures": [],
-      "warnings": [
-        "REG-022 S40: completion badge gap 7px < 14px"
-      ]
+      "warnings": []
     }
   },
   "runtime": {
@@ -868,8 +828,6 @@
       "http": []
     }
   },
-  "failures": [
-    "REG-022: completion pill gap above dock is 7px < 14px (applies to dock spacing)"
-  ],
+  "failures": [],
   "warnings": []
 }

@@ -49,6 +49,7 @@ const TARGET_CODES = onlyArg
 const SIGNAL_FORBIDDEN_CODES = new Set([
   'S02', // Liling Bridge
   'S07', // Freeway Tunnel
+  'S09', // Pure Unsignalized 2.70m Narrow Alley
   'S14', // Expressway Ramp
   'S15', // Freeway Interchange
   'S20', // Freeway Jam
@@ -490,6 +491,50 @@ async function main() {
       const endPath = path.join(outDir, `${code}_end.png`);
       await canvasWrap.screenshot({ path: endPath });
 
+      // Interactive scenario-specific toggles (S31 Market Period & S40 Non-Yielding Reverse)
+      let extraToggleOk = null;
+      if (code === 'S31') {
+        const nightBtn = page.locator('[data-testid="market-period-night"]').first();
+        const morningBtn = page.locator('[data-testid="market-period-morning"]').first();
+        if ((await nightBtn.count()) && (await morningBtn.count())) {
+          await nightBtn.click();
+          await page.waitForTimeout(250);
+          const pressedNight = (await nightBtn.getAttribute('aria-pressed')) === 'true';
+          await morningBtn.click();
+          await page.waitForTimeout(200);
+          extraToggleOk = pressedNight;
+          if (!pressedNight) {
+            const msg = 'REG-025 S31: market-period-night toggle did not activate';
+            scFailures.push(msg);
+            addFail(msg);
+          }
+        } else {
+          const msg = 'REG-025 S31: missing s31-market-period-toggle controls';
+          scFailures.push(msg);
+          addFail(msg);
+        }
+      } else if (code === 'S40') {
+        const nyBtn = page.locator('[data-testid="opponent-mode-non_yielding"]').first();
+        const yBtn = page.locator('[data-testid="opponent-mode-yielding"]').first();
+        if ((await nyBtn.count()) && (await yBtn.count())) {
+          await nyBtn.click();
+          await page.waitForTimeout(300);
+          const pressedNy = (await nyBtn.getAttribute('aria-pressed')) === 'true';
+          await yBtn.click();
+          await page.waitForTimeout(250);
+          extraToggleOk = pressedNy;
+          if (!pressedNy) {
+            const msg = 'REG-018 S40: opponent-mode-non_yielding toggle did not activate';
+            scFailures.push(msg);
+            addFail(msg);
+          }
+        } else {
+          const msg = 'REG-018 S40: missing s40-opponent-mode-toggle controls';
+          scFailures.push(msg);
+          addFail(msg);
+        }
+      }
+
       // Replay reset verification on S01, S35, S39 (REG-019)
       let replayResetOk = null;
       if (code === 'S01' || code === 'S35' || code === 'S39') {
@@ -519,6 +564,7 @@ async function main() {
         badgeGapPx: badgeCheck.gapPx,
         endState: badgeCheck.endState ?? null,
         replayResetOk,
+        extraToggleOk,
         midImage: path.relative(ROOT_DIR, midPath).replace(/\\/g, '/'),
         endImage: path.relative(ROOT_DIR, endPath).replace(/\\/g, '/'),
         status: scFailures.length ? 'FAIL' : scWarnings.length ? 'WARN' : 'PASS',

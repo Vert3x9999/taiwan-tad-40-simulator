@@ -144,7 +144,7 @@ REQUIRED_VISUAL_NOISE = {
     "branch_occluded_sign",
     "elevated_bridge_stripes",
 }
-FLASHING_RED_SCENARIOS = {"S05", "S09", "S29"}
+FLASHING_RED_SCENARIOS = {"S05", "S29"}
 MICRO_EBIKE_MAX_SPEED_MPS = 6.95  # 25 km/h
 S31_MAX_GZIP_BYTES = 350 * 1024
 AREA_TOL = 1e-4  # m^2 threshold above which intersection / off-road counts as violation
@@ -1649,7 +1649,7 @@ def evaluate_ledger_checks(
             reg017_notes.append("UndergroundGarage missing solid side retaining walls")
         if not any(k in ug_block for k in ("ceiling", "fluorescent", "beamlight", "overheadbeam")):
             reg017_notes.append("UndergroundGarage missing overhead ceiling beams & mounted tube lights")
-        if not any(k in ug_block for k in ("flushgate", "enclosedgate", "portalwall", "gateframe")):
+        if not any(k in ug_block for k in ("flushgate", "enclosedgate", "portalwall", "gateframe", "flush-portal-gate", "flushportalgate")):
             reg017_notes.append("UndergroundGarage entry gate not wall-flushed/enclosed (verify visually on sheet_05)")
     add("REG-017", "PASS" if not reg017_notes else "FAIL", "S35 underground retaining walls, ceiling beams & entry gate", reg017_notes)
 
@@ -1680,6 +1680,16 @@ def evaluate_ledger_checks(
     )
     if not has_non_yielding:
         reg018_errs.append("S40 missing opponent_mode: 'non_yielding' reverse-yield branch")
+    else:
+        ny_ehmi = ((s40_t.get("opponent_modes") or {}).get("non_yielding") or {}).get("ehmi_intent") or {}
+        ny_frames = ny_ehmi.get("frames") or []
+        ego_reversing = any(
+            e.get("id") == "EGO" and (e.get("reverse") or float(e.get("speed", 0.0)) < -0.1)
+            for fr in ny_frames
+            for e in fr.get("entities", [])
+        )
+        if not ego_reversing:
+            reg018_errs.append("S40 non_yielding branch EGO never enters reverse-yield breakout")
     add("REG-018", "PASS" if not reg018_errs else "FAIL", f"S40 3.05m farm road, tree clearance & non_yielding branch", reg018_errs)
 
     # REG-019: Complete lifecycle & exit despawn

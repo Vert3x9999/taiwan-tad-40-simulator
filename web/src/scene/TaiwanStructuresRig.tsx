@@ -1449,15 +1449,68 @@ export function UndergroundGarageStructure({
     boomPivotRef.current.rotation.x += (targetRot - boomPivotRef.current.rotation.x) * blend;
   });
 
-  // Derive gate & column positions from S35 roadGeometry when mounted in scenario mode
+  // Derive gate, retaining walls, ceiling cross-beams & column positions from S35 roadGeometry
   const layout = useMemo(() => {
     if (roadGeometry) {
       const b = roadGeometry.bounds;
       const pillars = (roadGeometry.static_props ?? []).filter((p) => p.type === 'garage_pillar');
+      const lanePts = roadGeometry.lanes?.[0]?.centerline ?? [];
+      const halfSpanY = 4.65; // Solid retaining sidewalls strictly outside 5.4m curved ramp throat
+      const wallSegs: Array<{
+        pos: [number, number, number];
+        yaw: number;
+        len: number;
+      }> = [];
+      const ceilingBeams: Array<{
+        pos: [number, number, number];
+        yaw: number;
+        span: number;
+      }> = [];
+
+      if (lanePts.length >= 2) {
+        const stride = Math.max(1, Math.floor(lanePts.length / 8));
+        for (let i = 0; i < lanePts.length - 1; i += stride) {
+          const j = Math.min(lanePts.length - 1, i + stride);
+          const p0 = lanePts[i];
+          const p1 = lanePts[j];
+          const dx = p1[0] - p0[0];
+          const dy = p1[1] - p0[1];
+          const segLen = Math.hypot(dx, dy);
+          if (segLen < 0.8) continue;
+          const mx = (p0[0] + p1[0]) * 0.5;
+          const my = (p0[1] + p1[1]) * 0.5;
+          const yaw = Math.atan2(dy, dx);
+          const nx = -dy / segLen;
+          const ny = dx / segLen;
+          // North & South solid concrete retaining walls flanking the underground ramp
+          for (const side of [-1, 1]) {
+            wallSegs.push({
+              pos: physToThree(mx + nx * halfSpanY * side, my + ny * halfSpanY * side, 0) as [number, number, number],
+              yaw,
+              len: segLen + 0.45,
+            });
+          }
+          ceilingBeams.push({
+            pos: physToThree(mx, my, 0) as [number, number, number],
+            yaw,
+            span: halfSpanY * 2 + 0.5,
+          });
+        }
+      }
+      const startPt = lanePts[0] ?? [b.minX + 4.2, -0.2];
+      const nextPt = lanePts[Math.min(2, lanePts.length - 1)] ?? [b.minX + 8.0, -0.2];
+      const gateYaw = Math.atan2(nextPt[1] - startPt[1], nextPt[0] - startPt[0]);
+      const gnx = -Math.sin(gateYaw);
+      const gny = Math.cos(gateYaw);
+      const portalX = startPt[0] + Math.cos(gateYaw) * 2.2;
+      const portalY = startPt[1] + Math.sin(gateYaw) * 2.2;
       return {
-        gatePos: physToThree(b.minX + 5.5, -2.9, 0) as [number, number, number],
-        beamPos: physToThree(b.minX + 4.2, -0.2, 0) as [number, number, number],
-        beamSpan: 8.4,
+        gatePos: physToThree(portalX - gnx * 3.1, portalY - gny * 3.1, 0) as [number, number, number],
+        beamPos: physToThree(portalX, portalY, 0) as [number, number, number],
+        portalYaw: gateYaw,
+        beamSpan: halfSpanY * 2,
+        wallSegs,
+        ceilingBeams,
         pillars: pillars.map((p, i) => ({
           pos: physToThree(p.x, p.y, 0) as [number, number, number],
           idx: i,
@@ -1470,7 +1523,17 @@ export function UndergroundGarageStructure({
     return {
       gatePos: [-7.0, 0, 2.2] as [number, number, number],
       beamPos: [-7.0, 0, 0] as [number, number, number],
+      portalYaw: 0,
       beamSpan: 7.4,
+      wallSegs: [
+        { pos: [1.5, 0, -5.6] as [number, number, number], yaw: 0, len: 21 },
+        { pos: [1.5, 0, 5.6] as [number, number, number], yaw: 0, len: 21 },
+      ],
+      ceilingBeams: [-4, 1.5, 7].map((x) => ({
+        pos: [x, 0, 0] as [number, number, number],
+        yaw: 0,
+        span: 11.4,
+      })),
       pillars: [
         { pos: [-2.2, 0, -4.2] as [number, number, number], idx: 0 },
         { pos: [3.2, 0, -4.2] as [number, number, number], idx: 1 },
@@ -1486,6 +1549,7 @@ export function UndergroundGarageStructure({
   }, [roadGeometry]);
 
   const concreteColor = theme === 'dark' ? '#4C5260' : '#BFBDB6';
+  const retainingWallColor = theme === 'dark' ? '#3E4553' : '#B4B2AA';
   const epoxyColor = theme === 'dark' ? '#1E252D' : '#899199';
 
   return (
@@ -1498,29 +1562,48 @@ export function UndergroundGarageStructure({
         </mesh>
       )}
 
-      {/* Suspended yellow-black clearance bar (限高 2.1M) across ramp throat */}
-      <group position={layout.beamPos}>
-        <mesh position={[0, 1.8, -layout.beamSpan * 0.5]} castShadow>
-          <boxGeometry args={[0.35, 3.6, 0.35]} />
-          <meshStandardMaterial color={concreteColor} roughness={0.85} />
+      {/* REG-017: Solid concrete side retaining walls flanking both sides of S35 ramp with safety dado */}
+      <group name="underground-retaining-sidewalls">
+        {layout.wallSegs.map((w, idx) => (
+          <group key={idx} position={w.pos} rotation={[0, w.yaw, 0]}>
+            <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
+              <boxGeometry args={[w.len, 3.7, 0.42]} />
+              <meshStandardMaterial color={retainingWallColor} roughness={0.86} />
+            </mesh>
+            {/* Yellow-black lower safety warning dado band */}
+            <mesh position={[0, 0.42, 0]}>
+              <boxGeometry args={[w.len - 0.04, 0.28, 0.46]} />
+              <meshStandardMaterial map={hazardTex ?? undefined} roughness={0.55} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* REG-017: Wall-flushed enclosed entry portal frame (FlushPortalGate) + suspended 2.1M clearance bar */}
+      <group position={layout.beamPos} rotation={[0, layout.portalYaw, 0]} name="underground-flush-portal-gate">
+        {/* Left & Right reinforced concrete portal jambs tied cleanly into both retaining walls */}
+        <mesh position={[0, 1.9, -layout.beamSpan * 0.5]} castShadow>
+          <boxGeometry args={[0.62, 3.8, 0.62]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.84} />
         </mesh>
-        <mesh position={[0, 1.8, layout.beamSpan * 0.5]} castShadow>
-          <boxGeometry args={[0.35, 3.6, 0.35]} />
-          <meshStandardMaterial color={concreteColor} roughness={0.85} />
+        <mesh position={[0, 1.9, layout.beamSpan * 0.5]} castShadow>
+          <boxGeometry args={[0.62, 3.8, 0.62]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.84} />
         </mesh>
+        {/* Solid top concrete portal lintel closing the garage throat */}
         <mesh position={[0, 3.45, 0]} castShadow>
-          <boxGeometry args={[0.28, 0.28, layout.beamSpan + 0.3]} />
-          <meshStandardMaterial color={concreteColor} roughness={0.85} />
+          <boxGeometry args={[0.72, 0.78, layout.beamSpan + 0.6]} />
+          <meshStandardMaterial color={concreteColor} roughness={0.84} />
         </mesh>
-        {/* Suspended clearance bar at y = 2.35m */}
-        <mesh position={[0, 2.45, 0]} castShadow>
-          <boxGeometry args={[0.12, 0.34, layout.beamSpan - 1.2]} />
+        {/* Suspended yellow-black clearance bar (限高 2.1M) */}
+        <mesh position={[0.18, 2.55, 0]} castShadow>
+          <boxGeometry args={[0.12, 0.34, layout.beamSpan - 1.1]} />
           <meshStandardMaterial map={clearTex ?? undefined} roughness={0.44} />
         </mesh>
       </group>
 
-      {/* Automated Parking Entry Barrier Gate (柵欄機) + eTag/Ticket Kiosk */}
-      <group position={layout.gatePos}>
+      {/* Automated Parking Entry Barrier Gate (柵欄機) + eTag/Ticket Kiosk flush to right retaining wall */}
+      <group position={layout.gatePos} rotation={[0, layout.portalYaw, 0]}>
         {/* Concrete island curb */}
         <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
           <boxGeometry args={[2.1, 0.16, 0.72]} />
@@ -1579,21 +1662,33 @@ export function UndergroundGarageStructure({
         );
       })}
 
-      {/* Overhead linear garage LED ceiling tube fixtures */}
-      {[-0.36, -0.12, 0.12, 0.36].map((frac, idx) => (
-        <mesh
-          key={idx}
-          position={[layout.centerPos[0] + frac * layout.lightSpanX, 3.25, layout.centerPos[2]]}
-        >
-          <boxGeometry args={[2.2, 0.07, 0.18]} />
-          <meshStandardMaterial
-            color="#F2F7FF"
-            emissive="#DCEBFF"
-            emissiveIntensity={1.5}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
+      {/* REG-017: Structural overhead ceiling concrete cross-beams with mounted fluorescent LED tube housings (ZERO floating lights!) */}
+      <group name="underground-ceiling-beam-lights">
+        {layout.ceilingBeams.map((bm, idx) => (
+          <group key={idx} position={bm.pos} rotation={[0, bm.yaw, 0]}>
+            {/* Overhead structural concrete beam spanning wall-to-wall */}
+            <mesh position={[0, 3.6, 0]} castShadow>
+              <boxGeometry args={[0.38, 0.36, bm.span]} />
+              <meshStandardMaterial color={concreteColor} roughness={0.85} />
+            </mesh>
+            {/* Metal light-fixture housing bracket bolted beneath beam */}
+            <mesh position={[0, 3.38, 0]}>
+              <boxGeometry args={[0.24, 0.08, Math.min(3.2, bm.span * 0.42)]} />
+              <meshStandardMaterial color="#2C323E" roughness={0.5} metalness={0.5} />
+            </mesh>
+            {/* Fluorescent tube mounted flush underneath beam bracket */}
+            <mesh position={[0, 3.32, 0]}>
+              <boxGeometry args={[0.14, 0.05, Math.min(2.9, bm.span * 0.38)]} />
+              <meshStandardMaterial
+                color="#F2F7FF"
+                emissive="#DCEBFF"
+                emissiveIntensity={1.55}
+                toneMapped={false}
+              />
+            </mesh>
+          </group>
+        ))}
+      </group>
 
       {/* Standalone showcase underground bays + wheel stops */}
       {layout.isStandalone &&
@@ -1849,12 +1944,11 @@ export function TaiwanStructuresRig({
     return <SpiralParkingStructure roadGeometry={roadGeometry} theme={theme} />;
   }
 
-  // S07: Real >= 58m Solid Arched Long Tunnel opening onto freeway merge ramp (ZERO translucent box!)
+  // S07: Pure >= 58m Solid Cutaway Arched Long Tunnel (REG-014: separated cleanly from interchange ramps!)
   if (code === 'S07' || tpl.includes('tunnel_portal')) {
     return (
       <group name="tw-structures-s07">
         <LongTunnelStructure roadGeometry={roadGeometry} theme={theme} />
-        <OpenHighwayInterchangeRig roadGeometry={roadGeometry} scenario={scenario} theme={theme} />
       </group>
     );
   }

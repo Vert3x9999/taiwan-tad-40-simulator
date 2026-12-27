@@ -90,7 +90,7 @@ MICRO_EBIKE_SPEC = {
     "min_turn_radius": 1.95,
 }
 MICRO_EBIKE_MAX_SPEED_MPS = 6.94
-FLASHING_RED_SCENARIOS = {"S05", "S09", "S29"}
+FLASHING_RED_SCENARIOS = {"S05", "S29"}
 CREEP_AND_PEEK_SCENARIOS = {"S06", "S16", "S18"}
 
 # Full 40-scenario Taiwan overlay map (strictly 40 scenarios, zero redundant clones)
@@ -112,7 +112,7 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
         "noise": ["wet_ghost_reflection", "blacked_out_markings", "drain_manhole"],
     },
     "S08": {"markings": ["green_crosswalk_refuge"], "signals": ["flashing_ped_signal"]},
-    "S09": {"signals": ["flashing_yellow_red"]},
+    # S09 is pure unsignalized 2.70m 4-way narrow alley (REG-012: zero signals, title matches metadata)
     "S10": {
         "markings": ["two_stage_turn_box", "scooter_stop_box", "green_crosswalk_refuge", "offset_left_turn"],
         "signals": ["leading_ped_interval"],
@@ -155,7 +155,7 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
     },
     "S30": {"markings": ["yellow_box_junction"]},
     "S31": {"hazards": ["micro_ebike"]},
-    "S34": {"hazards": ["micro_ebike"]},
+    "S34": {"hazards": ["off_tracking_blindspot"], "noise": ["asphalt_patch"]},
     "S36": {"hazards": ["double_parking_bypass"]},
     "S38": {"markings": ["yellow_box_junction", "green_crosswalk_refuge"]},
 }
@@ -366,8 +366,10 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     "S07": {
         "blueprint_id": "freeway_tunnel_portal",
         "time_of_day": "tunnel_transition", "weather": "humid_haze",
-        "name_en": "Freeway Tunnel Portal Exposure Shift & Ramp Merge",
-        "description_en": "Abrupt luminance transition exiting a freeway tunnel portal tests pure-vision distance estimation against slow mainline trucks and merging traffic.",
+        "name": "長隧道出入口明暗驟變與主線慢車安全變道",
+        "description": "純國道厚壁實心長隧道（無匯流匝道混雜）出洞口短暫曝光切換，考驗純視覺系統對洞口前方慢行大貨車之即時測距與平順變換車道。",
+        "name_en": "Freeway Long Tunnel Portal Exposure Shift & Mainline Lead Pass",
+        "description_en": "Pure solid-walled freeway tunnel exit (separated from interchange ramps) testing pure-vision luminance adaptation and safe mainline lane change around a slow truck.",
         "source_title_en": "7Car: TAD Taipei Route Includes Expressways and National Freeways 1 & 3",
     },
     "S08": {
@@ -517,17 +519,21 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "New Taipei City Police: Curbside Double-Parking Lane Compression Analysis",
     },
     "S28": {
-        "blueprint_id": "scooter_waiting_box_junction",
+        "blueprint_id": "arcade_counterflow_curb_28",
         "time_of_day": "night_urban", "weather": "heavy_downpour",
-        "name_en": "Delivery Scooter Counterflow & Arcade Ramp Emergence",
-        "description_en": "In heavy evening rain, delivery scooters cut out from storefront arcades and short counterflow curb edges, compressing TTC.",
+        "name": "騎樓外送機車逆向竄出與違停卸貨開門盲區",
+        "description": "商圈騎樓斜坡與違停貨車旁外送機車短距逆向竄出並伴隨車門突開盲區，在暴雨夜間大幅壓縮反應 TTC。",
+        "name_en": "Arcade Delivery Scooter Counterflow & Curb Van Blind-Spot Cut-Out",
+        "description_en": "In heavy evening rain, delivery scooters cut out counterflow from storefront arcades beside a double-parked curb delivery van, compressing TTC.",
         "source_title_en": "MOTC Road Safety Portal: Scooter Crash Causes and Mixed-Traffic Hotspots",
     },
     "S29": {
         "blueprint_id": "asymmetric_flash_junction_tw",
         "time_of_day": "dusk_rush", "weather": "windy_gust",
-        "name_en": "Unsignalized Asymmetric Junction Headlight Flash Ambiguity",
-        "description_en": "At an unsignalized Taiwan asymmetric flash-yield junction, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
+        "name": "閃光黃紅燈不對稱路口閃燈禮讓／催促語意歧義",
+        "description": "台灣閃光黃紅燈支幹道路口，駕駛閃大燈同時可能代表「禮讓先過」或「警示催促」，誤判極易導致雙方同時起步或長時僵持。",
+        "name_en": "Flashing Yellow/Red Asymmetric Junction Headlight Flash Ambiguity",
+        "description_en": "At a flashing yellow/red Taiwan asymmetric junction, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
         "source_title_en": "MOTC IOT: ITS Human-Machine Interface and External Intent Communication",
     },
     "S30": {
@@ -540,34 +546,39 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     "S31": {
         "blueprint_id": "peak_wet_market_420",
         "time_of_day": "dawn_low_sun", "weather": "humid_haze",
-        "name_en": "Peak Morning Wet Market Ultra-Dense Crowd & Scooter Mix",
-        "description_en": "Research stress test: 10 encroaching stalls, 8 umbrellas, 8 shopping scooters, 15 VRUs including strollers and wheelchairs, and opposing cars share a 4.20 m clear corridor.",
+        "name": "傳統早市／觀光夜市超高密度人車混流（時段可切換）",
+        "description": "研究延伸極端壓測（合併早市／夜市時段切換）：10 座外推攤位、8 支遮陽傘、8 台機車、15 位行人（含嬰兒車與輪椅）共享 4.20m 淨寬通道，可一鍵切換清晨早市與黃昏夜市光照。",
+        "name_en": "Consolidated Wet / Night Market Ultra-Dense Crowd Mix (Day/Night Toggle)",
+        "description_en": "Consolidated morning/night market stress test (toggleable time-of-day): 10 encroaching stalls, 8 umbrellas, 8 scooters, 15 VRUs incl. strollers & wheelchairs, and opposing cars share a 4.20 m corridor.",
         "source_title_en": "New Taipei City Police: Wet-Market Narrow-Alley Mixed Traffic Risk Analysis",
+        "market_periods": ["morning", "night"],
     },
     "S32": {
         "blueprint_id": "night_market_barricade_dropoff",
         "time_of_day": "night_urban", "weather": "clear_dry",
-        "name": "管制型封街夜市拒馬阻斷與周邊巷道臨停下客",
-        "description": "研究延伸情境：前方觀光夜市實施徒步區封街並設置拒馬禁止車輛進入，EGO 辨識封閉後右轉進入周邊巷道、禮讓過街人潮並於 2.20×6.00m 路邊臨停格完成下客。",
-        "name_en": "Pedestrianized Night Market Barricade & Perimeter Alley Drop-Off",
-        "description_en": "Research extension: barricades close the pedestrianized night-market street ahead, prompting EGO to turn onto the perimeter alley, yield to strolling families, and pull into a 2.20 x 6.00 m curbside drop-off bay.",
+        "name": "管制型封街徒步區拒馬阻斷與周邊巷道臨停下客",
+        "description": "研究延伸情境：前方徒步區封街並設置拒馬禁止車輛進入，EGO 辨識封閉後右轉進入周邊巷道、禮讓過街人潮並於 2.20×6.00m 路邊臨停格完成下客。",
+        "name_en": "Pedestrianized Street Barricade & Perimeter Alley Curb Drop-Off",
+        "description_en": "Research extension: barricades close the pedestrianized street ahead, prompting EGO to turn onto the perimeter alley, yield to strolling families, and pull into a 2.20 x 6.00 m curbside drop-off bay.",
         "source_title_en": "New Taipei City Police: Market Stall Encroachment and Blind-Spot Prevention",
     },
     "S33": {
         "blueprint_id": "spiral_parking_ramp_3d",
         "time_of_day": "dawn_low_sun", "weather": "clear_dry",
-        "name": "旋轉式立體停車場連續螺旋斜坡與盲角會車",
-        "description": "研究延伸情境：台灣常見旋轉式立體停車場具連續 3.5m 螺旋高程變化與車身俯仰角 Pitch，EGO 沿外環上坡於盲角凸面鏡處與內環下坡休旅車平順會車。",
-        "name_en": "Multi-Story Spiral Parking Ramp Helical Elevation & Blind-Corner Pass",
-        "description_en": "Research extension: continuous helical parking ramp with real z(s) elevation and vehicle pitch; ascending EGO meets a descending SUV around blind concrete walls equipped with convex mirrors.",
+        "name": "旋轉式立體停車場連續螺旋斜坡與盲角會車（汽機車分離）",
+        "description": "研究延伸情境：台灣常見汽機車分離式旋轉立體停車場具連續 3.5m 螺旋高程變化與車身俯仰角 Pitch，EGO 沿外環上坡於外牆凸面鏡盲角處與內環下坡休旅車平順會車。",
+        "name_en": "Multi-Story Spiral Parking Ramp Helical Elevation & Blind-Corner Pass (Cars Only)",
+        "description_en": "Research extension: car-only scooter-separated helical parking ramp with real z(s) elevation and pitch; ascending EGO passes a descending SUV using outer-wall convex mirrors.",
         "source_title_en": "Legislative Yuan Brief: Narrow-Passage Right-of-Way and Unsignalized Safety",
     },
     "S34": {
-        "blueprint_id": "night_market_lantern_440",
-        "time_of_day": "night_urban", "weather": "humid_haze",
-        "name_en": "Tourist Night Market Lantern Canopy & Dense Evening Crowd",
-        "description_en": "Research extension: illuminated night-market stalls, overhead canopies, and strolling crowds test nighttime eHMI legibility and ultra-low-speed creep.",
-        "source_title_en": "MOTC IOT: Nighttime Pedestrian-AV Interaction and External HMI Study",
+        "blueprint_id": "mobile_workzone_arrow_truck",
+        "time_of_day": "dusk_rush", "weather": "humid_haze",
+        "name": "移動式工程防撞車、箭頭板與車道驟縮閃避變道",
+        "description": "研究延伸突發情境（市集合併後補位）：快車道／幹道前方出現緩慢移動之施工防撞工程車與閃光箭頭板，迫使 EGO 提早辨識、打左方向燈禮讓中線車流並平順切道繞過。",
+        "name_en": "Mobile Workzone Crash-Attenuator Truck & Sudden Lane-Drop Bypass",
+        "description_en": "Sudden-incident stress test: a slow-moving mobile workzone truck with flashing arrow board closes the outer lane dynamically, forcing EGO to signal left and merge smoothly around adjacent traffic.",
+        "source_title_en": "MOTC IOT: Dynamic Workzone Attenuator Truck & AV Lane-Drop Safety Study",
     },
     "S35": {
         "blueprint_id": "underground_garage_ramp",
@@ -599,7 +610,7 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     },
     "S39": {
         "blueprint_id": "surface_parking_lot_250",
-        "time_of_day": "noon_harsh", "weather": "windy_gust",
+        "time_of_day": "noon_harsh", "weather": "clear_dry",
         "name": "平面停車場通道尋位、鄰車倒車出庫盲區與購物行人突穿",
         "description": "研究延伸情境：平面停車場內設標準 2.50×5.50m 垂直車格與混凝土輪擋，EGO 沿通道尋位時閃避推嬰兒車購物行人突穿與鄰車倒車出庫盲區後平順停入空位。",
         "name_en": "Surface Parking Lot Aisle Search, Backing-Out Blind Spot & Shopper Dart",
@@ -609,11 +620,12 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     "S40": {
         "blueprint_id": "rural_ultra_narrow_farm_300",
         "time_of_day": "dawn_low_sun", "weather": "dense_fog",
-        "name": "鄉間極窄農路（3.05m 單車寬無避車彎）退讓倒車會車",
-        "description": "研究延伸情境：台灣鄉間 3.05m 極窄農路僅容單車寬且無標準避車彎，晨霧中與對向農用貨車正面相遇，須退回農路口退縮角禮讓通過後再行駛。",
-        "name_en": "Ultra-Narrow Taiwan Rural Farm Road (3.05 m, No Passing Bay) Reverse Yield",
-        "description_en": "Research extension: 3.05 m single-car Taiwan farm lane without a highway passing bay; dense morning fog forces EGO to reverse-yield into a field-junction apron before resuming.",
+        "name": "鄉間極窄農路（3.05m 單車寬無避車彎）退讓與拒讓倒車破局",
+        "description": "研究延伸情境：台灣鄉間 3.05m 極窄農路僅容單車寬且無標準避車彎，支援「對方配合」與「對方拒讓（non_yielding）」雙分支，考驗正面對峙下 eHMI 協商與主動倒車退回農路口破局。",
+        "name_en": "Ultra-Narrow Rural Farm Road (3.05 m, No Passing Bay) Yield / Non-Yielding Reverse",
+        "description_en": "Research extension: 3.05 m single-car Taiwan farm lane without a highway passing bay; supports both cooperative and non_yielding opponent branches testing active reverse-yield breakout.",
         "source_title_en": "MOTC IOT: Rural Narrow-Road Passing Behavior and External Intent Interface",
+        "opponent_modes": ["yielding", "non_yielding"],
     },
 }
 
@@ -1447,9 +1459,9 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         {"x": 0.0, "y": -12.5, "heading": r3(math.pi / 2), "width": 6.1, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
     ]
     static_props = [
-        make_prop("TREE_SE", "tree", 22.0, -8.3, dims, 0.0, "foliage"),
-        make_prop("TREE_NW", "tree", -22.0, 8.3, dims, 0.0, "foliage"),
-        make_prop("BUS_SHELT", "bus_shelter", -22.0, -8.2, dims, 0.0, "glass"),
+        make_prop("TREE_SE", "tree", 22.0, -8.8, dims, 0.0, "foliage"),
+        make_prop("TREE_NW", "tree", -22.0, 8.8, dims, 0.0, "foliage"),
+        make_prop("BUS_SHELT", "bus_shelter", -24.5, -10.2, dims, 0.0, "glass"),
     ]
 
     lanes = [
@@ -1491,7 +1503,7 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
     }
 
     actors = [
-        ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.8, s_init=2.0, priority=2, stop_s=11.5, can_reverse=True, reverse_min_s=8.5, turn_signal_window=(10.0, 26.0, 1)),
+        ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.8, s_init=2.0, priority=2, stop_s=11.5, can_reverse=True, reverse_min_s=8.5, turn_signal_window=(10.0, 26.0, -1)),
         ActorSpec("VEH_E", "sedan", "human", "東向直行快車", "Westbound Fast Sedan", SplinePath(vehe_pts), 5.6, s_init=5.5, priority=1, stop_s=14.0),
         ActorSpec("VEH_W", "suv", "human", "西向直行休旅車", "Eastbound Fast SUV", SplinePath(vehw_pts), 5.4, s_init=3.0, priority=1, stop_s=14.0),
         ActorSpec("VEH_NE", "taxi", "human", "東北岔路計程車", "NE-Leg Merging Taxi", SplinePath(vehne_pts), 4.6, s_init=1.0, priority=3, stop_s=11.0),
@@ -1500,7 +1512,7 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         ActorSpec("PED_1", "pedestrian", "pedestrian", "斑馬線行人", "Crosswalk Pedestrian", SplinePath(ped_pts), 1.25, s_init=0.5, priority=0, is_ped=True, start_delay=1.5),
     ]
 
-    bp = make_blueprint("multi_leg_5way_urban", "urban_multi_leg", 14.0, 14.0, 4)
+    bp = make_blueprint("multi_leg_5way_urban", "urban_multi_leg", 13.0, 13.0, 4)
     meta_ctx = {
         "conflict_mode": "multi_leg",
         "primary_partner": "VEH_W",
@@ -1508,10 +1520,10 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         "road_blueprint": bp,
         "road_spec": {
             "road_class": "urban_multi_leg",
-            "clear_width_m": 14.0,
+            "clear_width_m": 13.0,
             "lane_width_m": 3.25,
-            "summary": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）",
-            "summary_en": "5-leg asymmetric urban junction (3.25 m fast + 3.75 m mixed lanes + 0.40 m zebra stripes)",
+            "summary": "五岔非對稱市區路口（3.25m 等寬四車道 + 0.40m 斑馬線）",
+            "summary_en": "5-leg asymmetric urban junction (3.25 m uniform 4-lane + 0.40 m zebra stripes)",
         },
     }
     return geom, actors, meta_ctx
@@ -1757,21 +1769,38 @@ def build_asymmetric_roundabout_tw(code: str, dims: Dict[str, Any]) -> Tuple[Dic
     sidewalks = sidewalk_bands_from_drivable(outer_union, bbox, 2.2)
 
     # Radial lane separation: inner r=9.00 (SUV [8.04,9.96]), outer r=11.80 (EGO/Taxi [10.84,12.76]) => 0.88m radial clearance!
+    # REG-015: Smooth rightward tangential flare BEFORE entering outer ring so EGO merges CCW smoothly (radial_inward <= 0.55, ZERO T-bone posture!)
     r_lane_in = 9.00
     r_lane_out = 11.80
-    a_enter, a_exit = math.radians(-76.0), math.radians(-20.0)
+    a_enter, a_exit = math.radians(-58.0), math.radians(-18.0)
     p_ent = (r_lane_out * math.cos(a_enter), r_lane_out * math.sin(a_enter))
     p_ext = (r_lane_out * math.cos(a_exit), r_lane_out * math.sin(a_exit))
+    t_ent = (-math.sin(a_enter), math.cos(a_enter))  # CCW ring tangent at p_ent
     a_e = math.radians(-8.0)
     e_dx, e_dy = math.cos(a_e), math.sin(a_e)
     e_rx, e_ry = e_dy, -e_dx
     e_mid = (e_dx * 16.5 + e_rx * 1.65, e_dy * 16.5 + e_ry * 1.65)
     e_end = (e_dx * 24.5 + e_rx * 1.65, e_dy * 24.5 + e_ry * 1.65)
 
+    # Widen south entry flare gently so tangential merge stays comfortably inside drivable_polygon
+    south_flare = Polygon([
+        (0.0, -18.5), (3.8, -18.5), (7.5, -13.2), (9.5, -9.8), (1.0, -11.8)
+    ]).buffer(0)
+    outer_union = fillet_union([ring_outer, leg_s, south_flare, leg_w, leg_e, leg_ne, leg_nw], bbox, fillet_r=3.2)
+    drivable = outer_union.difference(island).buffer(0)
+    holes = [ring_to_coords(h) for h in drivable.interiors]
+    sidewalks = sidewalk_bands_from_drivable(outer_union, bbox, 2.2)
+
     ego_pts = np.vstack([
-        make_line_pts((1.75, -24.5), (1.75, -16.0), 25)[:-1],
-        cubic_bezier((1.75, -16.0), (1.75, -13.0), (p_ent[0] - 1.4, p_ent[1] - 0.6), p_ent, 25)[:-1],
-        make_arc_pts(0.0, 0.0, r_lane_out, a_enter, a_exit, 45)[:-1],
+        make_line_pts((1.75, -24.5), (1.75, -18.0), 22)[:-1],
+        cubic_bezier(
+            (1.75, -18.0),
+            (2.25, -14.8),
+            (p_ent[0] - t_ent[0] * 3.4, p_ent[1] - t_ent[1] * 3.4),
+            p_ent,
+            34,
+        )[:-1],
+        make_arc_pts(0.0, 0.0, r_lane_out, a_enter, a_exit, 40)[:-1],
         cubic_bezier(p_ext, (p_ext[0] + 0.8, p_ext[1] + 1.2), (e_mid[0] - e_dx * 3.0, e_mid[1] - e_dy * 3.0), e_mid, 25)[:-1],
         make_line_pts(e_mid, e_end, 25),
     ])
@@ -1978,21 +2007,93 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
       - expressway_short_ramp (S14): 2x3.50m elevated expressway + 2.50m shoulder + short accel ramp + sound_wall + jersey_barrier
       - freeway_interchange_weave (S15): 3x3.65m National Freeway 1/3 mainline + 3.00m shoulder + 3.65m accel ramp + gantries + semi_truck
     """
+    if bp_id == "freeway_tunnel_portal":
+        # REG-014: Pure thick-wall cutaway freeway tunnel portal (2x3.65m mainline + 3.00m shoulder, ZERO accel ramp / gore!)
+        lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
+        sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
+        n_main = 2
+        top_y = lw * n_main + 1.50
+        bounds = {"minX": -38.0, "maxX": 38.0, "minY": r2(-sw - 2.0), "maxY": r2(top_y + 2.5)}
+        # Inside concrete tunnel bore (x <= -9.5) roadway stays strictly inside [0, top_y] between south/north tunnel walls;
+        # outside tunnel portal (x >= -9.5) the 3.00m emergency shoulder opens cleanly!
+        drivable = unary_union([box(-38.0, 0.0, 38.0, top_y), box(-9.5, -sw, 38.0, 0.0)]).buffer(0)
+        l2_y = lw * 0.5
+        l1_y = lw * 1.5
+        l2_pts = make_line_pts((-34.0, l2_y), (34.0, l2_y), 110)
+        l1_pts = make_line_pts((-34.0, l1_y), (34.0, l1_y), 110)
+        # EGO exits tunnel on outer slow lane, adapts to luminance shift + slow lead truck, smoothly changes LEFT (-1) to fast lane & exits!
+        ego_pts = catmull_rom_chain([
+            (-34.0, l2_y), (-18.0, l2_y), (-6.0, l2_y), (3.0, lw * 0.95),
+            (11.0, l1_y), (22.0, l1_y), (34.0, l1_y),
+        ])
+        lanes = [
+            {"id": "L_FWY_FAST", "kind": "freeway_fast", "width": lw, "centerline": subsample_polyline(l1_pts, 6)},
+            {"id": "L_FWY_SLOW", "kind": "freeway_slow", "width": lw, "centerline": subsample_polyline(l2_pts, 6)},
+        ]
+        wall_y = top_y + 0.65
+        static_props = [
+            make_prop("SOUND_1", "sound_wall", 4.0, wall_y, dims, 0.0, "acoustic"),
+            make_prop("SOUND_2", "sound_wall", 16.0, wall_y, dims, 0.0, "acoustic"),
+            make_prop("SOUND_3", "sound_wall", 28.0, wall_y, dims, 0.0, "acoustic"),
+            make_prop("JB_1", "jersey_barrier", 6.0, -sw - 0.65, dims, 0.0, "concrete"),
+            make_prop("JB_2", "jersey_barrier", 24.0, -sw - 0.65, dims, 0.0, "concrete"),
+        ]
+        markings = [
+            {"kind": "dashed", "points": [[-38.0, lw], [38.0, lw]]},
+            {"kind": "solid", "points": [[-38.0, lw * n_main], [38.0, lw * n_main]]},
+            {"kind": "solid", "points": [[-38.0, 0.0], [38.0, 0.0]]},
+            {"kind": "solid", "points": [[-38.0, -sw + 0.15], [38.0, -sw + 0.15]]},
+        ]
+        meter_annotations = [
+            {"p1": [-24.0, lw], "p2": [-24.0, lw * 2.0], "label": f"{lw:.2f} m 隧道主線車道", "label_en": f"{lw:.2f} m tunnel mainline lane"},
+            {"p1": [24.0, -sw], "p2": [24.0, 0.0], "label": f"{sw:.2f} m 路肩", "label_en": f"{sw:.2f} m shoulder"},
+        ]
+        geom = {
+            "bounds": bounds,
+            "drivable_polygon": poly_to_coords(drivable),
+            "drivable_holes": [],
+            "pedestrian_walkable": [],
+            "forbidden_zones": [],
+            "lanes": lanes,
+            "crosswalks": [],
+            "markings": markings,
+            "static_props": static_props,
+            "meter_annotations": meter_annotations,
+            "metadata": {"blueprint_id": bp_id, "clear_width_m": r2(lw * n_main), "lane_width_m": lw, "shoulder_width_m": sw, "tunnel_length_m": 58.0},
+        }
+        actors = [
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.4, s_init=2.0, v_init=5.8, priority=2, stop_s=28.0, turn_signal_window=(26.0, 44.0, -1)),
+            ActorSpec("TRUCK_1", "heavy_truck", "truck", "隧道洞口慢行大貨車", "Slow Tunnel-Exit Heavy Truck", SplinePath(l2_pts), 4.6, s_init=21.0, v_init=4.5, priority=1),
+            ActorSpec("VEH_1", "suv", "human", "外側前導休旅車", "Outer-Lane Lead SUV", SplinePath(l2_pts), 6.2, s_init=36.0, v_init=6.0, priority=1),
+            ActorSpec("VEH_2", "sedan", "human", "內線快速通過轎車", "Inner-Lane Passing Sedan", SplinePath(l1_pts), 7.2, s_init=18.0, v_init=7.0, priority=1),
+            ActorSpec("BUS_1", "bus", "bus", "內線國道客運大巴", "Inner-Lane Highway Coach", SplinePath(l1_pts), 6.8, s_init=5.0, v_init=6.5, priority=1, start_delay=2.4),
+        ]
+        bp = make_blueprint(bp_id, "freeway", lw * n_main + sw, lw * n_main, n_main, has_forbidden_zone=False)
+        meta_ctx = {
+            "conflict_mode": "ramp_merge",
+            "primary_partner": "VEH_2",
+            "wait_cycle": [["EGO", "VEH_2"]],
+            "road_blueprint": bp,
+            "road_spec": {
+                "road_class": "freeway",
+                "clear_width_m": r2(lw * n_main),
+                "lane_width_m": lw,
+                "summary": f"58m 厚壁實心剖面長隧道（{lw:.2f}m × 2 主線 + {sw:.2f}m 路肩，純出洞口明暗變道，無匯流混雜）",
+                "summary_en": f"58 m solid cutaway tunnel ({lw:.2f} m x 2 mainline + {sw:.2f} m shoulder, pure tunnel luminance pass)",
+            },
+        }
+        return geom, actors, meta_ctx
+
     if bp_id == "expressway_short_ramp":
         lw = float(dims["roads"]["expressway"]["lane_width"])  # 3.50
         sw = 2.50
         rw = 3.50
         n_main = 2
-    elif bp_id == "freeway_interchange_weave":
+    else:  # freeway_interchange_weave (S15)
         lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
         sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
         rw = float(dims["roads"]["freeway"]["accel_ramp_width"])  # 3.65
         n_main = 3
-    else:  # freeway_tunnel_portal (S07)
-        lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
-        sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
-        rw = float(dims["roads"]["freeway"]["accel_ramp_width"])  # 3.65
-        n_main = 2
 
     top_y = lw * n_main + 1.50
     bounds = {"minX": -38.0, "maxX": 38.0, "minY": -14.0, "maxY": r2(top_y + 2.5)}
@@ -2106,17 +2207,9 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         "metadata": {"blueprint_id": bp_id, "clear_width_m": r2(lw * n_main), "lane_width_m": lw, "shoulder_width_m": sw},
     }
 
-    if bp_id == "freeway_tunnel_portal":
+    if bp_id == "expressway_short_ramp":
         actors = [
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.2, s_init=1.0, v_init=5.4, priority=2, stop_s=36.0, turn_signal_window=(26.0, 56.0, 1)),
-            ActorSpec("VEH_1", "suv", "human", "隧道出洞前導休旅", "Tunnel Exit Lead SUV", SplinePath(l2_pts), 6.5, s_init=24.0, v_init=6.2, priority=1),
-            ActorSpec("VEH_2", "sedan", "human", "主線匯流競合車", "Mainline Merge Rival Sedan", SplinePath(l2_pts), 6.1, s_init=13.0, v_init=5.8, priority=1),
-            ActorSpec("TRUCK_1", "heavy_truck", "truck", "國道大貨車 (8.5m)", "Freeway Heavy Truck (8.5 m)", SplinePath(l2_pts), 5.5, s_init=1.0, v_init=5.3, priority=1, start_delay=1.2),
-            ActorSpec("BUS_1", "bus", "bus", "國道客運大巴", "Intercity Highway Coach", SplinePath(l1_pts), 6.8, s_init=14.0, v_init=6.5, priority=1),
-        ]
-    elif bp_id == "expressway_short_ramp":
-        actors = [
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.1, s_init=1.0, v_init=5.3, priority=2, stop_s=35.0, turn_signal_window=(25.0, 54.0, 1)),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.1, s_init=1.0, v_init=5.3, priority=2, stop_s=35.0, turn_signal_window=(25.0, 54.0, -1)),
             ActorSpec("VEH_1", "taxi", "human", "高架主線計程車", "Expressway Mainline Taxi", SplinePath(l2_pts), 6.4, s_init=25.0, v_init=6.1, priority=1),
             ActorSpec("VEH_2", "sedan", "human", "主線匯流競合轎車", "Mainline Merge Rival Sedan", SplinePath(l2_pts), 6.0, s_init=13.5, v_init=5.8, priority=1),
             ActorSpec("WT_1", "work_truck", "truck", "高架小貨車", "Expressway Utility Truck", SplinePath(l2_pts), 5.6, s_init=2.0, v_init=5.4, priority=1, start_delay=1.0),
@@ -2126,7 +2219,7 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
     else:  # freeway_interchange_weave (S15)
         l0_pts = make_line_pts((-32.5, lw * 2.5), (33.0, lw * 2.5), 110)
         actors = [
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.0, s_init=1.0, v_init=5.2, priority=2, stop_s=36.0, turn_signal_window=(26.0, 56.0, 1)),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.0, s_init=1.0, v_init=5.2, priority=2, stop_s=36.0, turn_signal_window=(26.0, 56.0, -1)),
             ActorSpec("VEH_1", "sedan", "human", "外側主線前導車", "Outer Mainline Lead Sedan", SplinePath(l2_pts), 6.4, s_init=25.0, v_init=6.0, priority=1),
             ActorSpec("VEH_2", "suv", "human", "匯流競合休旅車", "Merge-Zone Rival SUV", SplinePath(l2_pts), 5.9, s_init=13.5, v_init=5.6, priority=1),
             ActorSpec("SEMI_1", "semi_truck", "truck", "國道聯結大貨車 (12.2m)", "Freeway Semi-Truck (12.2 m)", SplinePath(l2_pts), 5.3, s_init=3.2, v_init=5.1, priority=1, start_delay=1.5),
@@ -2674,10 +2767,87 @@ def build_emergency_or_hospital(code: str, bp_id: str, dims: Dict[str, Any]) -> 
 
 def build_workzone_or_delivery(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any], List[ActorSpec], Dict[str, Any]]:
     """
-    2 distinct bottleneck blueprints:
-      - workzone_taper_flagger (S24, S25): 7.50m road, 3.75m single-lane shuttle, work_truck + cones + jersey_barrier + barricade + arrow_board + flagger
+    3 distinct workzone / bottleneck blueprints:
+      - workzone_taper_flagger (S24): 7.50m road, 3.75m single-lane shuttle, work_truck + cones + jersey_barrier + barricade + arrow_board + flagger
+      - mobile_workzone_arrow_truck (S34): 3-lane 10.2m arterial with slow-moving crash-attenuator work truck + arrow board forcing dynamic left lane-drop bypass
       - alley_delivery_bottleneck (S36): 6.60m alley, 3.30m shuttle, parked heavy_truck + cones + barricade + arcade_pillars
     """
+    if bp_id == "mobile_workzone_arrow_truck":
+        lw = 3.40
+        bounds = {"minX": -34.0, "maxX": 34.0, "minY": -6.8, "maxY": 6.8}
+        drivable = box(-34.0, -5.10, 34.0, 5.10)
+        sidewalks = [
+            poly_to_coords(box(-34.0, 5.10, 34.0, 6.8)),
+            poly_to_coords(box(-34.0, -6.8, 34.0, -5.10)),
+        ]
+        # 3 eastbound lanes: outer right y=-3.40, middle y=0.00, inner fast y=+3.40
+        outer_pts = make_line_pts((-31.0, -3.40), (31.0, -3.40), 100)
+        mid_pts = make_line_pts((-31.0, 0.00), (31.0, 0.00), 100)
+        fast_pts = make_line_pts((-31.0, 3.40), (31.0, 3.40), 100)
+        # EGO starts on outer lane behind slow moving work truck -> signals LEFT (-1), smoothly shifts to middle lane -> passes & continues to exit!
+        ego_pts = catmull_rom_chain([
+            (-31.0, -3.40), (-18.0, -3.40), (-10.0, -3.05), (-2.0, -1.55),
+            (6.0, 0.00), (19.0, 0.00), (31.0, 0.00),
+        ])
+        static_props = [
+            make_prop("ARROW_M1", "arrow_board", -16.0, -5.85, dims, 0.0, "amber"),
+            make_prop("TREE_MN1", "tree", -20.0, 6.1, dims, 0.0, "foliage"),
+            make_prop("TREE_MN2", "tree", 16.0, 6.1, dims, 0.0, "foliage"),
+            make_prop("GR_S1", "guardrail", -22.0, -5.65, dims, 0.0, "galvanized"),
+            make_prop("GR_S2", "guardrail", 18.0, -5.65, dims, 0.0, "galvanized"),
+        ]
+        lanes = [
+            {"id": "L_MWZ_FAST", "kind": "urban_fast", "width": lw, "centerline": subsample_polyline(fast_pts, 6)},
+            {"id": "L_MWZ_MID", "kind": "urban_mixed", "width": lw, "centerline": subsample_polyline(mid_pts, 6)},
+            {"id": "L_MWZ_OUTER", "kind": "workzone_detour", "width": lw, "centerline": subsample_polyline(outer_pts, 6)},
+        ]
+        markings = [
+            {"kind": "dashed", "points": [[-34.0, -1.70], [34.0, -1.70]]},
+            {"kind": "dashed", "points": [[-34.0, 1.70], [34.0, 1.70]]},
+            {"kind": "solid", "points": [[-34.0, -5.00], [34.0, -5.00]]},
+            {"kind": "solid", "points": [[-34.0, 5.00], [34.0, 5.00]]},
+        ]
+        meter_annotations = [
+            {"p1": [-20.0, -5.10], "p2": [-20.0, -1.70], "label": "3.40 m 移動工區封閉道", "label_en": "3.40 m mobile workzone lane"},
+            {"p1": [12.0, -5.10], "p2": [12.0, 5.10], "label": "10.20 m 三線幹道全寬", "label_en": "10.20 m 3-lane arterial width"},
+        ]
+        geom = {
+            "bounds": bounds,
+            "drivable_polygon": poly_to_coords(drivable),
+            "drivable_holes": [],
+            "pedestrian_walkable": sidewalks,
+            "forbidden_zones": [],
+            "lanes": lanes,
+            "crosswalks": [],
+            "markings": markings,
+            "static_props": static_props,
+            "meter_annotations": meter_annotations,
+            "metadata": {"blueprint_id": bp_id, "clear_width_m": 10.20, "workzone_truck": True, "mobile_workzone": True},
+        }
+        actors = [
+            ActorSpec("WORK_MOBILE", "work_truck", "truck", "移動式施工防撞車", "Mobile Crash-Attenuator Truck", SplinePath(outer_pts), 1.65, s_init=21.0, v_init=1.55, priority=1),
+            ActorSpec("WORK_LEAD", "heavy_truck", "truck", "前導工程灑水車", "Lead Maintenance Truck", SplinePath(outer_pts), 1.85, s_init=34.0, v_init=1.75, priority=1),
+            ActorSpec("VEH_MID", "suv", "human", "中線並行休旅車", "Middle-Lane Adjacent SUV", SplinePath(mid_pts), 5.6, s_init=20.0, v_init=5.4, priority=1),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 5.2, s_init=3.0, v_init=4.8, priority=2, stop_s=15.0, turn_signal_window=(13.0, 38.0, -1)),
+            ActorSpec("VEH_FAST", "sedan", "human", "內線快速轎車", "Inner-Lane Fast Sedan", SplinePath(fast_pts), 6.8, s_init=10.0, v_init=6.6, priority=1),
+            ActorSpec("SCOOT_1", "scooter", "scooter", "中線閃避機車", "Middle-Lane Passing Scooter", SplinePath(mid_pts), 5.5, s_init=4.0, v_init=5.2, priority=1, start_delay=1.6),
+        ]
+        bp = make_blueprint(bp_id, "workzone_mobile", 10.20, 10.20, 3)
+        meta_ctx = {
+            "conflict_mode": "ramp_merge",
+            "primary_partner": "VEH_MID",
+            "wait_cycle": [["EGO", "VEH_MID"], ["EGO", "WORK_MOBILE"]],
+            "road_blueprint": bp,
+            "road_spec": {
+                "road_class": "workzone_mobile",
+                "clear_width_m": 10.20,
+                "lane_width_m": lw,
+                "summary": "三線幹道移動式施工防撞車與車道驟縮閃避變道（3.40m × 3）",
+                "summary_en": "3-lane arterial mobile crash-attenuator work truck and dynamic lane-drop bypass (3.40 m x 3)",
+            },
+        }
+        return geom, actors, meta_ctx
+
     is_alley = (bp_id == "alley_delivery_bottleneck")
     lane_w = 3.30 if is_alley else float(dims["roads"]["urban"]["mixed_lane"])  # 3.75
     bounds = {"minX": -31.5, "maxX": 31.5, "minY": -6.5, "maxY": 6.5}
@@ -2767,7 +2937,7 @@ def build_workzone_or_delivery(code: str, bp_id: str, dims: Dict[str, Any]) -> T
         actors = [
             ActorSpec("FLAGGER_1", "flagger", "flagger", "施工交管旗手", "Workzone Traffic Flagger", SplinePath(flagger_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
             ActorSpec("VEH_OPP", "suv", "human", "北道優先休旅車", "Northbound Priority SUV", SplinePath(opp_pts), 5.5, s_init=12.0, priority=1),
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.6, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, 1)),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.6, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, -1)),
             ActorSpec("SCOOT_1", "scooter", "scooter", "後方跟隨機車", "Trailing Scooter", SplinePath(scoot_pts), 4.6, s_init=0.2, priority=3, start_delay=1.6),
             ActorSpec("VEH_OPP2", "taxi", "human", "北道尾隨計程車", "Northbound Trailing Taxi", SplinePath(opp_pts), 5.2, s_init=2.0, priority=1, start_delay=0.8),
         ]
@@ -2776,7 +2946,7 @@ def build_workzone_or_delivery(code: str, bp_id: str, dims: Dict[str, Any]) -> T
         actors = [
             ActorSpec("FLAGGER_1", "flagger", "flagger", "義交旗手 (指揮棒)", "Flagger with Illuminated Baton", SplinePath(flagger_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
             ActorSpec("VEH_OPP", "sedan", "human", "北道優先轎車", "Northbound Priority Sedan", SplinePath(opp_pts), 5.6, s_init=12.5, priority=1),
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.6, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, 1)),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.6, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, -1)),
             ActorSpec("SCOOT_1", "scooter", "scooter", "施工跟車機車 1", "Workzone Scooter 1", SplinePath(scoot_pts), 4.6, s_init=0.2, priority=3, start_delay=1.5),
             ActorSpec("SCOOT_2", "scooter", "scooter", "對向機車 2", "Opposing Scooter 2", SplinePath(opp_pts), 5.4, s_init=2.5, priority=1, start_delay=0.6),
             ActorSpec("PED_1", "pedestrian", "pedestrian", "工區側邊行人", "Workzone Sidewalk Pedestrian", SplinePath(ped_pts), 1.15, priority=0, is_ped=True),
@@ -2785,7 +2955,7 @@ def build_workzone_or_delivery(code: str, bp_id: str, dims: Dict[str, Any]) -> T
         ped_pts = make_line_pts((-14.0, -lane_w - 1.1), (12.0, -lane_w - 1.1), 50)
         actors = [
             ActorSpec("VEH_OPP", "taxi", "human", "對向巷弄計程車", "Oncoming Alley Taxi", SplinePath(opp_pts), 4.5, s_init=12.0, priority=1),
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.2, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, 1)),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.2, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, -1)),
             ActorSpec("SCOOT_1", "scooter", "scooter", "外送機車", "Delivery Scooter", SplinePath(scoot_pts), 4.3, s_init=0.2, priority=3, start_delay=1.8),
             ActorSpec("PED_1", "pedestrian", "pedestrian", "超商卸貨人員", "Convenience-Store Worker", SplinePath(ped_pts), 1.05, priority=0, is_ped=True),
         ]
@@ -2818,13 +2988,22 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
     fast_w = float(dims["roads"]["urban"]["fast_lane"])     # 3.25
     mixed_w = float(dims["roads"]["urban"]["mixed_lane"])   # 3.75
     scoot_w = float(dims["roads"]["urban"]["scooter_lane"]) # 1.90
-    y_bot = -3.85
-    y_top = 9.55
-    drivable = box(-32.0, y_bot, 32.0, y_top)
-    sidewalks = [
-        poly_to_coords(box(-32.0, r2(y_bot - 2.1), 32.0, y_bot)),
-        poly_to_coords(box(-32.0, y_top, 32.0, r2(y_top + 2.1))),
-    ]
+    if bp_id == "arcade_counterflow_curb_28":
+        y_bot = -4.25
+        y_top = 9.55
+        drivable = box(-32.0, y_bot, 32.0, y_top)
+        sidewalks = [
+            poly_to_coords(box(-32.0, r2(y_bot - 2.1), 32.0, y_bot)),
+            poly_to_coords(box(-32.0, y_top, 32.0, r2(y_top + 2.1))),
+        ]
+    else:
+        y_bot = -3.85
+        y_top = 9.55
+        drivable = box(-32.0, y_bot, 32.0, y_top)
+        sidewalks = [
+            poly_to_coords(box(-32.0, r2(y_bot - 2.1), 32.0, y_bot)),
+            poly_to_coords(box(-32.0, y_top, 32.0, r2(y_top + 2.1))),
+        ]
 
     static_props: List[Dict[str, Any]] = []
     if bp_id == "double_parked_arterial":
@@ -2835,6 +3014,16 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
             make_prop("ARC_2", "arcade_pillar", 18.0, -4.95, dims, 0.0, "concrete"),
             make_prop("TREE_N1", "tree", 0.0, 10.75, dims, 0.0, "foliage"),
         ])
+    elif bp_id == "arcade_counterflow_curb_28":
+        static_props.extend([
+            make_prop("ARC_1", "arcade_pillar", -22.0, -5.35, dims, 0.0, "concrete"),
+            make_prop("ARC_2", "arcade_pillar", -6.0, -5.35, dims, 0.0, "concrete"),
+            make_prop("ARC_3", "arcade_pillar", 10.0, -5.35, dims, 0.0, "concrete"),
+            make_prop("ARC_4", "arcade_pillar", 24.0, -5.35, dims, 0.0, "concrete"),
+            make_prop("PARK_DOUBLE_28", "work_truck", -19.5, -2.95, dims, 0.0, "logistics"),
+            make_prop("TREE_N1", "tree", -12.0, 10.75, dims, 0.0, "foliage"),
+            make_prop("TREE_N2", "tree", 14.0, 10.75, dims, 0.0, "foliage"),
+        ])
     elif bp_id == "scooter_waiting_box_junction":
         static_props.extend([
             make_prop("ARC_1", "arcade_pillar", -20.0, -4.95, dims, 0.0, "concrete"),
@@ -2843,8 +3032,6 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
             make_prop("TREE_N1", "tree", -14.0, 10.75, dims, 0.0, "foliage"),
             make_prop("TREE_N2", "tree", 16.0, 10.75, dims, 0.0, "foliage"),
         ])
-        if code == "S28":
-            static_props.append(make_prop("PARK_DOUBLE_28", "work_truck", -19.5, -2.68, dims, 0.0, "logistics"))
     else:  # scooter_arterial_3lane
         static_props.extend([
             make_prop("BUS_SHELT", "bus_shelter", -16.0, -4.95, dims, 0.0, "glass"),
@@ -3427,9 +3614,9 @@ def build_scenario_scene(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[D
         return build_peak_market_family(code, bp_id, dims)
     if bp_id in ("emergency_boulevard_wide", "hospital_er_dropoff"):
         return build_emergency_or_hospital(code, bp_id, dims)
-    if bp_id in ("workzone_taper_flagger", "alley_delivery_bottleneck"):
+    if bp_id in ("workzone_taper_flagger", "mobile_workzone_arrow_truck", "alley_delivery_bottleneck"):
         return build_workzone_or_delivery(code, bp_id, dims)
-    if bp_id in ("scooter_arterial_3lane", "scooter_waiting_box_junction", "double_parked_arterial"):
+    if bp_id in ("scooter_arterial_3lane", "scooter_waiting_box_junction", "arcade_counterflow_curb_28", "double_parked_arterial"):
         return build_scooter_arterial_family(code, bp_id, dims)
     return build_crosswalk_and_special_corridors(code, bp_id, dims)
 
@@ -3993,6 +4180,7 @@ def simulate_policy(
     climate: Dict[str, Any],
     policy: str,
     dims: Dict[str, Any],
+    opponent_mode: str = "yielding",
 ) -> Dict[str, Any]:
     drivable_geom = Polygon(geom["drivable_polygon"], geom.get("drivable_holes", [])).buffer(0)
     ped_polys = [drivable_geom] + [Polygon(p).buffer(0) for p in geom.get("pedestrian_walkable", [])]
@@ -4177,6 +4365,11 @@ def simulate_policy(
                 if a.is_flagger:
                     phase_arr[i] += DT * 4.2
                     continue
+                if conflict_mode == "farm_single_lane_yield" and opponent_mode == "non_yielding" and a.id == "SCOOT_1":
+                    # In non_yielding reverse breakout, trailing scooter holds outside west mouth so EGO has clear reverse path
+                    if t < 18.0:
+                        v_arr[i] = 0.0
+                        continue
                 if t < a.start_delay:
                     v_arr[i] = 0.0
                     continue
@@ -4208,10 +4401,21 @@ def simulate_policy(
                         elif policy == "ehmi_intent":
                             v_des = a.v_des * speed_weather_scale * 1.06
                     elif conflict_mode == "farm_single_lane_yield":
-                        # S40 single-car farm lane: conservative_wait stalls face-to-face; non-deadlock policies pause while WT_1 reverses out east mouth, then cruise to exit!
+                        # S40 single-car 3.05m farm lane:
+                        # - yielding mode: WT_1 reverses out east mouth while EGO pauses, then EGO cruises to exit
+                        # - non_yielding mode (REG-018): WT_1 refuses to reverse; EGO activates eHMI + white reverse lights and backs cleanly out west mouth!
                         if policy == "conservative_wait":
                             if a.stop_s is not None and t >= 1.5:
                                 wants_stop_hold = True
+                        elif opponent_mode == "non_yielding":
+                            if t < 2.6:
+                                eff_stop_s = 16.5
+                                wants_stop_hold = True
+                            elif s > 0.08:
+                                v_des = -3.10
+                                scurve_arr[i] = None
+                            else:
+                                v_des = 0.0
                         else:
                             wt_idx = next((k for k, act in enumerate(actors) if act.id == "WT_1"), None)
                             wt_clear = wt_idx is None or despawned[wt_idx] or s_arr[wt_idx] <= 3.0
@@ -4239,9 +4443,16 @@ def simulate_policy(
                     # Once conflict is cleared on drive-through scenarios, resume full smooth cruise speed all the way to exit_despawn_s (ZERO mid-road crawl!)
                 elif a.id == meta_ctx.get("primary_partner"):
                     if conflict_mode == "farm_single_lane_yield":
-                        # On S40 single-car farm lane: conservative_wait deadlocks face-to-face; other policies reverse smoothly back out east mouth (s -> 0) and fade out!
+                        # On S40 single-car farm lane:
+                        # - conservative_wait: deadlocks face-to-face
+                        # - non_yielding: WT_1 refuses to reverse, holds briefly until EGO backs out, then drives straight through west exit!
+                        # - yielding: WT_1 reverses smoothly back out east mouth (s -> 0) and fades out
                         if policy == "conservative_wait":
                             if a.stop_s is not None and t >= 1.5:
+                                wants_stop_hold = True
+                        elif opponent_mode == "non_yielding":
+                            if not despawned[ego_idx] and s_arr[ego_idx] > 3.5 and t <= 10.5:
+                                eff_stop_s = 23.0
                                 wants_stop_hold = True
                         elif t >= 2.6 and s > 0.08:
                             v_des = -3.10
@@ -4494,8 +4705,17 @@ def simulate_policy(
                 # Drive-to-exit visibility fade over final 4.0m & clean road-end despawn
                 is_parking_ego = is_parked_mode and a.id == "EGO"
                 if (not a.is_ped) and (not a.is_flagger) and (not is_parking_ego):
-                    if conflict_mode == "farm_single_lane_yield" and a.id == "WT_1" and policy != "conservative_wait" and t >= 4.0:
-                        # Reversing farm truck fades linearly over final 4.0m as it backs out the east rural exit (s -> 0)
+                    is_reversing_out_s40 = (
+                        conflict_mode == "farm_single_lane_yield"
+                        and policy != "conservative_wait"
+                        and t >= 4.0
+                        and (
+                            (opponent_mode != "non_yielding" and a.id == "WT_1")
+                            or (opponent_mode == "non_yielding" and a.id == "EGO")
+                        )
+                    )
+                    if is_reversing_out_s40:
+                        # Reversing vehicle fades linearly over final 4.0m as it backs out rural road mouth (s -> 0)
                         if s_arr[i] <= 0.12:
                             vis_arr[i] = 0.0
                             despawned[i] = True
@@ -4925,6 +5145,72 @@ def check_no_cjk_in_en(obj: Any, path: str = "", hits: Optional[List[str]] = Non
 # MASTER GENERATOR + SHARD BUILDER + SYNC TO WEB/PUBLIC/DATA
 # =============================================================================
 
+def compute_road_width_spec(geom: Dict[str, Any], meta_ctx: Dict[str, Any]) -> Dict[str, Any]:
+    """REG-007 Single Source of Truth for road width shared across 3D geometry, metric rulers, and inspector rail."""
+    rb = meta_ctx["road_blueprint"]
+    rs = meta_ctx["road_spec"]
+    clear_w = r2(float(geom.get("metadata", {}).get("clear_width_m", rb.get("clear_width_m", rs.get("clear_width_m", 6.5)))))
+    total_w = r2(float(rb.get("total_width_m", clear_w)))
+    lane_w = r2(float(rs.get("lane_width_m", clear_w / max(1, int(rb.get("lane_count", 2))))))
+    lane_count = int(rb.get("lane_count", 2))
+    # Synchronize all derived clear_width_m fields so ZERO divergence exists anywhere
+    geom.setdefault("metadata", {})["clear_width_m"] = clear_w
+    rb["clear_width_m"] = clear_w
+    rs["clear_width_m"] = clear_w
+    return {
+        "total_width_m": total_w,
+        "clear_width_m": clear_w,
+        "lane_width_m": lane_w,
+        "lane_count": lane_count,
+    }
+
+
+def build_lane_arrows(code: str, bp_id: str, geom: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    REG-006: Explicit floor lane-arrow contract for every scenario.
+    Mixed lanes strictly emit ONLY compound arrows ('straight_left', 'straight_right',
+    'straight_left_right', 'straight') or 'none' — NEVER single 'left_only'/'right_only'!
+    """
+    arrows: List[Dict[str, Any]] = []
+    has_offset_lt = any(m.get("kind") == "offset_left_turn" for m in geom.get("tw_markings", []))
+    for idx, ln in enumerate(geom.get("lanes", [])):
+        pts = ln.get("centerline") or []
+        if len(pts) < 2:
+            continue
+        mid_i = min(len(pts) - 2, max(0, len(pts) // 3))
+        p0, p1 = pts[mid_i], pts[mid_i + 1]
+        dx = float(p1[0]) - float(p0[0])
+        dy = float(p1[1]) - float(p0[1])
+        if math.hypot(dx, dy) < 0.2:
+            continue
+        heading = r3(math.atan2(dy, dx))
+        kind = str(ln.get("kind", "")).lower()
+        lid = str(ln.get("id", f"L{idx}"))
+        is_dedicated_turn = ("offset_left" in kind) or (has_offset_lt and "left_only" in kind)
+        is_mixed = not is_dedicated_turn
+        if is_dedicated_turn:
+            arrow_type = "left_only"
+        elif any(k in kind for k in ("parking", "rural", "alley", "market", "roundabout", "mountain")):
+            arrow_type = "none"
+        elif "fast" in kind or "inner" in kind:
+            arrow_type = "straight_left" if has_offset_lt else "straight"
+        elif "mixed" in kind or "slow" in kind or "scooter" in kind:
+            arrow_type = "straight_right"
+        else:
+            arrow_type = "straight"
+        arrows.append(
+            {
+                "lane_id": lid,
+                "x": r2(float(p0[0])),
+                "y": r2(float(p0[1])),
+                "heading": heading,
+                "is_mixed_lane": is_mixed,
+                "arrow": arrow_type,
+            }
+        )
+    return arrows
+
+
 def generate_all_40() -> None:
     dims = load_dimensions()
     with open(SCENARIOS_PATH, "r", encoding="utf-8") as f:
@@ -4982,6 +5268,11 @@ def generate_all_40() -> None:
             _buf_poly = max(_buf_poly.geoms, key=lambda g: g.area)
         geom["road_buffered_polygon"] = poly_to_coords(_buf_poly, decimals=2)
 
+        # REG-007 unified road_width_spec SSoT + REG-006 explicit mixed-lane lane_arrows contract
+        rw_spec = compute_road_width_spec(geom, meta_ctx)
+        geom["road_width_spec"] = rw_spec
+        geom["lane_arrows"] = build_lane_arrows(code, bp_id, geom)
+
         prop_manifest = dict(sorted(Counter(p["type"] for p in geom["static_props"]).items()))
         actor_manifest = dict(sorted(Counter(a.type for a in actors).items()))
         road_bp = meta_ctx["road_blueprint"]
@@ -5018,6 +5309,13 @@ def generate_all_40() -> None:
         sc["actor_manifest"] = actor_manifest
         sc["fingerprint"] = fingerprint
         sc["road_spec"] = meta_ctx["road_spec"]
+        sc["road_width_spec"] = rw_spec
+        if "opponent_modes" in spec:
+            sc["opponent_modes"] = spec["opponent_modes"]
+            sc["opponent_mode"] = "non_yielding"
+        if "market_periods" in spec:
+            sc["market_periods"] = spec["market_periods"]
+            sc["default_market_period"] = "morning"
         sc["tw_markings"] = tw_tags["tw_markings"]
         sc["tw_signals"] = tw_tags["tw_signals"]
         sc["tw_hazards"] = tw_tags["tw_hazards"]
@@ -5044,19 +5342,29 @@ def generate_all_40() -> None:
 
         policies_out: Dict[str, Any] = {}
         for pol in POLICIES:
-            policies_out[pol] = simulate_policy(sc, geom, actors, meta_ctx, climate, pol, dims)
+            policies_out[pol] = simulate_policy(sc, geom, actors, meta_ctx, climate, pol, dims, opponent_mode="yielding")
 
         default_ehmi_pol = policies_out["ehmi_intent"]
         sc["end_state"] = default_ehmi_pol["end_state"]
         sc["timeline_milestones"] = default_ehmi_pol["timeline_milestones"]
 
-        traj_file_data = {
+        traj_file_data: Dict[str, Any] = {
             "code": code,
             "dt": DT,
             "duration": default_ehmi_pol["duration"],
             "actors": actors_json,
             "policies": policies_out,
         }
+        # REG-018: S40 ultra-narrow farm road exports genuine dual opponent_modes ('yielding' & 'non_yielding' reverse breakout!)
+        if code == "S40":
+            non_yielding_out: Dict[str, Any] = {}
+            for pol in POLICIES:
+                non_yielding_out[pol] = simulate_policy(sc, geom, actors, meta_ctx, climate, pol, dims, opponent_mode="non_yielding")
+            traj_file_data["opponent_mode"] = "non_yielding"
+            traj_file_data["opponent_modes"] = {
+                "yielding": policies_out,
+                "non_yielding": non_yielding_out,
+            }
 
         overlaps, off_road, occ_err, min_clr, errs = verify_scenario_shapely(code, geom, traj_file_data, climate, dims)
         cjk_hits = check_no_cjk_in_en(traj_file_data, f"traj.{code}")
@@ -5154,14 +5462,11 @@ def generate_all_40() -> None:
             "category_label": sc["category_label"],
             "category_label_en": sc["category_label_en"],
             "is_official_scope": sc["is_official_scope"],
-            "scope_tag": sc["scope_tag"],
-            "scope_tag_en": sc["scope_tag_en"],
             "name": sc["name"],
             "name_en": sc["name_en"],
             "description": sc["description"],
             "description_en": sc["description_en"],
             "template_id": sc["template_id"],
-            "weather_tint": sc["weather_tint"],
             "climate_profile": sc["climate_profile"],
             "road_blueprint": sc["road_blueprint"],
             "fingerprint": sc["fingerprint"],
@@ -5169,12 +5474,19 @@ def generate_all_40() -> None:
             "default_ehmi": sc.get("default_ehmi", False),
             "default_params": dp_slim,
             "road_spec": rs_slim,
+            "road_width_spec": sc["road_width_spec"],
             "source_title": sc["source_title"],
             "source_title_en": sc["source_title_en"],
             "source_url": sc["source_url"],
             "end_state": sc["end_state"],
             "timeline_milestones": sc["timeline_milestones"],
         }
+        if sc.get("opponent_modes"):
+            idx_item["opponent_modes"] = sc["opponent_modes"]
+            idx_item["opponent_mode"] = "non_yielding"
+        if sc.get("market_periods"):
+            idx_item["market_periods"] = sc["market_periods"]
+            idx_item["default_market_period"] = "morning"
         for tk in ("tw_markings", "tw_signals", "tw_hazards", "visual_noise", "tw_feature_tags"):
             if sc.get(tk):
                 idx_item[tk] = sc[tk]

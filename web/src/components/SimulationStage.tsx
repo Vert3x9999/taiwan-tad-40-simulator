@@ -24,6 +24,7 @@ import {
 import { useSimStore } from '../store/simStore';
 import type {
   CameraMode,
+  ClimateProfile,
   DimensionsConfig,
   EgoStatusKey,
   EhmiMode,
@@ -32,6 +33,8 @@ import type {
   EntityMotionState,
   EntityType,
   HoveredEntity,
+  MarketPeriod,
+  OpponentMode,
   OverlayFlags,
   PlaybackSpeed,
   PolicyId,
@@ -401,6 +404,8 @@ export function SimulationStage({
   const [detectRate, setDetectRate] = useState(0.85);
   const [misreadRate, setMisreadRate] = useState(0.08);
   const [ehmiOverride, setEhmiOverride] = useState<EhmiOverrideMode>('auto');
+  const [opponentMode, setOpponentMode] = useState<OpponentMode>('yielding');
+  const [marketPeriod, setMarketPeriod] = useState<MarketPeriod>('morning');
 
   const code = scenario?.code ?? 'S31';
   const playheadRef = useRef<number>(2.8);
@@ -459,17 +464,31 @@ export function SimulationStage({
     };
   }, [layersOpen]);
 
-  // Push scenario climate to shared simStore for 3D WeatherClimateRig & Occlusion
-  useEffect(() => {
-    useSimStore.getState().setActiveClimate(scenario?.climate_profile ?? null);
-  }, [scenario]);
+  const effectiveClimate = useMemo<ClimateProfile | null>(() => {
+    const base = scenario?.climate_profile ?? null;
+    if (!base) return null;
+    if ((code === 'S31' || Boolean(scenario?.market_periods?.length)) && marketPeriod === 'night') {
+      return {
+        ...base,
+        time_of_day: 'night_urban',
+      };
+    }
+    return base;
+  }, [scenario, code, marketPeriod]);
 
-  // Reset signal sliders when scenario defaults change
+  // Push scenario climate (including S31 morning/night market override) to shared simStore
+  useEffect(() => {
+    useSimStore.getState().setActiveClimate(effectiveClimate);
+  }, [effectiveClimate]);
+
+  // Reset signal sliders & scenario-specific toggles when scenario changes
   useEffect(() => {
     const dp = scenario?.default_params;
     setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
     setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
     setEhmiOverride('auto');
+    setOpponentMode('yielding');
+    setMarketPeriod('morning');
     handleHoverEntity(null);
   }, [code, scenario, handleHoverEntity]);
 
@@ -519,7 +538,9 @@ export function SimulationStage({
     };
   }, [code]);
 
-  const policyData = trajectory?.policies?.[policy] ?? null;
+  const activePoliciesMap =
+    trajectory?.opponent_modes?.[opponentMode] ?? trajectory?.policies;
+  const policyData = activePoliciesMap?.[policy] ?? null;
   const duration = policyData?.duration ?? trajectory?.duration ?? 18.0;
   const dt = trajectory?.dt ?? 0.1;
 
@@ -1027,15 +1048,34 @@ export function SimulationStage({
   const scenarioTitle = scenario
     ? pickText(locale, scenario.name_en, scenario.name, code)
     : code;
-  const climate = scenario?.climate_profile ?? null;
+  const climate = effectiveClimate;
   const weatherText = climate
     ? `${WEATHER_LABELS[locale][climate.weather]} · ${TIME_OF_DAY_LABELS[locale][climate.time_of_day]}`
     : null;
   const clearWidthM =
+    roadGeometry?.road_width_spec?.clear_width_m ??
+    scenario?.road_width_spec?.clear_width_m ??
     roadGeometry?.metadata?.clear_width_m ??
     scenario?.road_blueprint?.clear_width_m ??
     scenario?.road_spec?.clear_width_m;
   const activePolicyShort = POLICY_LABELS[locale][policy].short;
+  const hasOpponentModeToggle = Boolean(
+    code === 'S40' || scenario?.opponent_modes?.length || trajectory?.opponent_modes
+  );
+  const hasMarketPeriodToggle = Boolean(
+    code === 'S31' || scenario?.market_periods?.length
+  );
+
+  const handleSelectOpponentMode = useCallback(
+    (nextMode: OpponentMode) => {
+      setOpponentMode(nextMode);
+      endHoldRemainingRef.current = 0;
+      setCompletionHold(false);
+      playheadRef.current = 0.0;
+      setPlayheadSec(0.0);
+    },
+    []
+  );
 
   const handleScrubberPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -1539,6 +1579,7 @@ export function SimulationStage({
               actors={stableActors}
               frame={initialCanvasFrame}
               dimensions={dimensions}
+              climate={effectiveClimate}
               onHoverEntity={handleHoverEntity}
             />
 
@@ -1557,6 +1598,82 @@ export function SimulationStage({
                   <span className="shrink-0">{t('railWeatherLabel')}</span>
                   <span className="opacity-35">|</span>
                   <span className="text-[var(--text)]">{weatherText}</span>
+                </div>
+              )}
+
+              {/* S40 Interactive Opponent Mode Toggle: [ 對方配合 | 對方拒讓 ] (REG-018) */}
+              {hasOpponentModeToggle && (
+                <div
+                  data-testid="s40-opponent-mode-toggle"
+                  className="pointer-events-auto inline-flex items-center gap-1 p-0.5 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border-strong)] w-fit text-[10px]"
+                >
+                  <span className="px-1.5 text-[var(--text-muted)] uppercase">
+                    {t('opponentModeLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="opponent-mode-yielding"
+                    aria-pressed={opponentMode === 'yielding'}
+                    onClick={() => handleSelectOpponentMode('yielding')}
+                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                      opponentMode === 'yielding'
+                        ? 'bg-[var(--bg)] text-[var(--text)] border border-[var(--border-strong)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('opponentModeYielding')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="opponent-mode-non_yielding"
+                    aria-pressed={opponentMode === 'non_yielding'}
+                    onClick={() => handleSelectOpponentMode('non_yielding')}
+                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                      opponentMode === 'non_yielding'
+                        ? 'bg-[var(--bg)] text-[var(--ehmi)] border border-[var(--ehmi)]/60'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('opponentModeNonYielding')}
+                  </button>
+                </div>
+              )}
+
+              {/* S31 Consolidated Market Period Toggle: [ 清晨早市 | 黃昏夜市 ] (REG-025) */}
+              {hasMarketPeriodToggle && (
+                <div
+                  data-testid="s31-market-period-toggle"
+                  className="pointer-events-auto inline-flex items-center gap-1 p-0.5 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border-strong)] w-fit text-[10px]"
+                >
+                  <span className="px-1.5 text-[var(--text-muted)] uppercase">
+                    {t('marketPeriodLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="market-period-morning"
+                    aria-pressed={marketPeriod === 'morning'}
+                    onClick={() => setMarketPeriod('morning')}
+                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                      marketPeriod === 'morning'
+                        ? 'bg-[var(--bg)] text-[var(--text)] border border-[var(--border-strong)]'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('marketPeriodMorning')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="market-period-night"
+                    aria-pressed={marketPeriod === 'night'}
+                    onClick={() => setMarketPeriod('night')}
+                    className={`px-2 py-0.5 cursor-pointer transition-colors ${
+                      marketPeriod === 'night'
+                        ? 'bg-[var(--bg)] text-[var(--ehmi)] border border-[var(--ehmi)]/60'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('marketPeriodNight')}
+                  </button>
                 </div>
               )}
 
@@ -1714,12 +1831,12 @@ export function SimulationStage({
                   : 'bottom-3 w-[calc(100%-24px)] px-3.5 py-2'
               } left-1/2 -translate-x-1/2 max-w-[820px] z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col gap-1.5 font-mono-tech text-[11px] shadow-lg`}
             >
-              {/* Completion Status Pill floating directly above timeline (1.5s soft hold) */}
+              {/* Completion Status Pill floating directly above timeline (1.5s soft hold, REG-022 >= 14px gap) */}
               {completionHold && (
                 <div
                   data-testid="sim-complete-badge"
                   data-end-state={resolvedEndState}
-                  className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 px-3 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-24px)] shadow-md"
+                  className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-4 z-30 px-3 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-24px)] shadow-md"
                 >
                   <span
                     style={{

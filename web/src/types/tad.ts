@@ -329,6 +329,25 @@ export interface ScenarioDefaultParams {
   [key: string]: unknown;
 }
 
+export type OpponentMode = 'yielding' | 'non_yielding';
+export type MarketPeriod = 'morning' | 'night';
+
+export interface RoadWidthSpec {
+  total_width_m: number;
+  clear_width_m: number;
+  lane_width_m: number;
+  lane_count: number;
+}
+
+export interface LaneArrowSpec {
+  lane_id: string;
+  x: number;
+  y: number;
+  heading: number;
+  is_mixed_lane: boolean;
+  arrow: 'straight' | 'straight_left' | 'straight_right' | 'straight_left_right' | 'left_only' | 'right_only' | 'none';
+}
+
 export interface ScenarioMeta {
   id: string;
   code: string;
@@ -336,7 +355,7 @@ export interface ScenarioMeta {
   category_label: string;
   category_label_en?: string;
   is_official_scope: boolean;
-  scope_tag: string;
+  scope_tag?: string;
   scope_tag_en?: string;
   name: string;
   name_en?: string;
@@ -354,6 +373,11 @@ export interface ScenarioMeta {
   default_ehmi?: boolean;
   default_params?: ScenarioDefaultParams;
   road_spec?: ScenarioRoadSpec;
+  road_width_spec?: RoadWidthSpec;
+  opponent_modes?: OpponentMode[];
+  opponent_mode?: OpponentMode;
+  market_periods?: MarketPeriod[];
+  default_market_period?: MarketPeriod;
   source_id?: string;
   source_title: string;
   source_title_en?: string;
@@ -472,6 +496,8 @@ export interface RoadGeometry {
   tw_signals?: TwSignalItem[];
   tw_hazards?: TwHazardSpec[];
   visual_noise?: VisualNoiseItem[];
+  road_width_spec?: RoadWidthSpec;
+  lane_arrows?: LaneArrowSpec[];
   metadata?: {
     angle_deg?: number;
     offset_m?: number;
@@ -565,6 +591,8 @@ export interface ScenarioTrajectoryFile {
   duration: number;
   actors: TrajectoryActor[];
   policies: Record<PolicyId, PolicyTrajectoryData>;
+  opponent_mode?: OpponentMode;
+  opponent_modes?: Record<OpponentMode, Record<PolicyId, PolicyTrajectoryData>>;
 }
 
 export interface SampleResultRow {

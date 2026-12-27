@@ -207,61 +207,61 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
 
   const base: Record<TimeOfDay, LightingPreset> = {
     dawn_low_sun: {
-      sunOffset: [48, 12, 18],
-      sunColor: '#FFC996',
-      sunIntensityMult: 1.12,
-      ambientColor: '#DFD8F0',
-      ambientMult: 1.08,
-      hemiSky: '#F2DFD0',
-      hemiGround: isDark ? '#242136' : '#CFC6BD',
-      hemiMult: 1.1,
-      fillColor: '#A6C0E8',
-      fillMult: 1.12,
-      bgTint: isDark ? '#141220' : '#F6EFE6',
-      bgTintWeight: 0.45,
-      lightformerTop: '#F0DFD0',
-      lightformerKey: '#FFD0A0',
-      lightformerRim: '#9AB2DC',
-      lightformerIntensity: isDark ? 1.55 : 1.15,
-      exposure: 1.06,
+      sunOffset: [48, 14, 18],
+      sunColor: '#FFD19E',
+      sunIntensityMult: 1.32,
+      ambientColor: '#EAE2F2',
+      ambientMult: 1.24,
+      hemiSky: '#F7E5D4',
+      hemiGround: isDark ? '#3D3B4D' : '#CFC6BD',
+      hemiMult: 1.24,
+      fillColor: '#B8CEF0',
+      fillMult: 1.18,
+      bgTint: isDark ? '#3A4258' : '#F6EFE6',
+      bgTintWeight: isDark ? 0.9 : 0.45,
+      lightformerTop: '#F5E4D4',
+      lightformerKey: '#FFD4A4',
+      lightformerRim: '#A8BFE6',
+      lightformerIntensity: isDark ? 1.7 : 1.18,
+      exposure: 1.1,
     },
     noon_harsh: {
       sunOffset: [16, 54, 14],
-      sunColor: '#FFFBF2',
-      sunIntensityMult: 1.15,
-      ambientColor: '#E8E6F2',
-      ambientMult: 1.0,
+      sunColor: '#FFFDF7',
+      sunIntensityMult: 1.48,
+      ambientColor: '#F2F4FA',
+      ambientMult: 1.36,
       hemiSky: '#FFFFFF',
-      hemiGround: isDark ? '#201E2C' : '#D6D2C7',
-      hemiMult: 1.0,
-      fillColor: '#BDD0EA',
-      fillMult: 0.9,
-      bgTint: isDark ? '#0B0A10' : '#F7F6F2',
-      bgTintWeight: 0.0,
+      hemiGround: isDark ? '#495264' : '#D6D2C7',
+      hemiMult: 1.34,
+      fillColor: '#D6E4F8',
+      fillMult: 1.15,
+      bgTint: isDark ? '#4A5C75' : '#F7F6F2',
+      bgTintWeight: isDark ? 0.94 : 0.0,
       lightformerTop: '#FFFFFF',
-      lightformerKey: '#FFF8EB',
-      lightformerRim: '#BFD0EB',
-      lightformerIntensity: isDark ? 1.5 : 1.2,
-      exposure: 1.02,
+      lightformerKey: '#FFFBF0',
+      lightformerRim: '#CEDEF4',
+      lightformerIntensity: isDark ? 1.85 : 1.24,
+      exposure: 1.12,
     },
     dusk_rush: {
       sunOffset: [-42, 14, 24],
-      sunColor: '#FFA970',
-      sunIntensityMult: 0.92,
-      ambientColor: '#B8AED4',
-      ambientMult: 0.85,
-      hemiSky: '#D6A89E',
-      hemiGround: isDark ? '#191626' : '#C2B7BC',
-      hemiMult: 0.88,
-      fillColor: '#8B9FD4',
-      fillMult: 1.1,
-      bgTint: isDark ? '#131020' : '#EAE4E2',
-      bgTintWeight: 0.55,
-      lightformerTop: '#D4B6C4',
-      lightformerKey: '#FFB07A',
-      lightformerRim: '#7D96CF',
-      lightformerIntensity: isDark ? 1.25 : 1.0,
-      exposure: 1.0,
+      sunColor: '#FFAC72',
+      sunIntensityMult: 1.12,
+      ambientColor: '#CCC0DE',
+      ambientMult: 1.02,
+      hemiSky: '#E0B2A4',
+      hemiGround: isDark ? '#2A2538' : '#C2B7BC',
+      hemiMult: 1.04,
+      fillColor: '#98ACE0',
+      fillMult: 1.12,
+      bgTint: isDark ? '#282236' : '#EAE4E2',
+      bgTintWeight: isDark ? 0.85 : 0.55,
+      lightformerTop: '#DEC0CC',
+      lightformerKey: '#FFB580',
+      lightformerRim: '#8BA2D8',
+      lightformerIntensity: isDark ? 1.4 : 1.04,
+      exposure: 1.04,
     },
     night_urban: {
       sunOffset: [-22, 34, -20],
@@ -387,13 +387,17 @@ function WeatherPrecipitation({
   palette: ScenePalette;
   theme: ThemeMode;
 }) {
-  const isRain = weather === 'light_rain' || weather === 'heavy_downpour' || weather === 'windy_gust';
   const isDownpour = weather === 'heavy_downpour';
   const isWindy = weather === 'windy_gust';
+  const hasRainStreaks =
+    weather === 'light_rain' ||
+    weather === 'heavy_downpour' ||
+    (weather === 'windy_gust' && rainIntensity > 0.08);
+  const isRain = hasRainStreaks || isWindy;
 
-  const count = isDownpour ? 1200 : isWindy ? 620 : weather === 'light_rain' ? 460 : 0;
-  const splashCount = isDownpour ? 90 : weather === 'light_rain' ? 35 : 0;
-  const debrisCount = isWindy ? 52 : 0;
+  const count = isDownpour ? 920 : hasRainStreaks && isWindy ? 360 : weather === 'light_rain' ? 380 : 0;
+  const splashCount = isDownpour ? 80 : weather === 'light_rain' ? 32 : 0;
+  const debrisCount = isWindy ? 48 : 0;
 
   const rainMeshRef = useRef<THREE.InstancedMesh>(null);
   const splashMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -486,12 +490,12 @@ function WeatherPrecipitation({
       : Math.min(0.18, Math.max(0.06, windMps * 0.015));
 
   const rainOpacity = isDownpour
-    ? theme === 'dark' ? 0.52 : 0.58
+    ? theme === 'dark' ? 0.21 : 0.23
     : isWindy
-      ? theme === 'dark' ? 0.42 : 0.46
-      : theme === 'dark' ? 0.34 : 0.4;
+      ? theme === 'dark' ? 0.17 : 0.19
+      : theme === 'dark' ? 0.14 : 0.16;
 
-  const rainRadius = isDownpour ? 0.022 : 0.015;
+  const rainRadius = isDownpour ? 0.01 : 0.007;
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -526,7 +530,7 @@ function WeatherPrecipitation({
       for (let i = 0; i < splashes.length; i++) {
         const sp = splashes[i];
         const cycle = (t * sp.speed + sp.phase) % 1.0;
-        const sc = 0.12 + cycle * 0.42;
+        const sc = 0.08 + cycle * 0.24;
         dummy.position.set(sp.x, 0.018, sp.z);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(sc, sc, 1);
@@ -571,11 +575,11 @@ function WeatherPrecipitation({
 
       {splashes.length > 0 && (
         <instancedMesh ref={splashMeshRef} args={[undefined, undefined, splashes.length]} frustumCulled={false}>
-          <ringGeometry args={[0.72, 1.0, 12]} />
+          <ringGeometry args={[0.76, 1.0, 12]} />
           <meshBasicMaterial
             color={palette.rainColor}
             transparent
-            opacity={isDownpour ? 0.34 : 0.22}
+            opacity={isDownpour ? 0.17 : 0.12}
             depthWrite={false}
             side={THREE.DoubleSide}
           />

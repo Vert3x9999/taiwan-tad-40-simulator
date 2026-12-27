@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-28T01:22:25+08:00",
+  "updated_at": "2026-12-28T07:09:12+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -227,6 +227,12 @@
         "exit_fade_start_s": 24.1,
         "special_event_s": 2.5,
         "special_event_key": "leading_ped_interval"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
+        "lane_width_m": 3.25,
+        "lane_count": 4
       }
     },
     {
@@ -338,6 +344,12 @@
         "yield_trigger_s": 3.2,
         "cleared_s": 6.6,
         "exit_fade_start_s": 11.3
+      },
+      "road_width_spec": {
+        "total_width_m": 8.75,
+        "clear_width_m": 8.75,
+        "lane_width_m": 3.25,
+        "lane_count": 3
       }
     },
     {
@@ -457,6 +469,12 @@
         "yield_trigger_s": 5.2,
         "cleared_s": 12.0,
         "exit_fade_start_s": 15.9
+      },
+      "road_width_spec": {
+        "total_width_m": 6.8,
+        "clear_width_m": 6.8,
+        "lane_width_m": 3.4,
+        "lane_count": 2
       }
     },
     {
@@ -590,6 +608,12 @@
         "exit_fade_start_s": 15.8,
         "special_event_s": 5.0,
         "special_event_key": "reversible_lane"
+      },
+      "road_width_spec": {
+        "total_width_m": 8.7,
+        "clear_width_m": 8.7,
+        "lane_width_m": 4.35,
+        "lane_count": 2
       }
     },
     {
@@ -710,6 +734,12 @@
         "exit_fade_start_s": 23.5,
         "special_event_s": 4.5,
         "special_event_key": "flashing_yellow_red"
+      },
+      "road_width_spec": {
+        "total_width_m": 5.8,
+        "clear_width_m": 2.9,
+        "lane_width_m": 2.9,
+        "lane_count": 2
       }
     },
     {
@@ -836,6 +866,12 @@
         "exit_fade_start_s": 15.0,
         "special_event_s": 3.8,
         "special_event_key": "creep_and_peek"
+      },
+      "road_width_spec": {
+        "total_width_m": 6.4,
+        "clear_width_m": 3.1,
+        "lane_width_m": 3.15,
+        "lane_count": 2
       }
     },
     {
@@ -845,8 +881,8 @@
       "category_label": "天候與日夜",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "進出隧道明暗驟變與車流匯入",
-      "description": "國道與快速道路隧道出入口短暫曝光切換，考驗純視覺系統對前方緩行車輛與切入機車的即時測距能力。",
+      "name": "長隧道出入口明暗驟變與主線慢車安全變道",
+      "description": "純國道厚壁實心長隧道（無匯流匝道混雜）出洞口短暫曝光切換，考驗純視覺系統對洞口前方慢行大貨車之即時測距與平順變換車道。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "ehmi_intent",
@@ -861,7 +897,7 @@
       "source_title": "7Car 小七車觀點：TAD 台北路線涵蓋快速道路與國道1號、國道3號",
       "source_url": "https://www.7car.tw/articles/read/118871",
       "template_id": "freeway_tunnel_portal",
-      "template_label": "2 線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
+      "template_label": "58m 厚壁實心剖面長隧道（3.65m × 2 主線 + 3.00m 路肩，純出洞口明暗變道，無匯流混雜）",
       "weather_tint": "tunnel",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -901,13 +937,13 @@
         "road_class": "freeway",
         "clear_width_m": 7.3,
         "lane_width_m": 3.65,
-        "summary": "2 線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
-        "summary_en": "2-lane mainline (3.65 m x 2) + 3.00 m shoulder + 3.65 m accel ramp & hatched gore"
+        "summary": "58m 厚壁實心剖面長隧道（3.65m × 2 主線 + 3.00m 路肩，純出洞口明暗變道，無匯流混雜）",
+        "summary_en": "58 m solid cutaway tunnel (3.65 m x 2 mainline + 3.00 m shoulder, pure tunnel luminance pass)"
       },
       "category_label_en": "Weather & Lighting",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Freeway Tunnel Portal Exposure Shift & Ramp Merge",
-      "description_en": "Abrupt luminance transition exiting a freeway tunnel portal tests pure-vision distance estimation against slow mainline trucks and merging traffic.",
+      "name_en": "Freeway Long Tunnel Portal Exposure Shift & Mainline Lead Pass",
+      "description_en": "Pure solid-walled freeway tunnel exit (separated from interchange ramps) testing pure-vision luminance adaptation and safe mainline lane change around a slow truck.",
       "source_title_en": "7Car: TAD Taipei Route Includes Expressways and National Freeways 1 & 3",
       "climate_profile": {
         "time_of_day": "tunnel_transition",
@@ -925,10 +961,10 @@
         "total_width_m": 10.3,
         "clear_width_m": 7.3,
         "lane_count": 2,
-        "has_forbidden_zone": true
+        "has_forbidden_zone": false
       },
       "prop_manifest": {
-        "jersey_barrier": 1,
+        "jersey_barrier": 2,
         "sound_wall": 3
       },
       "actor_manifest": {
@@ -938,7 +974,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "d76d26c93256b36a",
+      "fingerprint": "d7ee0f30d9589841",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -947,9 +983,15 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 10.2,
-        "cleared_s": 7.9,
-        "exit_fade_start_s": 12.5
+        "yield_trigger_s": 3.2,
+        "cleared_s": 6.6,
+        "exit_fade_start_s": 10.7
+      },
+      "road_width_spec": {
+        "total_width_m": 10.3,
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
+        "lane_count": 2
       }
     },
     {
@@ -1073,6 +1115,12 @@
         "exit_fade_start_s": 16.8,
         "special_event_s": 5.5,
         "special_event_key": "flashing_ped_signal"
+      },
+      "road_width_spec": {
+        "total_width_m": 8.7,
+        "clear_width_m": 8.7,
+        "lane_width_m": 4.35,
+        "lane_count": 2
       }
     },
     {
@@ -1178,22 +1226,22 @@
       },
       "fingerprint": "2f4714b82d452567",
       "tw_markings": [],
-      "tw_signals": [
-        "flashing_yellow_red"
-      ],
+      "tw_signals": [],
       "tw_hazards": [],
       "visual_noise": [],
-      "tw_feature_tags": [
-        "flashing_yellow_red"
-      ],
+      "tw_feature_tags": [],
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.5,
         "cleared_s": 19.4,
-        "exit_fade_start_s": 23.6,
-        "special_event_s": 4.5,
-        "special_event_key": "flashing_yellow_red"
+        "exit_fade_start_s": 23.6
+      },
+      "road_width_spec": {
+        "total_width_m": 5.4,
+        "clear_width_m": 2.7,
+        "lane_width_m": 2.7,
+        "lane_count": 2
       }
     },
     {
@@ -1323,6 +1371,12 @@
         "exit_fade_start_s": 18.6,
         "special_event_s": 2.5,
         "special_event_key": "leading_ped_interval"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
+        "lane_width_m": 3.25,
+        "lane_count": 6
       }
     },
     {
@@ -1449,6 +1503,12 @@
         "yield_trigger_s": 2.4,
         "cleared_s": 14.5,
         "exit_fade_start_s": 17.7
+      },
+      "road_width_spec": {
+        "total_width_m": 6.5,
+        "clear_width_m": 6.5,
+        "lane_width_m": 3.25,
+        "lane_count": 2
       }
     },
     {
@@ -1474,7 +1534,7 @@
       "source_title": "7Car 小七車觀點：市區複雜路口與人車交織路測要求",
       "source_url": "https://www.7car.tw/articles/read/118871",
       "template_id": "multi_leg_5way_urban",
-      "template_label": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）",
+      "template_label": "五岔非對稱市區路口（3.25m 等寬四車道 + 0.40m 斑馬線）",
       "weather_tint": "clear",
       "default_policy": "fixed_priority",
       "default_ehmi": false,
@@ -1512,10 +1572,10 @@
       ],
       "road_spec": {
         "road_class": "urban_multi_leg",
-        "clear_width_m": 14.0,
+        "clear_width_m": 13.0,
         "lane_width_m": 3.25,
-        "summary": "五岔非對稱市區路口（3.25m 快車道 + 3.75m 混合車道 + 0.40m 斑馬線）",
-        "summary_en": "5-leg asymmetric urban junction (3.25 m fast + 3.75 m mixed lanes + 0.40 m zebra stripes)"
+        "summary": "五岔非對稱市區路口（3.25m 等寬四車道 + 0.40m 斑馬線）",
+        "summary_en": "5-leg asymmetric urban junction (3.25 m uniform 4-lane + 0.40 m zebra stripes)"
       },
       "category_label_en": "Junction Geometry",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -1535,8 +1595,8 @@
       "road_blueprint": {
         "blueprint_id": "multi_leg_5way_urban",
         "road_class": "urban_multi_leg",
-        "total_width_m": 14.0,
-        "clear_width_m": 14.0,
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
         "lane_count": 4,
         "has_forbidden_zone": false
       },
@@ -1552,7 +1612,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "198aab60847a5e8c",
+      "fingerprint": "402d5b01c076ac0c",
       "tw_markings": [
         "two_stage_turn_box",
         "no_motorcycle_lane",
@@ -1574,6 +1634,12 @@
         "yield_trigger_s": 2.1,
         "cleared_s": 14.9,
         "exit_fade_start_s": 18.3
+      },
+      "road_width_spec": {
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
+        "lane_width_m": 3.25,
+        "lane_count": 4
       }
     },
     {
@@ -1688,7 +1754,13 @@
         "conflict_start_s": 0.8,
         "yield_trigger_s": 0.8,
         "cleared_s": 13.1,
-        "exit_fade_start_s": 15.5
+        "exit_fade_start_s": 15.4
+      },
+      "road_width_spec": {
+        "total_width_m": 6.0,
+        "clear_width_m": 6.0,
+        "lane_width_m": 3.0,
+        "lane_count": 2
       }
     },
     {
@@ -1806,6 +1878,12 @@
         "yield_trigger_s": 3.2,
         "cleared_s": 8.2,
         "exit_fade_start_s": 11.9
+      },
+      "road_width_spec": {
+        "total_width_m": 9.5,
+        "clear_width_m": 7.0,
+        "lane_width_m": 3.5,
+        "lane_count": 2
       }
     },
     {
@@ -1926,6 +2004,12 @@
         "exit_fade_start_s": 13.7,
         "special_event_s": 5.0,
         "special_event_key": "off_tracking_blindspot"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.95,
+        "clear_width_m": 10.95,
+        "lane_width_m": 3.65,
+        "lane_count": 3
       }
     },
     {
@@ -2052,6 +2136,12 @@
         "exit_fade_start_s": 17.3,
         "special_event_s": 3.8,
         "special_event_key": "creep_and_peek"
+      },
+      "road_width_spec": {
+        "total_width_m": 7.4,
+        "clear_width_m": 7.4,
+        "lane_width_m": 3.7,
+        "lane_count": 2
       }
     },
     {
@@ -2181,6 +2271,12 @@
         "exit_fade_start_s": 22.6,
         "special_event_s": 4.5,
         "special_event_key": "rail_crossing"
+      },
+      "road_width_spec": {
+        "total_width_m": 5.8,
+        "clear_width_m": 5.8,
+        "lane_width_m": 2.9,
+        "lane_count": 2
       }
     },
     {
@@ -2308,6 +2404,12 @@
         "exit_fade_start_s": 15.4,
         "special_event_s": 3.8,
         "special_event_key": "creep_and_peek"
+      },
+      "road_width_spec": {
+        "total_width_m": 10.2,
+        "clear_width_m": 5.4,
+        "lane_width_m": 2.7,
+        "lane_count": 2
       }
     },
     {
@@ -2439,6 +2541,12 @@
         "exit_fade_start_s": 11.2,
         "special_event_s": 3.5,
         "special_event_key": "micro_ebike"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.4,
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -2555,6 +2663,12 @@
         "yield_trigger_s": 4.5,
         "cleared_s": 16.7,
         "exit_fade_start_s": 35.3
+      },
+      "road_width_spec": {
+        "total_width_m": 13.95,
+        "clear_width_m": 10.95,
+        "lane_width_m": 3.65,
+        "lane_count": 3
       }
     },
     {
@@ -2678,6 +2792,12 @@
         "exit_fade_start_s": 15.4,
         "special_event_s": 5.8,
         "special_event_key": "two_stage_turn_box"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.4,
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -2806,6 +2926,12 @@
         "exit_fade_start_s": 19.0,
         "special_event_s": 3.0,
         "special_event_key": "exclusive_ped_phase"
+      },
+      "road_width_spec": {
+        "total_width_m": 9.9,
+        "clear_width_m": 9.9,
+        "lane_width_m": 4.95,
+        "lane_count": 2
       }
     },
     {
@@ -2938,6 +3064,12 @@
         "exit_fade_start_s": 23.3,
         "special_event_s": 5.4,
         "special_event_key": "dooring_event"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.0,
+        "clear_width_m": 13.0,
+        "lane_width_m": 6.5,
+        "lane_count": 2
       }
     },
     {
@@ -3064,6 +3196,12 @@
         "exit_fade_start_s": 19.8,
         "special_event_s": 5.0,
         "special_event_key": "off_tracking_blindspot"
+      },
+      "road_width_spec": {
+        "total_width_m": 7.5,
+        "clear_width_m": 3.75,
+        "lane_width_m": 3.75,
+        "lane_count": 1
       }
     },
     {
@@ -3188,6 +3326,12 @@
         "exit_fade_start_s": 20.5,
         "special_event_s": 4.2,
         "special_event_key": "double_parking_bypass"
+      },
+      "road_width_spec": {
+        "total_width_m": 7.5,
+        "clear_width_m": 3.75,
+        "lane_width_m": 3.75,
+        "lane_count": 2
       }
     },
     {
@@ -3312,6 +3456,12 @@
         "exit_fade_start_s": 17.7,
         "special_event_s": 5.0,
         "special_event_key": "off_tracking_blindspot"
+      },
+      "road_width_spec": {
+        "total_width_m": 10.3,
+        "clear_width_m": 10.3,
+        "lane_width_m": 5.15,
+        "lane_count": 2
       }
     },
     {
@@ -3442,6 +3592,12 @@
         "exit_fade_start_s": 12.8,
         "special_event_s": 6.2,
         "special_event_key": "dooring_event"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.4,
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -3451,8 +3607,8 @@
       "category_label": "混流與施工干擾",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "外送機車逆向臨停與騎樓竄出",
-      "description": "商圈外送機車常自騎樓斜坡或對向短距逆向切入車道，違反標準車道方向假設並大幅壓縮反應 TTC。",
+      "name": "騎樓外送機車逆向竄出與違停卸貨開門盲區",
+      "description": "商圈騎樓斜坡與違停貨車旁外送機車短距逆向竄出並伴隨車門突開盲區，在暴雨夜間大幅壓縮反應 TTC。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "fixed_priority",
@@ -3466,7 +3622,7 @@
       },
       "source_title": "交通部道安總動員：機車事故肇因與混流熱點統計",
       "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
-      "template_id": "scooter_waiting_box_junction",
+      "template_id": "arcade_counterflow_curb_28",
       "template_label": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
       "weather_tint": "rain_night",
       "default_policy": "fixed_priority",
@@ -3512,8 +3668,8 @@
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Delivery Scooter Counterflow & Arcade Ramp Emergence",
-      "description_en": "In heavy evening rain, delivery scooters cut out from storefront arcades and short counterflow curb edges, compressing TTC.",
+      "name_en": "Arcade Delivery Scooter Counterflow & Curb Van Blind-Spot Cut-Out",
+      "description_en": "In heavy evening rain, delivery scooters cut out counterflow from storefront arcades beside a double-parked curb delivery van, compressing TTC.",
       "source_title_en": "MOTC Road Safety Portal: Scooter Crash Causes and Mixed-Traffic Hotspots",
       "climate_profile": {
         "time_of_day": "night_urban",
@@ -3526,15 +3682,15 @@
         "wind_mps": 11.2
       },
       "road_blueprint": {
-        "blueprint_id": "scooter_waiting_box_junction",
+        "blueprint_id": "arcade_counterflow_curb_28",
         "road_class": "urban_mixed",
-        "total_width_m": 13.4,
+        "total_width_m": 13.8,
         "clear_width_m": 8.9,
         "lane_count": 4,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
-        "arcade_pillar": 3,
+        "arcade_pillar": 4,
         "tree": 2,
         "work_truck": 1
       },
@@ -3545,7 +3701,7 @@
         "sedan": 1,
         "work_truck": 1
       },
-      "fingerprint": "c21184e099801fad",
+      "fingerprint": "472f5bcff968a53d",
       "tw_markings": [
         "two_stage_turn_box",
         "scooter_stop_box",
@@ -3574,6 +3730,12 @@
         "exit_fade_start_s": 15.9,
         "special_event_s": 4.2,
         "special_event_key": "double_parking_bypass"
+      },
+      "road_width_spec": {
+        "total_width_m": 13.8,
+        "clear_width_m": 8.9,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -3583,8 +3745,8 @@
       "category_label": "混流與施工干擾",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "無號誌路口閃燈禮讓／催促語意歧義",
-      "description": "台灣駕駛閃大燈同時可能代表「禮讓先過」或「警示催促」，誤判極易導致雙方同時起步或長時僵持。",
+      "name": "閃光黃紅燈不對稱路口閃燈禮讓／催促語意歧義",
+      "description": "台灣閃光黃紅燈支幹道路口，駕駛閃大燈同時可能代表「禮讓先過」或「警示催促」，誤判極易導致雙方同時起步或長時僵持。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "conservative_wait",
@@ -3646,8 +3808,8 @@
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Unsignalized Asymmetric Junction Headlight Flash Ambiguity",
-      "description_en": "At an unsignalized Taiwan asymmetric flash-yield junction, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
+      "name_en": "Flashing Yellow/Red Asymmetric Junction Headlight Flash Ambiguity",
+      "description_en": "At a flashing yellow/red Taiwan asymmetric junction, oncoming drivers flash headlights that may mean either yield or proceed, inducing hesitation without eHMI.",
       "source_title_en": "MOTC IOT: ITS Human-Machine Interface and External Intent Communication",
       "climate_profile": {
         "time_of_day": "dusk_rush",
@@ -3706,6 +3868,12 @@
         "exit_fade_start_s": 20.0,
         "special_event_s": 4.5,
         "special_event_key": "flashing_yellow_red"
+      },
+      "road_width_spec": {
+        "total_width_m": 8.4,
+        "clear_width_m": 8.4,
+        "lane_width_m": 4.2,
+        "lane_count": 2
       }
     },
     {
@@ -3769,7 +3937,7 @@
       ],
       "road_spec": {
         "road_class": "urban_arterial",
-        "clear_width_m": 8.9,
+        "clear_width_m": 13.1,
         "lane_width_m": 3.75,
         "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
         "summary_en": "Urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes), emergency rescue corridor"
@@ -3793,7 +3961,7 @@
         "blueprint_id": "emergency_boulevard_wide",
         "road_class": "urban_arterial",
         "total_width_m": 13.1,
-        "clear_width_m": 8.9,
+        "clear_width_m": 13.1,
         "lane_count": 4,
         "has_forbidden_zone": false
       },
@@ -3812,7 +3980,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "922baa8641e05914",
+      "fingerprint": "21790b619b7869c2",
       "tw_markings": [
         "yellow_box_junction"
       ],
@@ -3828,6 +3996,12 @@
         "yield_trigger_s": 3.2,
         "cleared_s": 5.9,
         "exit_fade_start_s": 9.0
+      },
+      "road_width_spec": {
+        "total_width_m": 13.1,
+        "clear_width_m": 13.1,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -3837,8 +4011,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "傳統早市尖峰超高密度人車混流",
-      "description": "研究延伸極端壓測：菜籃族行人、買菜機車、外推攤位與對向貨車同時擠入不足 3 米通道，全面考驗防死鎖與極低速停讓。",
+      "name": "傳統早市／觀光夜市超高密度人車混流（時段可切換）",
+      "description": "研究延伸極端壓測（合併早市／夜市時段切換）：10 座外推攤位、8 支遮陽傘、8 台機車、15 位行人（含嬰兒車與輪椅）共享 4.20m 淨寬通道，可一鍵切換清晨早市與黃昏夜市光照。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "conservative_wait",
@@ -3898,8 +4072,8 @@
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Peak Morning Wet Market Ultra-Dense Crowd & Scooter Mix",
-      "description_en": "Research stress test: 10 encroaching stalls, 8 umbrellas, 8 shopping scooters, 15 VRUs including strollers and wheelchairs, and opposing cars share a 4.20 m clear corridor.",
+      "name_en": "Consolidated Wet / Night Market Ultra-Dense Crowd Mix (Day/Night Toggle)",
+      "description_en": "Consolidated morning/night market stress test (toggleable time-of-day): 10 encroaching stalls, 8 umbrellas, 8 scooters, 15 VRUs incl. strollers & wheelchairs, and opposing cars share a 4.20 m corridor.",
       "source_title_en": "New Taipei City Police: Wet-Market Narrow-Alley Mixed Traffic Risk Analysis",
       "climate_profile": {
         "time_of_day": "dawn_low_sun",
@@ -3952,7 +4126,18 @@
         "exit_fade_start_s": 41.4,
         "special_event_s": 3.5,
         "special_event_key": "micro_ebike"
-      }
+      },
+      "road_width_spec": {
+        "total_width_m": 7.5,
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.1,
+        "lane_count": 2
+      },
+      "market_periods": [
+        "morning",
+        "night"
+      ],
+      "default_market_period": "morning"
     },
     {
       "id": "S32_market_umbrella_occlusion",
@@ -3961,8 +4146,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "管制型封街夜市拒馬阻斷與周邊巷道臨停下客",
-      "description": "研究延伸情境：前方觀光夜市實施徒步區封街並設置拒馬禁止車輛進入，EGO 辨識封閉後右轉進入周邊巷道、禮讓過街人潮並於 2.20×6.00m 路邊臨停格完成下客。",
+      "name": "管制型封街徒步區拒馬阻斷與周邊巷道臨停下客",
+      "description": "研究延伸情境：前方徒步區封街並設置拒馬禁止車輛進入，EGO 辨識封閉後右轉進入周邊巷道、禮讓過街人潮並於 2.20×6.00m 路邊臨停格完成下客。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "ehmi_intent",
@@ -4022,8 +4207,8 @@
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Pedestrianized Night Market Barricade & Perimeter Alley Drop-Off",
-      "description_en": "Research extension: barricades close the pedestrianized night-market street ahead, prompting EGO to turn onto the perimeter alley, yield to strolling families, and pull into a 2.20 x 6.00 m curbside drop-off bay.",
+      "name_en": "Pedestrianized Street Barricade & Perimeter Alley Curb Drop-Off",
+      "description_en": "Research extension: barricades close the pedestrianized street ahead, prompting EGO to turn onto the perimeter alley, yield to strolling families, and pull into a 2.20 x 6.00 m curbside drop-off bay.",
       "source_title_en": "New Taipei City Police: Market Stall Encroachment and Blind-Spot Prevention",
       "climate_profile": {
         "time_of_day": "night_urban",
@@ -4068,6 +4253,12 @@
         "yield_trigger_s": 3.2,
         "cleared_s": 21.6,
         "exit_fade_start_s": null
+      },
+      "road_width_spec": {
+        "total_width_m": 7.6,
+        "clear_width_m": 7.6,
+        "lane_width_m": 3.8,
+        "lane_count": 2
       }
     },
     {
@@ -4077,8 +4268,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "旋轉式立體停車場連續螺旋斜坡與盲角會車",
-      "description": "研究延伸情境：台灣常見旋轉式立體停車場具連續 3.5m 螺旋高程變化與車身俯仰角 Pitch，EGO 沿外環上坡於盲角凸面鏡處與內環下坡休旅車平順會車。",
+      "name": "旋轉式立體停車場連續螺旋斜坡與盲角會車（汽機車分離）",
+      "description": "研究延伸情境：台灣常見汽機車分離式旋轉立體停車場具連續 3.5m 螺旋高程變化與車身俯仰角 Pitch，EGO 沿外環上坡於外牆凸面鏡盲角處與內環下坡休旅車平順會車。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "cost_backoff",
@@ -4138,8 +4329,8 @@
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Multi-Story Spiral Parking Ramp Helical Elevation & Blind-Corner Pass",
-      "description_en": "Research extension: continuous helical parking ramp with real z(s) elevation and vehicle pitch; ascending EGO meets a descending SUV around blind concrete walls equipped with convex mirrors.",
+      "name_en": "Multi-Story Spiral Parking Ramp Helical Elevation & Blind-Corner Pass (Cars Only)",
+      "description_en": "Research extension: car-only scooter-separated helical parking ramp with real z(s) elevation and pitch; ascending EGO passes a descending SUV using outer-wall convex mirrors.",
       "source_title_en": "Legislative Yuan Brief: Narrow-Passage Right-of-Way and Unsignalized Safety",
       "climate_profile": {
         "time_of_day": "dawn_low_sun",
@@ -4164,10 +4355,10 @@
       "prop_manifest": {},
       "actor_manifest": {
         "ego": 1,
-        "scooter": 1,
+        "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "b0271d5f2a60fd1e",
+      "fingerprint": "f62753e03a474158",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -4176,9 +4367,15 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 7.1,
+        "yield_trigger_s": 5.3,
         "cleared_s": 13.3,
         "exit_fade_start_s": 19.2
+      },
+      "road_width_spec": {
+        "total_width_m": 7.2,
+        "clear_width_m": 7.2,
+        "lane_width_m": 3.55,
+        "lane_count": 2
       }
     },
     {
@@ -4188,8 +4385,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "觀光夜市周邊夜間高密度人潮穿行",
-      "description": "研究延伸情境：夜間霓虹眩光疊加夜市外圍密集行人、攤販遮雨棚與臨停機車，考驗夜間 eHMI 燈條可視性與慢速蠕動安全。",
+      "name": "移動式工程防撞車、箭頭板與車道驟縮閃避變道",
+      "description": "研究延伸突發情境（市集合併後補位）：快車道／幹道前方出現緩慢移動之施工防撞工程車與閃光箭頭板，迫使 EGO 提早辨識、打左方向燈禮讓中線車流並平順切道繞過。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "ehmi_intent",
@@ -4203,9 +4400,9 @@
       },
       "source_title": "交通部運輸研究所（運研所）：夜間人車互動與車外人機介面（eHMI）研究",
       "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
-      "template_id": "night_market_lantern_440",
-      "template_label": "7.80m 走廊，雙側外推 1.70m，淨通道 4.40m",
-      "weather_tint": "night",
+      "template_id": "mobile_workzone_arrow_truck",
+      "template_label": "三線幹道移動式施工防撞車與車道驟縮閃避變道（3.40m × 3）",
+      "weather_tint": "dusk",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
       "controls": [
@@ -4241,67 +4438,74 @@
         }
       ],
       "road_spec": {
-        "road_class": "night_market_lantern_440",
-        "clear_width_m": 4.4,
-        "lane_width_m": 2.2,
-        "summary": "7.80m 走廊，雙側外推 1.70m，淨通道 4.40m",
-        "summary_en": "7.80 m corridor with 1.70 m encroachment each side, 4.40 m clear aisle"
+        "road_class": "workzone_mobile",
+        "clear_width_m": 10.2,
+        "lane_width_m": 3.4,
+        "summary": "三線幹道移動式施工防撞車與車道驟縮閃避變道（3.40m × 3）",
+        "summary_en": "3-lane arterial mobile crash-attenuator work truck and dynamic lane-drop bypass (3.40 m x 3)"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Tourist Night Market Lantern Canopy & Dense Evening Crowd",
-      "description_en": "Research extension: illuminated night-market stalls, overhead canopies, and strolling crowds test nighttime eHMI legibility and ultra-low-speed creep.",
-      "source_title_en": "MOTC IOT: Nighttime Pedestrian-AV Interaction and External HMI Study",
+      "name_en": "Mobile Workzone Crash-Attenuator Truck & Sudden Lane-Drop Bypass",
+      "description_en": "Sudden-incident stress test: a slow-moving mobile workzone truck with flashing arrow board closes the outer lane dynamically, forcing EGO to signal left and merge smoothly around adjacent traffic.",
+      "source_title_en": "MOTC IOT: Dynamic Workzone Attenuator Truck & AV Lane-Drop Safety Study",
       "climate_profile": {
-        "time_of_day": "night_urban",
+        "time_of_day": "dusk_rush",
         "weather": "humid_haze",
         "friction_mu": 0.82,
-        "misread_delta": 0.09,
+        "misread_delta": 0.07,
         "visibility_m": 22.0,
         "rain_intensity": 0.0,
         "fog_density": 0.18,
         "wind_mps": 3.2
       },
       "road_blueprint": {
-        "blueprint_id": "night_market_lantern_440",
-        "road_class": "night_market_lantern_440",
-        "total_width_m": 7.8,
-        "clear_width_m": 4.4,
-        "lane_count": 2,
+        "blueprint_id": "mobile_workzone_arrow_truck",
+        "road_class": "workzone_mobile",
+        "total_width_m": 10.2,
+        "clear_width_m": 10.2,
+        "lane_count": 3,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
-        "arcade_pillar": 2,
-        "barricade": 2,
-        "night_stall": 10,
-        "umbrella": 6
+        "arrow_board": 1,
+        "guardrail": 2,
+        "tree": 2
       },
       "actor_manifest": {
         "ego": 1,
-        "micro_ebike": 1,
-        "ped_stroller": 1,
-        "pedestrian": 9,
-        "scooter": 4,
-        "taxi": 1
+        "heavy_truck": 1,
+        "scooter": 1,
+        "sedan": 1,
+        "suv": 1,
+        "work_truck": 1
       },
-      "fingerprint": "1c68c6a07fbc5c1d",
+      "fingerprint": "2067c08c51a97ff8",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
-        "micro_ebike"
+        "off_tracking_blindspot"
       ],
-      "visual_noise": [],
+      "visual_noise": [
+        "asphalt_patch"
+      ],
       "tw_feature_tags": [
-        "micro_ebike"
+        "off_tracking_blindspot"
       ],
       "end_state": "cleared",
       "timeline_milestones": {
-        "conflict_start_s": 2.0,
-        "yield_trigger_s": 1.9,
-        "cleared_s": 18.0,
-        "exit_fade_start_s": 26.9,
-        "special_event_s": 3.5,
-        "special_event_key": "micro_ebike"
+        "conflict_start_s": 1.7,
+        "yield_trigger_s": 3.4,
+        "cleared_s": 11.4,
+        "exit_fade_start_s": 16.1,
+        "special_event_s": 5.0,
+        "special_event_key": "off_tracking_blindspot"
+      },
+      "road_width_spec": {
+        "total_width_m": 10.2,
+        "clear_width_m": 10.2,
+        "lane_width_m": 3.4,
+        "lane_count": 3
       }
     },
     {
@@ -4416,6 +4620,12 @@
         "yield_trigger_s": 4.6,
         "cleared_s": 16.6,
         "exit_fade_start_s": null
+      },
+      "road_width_spec": {
+        "total_width_m": 5.4,
+        "clear_width_m": 4.2,
+        "lane_width_m": 2.7,
+        "lane_count": 1
       }
     },
     {
@@ -4537,6 +4747,12 @@
         "exit_fade_start_s": 35.6,
         "special_event_s": 4.2,
         "special_event_key": "double_parking_bypass"
+      },
+      "road_width_spec": {
+        "total_width_m": 6.6,
+        "clear_width_m": 3.3,
+        "lane_width_m": 3.3,
+        "lane_count": 1
       }
     },
     {
@@ -4654,6 +4870,12 @@
         "yield_trigger_s": 2.4,
         "cleared_s": 15.3,
         "exit_fade_start_s": 22.8
+      },
+      "road_width_spec": {
+        "total_width_m": 8.4,
+        "clear_width_m": 4.6,
+        "lane_width_m": 2.3,
+        "lane_count": 2
       }
     },
     {
@@ -4717,7 +4939,7 @@
       ],
       "road_spec": {
         "road_class": "urban_arterial",
-        "clear_width_m": 8.9,
+        "clear_width_m": 14.5,
         "lane_width_m": 3.75,
         "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
         "summary_en": "Urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes), emergency rescue corridor"
@@ -4741,7 +4963,7 @@
         "blueprint_id": "hospital_er_dropoff",
         "road_class": "urban_arterial",
         "total_width_m": 14.5,
-        "clear_width_m": 8.9,
+        "clear_width_m": 14.5,
         "lane_count": 4,
         "has_forbidden_zone": false
       },
@@ -4759,7 +4981,7 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "f2486fdfea3fa1bf",
+      "fingerprint": "a36c4ad164d8a869",
       "tw_markings": [
         "yellow_box_junction",
         "green_crosswalk_refuge"
@@ -4777,6 +4999,12 @@
         "yield_trigger_s": 3.2,
         "cleared_s": 6.4,
         "exit_fade_start_s": 9.8
+      },
+      "road_width_spec": {
+        "total_width_m": 14.5,
+        "clear_width_m": 14.5,
+        "lane_width_m": 3.75,
+        "lane_count": 4
       }
     },
     {
@@ -4803,7 +5031,7 @@
       "source_url": "https://www.ly.gov.tw/Pages/Detail.aspx?nodeid=46385&pid=231540",
       "template_id": "surface_parking_lot_250",
       "template_label": "平面停車場（2.50×5.50m 標準車格＋輪擋＋鄰車倒車出庫盲區與推車購物行人突穿）",
-      "weather_tint": "clear",
+      "weather_tint": "glare",
       "default_policy": "cost_backoff",
       "default_ehmi": true,
       "controls": [
@@ -4852,13 +5080,13 @@
       "source_title_en": "Legislative Yuan Brief: Shared-Space Unmarked Historic Street Safety",
       "climate_profile": {
         "time_of_day": "noon_harsh",
-        "weather": "windy_gust",
-        "friction_mu": 0.78,
-        "misread_delta": 0.07,
-        "visibility_m": 19.0,
-        "rain_intensity": 0.14,
-        "fog_density": 0.08,
-        "wind_mps": 14.5
+        "weather": "clear_dry",
+        "friction_mu": 0.88,
+        "misread_delta": 0.02,
+        "visibility_m": 26.0,
+        "rain_intensity": 0.0,
+        "fog_density": 0.0,
+        "wind_mps": 2.0
       },
       "road_blueprint": {
         "blueprint_id": "surface_parking_lot_250",
@@ -4880,7 +5108,7 @@
         "pedestrian": 1,
         "suv": 1
       },
-      "fingerprint": "66dd9b7c5e86410c",
+      "fingerprint": "3a674dcbf7538034",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -4889,9 +5117,15 @@
       "end_state": "parked_complete",
       "timeline_milestones": {
         "conflict_start_s": 1.6,
-        "yield_trigger_s": 2.7,
-        "cleared_s": 23.2,
+        "yield_trigger_s": 2.6,
+        "cleared_s": 22.7,
         "exit_fade_start_s": null
+      },
+      "road_width_spec": {
+        "total_width_m": 17.8,
+        "clear_width_m": 6.8,
+        "lane_width_m": 3.4,
+        "lane_count": 2
       }
     },
     {
@@ -4901,8 +5135,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "鄉間極窄農路（3.05m 單車寬無避車彎）退讓倒車會車",
-      "description": "研究延伸情境：台灣鄉間 3.05m 極窄農路僅容單車寬且無標準避車彎，晨霧中與對向農用貨車正面相遇，須退回農路口退縮角禮讓通過後再行駛。",
+      "name": "鄉間極窄農路（3.05m 單車寬無避車彎）退讓與拒讓倒車破局",
+      "description": "研究延伸情境：台灣鄉間 3.05m 極窄農路僅容單車寬且無標準避車彎，支援「對方配合」與「對方拒讓（non_yielding）」雙分支，考驗正面對峙下 eHMI 協商與主動倒車退回農路口破局。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "ehmi_intent",
@@ -4962,8 +5196,8 @@
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Ultra-Narrow Taiwan Rural Farm Road (3.05 m, No Passing Bay) Reverse Yield",
-      "description_en": "Research extension: 3.05 m single-car Taiwan farm lane without a highway passing bay; dense morning fog forces EGO to reverse-yield into a field-junction apron before resuming.",
+      "name_en": "Ultra-Narrow Rural Farm Road (3.05 m, No Passing Bay) Yield / Non-Yielding Reverse",
+      "description_en": "Research extension: 3.05 m single-car Taiwan farm lane without a highway passing bay; supports both cooperative and non_yielding opponent branches testing active reverse-yield breakout.",
       "source_title_en": "MOTC IOT: Rural Narrow-Road Passing Behavior and External Intent Interface",
       "climate_profile": {
         "time_of_day": "dawn_low_sun",
@@ -5005,7 +5239,18 @@
         "yield_trigger_s": 0.1,
         "cleared_s": 20.5,
         "exit_fade_start_s": 34.4
-      }
+      },
+      "road_width_spec": {
+        "total_width_m": 3.05,
+        "clear_width_m": 3.05,
+        "lane_width_m": 3.05,
+        "lane_count": 1
+      },
+      "opponent_modes": [
+        "yielding",
+        "non_yielding"
+      ],
+      "opponent_mode": "non_yielding"
     }
   ],
   "disclaimer_en": "This catalog compiles 40 Taiwan TAD road-test scenario contexts from public MOTC/VSCC announcements and verified Taiwan news sources, explicitly distinguishing officially disclosed core dimensions from research extension scenarios (not official mandatory items). All source URLs are publicly verified."

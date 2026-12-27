@@ -744,10 +744,7 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
     thetas_dn = np.linspace(dn_th0, dn_th1, 185)
     opp_pts = np.column_stack([6.95 * np.cos(thetas_dn), 6.95 * np.sin(thetas_dn)])
 
-    thetas_sc = np.linspace(sc_th0, sc_th1, 165)
-    scoot_pts = np.column_stack([6.95 * np.cos(thetas_sc), 6.95 * np.sin(thetas_sc)])
-
-    # Structural columns, outer guardwall, central core, and blind-corner convex mirrors are built in 3D at helical height by SpiralParkingStructure.tsx
+    # Structural columns, outer guardwall, central core, and outer-wall convex mirrors are built in 3D at helical height by SpiralParkingStructure.tsx
     static_props: List[Dict[str, Any]] = []
 
     mid_thetas = np.linspace(0.0, 2.0 * math.pi, 72)
@@ -758,7 +755,7 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
     ]
     markings = [{"kind": "solid", "points": mid_ring}]
     meter_annotations = [
-        {"p1": [5.0, 0.0], "p2": [12.2, 0.0], "label": "7.20 m 雙向 1.25 圈螺旋斜坡（升程 3.5m/圈）", "label_en": "7.20 m 1.25-turn two-way spiral ramp (3.5 m/turn)"},
+        {"p1": [5.0, 0.0], "p2": [12.2, 0.0], "label": "7.20 m 雙向 1.25 圈螺旋斜坡（汽車專用·汽機車分離）", "label_en": "7.20 m 1.25-turn two-way spiral ramp (cars only, scooter-separated)"},
     ]
 
     geom = {
@@ -776,6 +773,7 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
             "blueprint_id": "spiral_parking_ramp_3d",
             "structure_type": "spiral_parking_ramp",
             "clear_width_m": 7.20,
+            "car_scooter_separated": True,
             "helical_rise_m": trs.SPIRAL_RISE_PER_TURN_M,
             "helix_turns": trs.SPIRAL_TURNS,
             "helix_theta_start": mp.r3(trs.SPIRAL_THETA_START_RAD),
@@ -784,7 +782,7 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
             "helix_actor_thetas": {
                 "EGO": [mp.r3(ego_th0), mp.r3(ego_th1)],
                 "VEH_DN": [mp.r3(dn_th0), mp.r3(dn_th1)],
-                "SCOOT_1": [mp.r3(sc_th0), mp.r3(sc_th1)],
+                "VEH_UP_2": [mp.r3(ego_th0), mp.r3(ego_th1)],
             },
             "helix_inner_r": trs.SPIRAL_INNER_R_M,
             "helix_outer_r": trs.SPIRAL_OUTER_R_M,
@@ -792,10 +790,11 @@ def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tu
         },
     }
 
+    # Taiwan multi-story spiral car ramps strictly separate cars & scooters (REG-016: zero mixed scooters on helical car ramp)
     actors = [
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Ascending)", mp.SplinePath(ego_pts), 4.6, s_init=0.6, priority=2, stop_s=34.0),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Ascending)", mp.SplinePath(ego_pts), 4.6, s_init=9.5, priority=2, stop_s=34.0),
         mp.ActorSpec("VEH_DN", "suv", "human", "螺旋下坡盲角休旅車", "Descending Blind-Corner SUV", mp.SplinePath(opp_pts), 3.6, s_init=8.5, priority=1),
-        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "立體停車場下坡機車", "Spiral Ramp Descending Scooter", mp.SplinePath(scoot_pts), 3.4, s_init=0.2, priority=3, start_delay=1.8),
+        mp.ActorSpec("VEH_UP_2", "sedan", "human", "後方上坡尾隨轎車", "Trailing Ascending Sedan", mp.SplinePath(ego_pts), 4.2, s_init=0.5, priority=3, start_delay=2.2),
     ]
 
     bp = mp.make_blueprint("spiral_parking_ramp_3d", "spiral_parking_ramp", 7.20, 7.20, 2, curvature_inv_m=0.097)
@@ -967,12 +966,15 @@ def build_rural_ultra_narrow_farm_300(code: str, dims: Dict[str, Any], mp: Any) 
             "clear_width_m": 3.05,
             "total_width_m": 3.05,
             "has_standard_passing_bay": False,
+            "opponent_modes": ["yielding", "non_yielding"],
         },
     }
 
-    # Head-on single-lane meeting: EGO pauses; WT_1 reverses back out east mouth on ehmi/backoff/priority, deadlocks on conservative_wait
+    # Head-on single-lane meeting:
+    # - yielding mode: WT_1 reverses back out east mouth on ehmi/backoff/priority
+    # - non_yielding mode (REG-018): WT_1 refuses to reverse; EGO activates reverse-yield breakout back to west mouth!
     actors = [
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.6, s_init=6.5, priority=2, stop_s=22.0, can_reverse=True, reverse_min_s=12.0),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.6, s_init=6.5, priority=2, stop_s=22.0, can_reverse=True, reverse_min_s=0.0),
         mp.ActorSpec("WT_1", "work_truck", "truck", "對向農用貨車", "Oncoming Farm Utility Truck", mp.SplinePath(opp_pts), 3.6, s_init=12.0, priority=3, stop_s=23.0, can_reverse=True, reverse_min_s=0.0),
         mp.ActorSpec("SCOOT_1", "scooter", "scooter", "農路跟隨機車", "Rural Farm Scooter", mp.SplinePath(scoot_pts), 3.6, s_init=0.0, priority=3, start_delay=3.2),
     ]
