@@ -621,6 +621,8 @@ function CrosswalkMesh({
   palette: ScenePalette;
   roughness: number;
 }) {
+  // Rule 1 exact Taiwan zebra crosswalk standard: stripe 0.40m, gap 0.40m, depth 3.80m
+  const cwDepth = Math.max(3.8, spec.length || 3.8);
   const stripeW = spec.stripe_width || 0.4;
   const stripeGap = spec.stripe_gap || 0.4;
   const pitch = stripeW + stripeGap;
@@ -635,13 +637,13 @@ function CrosswalkMesh({
     return arr;
   }, [count, totalSpan, stripeW, pitch]);
 
-  const pos = physToThree(spec.x, spec.y, 0.0055);
+  const pos = physToThree(spec.x, spec.y, 0.0058);
   const thermoRough = Math.max(0.22, roughness * 0.52);
 
   return (
     <group position={pos} rotation={[0, spec.heading, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <planeGeometry args={[spec.length + 0.25, spec.width + 0.2]} />
+        <planeGeometry args={[cwDepth + 0.25, spec.width + 0.2]} />
         <meshStandardMaterial
           color={palette.crosswalkBand}
           roughness={Math.max(0.28, roughness)}
@@ -657,10 +659,10 @@ function CrosswalkMesh({
         <mesh
           key={idx}
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.0008, zOff]}
+          position={[0, 0.0004, zOff]}
           receiveShadow
         >
-          <planeGeometry args={[spec.length, stripeW]} />
+          <planeGeometry args={[cwDepth, stripeW]} />
           <meshStandardMaterial
             color={palette.crosswalkStripe}
             roughness={thermoRough}
@@ -875,6 +877,7 @@ export function RoadSurfaceMesh({
   }, [roadGeometry.pedestrian_walkable]);
 
   // 4. Base thermoplastic road markings (exact Z-layer y = 0.006m, depthWrite: false, polygonOffsetFactor: -1)
+  // Auto-promotes opposing-flow centerlines into authentic Taiwan double-yellow solid lines (0.10m x 2, 0.20m pitch)
   const markingGeoms = useMemo(() => {
     const grouped: Record<RoadMarking['kind'], Point2D[][]> = {
       solid: [],
@@ -884,18 +887,68 @@ export function RoadSurfaceMesh({
       red_line: [],
       gore_hatch: [],
     };
+    const doubleYellow: Point2D[][] = [];
+
+    const hasOpposingLanes = (() => {
+      const lanes = roadGeometry.lanes ?? [];
+      for (let i = 0; i < lanes.length; i++) {
+        const a = lanes[i].centerline;
+        if (!a || a.length < 2) continue;
+        const dax = a[a.length - 1][0] - a[0][0];
+        const day = a[a.length - 1][1] - a[0][1];
+        const la = Math.hypot(dax, day) || 1;
+        for (let j = i + 1; j < lanes.length; j++) {
+          const b = lanes[j].centerline;
+          if (!b || b.length < 2) continue;
+          const dbx = b[b.length - 1][0] - b[0][0];
+          const dby = b[b.length - 1][1] - b[0][1];
+          const lb = Math.hypot(dbx, dby) || 1;
+          if ((dax * dbx + day * dby) / (la * lb) < -0.75) return true;
+        }
+      }
+      return false;
+    })();
+
+    const isNearCenterAxis = (pts: Point2D[]): boolean => {
+      if (!hasOpposingLanes || pts.length < 2) return false;
+      const mid = pts[Math.floor(pts.length * 0.5)];
+      const dx = pts[pts.length - 1][0] - pts[0][0];
+      const dy = pts[pts.length - 1][1] - pts[0][1];
+      const len = Math.hypot(dx, dy);
+      if (len < 6.0) return false;
+      // Horizontal centerline near y=0 or vertical centerline near x=0
+      const horizCenter = Math.abs(dy) < 0.8 && Math.abs(mid[1]) < 0.35;
+      const vertCenter = Math.abs(dx) < 0.8 && Math.abs(mid[0]) < 0.35;
+      return horizCenter || vertCenter;
+    };
+
+    const offsetPoly = (pts: Point2D[], shift: number): Point2D[] =>
+      pts.map((pt, idx) => {
+        const a = pts[Math.max(0, idx - 1)];
+        const b = pts[Math.min(pts.length - 1, idx + 1)];
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        const l = Math.hypot(dx, dy) || 1;
+        return [pt[0] + (-dy / l) * shift, pt[1] + (dx / l) * shift];
+      });
+
     for (const m of roadGeometry.markings ?? []) {
-      if (m.points && m.points.length >= 2 && grouped[m.kind]) {
+      if (!m.points || m.points.length < 2 || !grouped[m.kind]) continue;
+      if (m.kind === 'solid' && isNearCenterAxis(m.points)) {
+        doubleYellow.push(offsetPoly(m.points, -0.11), offsetPoly(m.points, 0.11));
+      } else {
         grouped[m.kind].push(m.points);
       }
     }
+
     return {
       solid: buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
+      double_yellow: buildPolylineRibbonGeometry(doubleYellow, 0.1, 0.0061),
       dashed: buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
         dashLen: 2.0,
         gapLen: 2.0,
       }),
-      stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.34, 0.0062),
+      stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.35, 0.0062),
       curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
       red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.0062, {
         dashLen: 0.8,
@@ -903,7 +956,7 @@ export function RoadSurfaceMesh({
       }),
       gore_hatch: buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.0064),
     };
-  }, [roadGeometry.markings]);
+  }, [roadGeometry.markings, roadGeometry.lanes]);
 
   useEffect(() => () => drivableGeom?.dispose(), [drivableGeom]);
   useEffect(() => () => chamferedCurbGeom?.dispose(), [chamferedCurbGeom]);
@@ -1036,6 +1089,19 @@ export function RoadSurfaceMesh({
         <mesh geometry={markingGeoms.solid} receiveShadow>
           <meshStandardMaterial
             color={palette.markingPrimary}
+            roughness={thermoplasticRoughness}
+            metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      )}
+      {markingGeoms.double_yellow && (
+        <mesh geometry={markingGeoms.double_yellow} receiveShadow>
+          <meshStandardMaterial
+            color={theme === 'dark' ? '#D6AC46' : '#C2962E'}
             roughness={thermoplasticRoughness}
             metalness={0.04}
             depthWrite={false}

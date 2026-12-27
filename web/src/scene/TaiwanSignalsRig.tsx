@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import type { RoadGeometry, ThemeMode, TwSignalItem } from '../types/tad';
+import type { RoadGeometry, ScenarioMeta, ThemeMode, TwSignalItem } from '../types/tad';
 import { useSimStore } from '../store/simStore';
 import { physToThree } from './coords';
 
 export interface TaiwanSignalsRigProps {
   roadGeometry: RoadGeometry;
+  scenario?: ScenarioMeta | null;
   theme: ThemeMode;
 }
 
@@ -35,11 +36,112 @@ function getSignalCanvasTex(
   draw(ctx, w, h);
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 4;
+  tex.anisotropy = 16;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   signalTexCache.set(key, tex);
   return tex;
+}
+
+/** Crisp directional green arrow lens texture for Taiwan 4–5 aspect signal heads. */
+function getSignalArrowLensTex(
+  dir: 'left' | 'straight' | 'right'
+): THREE.CanvasTexture | null {
+  return getSignalCanvasTex(`sig_lens_arrow_${dir}`, 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#070A0F';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    if (dir === 'left') ctx.rotate(-Math.PI / 2);
+    else if (dir === 'right') ctx.rotate(Math.PI / 2);
+
+    ctx.fillStyle = '#2CF08E';
+    ctx.beginPath();
+    ctx.moveTo(0, -82);
+    ctx.lineTo(66, -12);
+    ctx.lineTo(28, -12);
+    ctx.lineTo(28, 76);
+    ctx.lineTo(-28, 76);
+    ctx.lineTo(-28, -12);
+    ctx.lineTo(-66, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+/** Authentic Taiwan green-background white-text hanging road name plaque (綠底白字懸掛路名牌). */
+function getTaiwanRoadNameSignTex(
+  zhName: string,
+  enName: string
+): THREE.CanvasTexture | null {
+  return getSignalCanvasTex(`sig_road_sign_${zhName}_${enName}`, 1024, 256, (ctx, w, h) => {
+    // Taiwan Highway Administration green (#0E5D38)
+    ctx.fillStyle = '#0E5D38';
+    ctx.fillRect(0, 0, w, h);
+
+    // Rounded white retroreflective inner border
+    ctx.strokeStyle = '#F2F5F8';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+
+    // Traditional Chinese street name (upper 60%)
+    ctx.fillStyle = '#F5F8FB';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 106px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.fillText(zhName, w * 0.5, h * 0.42);
+
+    // English street name (lower 28%)
+    ctx.font = '600 44px "Inter", "Segoe UI", sans-serif';
+    ctx.fillStyle = '#E4EDF4';
+    ctx.fillText(enName, w * 0.5, h * 0.78);
+  });
+}
+
+/** Blue circular 「機慢車兩段左轉」 sign mounted on cantilever arm facing oncoming traffic. */
+function getCantileverTwoStageSignTex(): THREE.CanvasTexture | null {
+  return getSignalCanvasTex('sig_cantilever_2stage_blue', 512, 512, (ctx, w, h) => {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const r = w * 0.46;
+
+    ctx.fillStyle = '#1B5AA6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#EEF3F9';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 18, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#EEF3F9';
+    ctx.fillStyle = '#EEF3F9';
+    ctx.lineWidth = 30;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + 76, cy + 112);
+    ctx.lineTo(cx + 76, cy - 58);
+    ctx.lineTo(cx - 52, cy - 58);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx - 96, cy - 58);
+    ctx.lineTo(cx - 24, cy - 106);
+    ctx.lineTo(cx - 24, cy - 10);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.lineWidth = 16;
+    ctx.strokeRect(cx - 104, cy + 32, 88, 68);
+  });
 }
 
 function getGreenArrowTex(): THREE.CanvasTexture | null {
@@ -305,15 +407,24 @@ function FlashingYellowRedSignal({
         <meshStandardMaterial color={poleColor} roughness={0.48} metalness={0.58} />
       </mesh>
 
-      {/* Dual-direction flashing head at cantilever tip */}
-      <group position={[0, 4.72, 1.85]}>
+      {/* Dual-direction visored flashing beacon (STRICTLY ONLY for flashing_yellow_red minor junctions) */}
+      <group position={[0, 5.18, 1.85]}>
         <mesh castShadow>
           <boxGeometry args={[0.42, 0.46, 0.42]} />
           <meshStandardMaterial color="#181C24" roughness={0.62} metalness={0.22} />
         </mesh>
-        {/* Major-road aspect (-X & +X) */}
+        {/* Cylindrical sun visors */}
+        <mesh position={[-0.29, 0.05, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.18, 16, 1, true, -Math.PI * 0.55, Math.PI * 1.1]} />
+          <meshStandardMaterial color="#12151C" roughness={0.7} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.05, -0.29]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.18, 16, 1, true, -Math.PI * 0.55, Math.PI * 1.1]} />
+          <meshStandardMaterial color="#12151C" roughness={0.7} side={THREE.DoubleSide} />
+        </mesh>
+        {/* Major-road aspect (-X) */}
         <mesh position={[-0.215, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-          <circleGeometry args={[0.14, 18]} />
+          <circleGeometry args={[0.145, 18]} />
           <meshStandardMaterial
             ref={majorMatRef}
             color={primaryColor}
@@ -322,9 +433,9 @@ function FlashingYellowRedSignal({
             toneMapped={false}
           />
         </mesh>
-        {/* Minor-road orthogonal aspect (-Z & +Z) */}
+        {/* Minor-road orthogonal aspect (-Z) */}
         <mesh position={[0, 0, -0.215]} rotation={[0, Math.PI, 0]}>
-          <circleGeometry args={[0.14, 18]} />
+          <circleGeometry args={[0.145, 18]} />
           <meshStandardMaterial
             ref={minorMatRef}
             color={secondaryColor}
@@ -590,22 +701,467 @@ function RailCrossingSignal({
 }
 
 // ---------------------------------------------------------------------------
+// 5. Standard Taiwan 3–5 Aspect Horizontal Cantilever Traffic Signal (Rule 4)
+//    - L-shaped steel pole + arm at exact 5.10m bottom clearance
+//    - Matte black visored horizontal 3 / 4 / 5 aspect lamp box
+//    - Green-background white-text hanging street-name plaque (綠底白字懸掛路名牌)
+//    - Optional blue circular two-stage left-turn sign on arm facing oncoming
+// ---------------------------------------------------------------------------
+
+export interface CantileverSignalSpec {
+  id: string;
+  x: number;
+  y: number;
+  /** Direction oncoming traffic travels toward the signal (signal lenses face -heading). */
+  heading: number;
+  /** Which side the arm reaches from the curb pole (+1 = left of heading / -Z, -1 = right / +Z). */
+  armDirZ: 1 | -1;
+  armLength: number;
+  aspectCount: 3 | 4 | 5;
+  phaseOffsetS: number;
+  roadNameZh: string;
+  roadNameEn: string;
+  includeTwoStageSign?: boolean;
+}
+
+export function StandardTaiwanCantileverSignal({
+  spec,
+  theme,
+}: {
+  spec: CantileverSignalSpec;
+  theme: ThemeMode;
+}) {
+  const redRef = useRef<THREE.MeshStandardMaterial>(null);
+  const yellowRef = useRef<THREE.MeshStandardMaterial>(null);
+  const greenRef = useRef<THREE.MeshStandardMaterial>(null);
+  const leftArrowRef = useRef<THREE.MeshStandardMaterial>(null);
+  const rightArrowRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  const leftTex = useMemo(() => getSignalArrowLensTex('left'), []);
+  const straightTex = useMemo(() => getSignalArrowLensTex('straight'), []);
+  const rightTex = useMemo(() => getSignalArrowLensTex('right'), []);
+  const streetSignTex = useMemo(
+    () => getTaiwanRoadNameSignTex(spec.roadNameZh, spec.roadNameEn),
+    [spec.roadNameZh, spec.roadNameEn]
+  );
+  const twoStageSignTex = useMemo(
+    () => (spec.includeTwoStageSign ? getCantileverTwoStageSignTex() : null),
+    [spec.includeTwoStageSign]
+  );
+
+  const pos = physToThree(spec.x, spec.y, 0);
+  const poleColor = theme === 'dark' ? '#70798A' : '#6A717E';
+  const armY = 5.56; // Arm centerline -> housing bottom sits strictly at 5.10m clearance!
+  const headY = 5.31; // Housing height = 0.42m -> bottom edge = 5.10m exact
+  const aspectPitch = 0.38;
+  const headWidth = spec.aspectCount * aspectPitch + 0.18;
+  const headCenterZ = spec.armDirZ * (spec.armLength * 0.72);
+  const signCenterZ = spec.armDirZ * Math.max(1.45, spec.armLength * 0.30);
+  const twoStageZ = spec.armDirZ * Math.min(spec.armLength - 0.35, spec.armLength * 0.94);
+
+  // Horizontal offsets of each lamp along local Z (reading Left -> Right from oncoming driver facing +X:
+  // looking along +X, driver's LEFT is -Z, driver's RIGHT is +Z!)
+  const lensZOffsets = useMemo(() => {
+    const out: number[] = [];
+    const half = ((spec.aspectCount - 1) * aspectPitch) * 0.5;
+    for (let i = 0; i < spec.aspectCount; i++) {
+      out.push(-half + i * aspectPitch);
+    }
+    return out;
+  }, [spec.aspectCount]);
+
+  useFrame(() => {
+    const t = useSimStore.getState().liveFrame?.t ?? 0;
+    const cycle = 16.0;
+    const phase = ((t + spec.phaseOffsetS) % cycle + cycle) % cycle;
+
+    // Taiwan standard phase:
+    //   0.0–4.0s : Green + Protected Left Arrow (on 4/5-aspect)
+    //   4.0–9.0s : Full Green (Through + Right)
+    //   9.0–11.0s: Yellow
+    //  11.0–16.0s: Red
+    const isRed = phase >= 11.0;
+    const isYellow = phase >= 9.0 && phase < 11.0;
+    const isGreen = phase < 9.0;
+    const isLeftArrow = phase < 4.8;
+
+    if (redRef.current) redRef.current.emissiveIntensity = isRed ? 2.45 : 0.06;
+    if (yellowRef.current) yellowRef.current.emissiveIntensity = isYellow ? 2.35 : 0.06;
+    if (greenRef.current) greenRef.current.emissiveIntensity = isGreen ? 2.35 : 0.06;
+    if (leftArrowRef.current) {
+      leftArrowRef.current.emissiveIntensity = isLeftArrow ? 2.35 : 0.05;
+    }
+    if (rightArrowRef.current) {
+      rightArrowRef.current.emissiveIntensity = isGreen ? 2.25 : 0.05;
+    }
+  });
+
+  // Render a single visored horizontal aspect lens facing oncoming (-X)
+  const renderLens = (
+    zOff: number,
+    ref: React.RefObject<THREE.MeshStandardMaterial | null>,
+    color: string,
+    tex?: THREE.CanvasTexture | null,
+    key?: string
+  ) => (
+    <group key={key} position={[0, 0, zOff]}>
+      {/* Black cylindrical overhead visor hood protruding toward oncoming traffic (-X) */}
+      <mesh position={[-0.26, 0.03, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry
+          args={[0.155, 0.155, 0.24, 16, 1, true, -Math.PI * 0.58, Math.PI * 1.16]}
+        />
+        <meshStandardMaterial
+          color="#101319"
+          roughness={0.72}
+          metalness={0.2}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* Active emissive LED signal lens */}
+      <mesh position={[-0.146, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <circleGeometry args={[0.138, 22]} />
+        <meshStandardMaterial
+          ref={ref}
+          map={tex ?? undefined}
+          emissiveMap={tex ?? undefined}
+          color={tex ? '#FFFFFF' : color}
+          emissive={color}
+          emissiveIntensity={0.08}
+          toneMapped={false}
+          roughness={0.22}
+        />
+      </mesh>
+    </group>
+  );
+
+  return (
+    <group
+      name={`tw-cantilever-signal-${spec.id}`}
+      position={pos}
+      rotation={[0, spec.heading, 0]}
+    >
+      {/* Octagonal concrete base plinth + tapered vertical steel mast */}
+      <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.22, 0.26, 0.44, 8]} />
+        <meshStandardMaterial color="#6D727C" roughness={0.86} />
+      </mesh>
+      <mesh position={[0, (armY + 0.22) * 0.5, 0]} castShadow>
+        <cylinderGeometry args={[0.095, 0.135, armY + 0.22, 12]} />
+        <meshStandardMaterial color={poleColor} roughness={0.44} metalness={0.62} />
+      </mesh>
+
+      {/* Horizontal cantilever arm reaching over traffic lanes at 5.56m */}
+      <mesh
+        position={[0, armY, spec.armDirZ * (spec.armLength * 0.5)]}
+        rotation={[Math.PI / 2, 0, 0]}
+        castShadow
+      >
+        <cylinderGeometry args={[0.072, 0.095, spec.armLength, 10]} />
+        <meshStandardMaterial color={poleColor} roughness={0.44} metalness={0.62} />
+      </mesh>
+      {/* Diagonal truss brace near pole elbow */}
+      <mesh
+        position={[0, armY - 0.34, spec.armDirZ * 0.55]}
+        rotation={[spec.armDirZ * 0.52, 0, 0]}
+      >
+        <cylinderGeometry args={[0.036, 0.036, 1.15, 8]} />
+        <meshStandardMaterial color={poleColor} roughness={0.48} metalness={0.6} />
+      </mesh>
+
+      {/* Horizontal 3 / 4 / 5-Aspect Taiwan Signal Head (bottom edge strictly at y = 5.10m) */}
+      <group position={[0, headY, headCenterZ]}>
+        {/* Matte aluminum signal housing + retroreflective yellow rim */}
+        <mesh castShadow>
+          <boxGeometry args={[0.28, 0.42, headWidth]} />
+          <meshStandardMaterial color="#161920" roughness={0.64} metalness={0.26} />
+        </mesh>
+        <mesh position={[-0.136, 0, 0]}>
+          <boxGeometry args={[0.014, 0.46, headWidth + 0.05]} />
+          <meshStandardMaterial color="#101319" roughness={0.7} />
+        </mesh>
+
+        {/* Aspect layout (Taiwan standard Left -> Right: Red | Yellow | [Left Arrow] | Green/Through | [Right Arrow]) */}
+        {renderLens(lensZOffsets[0], redRef, '#FF3430', null, 'red')}
+        {renderLens(lensZOffsets[1], yellowRef, '#FFB72B', null, 'yellow')}
+        {spec.aspectCount === 3 &&
+          renderLens(lensZOffsets[2], greenRef, '#22E885', null, 'green')}
+        {spec.aspectCount === 4 && (
+          <>
+            {renderLens(lensZOffsets[2], leftArrowRef, '#22E885', leftTex, 'left')}
+            {renderLens(lensZOffsets[3], greenRef, '#22E885', straightTex, 'straight')}
+          </>
+        )}
+        {spec.aspectCount === 5 && (
+          <>
+            {renderLens(lensZOffsets[2], leftArrowRef, '#22E885', leftTex, 'left')}
+            {renderLens(lensZOffsets[3], greenRef, '#22E885', straightTex, 'straight')}
+            {renderLens(lensZOffsets[4], rightArrowRef, '#22E885', rightTex, 'right')}
+          </>
+        )}
+      </group>
+
+      {/* Authentic Taiwan green-background white-text hanging street-name plaque */}
+      <group position={[0, 5.18, signCenterZ]}>
+        {/* Twin steel hanger rods to cantilever arm */}
+        <mesh position={[0, 0.28, -0.52]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.24, 6]} />
+          <meshStandardMaterial color={poleColor} roughness={0.5} metalness={0.6} />
+        </mesh>
+        <mesh position={[0, 0.28, 0.52]}>
+          <cylinderGeometry args={[0.018, 0.018, 0.24, 6]} />
+          <meshStandardMaterial color={poleColor} roughness={0.5} metalness={0.6} />
+        </mesh>
+        <mesh castShadow>
+          <boxGeometry args={[0.05, 0.42, 1.68]} />
+          <meshStandardMaterial color="#0D5232" roughness={0.5} metalness={0.18} />
+        </mesh>
+        {/* Front plaque (-X facing oncoming traffic) */}
+        <mesh position={[-0.028, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <planeGeometry args={[1.64, 0.4]} />
+          <meshStandardMaterial
+            map={streetSignTex ?? undefined}
+            roughness={0.42}
+            metalness={0.08}
+          />
+        </mesh>
+        {/* Back plaque (+X readable from reverse angle) */}
+        <mesh position={[0.028, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <planeGeometry args={[1.64, 0.4]} />
+          <meshStandardMaterial
+            map={streetSignTex ?? undefined}
+            roughness={0.42}
+            metalness={0.08}
+          />
+        </mesh>
+      </group>
+
+      {/* Optional blue circular 「機慢車兩段左轉」 sign mounted on cantilever arm */}
+      {spec.includeTwoStageSign && twoStageSignTex && (
+        <group position={[0, 5.26, twoStageZ]}>
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, 0.24, 6]} />
+            <meshStandardMaterial color={poleColor} roughness={0.5} metalness={0.6} />
+          </mesh>
+          <mesh position={[-0.03, 0, 0]} rotation={[0, -Math.PI / 2, 0]} castShadow>
+            <circleGeometry args={[0.34, 24]} />
+            <meshStandardMaterial
+              map={twoStageSignTex}
+              roughness={0.38}
+              metalness={0.1}
+            />
+          </mesh>
+          <mesh position={[0.03, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <circleGeometry args={[0.34, 24]} />
+            <meshStandardMaterial color={poleColor} roughness={0.55} metalness={0.5} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Determine authentic Taiwan 3–5 aspect horizontal cantilever signal placements for signalized
+ * urban intersections & arterials (Rule 4). Strictly excludes unsignalized flashing-only junctions,
+ * freeways, narrow alleys, wet markets, roundabouts, and rural roads.
+ */
+function buildStandardCantileverSignals(
+  roadGeometry: RoadGeometry,
+  scenario?: ScenarioMeta | null
+): CantileverSignalSpec[] {
+  const signals = roadGeometry.tw_signals ?? [];
+  // Rule 4: Single-lens flashing beacons belong EXCLUSIVELY to flashing_yellow_red minor junctions
+  if (signals.some((s) => s.kind === 'flashing_yellow_red' || s.kind === 'rail_crossing')) {
+    return [];
+  }
+
+  const code = scenario?.code ?? '';
+  const roadClass = (
+    scenario?.road_blueprint?.road_class ??
+    scenario?.road_spec?.road_class ??
+    ''
+  ).toLowerCase();
+  const templateId = (scenario?.template_id ?? '').toLowerCase();
+  const combined = `${roadClass} ${templateId}`;
+
+  if (
+    combined.includes('freeway') ||
+    combined.includes('expressway') ||
+    combined.includes('mountain') ||
+    combined.includes('rural') ||
+    combined.includes('roundabout') ||
+    combined.includes('narrow_alley') ||
+    combined.includes('t_junction_alley') ||
+    combined.includes('community_lane') ||
+    combined.includes('alley_bottleneck') ||
+    combined.includes('peak_market') ||
+    combined.includes('night_market') ||
+    combined.includes('old_street') ||
+    combined.includes('temple_procession') ||
+    combined.includes('underground_garage') ||
+    combined.includes('workzone')
+  ) {
+    return [];
+  }
+
+  const b = roadGeometry.bounds;
+  const spanY = b.maxY - b.minY;
+  const cws = roadGeometry.crosswalks ?? [];
+  const marks = roadGeometry.tw_markings ?? [];
+  const hasTwoStage = marks.some((m) => m.kind === 'two_stage_turn_box');
+  const hasOffsetLeft = marks.some((m) => m.kind === 'offset_left_turn');
+  const isWideArterial = (roadGeometry.lanes?.length ?? 0) >= 4 || spanY >= 16;
+
+  // Multi-leg wide intersections (S10 6-way Zuoying, S12 5-way Neihu, S11 66° skewed)
+  if (spanY >= 36 && cws.length >= 2) {
+    const eastCw = cws.find((c) => c.x > 8) ?? cws[0];
+    const westCw = cws.find((c) => c.x < -8) ?? cws[1];
+    const halfW = Math.max(4.0, (eastCw.width ?? 12.0) * 0.5);
+    const majorAspects: 3 | 4 | 5 =
+      code === 'S12' ? 5 : hasOffsetLeft || isWideArterial ? 4 : 3;
+    const majorRoadZh =
+      code === 'S10' ? '博愛二路' : code === 'S12' ? '瑞光路' : '中正路';
+    const majorRoadEn =
+      code === 'S10' ? "Bo'ai 2nd Rd." : code === 'S12' ? 'Ruiguang Rd.' : 'Zhongzheng Rd.';
+    const crossRoadZh =
+      code === 'S10' ? '裕誠路' : code === 'S12' ? '港墘路' : '民生東路';
+    const crossRoadEn =
+      code === 'S10' ? 'Yucheng Rd.' : code === 'S12' ? 'Gangqian Rd.' : 'Minsheng E. Rd.';
+
+    const list: CantileverSignalSpec[] = [
+      // Far-NE corner facing Eastbound oncoming traffic (heading = 0 -> lenses face -X)
+      {
+        id: `${code}_cant_ne`,
+        x: eastCw.x + 2.5,
+        y: halfW + 1.25,
+        heading: 0,
+        armDirZ: 1, // +Z in Three = South (-Y) reaching across eastbound/westbound lanes
+        armLength: Math.min(6.4, halfW * 0.92),
+        aspectCount: majorAspects,
+        phaseOffsetS: 0,
+        roadNameZh: majorRoadZh,
+        roadNameEn: majorRoadEn,
+        includeTwoStageSign: hasTwoStage,
+      },
+      // Far-SW corner facing Westbound oncoming traffic (heading = PI -> lenses face +X)
+      {
+        id: `${code}_cant_sw`,
+        x: westCw.x - 2.5,
+        y: -(halfW + 1.25),
+        heading: Math.PI,
+        armDirZ: 1,
+        armLength: Math.min(6.4, halfW * 0.92),
+        aspectCount: majorAspects,
+        phaseOffsetS: 0,
+        roadNameZh: majorRoadZh,
+        roadNameEn: majorRoadEn,
+        includeTwoStageSign: hasTwoStage,
+      },
+    ];
+
+    // Orthogonal South-leg cantilever signal on S12 (Northbound approach facing -Y)
+    const southCw = cws.find((c) => Math.abs(Math.sin(c.heading)) > 0.7 && c.y < -5);
+    if (southCw) {
+      const southHalfW = Math.max(3.4, (southCw.width ?? 6.6) * 0.5);
+      list.push({
+        id: `${code}_cant_s_ortho`,
+        x: southCw.x + southHalfW + 2.8,
+        y: halfW + 1.5,
+        heading: Math.PI / 2,
+        armDirZ: -1, // reaches West (-X) over northbound lane
+        armLength: 5.2,
+        aspectCount: 3,
+        phaseOffsetS: 8.5, // Orthogonal phase (Red while EW is Green)
+        roadNameZh: crossRoadZh,
+        roadNameEn: crossRoadEn,
+        includeTwoStageSign: false,
+      });
+    }
+    return list;
+  }
+
+  // Straight urban signalized corridors & school/commercial crosswalk arterials
+  const cwX = cws.length > 0 ? cws[0].x : hasTwoStage ? 18.8 : 4.0;
+  const aspects: 3 | 4 | 5 = isWideArterial || hasOffsetLeft ? 4 : 3;
+  const roadZh =
+    code === 'S21' || code === 'S19' || code === 'S28'
+      ? '南京東路'
+      : code === 'S23'
+        ? '敦化南路'
+        : code === 'S30' || code === 'S38'
+          ? '忠孝東路'
+          : '仁愛路';
+  const roadEn =
+    code === 'S21' || code === 'S19' || code === 'S28'
+      ? 'Nanjing E. Rd.'
+      : code === 'S23'
+        ? 'Dunhua S. Rd.'
+        : code === 'S30' || code === 'S38'
+          ? 'Zhongxiao E. Rd.'
+          : "Ren'ai Rd.";
+
+  const corridorArmLen = Math.min(5.8, Math.max(4.0, spanY * 0.42));
+  const poleYTop = b.maxY + 1.05;
+  const poleYBot = b.minY - 1.05;
+
+  return [
+    {
+      id: `${code}_corr_e`,
+      x: Math.min(b.maxX - 2.5, cwX + 2.4),
+      y: poleYBot,
+      heading: 0,
+      armDirZ: -1, // reaches North (+Y -> -Z) over eastbound lanes
+      armLength: corridorArmLen,
+      aspectCount: aspects,
+      phaseOffsetS: 0,
+      roadNameZh: roadZh,
+      roadNameEn: roadEn,
+      includeTwoStageSign: hasTwoStage,
+    },
+    {
+      id: `${code}_corr_w`,
+      x: Math.max(b.minX + 2.5, cwX - 2.4),
+      y: poleYTop,
+      heading: Math.PI,
+      armDirZ: -1, // reaches South (-Y) over westbound lanes
+      armLength: corridorArmLen,
+      aspectCount: aspects,
+      phaseOffsetS: 0,
+      roadNameZh: roadZh,
+      roadNameEn: roadEn,
+      includeTwoStageSign: false,
+    },
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Main Rig Export
 // ---------------------------------------------------------------------------
 
 /**
  * Dynamic Taiwan traffic signals & level-crossing rig.
- * Reads `useSimStore.getState().liveFrame?.t` inside `useFrame` with zero React re-renders.
+ * Mounts authentic 3–5 aspect horizontal cantilever signals (Rule 4) on signalized junctions,
+ * reserving single-aspect beacons exclusively for flashing_yellow_red minor roads.
  */
 export function TaiwanSignalsRig({
   roadGeometry,
+  scenario,
   theme,
 }: TaiwanSignalsRigProps) {
   const signals = roadGeometry.tw_signals ?? [];
-  if (signals.length === 0) return null;
+  const cantileverSignals = useMemo(
+    () => buildStandardCantileverSignals(roadGeometry, scenario),
+    [roadGeometry, scenario]
+  );
+
+  if (signals.length === 0 && cantileverSignals.length === 0) return null;
 
   return (
     <group name="taiwan-signals-rig-root">
+      {cantileverSignals.map((spec) => (
+        <StandardTaiwanCantileverSignal key={spec.id} spec={spec} theme={theme} />
+      ))}
+
       {signals.map((item, idx) => {
         const key = `${item.kind}-${item.id ?? idx}`;
         switch (item.kind) {

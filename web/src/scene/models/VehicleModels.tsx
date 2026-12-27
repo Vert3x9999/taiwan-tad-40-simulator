@@ -135,7 +135,7 @@ function FallbackContactShadow({
 }) {
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} renderOrder={1}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} renderOrder={2}>
       <planeGeometry args={[length * 1.16, width * 1.22]} />
       <meshBasicMaterial
         map={shadowTex ?? undefined}

@@ -33,6 +33,10 @@ import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
 import { RoadNoiseLayer } from '../scene/RoadNoiseLayer';
 import { TaiwanMarkingsLayer } from '../scene/TaiwanMarkingsLayer';
 import { TaiwanSignalsRig } from '../scene/TaiwanSignalsRig';
+import {
+  TaiwanStructuresRig,
+  TaiwanStructuresShowcase,
+} from '../scene/TaiwanStructuresRig';
 import { VehicleModels } from '../scene/models/VehicleModels';
 import { VruModels } from '../scene/models/VruModels';
 import { StreetPropsInstanced } from '../scene/models/StreetPropsInstanced';
@@ -347,8 +351,14 @@ export function SceneCanvas({
   climate,
 }: SceneCanvasProps) {
   const palette = SCENE_PALETTES[theme];
-  const bounds = roadGeometry?.bounds ?? DEFAULT_BOUNDS;
-  const scenarioCode = scenario?.code ?? 'NONE';
+  const isStructureShowcase = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('showcase') === 'tw-structures';
+  }, []);
+  const bounds = isStructureShowcase
+    ? { minX: -28, maxX: 28, minY: -24, maxY: 24 }
+    : roadGeometry?.bounds ?? DEFAULT_BOUNDS;
+  const scenarioCode = isStructureShowcase ? 'SHOWCASE' : scenario?.code ?? 'NONE';
 
   const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
   const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
@@ -366,10 +376,21 @@ export function SceneCanvas({
     [dimensions]
   );
 
-  const activeClimate = useMemo(
-    () => resolveClimateProfile(scenario, climate),
-    [scenario, climate]
-  );
+  const activeClimate = useMemo(() => {
+    if (isStructureShowcase) {
+      return {
+        time_of_day: 'noon_harsh' as const,
+        weather: 'clear_dry' as const,
+        friction_mu: 0.85,
+        misread_delta: 0,
+        visibility_m: 26,
+        rain_intensity: 0,
+        fog_density: 0,
+        wind_mps: 1,
+      };
+    }
+    return resolveClimateProfile(scenario, climate);
+  }, [isStructureShowcase, scenario, climate]);
 
   // Sync active climate into zustand store for OverlayLayers & HUD consumers
   useEffect(() => {
@@ -475,105 +496,119 @@ export function SceneCanvas({
             bounds={bounds}
           />
 
-          {roadGeometry && (
-            <>
-              <RoadSurfaceMesh
-                roadGeometry={roadGeometry}
-                palette={palette}
-                climate={activeClimate}
-                theme={theme}
-                lowPower={effectiveLowPower}
-              />
+          {isStructureShowcase ? (
+            <TaiwanStructuresShowcase theme={theme} />
+          ) : (
+            roadGeometry && (
+              <>
+                <RoadSurfaceMesh
+                  roadGeometry={roadGeometry}
+                  palette={palette}
+                  climate={activeClimate}
+                  theme={theme}
+                  lowPower={effectiveLowPower}
+                />
 
-              {/* Environmental perception noise (y = 0.004m): patches, grates, ghost reflections, bridge shadows */}
-              <RoadNoiseLayer
-                roadGeometry={roadGeometry}
-                climate={activeClimate}
-                theme={theme}
-              />
+                {/* Environmental perception noise (y = 0.004m): patches, grates, ghost reflections, bridge shadows */}
+                <RoadNoiseLayer
+                  roadGeometry={roadGeometry}
+                  climate={activeClimate}
+                  theme={theme}
+                />
 
-              {/* Taiwan-specific road markings (y = 0.009m), refuge islands, rail tracks, dooring & off-tracking */}
-              <TaiwanMarkingsLayer
-                roadGeometry={roadGeometry}
-                theme={theme}
-                overlays={overlays}
-              />
+                {/* Taiwan-specific road markings (y = 0.009m), refuge islands, rail tracks, dooring & off-tracking */}
+                <TaiwanMarkingsLayer
+                  roadGeometry={roadGeometry}
+                  theme={theme}
+                  overlays={overlays}
+                />
 
-              {/* Dynamic Taiwan signals hardware: reversible gantry, flashing signals, LGM, rail crossing gates */}
-              <TaiwanSignalsRig
-                roadGeometry={roadGeometry}
-                theme={theme}
-              />
-
-              {/* Solid modern urban digital twin buildings (Rule 3 25m road-end exclusion + lit night windows) */}
-              {scenario && (
-                <BuildingMassing
+                {/* Dynamic Taiwan 3–5 aspect horizontal cantilever signals, flashing beacons, LGM & rail gates */}
+                <TaiwanSignalsRig
                   roadGeometry={roadGeometry}
                   scenario={scenario}
                   theme={theme}
-                  climate={activeClimate}
                 />
-              )}
 
-              {/* Anti-clipping EGO Planned Path Ribbon along actual future trajectory */}
-              <PathRibbon
-                egoLength={egoDim.length}
-                egoWidth={egoDim.width}
-                actors={actors}
-                dimensions={dimensions}
-                theme={theme}
-              />
+                {/* Real Taiwan civil structures: >=58m long tunnel, open freeway interchange, underground garage */}
+                {scenario && (
+                  <TaiwanStructuresRig
+                    roadGeometry={roadGeometry}
+                    scenario={scenario}
+                    theme={theme}
+                  />
+                )}
 
-              {/* Clipped GLSL blind-spot occlusion wedges */}
-              <OcclusionLayer
-                visible={overlays.occlusion}
-                roadGeometry={roadGeometry}
-                actors={actors}
-                dimensions={dimensions}
-                climate={activeClimate}
-                theme={theme}
-                frame={frame}
-              />
+                {/* Solid modern urban digital twin buildings (Rule 3 25m road-end exit corridors + lit night windows) */}
+                {scenario && (
+                  <BuildingMassing
+                    roadGeometry={roadGeometry}
+                    scenario={scenario}
+                    theme={theme}
+                    climate={activeClimate}
+                  />
+                )}
 
-              {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
-              <Suspense fallback={null}>
-                <StreetPropsInstanced
-                  props={roadGeometry.static_props ?? []}
-                  dimensions={dimensions}
-                  palette={palette}
-                  climate={activeClimate}
-                  theme={theme}
-                />
-                <VehicleModels
+                {/* Anti-clipping EGO Planned Path Ribbon along actual future trajectory */}
+                <PathRibbon
+                  egoLength={egoDim.length}
+                  egoWidth={egoDim.width}
                   actors={actors}
-                  frame={frame}
                   dimensions={dimensions}
-                  palette={palette}
-                  climate={activeClimate}
                   theme={theme}
-                  onHoverEntity={onHoverEntity}
                 />
-                <VruModels
-                  actors={actors}
-                  frame={frame}
-                  dimensions={dimensions}
-                  palette={palette}
-                  climate={activeClimate}
-                  theme={theme}
-                  onHoverEntity={onHoverEntity}
-                />
-              </Suspense>
 
-              <OverlayLayers
-                overlays={overlays}
-                roadGeometry={roadGeometry}
-                actors={actors}
-                dimensions={dimensions}
-                climate={activeClimate}
-                theme={theme}
-                frame={frame}
-              />
-            </>
+                {/* Clipped GLSL blind-spot occlusion wedges */}
+                <OcclusionLayer
+                  visible={overlays.occlusion}
+                  roadGeometry={roadGeometry}
+                  actors={actors}
+                  dimensions={dimensions}
+                  climate={activeClimate}
+                  theme={theme}
+                  frame={frame}
+                />
+
+                {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
+                <Suspense fallback={null}>
+                  <StreetPropsInstanced
+                    props={roadGeometry.static_props ?? []}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                  />
+                  <VehicleModels
+                    actors={actors}
+                    frame={frame}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                    onHoverEntity={onHoverEntity}
+                  />
+                  <VruModels
+                    actors={actors}
+                    frame={frame}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                    onHoverEntity={onHoverEntity}
+                  />
+                </Suspense>
+
+                <OverlayLayers
+                  overlays={overlays}
+                  roadGeometry={roadGeometry}
+                  actors={actors}
+                  dimensions={dimensions}
+                  climate={activeClimate}
+                  theme={theme}
+                  frame={frame}
+                />
+              </>
+            )
           )}
         </Canvas>
       </WebGLErrorBoundary>

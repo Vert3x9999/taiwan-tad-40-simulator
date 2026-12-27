@@ -520,20 +520,20 @@ function generatePerimeterBuildings(
   const placed: BuildingInstanceSpec[] = [];
   const props = roadGeometry.static_props ?? [];
 
-  // Rule 3: Build absolute >=25m Road-End No-Build Exclusion Corridors (+3m each side)
-  // from every lane start/end point so buildings NEVER spawn blocking a road end!
-  const roadEndExclusions: Array<{
+  // Rule 3: Build ironclad >=25m Road-End No-Build Exclusion Corridors (+3m each side)
+  // via BOTH (A) lane ray-marching to exact polygon boundary exit AND (B) open road-cap edge detection!
+  const exitCorridors: Array<{
     cx: number;
     cy: number;
     heading: number;
     width: number;
     depth: number;
   }> = [];
+
+  // (A) Ray-march every lane endpoint outward up to 16m to find exact exit from drivable_polygon
   for (const lane of roadGeometry.lanes ?? []) {
     const pts = lane.centerline;
     if (!pts || pts.length < 2) continue;
-    const corridorWidth = Math.max(lane.width ?? 3.5, 3.5) + ROAD_END_LATERAL_PAD_M * 2;
-    // Outward tangent from start point (pts[1] -> pts[0]) and end point (pts[n-2] -> pts[n-1])
     const endpoints: Array<[Point2D, Point2D]> = [
       [pts[0], pts[1]],
       [pts[pts.length - 1], pts[pts.length - 2]],
@@ -545,18 +545,105 @@ function generatePerimeterBuildings(
       if (segLen < 1e-4) continue;
       const ux = dx / segLen;
       const uy = dy / segLen;
-      // Only treat as an open road end if stepping 2m outward exits the drivable polygon
-      const probeX = ep[0] + ux * 2.0;
-      const probeY = ep[1] + uy * 2.0;
-      if (pointInPolygon(probeX, probeY, ring)) continue;
-      roadEndExclusions.push({
-        cx: ep[0] + ux * (ROAD_END_EXCLUSION_LEN_M * 0.5),
-        cy: ep[1] + uy * (ROAD_END_EXCLUSION_LEN_M * 0.5),
+      const px = -uy;
+      const py = ux;
+
+      // March outward in 0.5m increments until leaving drivable_polygon
+      let exitDist = -1;
+      for (let d = 0.5; d <= 16.0; d += 0.5) {
+        if (!pointInPolygon(ep[0] + ux * d, ep[1] + uy * d, ring)) {
+          exitDist = d;
+          break;
+        }
+      }
+      if (exitDist < 0) continue;
+
+      const exitX = ep[0] + ux * exitDist;
+      const exitY = ep[1] + uy * exitDist;
+
+      // Measure actual road arm cross-width just inside the exit
+      const inX = exitX - ux * 1.0;
+      const inY = exitY - uy * 1.0;
+      let leftW = 0;
+      let rightW = 0;
+      for (let s = 0.5; s <= 12.0; s += 0.5) {
+        if (pointInPolygon(inX + px * s, inY + py * s, ring)) leftW = s;
+        else break;
+      }
+      for (let s = 0.5; s <= 12.0; s += 0.5) {
+        if (pointInPolygon(inX - px * s, inY - py * s, ring)) rightW = s;
+        else break;
+      }
+      const armCenterShift = (leftW - rightW) * 0.5;
+      const armWidth = Math.max(leftW + rightW, lane.width ?? 3.5, 6.5);
+      const corridorWidth = armWidth + ROAD_END_LATERAL_PAD_M * 2;
+      const corridorLen = ROAD_END_EXCLUSION_LEN_M + 3.0; // 3m overlap inside + 25.0m outward
+
+      exitCorridors.push({
+        cx: exitX + px * armCenterShift + ux * (ROAD_END_EXCLUSION_LEN_M * 0.5 - 1.5),
+        cy: exitY + py * armCenterShift + uy * (ROAD_END_EXCLUSION_LEN_M * 0.5 - 1.5),
         heading: Math.atan2(uy, ux),
-        width: ROAD_END_EXCLUSION_LEN_M,
+        width: corridorLen,
         depth: corridorWidth,
       });
     }
+  }
+
+  // (B) Direct polygon road-end cap edge detector (catches ALL open stubs in 5-way / 6-way plazas
+  // even when no active lane terminates on a stub!)
+  const capEdgeIndices = new Set<number>();
+  const ringN = ring.length;
+  for (let k = 0; k < ringN; k++) {
+    const a = ring[k];
+    const b = ring[(k + 1) % ringN];
+    const edx = b[0] - a[0];
+    const edy = b[1] - a[1];
+    const elen = Math.hypot(edx, edy);
+    if (elen < 2.2 || elen > 24.0) continue;
+
+    // Outward normal for CCW ring is (edy, -edx) / elen
+    const nx = edy / elen;
+    const ny = -edx / elen;
+    const mx = (a[0] + b[0]) * 0.5;
+    const my = (a[1] + b[1]) * 0.5;
+
+    const nearBbox =
+      Math.abs(mx - bounds.minX) < 1.8 ||
+      Math.abs(mx - bounds.maxX) < 1.8 ||
+      Math.abs(my - bounds.minY) < 1.8 ||
+      Math.abs(my - bounds.maxY) < 1.8;
+
+    // Check convex corner angles at both ends of this edge (road stub cap turns ~90° at both corners)
+    const prevPt = ring[(k - 1 + ringN) % ringN];
+    const nextPt = ring[(k + 2) % ringN];
+    const pDx = a[0] - prevPt[0];
+    const pDy = a[1] - prevPt[1];
+    const pLen = Math.hypot(pDx, pDy) || 1;
+    const nDx = nextPt[0] - b[0];
+    const nDy = nextPt[1] - b[1];
+    const nLen = Math.hypot(nDx, nDy) || 1;
+    const ux = edx / elen;
+    const uy = edy / elen;
+    const turnIn = (pDx / pLen) * uy - (pDy / pLen) * ux; // > 0.65 means crisp left turn onto cap
+    const turnOut = ux * (nDy / nLen) - uy * (nDx / nLen); // > 0.65 means crisp left turn off cap
+    const isStubCap = turnIn > 0.62 && turnOut > 0.62 && elen >= 2.8 && elen <= 20.0;
+
+    if (!nearBbox && !isStubCap) continue;
+
+    const outsideClear = !pointInPolygon(mx + nx * 1.5, my + ny * 1.5, ring);
+    const insideRoad =
+      pointInPolygon(mx - nx * 1.2, my - ny * 1.2, ring) &&
+      pointInPolygon(mx - nx * 4.5, my - ny * 4.5, ring);
+    if (!outsideClear || !insideRoad) continue;
+
+    capEdgeIndices.add(k);
+    exitCorridors.push({
+      cx: mx + nx * (ROAD_END_EXCLUSION_LEN_M * 0.5 - 1.5),
+      cy: my + ny * (ROAD_END_EXCLUSION_LEN_M * 0.5 - 1.5),
+      heading: Math.atan2(ny, nx),
+      width: ROAD_END_EXCLUSION_LEN_M + 3.0,
+      depth: elen + ROAD_END_LATERAL_PAD_M * 2,
+    });
   }
 
   const isCandidateValid = (
@@ -566,9 +653,9 @@ function generatePerimeterBuildings(
     width: number,
     depth: number
   ): boolean => {
-    // Rule 3 hard check: reject any building touching a 25m road-end corridor
-    for (const excl of roadEndExclusions) {
-      if (obbsOverlap({ cx, cy, heading, width, depth }, excl, 0.25)) {
+    // Rule 3 hard check: reject any building touching ANY 25m road-end exit corridor
+    for (const excl of exitCorridors) {
+      if (obbsOverlap({ cx, cy, heading, width, depth }, excl, 0.35)) {
         return false;
       }
     }
@@ -659,6 +746,11 @@ function generatePerimeterBuildings(
   const n = ring.length;
   let i = 0;
   while (i < n) {
+    // Rule 3: NEVER spawn buildings along an open road-end cap edge!
+    if (capEdgeIndices.has(i)) {
+      i += 1;
+      continue;
+    }
     const a = ring[i];
     let j = (i + 1) % n;
     let b = ring[j];
@@ -668,6 +760,7 @@ function generatePerimeterBuildings(
     let acc = segLen;
     let steps = 1;
     while (acc < 6.5 && i + steps < n && steps < 8) {
+      if (capEdgeIndices.has(i + steps)) break;
       const nextIdx = (i + steps + 1) % n;
       const prevPt = ring[(i + steps) % n];
       const nextPt = ring[nextIdx];

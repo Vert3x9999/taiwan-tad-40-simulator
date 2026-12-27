@@ -756,73 +756,11 @@ function StreetLampPools({
   );
 }
 
-/** Tunnel portal arch + overhead linear strip lights for tunnel_transition */
-function TunnelPortalRig({
-  bounds,
-  timeOfDay,
-  palette,
-}: {
-  bounds: RoadBounds;
-  timeOfDay: TimeOfDay;
-  palette: ScenePalette;
-}) {
-  if (timeOfDay !== 'tunnel_transition') return null;
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (bounds.minY + bounds.maxY) * 0.5;
-  const portalX = bounds.minX + (bounds.maxX - bounds.minX) * 0.36;
-  const roadSpanY = Math.min(Math.max(bounds.maxY - bounds.minY, 8), 18);
-  const tunnelLen = Math.max((bounds.maxX - bounds.minX) * 0.34, 12);
-  const clearH = 5.2;
-  const [px, , pz] = physToThree(portalX, cy, 0);
-
-  return (
-    <group name="tunnel-portal-rig" position={[px, 0, pz]}>
-      {/* Portal left & right concrete retaining piers */}
-      <mesh position={[0, clearH * 0.5, -(roadSpanY * 0.5 + 0.55)]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen, clearH, 0.9]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.85} />
-      </mesh>
-      <mesh position={[0, clearH * 0.5, roadSpanY * 0.5 + 0.55]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen, clearH, 0.9]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.85} />
-      </mesh>
-      {/* Portal header beam (semi-translucent roof canopy so 2.5D camera can still see traffic inside!) */}
-      <mesh position={[tunnelLen * 0.45, clearH + 0.35, 0]} castShadow>
-        <boxGeometry args={[1.1, 0.75, roadSpanY + 2.0]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.82} />
-      </mesh>
-      <mesh position={[0, clearH + 0.15, 0]}>
-        <boxGeometry args={[tunnelLen, 0.18, roadSpanY + 1.4]} />
-        <meshStandardMaterial
-          color={palette.soundWallPanel}
-          transparent
-          opacity={0.32}
-          roughness={0.85}
-          depthWrite={false}
-        />
-      </mesh>
-      {/* Linear overhead tunnel ceiling light strips (>1.15 catches restrained bloom) */}
-      {[-roadSpanY * 0.24, roadSpanY * 0.24].map((zOff, idx) => (
-        <mesh key={idx} position={[0, clearH - 0.08, zOff]}>
-          <boxGeometry args={[tunnelLen * 0.9, 0.08, 0.22]} />
-          <meshStandardMaterial
-            color="#FFF4DF"
-            emissive="#FFE4B5"
-            emissiveIntensity={1.55}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
-      {/* Subtle shaded floor threshold patch at tunnel interior */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
-        <planeGeometry args={[tunnelLen, roadSpanY]} />
-        <meshBasicMaterial color="#05060C" transparent opacity={0.28} depthWrite={false} />
-      </mesh>
-      {/* Subtle interior overhead point fill light */}
-      <pointLight position={[cx - portalX > 0 ? 1.5 : -1.5, clearH - 0.5, 0]} color="#FFE6C2" intensity={16} distance={22} decay={2} />
-    </group>
-  );
-}
+/**
+ * Rule 6: Legacy <45m toy TunnelPortalRig permanently removed.
+ * True >= 55m long tunnel tubes, open highway interchanges, and underground garage structures
+ * are rendered exclusively by `TaiwanStructuresRig.tsx` at real 1:1 metric proportions.
+ */
 
 /** High-beam oncoming glare cone for night_glare scenarios */
 function NightGlareCones({
@@ -1070,7 +1008,6 @@ export function WeatherClimateRig({
 
       {/* Time-of-day atmospheric architectural fixtures */}
       <StreetLampPools bounds={bounds} timeOfDay={climate.time_of_day} palette={palette} />
-      <TunnelPortalRig bounds={bounds} timeOfDay={climate.time_of_day} palette={palette} />
       <NightGlareCones bounds={bounds} timeOfDay={climate.time_of_day} />
 
       {/* Weather precipitation & fog layers */}

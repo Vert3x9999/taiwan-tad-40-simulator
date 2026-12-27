@@ -129,7 +129,10 @@ function getCachedTexture(
   draw(ctx, width, height);
 
   const tex = new THREE.CanvasTexture(canvas);
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   textureCache.set(key, tex);
@@ -141,44 +144,40 @@ function getTwoStageTurnBoxTexture(
   label = '待轉區'
 ): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_two_stage_${theme}_${label}`, 512, 512, (ctx, w, h) => {
+  return getCachedTexture(`tw_two_stage_2k_${theme}_${label}`, 2048, 2048, (ctx, w, h) => {
     ctx.strokeStyle = pal.paintWhite;
     ctx.fillStyle = pal.paintWhite;
 
-    // Outer white box border (~0.15m visual width)
-    const pad = 22;
-    ctx.lineWidth = 22;
+    // Outer white box border (exact 0.15m real-world thermoplastic stroke width)
+    const pad = 64;
+    ctx.lineWidth = 68;
     ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-    // Subtle inner guide corner ticks
-    ctx.lineWidth = 6;
-    ctx.globalAlpha = 0.45;
-    ctx.strokeRect(pad + 26, pad + 26, w - (pad + 26) * 2, h - (pad + 26) * 2);
-    ctx.globalAlpha = 1.0;
+    // Straight launch arrow aligned strictly with cross-street green launch direction (+heading -> top of canvas)
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.12);
+    ctx.lineTo(w * 0.69, h * 0.30);
+    ctx.lineTo(w * 0.57, h * 0.30);
+    ctx.lineTo(w * 0.57, h * 0.48);
+    ctx.lineTo(w * 0.43, h * 0.48);
+    ctx.lineTo(w * 0.43, h * 0.30);
+    ctx.lineTo(w * 0.31, h * 0.30);
+    ctx.closePath();
+    ctx.fill();
 
-    // Upright non-mirrored 「待轉區」 facing oncoming traffic
-    ctx.font = '700 108px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    // Upright non-mirrored 「待轉區」 reading along cross-street green launch direction
+    ctx.font = '800 390px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, w * 0.5, h * 0.54);
+    ctx.fillText(label, w * 0.5, h * 0.72);
 
-    // Subtle directional chevron above text indicating queue facing
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(w * 0.36, h * 0.28);
-    ctx.lineTo(w * 0.5, h * 0.19);
-    ctx.lineTo(w * 0.64, h * 0.28);
-    ctx.stroke();
-
-    applyWornAsphaltWear(ctx, w, h, 17, 0.24);
+    applyWornAsphaltWear(ctx, w, h, 17, 0.18);
   });
 }
 
 function getTwoStageSignTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_two_stage_sign_${theme}`, 256, 256, (ctx, w, h) => {
+  return getCachedTexture(`tw_two_stage_sign_512_${theme}`, 512, 512, (ctx, w, h) => {
     const cx = w * 0.5;
     const cy = h * 0.5;
     const r = w * 0.46;
@@ -189,40 +188,40 @@ function getTwoStageSignTexture(theme: ThemeMode): THREE.CanvasTexture | null {
     ctx.fill();
 
     ctx.strokeStyle = '#E6ECF4';
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 22;
     ctx.beginPath();
-    ctx.arc(cx, cy, r - 10, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r - 18, 0, Math.PI * 2);
     ctx.stroke();
 
     // Two-stage hook-turn arrow graphic
     ctx.strokeStyle = '#E6ECF4';
     ctx.fillStyle = '#E6ECF4';
-    ctx.lineWidth = 16;
+    ctx.lineWidth = 30;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(cx + 38, cy + 56);
-    ctx.lineTo(cx + 38, cy - 30);
-    ctx.lineTo(cx - 26, cy - 30);
+    ctx.moveTo(cx + 76, cy + 112);
+    ctx.lineTo(cx + 76, cy - 60);
+    ctx.lineTo(cx - 52, cy - 60);
     ctx.stroke();
 
     // Arrowhead pointing left
     ctx.beginPath();
-    ctx.moveTo(cx - 48, cy - 30);
-    ctx.lineTo(cx - 12, cy - 54);
-    ctx.lineTo(cx - 12, cy - 6);
+    ctx.moveTo(cx - 96, cy - 60);
+    ctx.lineTo(cx - 24, cy - 108);
+    ctx.lineTo(cx - 24, cy - 12);
     ctx.closePath();
     ctx.fill();
 
     // Waiting box icon bottom-left
-    ctx.lineWidth = 8;
-    ctx.strokeRect(cx - 52, cy + 16, 44, 34);
+    ctx.lineWidth = 16;
+    ctx.strokeRect(cx - 104, cy + 32, 88, 68);
   });
 }
 
 function getNoMotorcycleTextTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_no_moto_${theme}`, 256, 768, (ctx, w, h) => {
+  return getCachedTexture(`tw_no_moto_2k_${theme}`, 1024, 2048, (ctx, w, h) => {
     ctx.fillStyle = pal.paintWhite;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -233,101 +232,133 @@ function getNoMotorcycleTextTexture(theme: ThemeMode): THREE.CanvasTexture | nul
     for (let i = 0; i < chars.length; i++) {
       ctx.save();
       ctx.translate(w * 0.5, slotH * (i + 0.5));
-      ctx.scale(0.88, 1.48);
-      ctx.font = '800 112px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      ctx.scale(0.88, 1.38);
+      ctx.font = '800 320px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
       ctx.fillText(chars[i], 0, 0);
       ctx.restore();
     }
 
-    applyWornAsphaltWear(ctx, w, h, 31, 0.28);
+    applyWornAsphaltWear(ctx, w, h, 31, 0.22);
   });
 }
 
 function getScooterStopBoxTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_scooter_stop_${theme}`, 512, 384, (ctx, w, h) => {
+  return getCachedTexture(`tw_scooter_stop_2k_${theme}`, 2048, 1024, (ctx, w, h) => {
     ctx.strokeStyle = pal.paintWhite;
     ctx.fillStyle = pal.paintWhite;
 
-    // Outer stop-box perimeter (thick front stop line, side lines, rear recessed car line)
-    ctx.lineWidth = 22;
+    // Top of canvas = front line directly behind crosswalk (0.15m white frame)
+    ctx.lineWidth = 54;
     ctx.beginPath();
-    ctx.moveTo(14, 22);
-    ctx.lineTo(w - 14, 22); // Front stop line
+    ctx.moveTo(28, 36);
+    ctx.lineTo(w - 28, 36);
     ctx.stroke();
 
-    ctx.lineWidth = 14;
+    // Left & right side borders (0.15m white frame)
+    ctx.lineWidth = 48;
     ctx.beginPath();
-    ctx.moveTo(20, 22);
-    ctx.lineTo(20, h - 22);
-    ctx.moveTo(w - 20, 22);
-    ctx.lineTo(w - 20, h - 22);
+    ctx.moveTo(44, 36);
+    ctx.lineTo(44, h - 68);
+    ctx.moveTo(w - 44, 36);
+    ctx.lineTo(w - 44, h - 68);
     ctx.stroke();
 
-    // Recessed car stop line at rear of scooter box
-    ctx.lineWidth = 20;
+    // Bottom of canvas = authoritative 0.35m car stop line (cars strictly stop behind this line!)
+    ctx.lineWidth = 118;
     ctx.beginPath();
-    ctx.moveTo(14, h - 22);
-    ctx.lineTo(w - 14, h - 22);
+    ctx.moveTo(16, h - 62);
+    ctx.lineTo(w - 16, h - 62);
     ctx.stroke();
 
-    // Minimalist scooter pictogram + label centered in box
-    ctx.font = '700 66px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    // Crisp upright 「機車停等區」 text facing oncoming approach traffic (ZERO 90° rotation)
+    ctx.font = '800 250px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('機車停等區', w * 0.5, h * 0.52);
+    ctx.fillText('機車停等區', w * 0.5, h * 0.47);
 
-    applyWornAsphaltWear(ctx, w, h, 43, 0.26);
+    applyWornAsphaltWear(ctx, w, h, 43, 0.20);
   });
 }
 
 function getSlowVehicleArrowTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_slow_lane_${theme}`, 256, 512, (ctx, w, h) => {
+  return getCachedTexture(`tw_slow_lane_2k_${theme}`, 1024, 2048, (ctx, w, h) => {
     ctx.fillStyle = pal.paintWhite;
 
-    // Elongated straight directional priority arrow pointing forward (+Y -> +X in world)
+    // Elongated straight directional priority arrow pointing forward (+Y -> +heading in world)
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, 42);
-    ctx.lineTo(w * 0.78, 178);
-    ctx.lineTo(w * 0.61, 178);
-    ctx.lineTo(w * 0.61, 464);
-    ctx.lineTo(w * 0.39, 464);
-    ctx.lineTo(w * 0.39, 178);
-    ctx.lineTo(w * 0.22, 178);
+    ctx.moveTo(w * 0.5, 168);
+    ctx.lineTo(w * 0.78, 712);
+    ctx.lineTo(w * 0.61, 712);
+    ctx.lineTo(w * 0.61, 1856);
+    ctx.lineTo(w * 0.39, 1856);
+    ctx.lineTo(w * 0.39, 712);
+    ctx.lineTo(w * 0.22, 712);
     ctx.closePath();
     ctx.fill();
 
-    applyWornAsphaltWear(ctx, w, h, 59, 0.26);
+    applyWornAsphaltWear(ctx, w, h, 59, 0.22);
   });
 }
 
 function getOffsetLeftArrowTexture(theme: ThemeMode): THREE.CanvasTexture | null {
   const pal = TW_PALETTES[theme];
-  return getCachedTexture(`tw_offset_left_${theme}`, 256, 512, (ctx, w, h) => {
+  return getCachedTexture(`tw_offset_left_2k_${theme}`, 1024, 2048, (ctx, w, h) => {
     ctx.strokeStyle = pal.paintWhite;
     ctx.fillStyle = pal.paintWhite;
-    ctx.lineWidth = 42;
+    ctx.lineWidth = 168;
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'round';
 
-    // Stem curving smoothly to driver's left (-X on canvas -> -Z left in world)
+    // Stem curving smoothly to driver's left
     ctx.beginPath();
-    ctx.moveTo(w * 0.66, 468);
-    ctx.lineTo(w * 0.66, 236);
-    ctx.quadraticCurveTo(w * 0.66, 128, w * 0.34, 128);
+    ctx.moveTo(w * 0.66, 1872);
+    ctx.lineTo(w * 0.66, 944);
+    ctx.quadraticCurveTo(w * 0.66, 512, w * 0.34, 512);
     ctx.stroke();
 
     // Left-pointing arrowhead
     ctx.beginPath();
-    ctx.moveTo(w * 0.12, 128);
-    ctx.lineTo(w * 0.44, 64);
-    ctx.lineTo(w * 0.44, 192);
+    ctx.moveTo(w * 0.12, 512);
+    ctx.lineTo(w * 0.44, 256);
+    ctx.lineTo(w * 0.44, 768);
     ctx.closePath();
     ctx.fill();
 
-    applyWornAsphaltWear(ctx, w, h, 71, 0.24);
+    applyWornAsphaltWear(ctx, w, h, 71, 0.20);
   });
+}
+
+export function getParkingBayTexture(
+  theme: ThemeMode,
+  kind: 'perpendicular' | 'parallel'
+): THREE.CanvasTexture | null {
+  const pal = TW_PALETTES[theme];
+  const isPerp = kind === 'perpendicular';
+  return getCachedTexture(
+    `tw_parking_bay_2k_${theme}_${kind}`,
+    isPerp ? 1024 : 2048,
+    isPerp ? 2048 : 1024,
+    (ctx, w, h) => {
+      ctx.strokeStyle = pal.paintWhite;
+      ctx.lineWidth = 54; // ~0.12m crisp white bay border
+      const p = 32;
+      if (isPerp) {
+        // U-shaped 2.50m (X) x 5.50m (Y) surface parking bay open on entry (+Y/bottom)
+        ctx.beginPath();
+        ctx.moveTo(p, h - p);
+        ctx.lineTo(p, p);
+        ctx.lineTo(w - p, p);
+        ctx.lineTo(w - p, h - p);
+        ctx.stroke();
+      } else {
+        // Rectangular 6.00m (X) x 2.20m (Y) curbside parallel bay
+        ctx.strokeRect(p, p, w - p * 2, h - p * 2);
+      }
+      applyWornAsphaltWear(ctx, w, h, isPerp ? 83 : 97, 0.16);
+    }
+  );
 }
 
 function getChevronBollardTexture(): THREE.CanvasTexture | null {
@@ -541,7 +572,7 @@ function buildYellowBoxGeometry(item: TwMarkingItem): THREE.BufferGeometry | nul
 // Individual Marking Renderers
 // ---------------------------------------------------------------------------
 
-/** Two-stage scooter left-turn box (「待轉區」) + roadside circular blue sign pole. */
+/** Two-stage scooter left-turn box (「待轉區」, 2.4m x 4.5m long edge parallel to cross-street). */
 function TwoStageTurnBox({
   item,
   theme,
@@ -550,8 +581,9 @@ function TwoStageTurnBox({
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
-  const width = THREE.MathUtils.clamp(item.width ?? 2.4, 2.0, 3.2);
-  const length = THREE.MathUtils.clamp(item.length ?? 4.4, 3.2, 6.2);
+  // Rule 1 exact box geometry: 2.40m x 4.50m (long edge parallel to cross-street launch direction)
+  const width = 2.4;
+  const length = 4.5;
   const boxTex = useMemo(
     () => getTwoStageTurnBoxTexture(theme, item.label || '待轉區'),
     [theme, item.label]
@@ -559,8 +591,9 @@ function TwoStageTurnBox({
   const signTex = useMemo(() => getTwoStageSignTexture(theme), [theme]);
 
   const pos = physToThree(item.x, item.y, MARKING_Y);
+  const showPoleSign = item.sign_pos !== undefined && item.sign_pos !== null;
 
-  // Roadside pole with blue circular two-stage turn sign
+  // Roadside pole with blue circular two-stage turn sign facing oncoming traffic
   const signWorldPos = useMemo(() => {
     if (item.sign_pos) {
       return physToThree(item.sign_pos[0], item.sign_pos[1], 0);
@@ -576,7 +609,7 @@ function TwoStageTurnBox({
 
   return (
     <group name={`tw-two-stage-${item.id ?? 'box'}`}>
-      {/* Upright non-mirrored ground marking: outer rotateY(-PI/2) + plane rotateX(-PI/2) */}
+      {/* Upright non-mirrored ground marking: arrow & 「待轉區」 strictly aligned with cross-street green launch heading */}
       <group position={pos} rotation={[0, item.heading, 0]}>
         <group rotation={[0, -Math.PI / 2, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
@@ -595,38 +628,40 @@ function TwoStageTurnBox({
       </group>
 
       {/* Roadside pole + blue circular Taiwan two-stage left-turn sign */}
-      <group position={signWorldPos} rotation={[0, item.heading, 0]}>
-        <mesh position={[0, 1.35, 0]} castShadow>
-          <cylinderGeometry args={[0.038, 0.045, 2.7, 10]} />
-          <meshStandardMaterial
-            color={pal.poleMetal}
-            roughness={0.46}
-            metalness={0.62}
-          />
-        </mesh>
-        {/* Sign plate facing oncoming traffic (-X) */}
-        <mesh
-          position={[-0.05, 2.48, 0]}
-          rotation={[0, -Math.PI / 2, 0]}
-          castShadow
-        >
-          <circleGeometry args={[0.32, 24]} />
-          <meshStandardMaterial
-            map={signTex ?? undefined}
-            roughness={0.38}
-            metalness={0.12}
-          />
-        </mesh>
-        {/* Metallic sign backing */}
-        <mesh position={[-0.042, 2.48, 0]} rotation={[0, Math.PI / 2, 0]}>
-          <circleGeometry args={[0.32, 24]} />
-          <meshStandardMaterial
-            color={pal.poleMetal}
-            roughness={0.55}
-            metalness={0.55}
-          />
-        </mesh>
-      </group>
+      {showPoleSign && (
+        <group position={signWorldPos} rotation={[0, item.heading - Math.PI / 2, 0]}>
+          <mesh position={[0, 1.45, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.048, 2.9, 10]} />
+            <meshStandardMaterial
+              color={pal.poleMetal}
+              roughness={0.46}
+              metalness={0.62}
+            />
+          </mesh>
+          {/* Sign plate facing approaching left-turn riders */}
+          <mesh
+            position={[-0.05, 2.65, 0]}
+            rotation={[0, -Math.PI / 2, 0]}
+            castShadow
+          >
+            <circleGeometry args={[0.34, 24]} />
+            <meshStandardMaterial
+              map={signTex ?? undefined}
+              roughness={0.38}
+              metalness={0.12}
+            />
+          </mesh>
+          {/* Metallic sign backing */}
+          <mesh position={[-0.042, 2.65, 0]} rotation={[0, Math.PI / 2, 0]}>
+            <circleGeometry args={[0.34, 24]} />
+            <meshStandardMaterial
+              color={pal.poleMetal}
+              roughness={0.55}
+              metalness={0.55}
+            />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
@@ -703,7 +738,7 @@ function NoMotorcycleLane({
   );
 }
 
-/** Scooter stop box (2.5–3.5m deep frame behind crosswalk + recessed car stop line). */
+/** Scooter stop box (exact 2.80m depth directly behind crosswalk + 0.35m car stop line at rear). */
 function ScooterStopBox({
   item,
   theme,
@@ -712,8 +747,8 @@ function ScooterStopBox({
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
-  const depth = THREE.MathUtils.clamp(item.length ?? 3.0, 2.5, 3.6);
-  const width = THREE.MathUtils.clamp(item.width ?? 5.2, 2.4, 9.5);
+  const depth = 2.8;
+  const width = THREE.MathUtils.clamp(item.width ?? 5.6, 2.6, 9.5);
   const tex = useMemo(() => getScooterStopBoxTexture(theme), [theme]);
   const pos = physToThree(item.x, item.y, MARKING_Y);
 
@@ -857,22 +892,28 @@ function YellowBoxJunction({
   );
 }
 
-/** Recessed green crosswalk + low-poly central pedestrian refuge island (>= 1.8m wide) with chevron bollard. */
+/**
+ * Recessed green crosswalk (3.80m depth, 0.40m zebra stripes).
+ * Rule 5 strict gating: raised concrete pedestrian refuge island (>= 1.80m wide + yellow-black chevron bollards)
+ * is ONLY generated on wide >= 4-lane divided arterials (crosswalk span >= 11.5m), NEVER on 2-lane narrow roads!
+ */
 function GreenCrosswalkRefuge({
   item,
   theme,
+  allowRefugeIsland,
 }: {
   item: TwMarkingItem;
   theme: ThemeMode;
+  allowRefugeIsland: boolean;
 }) {
   const pal = TW_PALETTES[theme];
-  const length = item.length ?? 3.6;
+  const length = Math.max(3.8, item.length ?? 3.8);
   const width = item.width ?? 10.5;
   const bollardTex = useMemo(() => getChevronBollardTexture(), []);
 
   const stripeOffsets = useMemo(() => {
-    const stripeW = 0.42;
-    const pitch = 0.84;
+    const stripeW = 0.4;
+    const pitch = 0.8;
     const count = Math.max(2, Math.floor(width / pitch));
     const total = count * stripeW + (count - 1) * (pitch - stripeW);
     const out: number[] = [];
@@ -884,8 +925,8 @@ function GreenCrosswalkRefuge({
 
   const pos = physToThree(item.x, item.y, MARKING_Y);
   const refuge = item.refuge_island;
-  const refugeW = Math.max(1.8, refuge?.width ?? 1.9);
-  const refugeL = Math.max(2.2, refuge?.length ?? Math.min(length + 1.2, 4.8));
+  const refugeW = Math.max(1.85, refuge?.width ?? 1.9);
+  const refugeL = Math.max(2.4, refuge?.length ?? Math.min(length + 1.0, 4.6));
   const refugePos = refuge
     ? physToThree(refuge.x, refuge.y, 0)
     : physToThree(item.x, item.y, 0);
@@ -907,7 +948,7 @@ function GreenCrosswalkRefuge({
             polygonOffsetUnits={-1}
           />
         </mesh>
-        {/* Worn white zebra stripes above green backing */}
+        {/* Worn white 0.40m zebra stripes above green backing */}
         {stripeOffsets.map((zOff, idx) => (
           <mesh
             key={idx}
@@ -929,47 +970,49 @@ function GreenCrosswalkRefuge({
         ))}
       </group>
 
-      {/* Low-poly central pedestrian refuge island (>= 1.8m wide) + yellow-black chevron bollards */}
-      <group position={refugePos} rotation={[0, refugeHeading, 0]}>
-        <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
-          <boxGeometry args={[refugeL, 0.16, refugeW]} />
-          <meshStandardMaterial
-            color={pal.refugeConcrete}
-            roughness={0.86}
-            metalness={0.04}
-          />
-        </mesh>
-        {/* Subtle inset refuge top cap */}
-        <mesh position={[0, 0.168, 0]} receiveShadow>
-          <boxGeometry args={[refugeL - 0.18, 0.02, refugeW - 0.18]} />
-          <meshStandardMaterial
-            color={pal.greenCrosswalk}
-            roughness={0.88}
-          />
-        </mesh>
-        {/* Yellow-black diagonal chevron bollards at both ends of refuge island */}
-        {[-refugeL * 0.42, refugeL * 0.42].map((xOff, bi) => (
-          <group key={bi} position={[xOff, 0.16, 0]}>
-            <mesh position={[0, 0.44, 0]} castShadow>
-              <cylinderGeometry args={[0.085, 0.095, 0.88, 12]} />
-              <meshStandardMaterial
-                map={bollardTex ?? undefined}
-                roughness={0.48}
-                metalness={0.1}
-              />
-            </mesh>
-            <mesh position={[0, 0.9, 0]}>
-              <cylinderGeometry args={[0.086, 0.086, 0.05, 12]} />
-              <meshStandardMaterial
-                color="#D2A63C"
-                emissive="#D2A63C"
-                emissiveIntensity={0.3}
-                roughness={0.35}
-              />
-            </mesh>
-          </group>
-        ))}
-      </group>
+      {/* Rule 5: Raised central pedestrian refuge island ONLY on wide >= 4-lane divided arterials */}
+      {allowRefugeIsland && (
+        <group position={refugePos} rotation={[0, refugeHeading, 0]}>
+          <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
+            <boxGeometry args={[refugeL, 0.16, refugeW]} />
+            <meshStandardMaterial
+              color={pal.refugeConcrete}
+              roughness={0.86}
+              metalness={0.04}
+            />
+          </mesh>
+          {/* Subtle inset refuge top cap */}
+          <mesh position={[0, 0.168, 0]} receiveShadow>
+            <boxGeometry args={[refugeL - 0.18, 0.02, refugeW - 0.18]} />
+            <meshStandardMaterial
+              color={pal.greenCrosswalk}
+              roughness={0.88}
+            />
+          </mesh>
+          {/* Yellow-black diagonal chevron bollards at both ends of refuge island */}
+          {[-refugeL * 0.42, refugeL * 0.42].map((xOff, bi) => (
+            <group key={bi} position={[xOff, 0.16, 0]}>
+              <mesh position={[0, 0.44, 0]} castShadow>
+                <cylinderGeometry args={[0.085, 0.095, 0.88, 12]} />
+                <meshStandardMaterial
+                  map={bollardTex ?? undefined}
+                  roughness={0.48}
+                  metalness={0.1}
+                />
+              </mesh>
+              <mesh position={[0, 0.9, 0]}>
+                <cylinderGeometry args={[0.086, 0.086, 0.05, 12]} />
+                <meshStandardMaterial
+                  color="#D2A63C"
+                  emissive="#D2A63C"
+                  emissiveIntensity={0.3}
+                  roughness={0.35}
+                />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      )}
     </group>
   );
 }
@@ -1627,14 +1670,327 @@ function OffTrackingBlindspotArc({
 }
 
 // ---------------------------------------------------------------------------
+// Rule 1 & Rule 5 Taiwan Intersection Geometric Normalizer
+// ---------------------------------------------------------------------------
+
+/** Synthesized zebra crosswalk for corridor approaches with scooter_stop_box but no crosswalk in raw JSON. */
+function SynthesizedZebraCrosswalk({
+  x,
+  y,
+  heading,
+  width,
+  theme,
+}: {
+  x: number;
+  y: number;
+  heading: number;
+  width: number;
+  theme: ThemeMode;
+}) {
+  const pal = TW_PALETTES[theme];
+  const depth = 3.8;
+  const stripeOffsets = useMemo(() => {
+    const stripeW = 0.4;
+    const pitch = 0.8;
+    const count = Math.max(2, Math.floor(width / pitch));
+    const total = count * stripeW + (count - 1) * (pitch - stripeW);
+    const out: number[] = [];
+    for (let i = 0; i < count; i++) {
+      out.push(-total * 0.5 + stripeW * 0.5 + i * pitch);
+    }
+    return out;
+  }, [width]);
+
+  const pos = physToThree(x, y, 0.0061);
+  return (
+    <group name="tw-synth-crosswalk" position={pos} rotation={[0, heading, 0]}>
+      {stripeOffsets.map((zOff, idx) => (
+        <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, zOff]} renderOrder={1}>
+          <planeGeometry args={[depth, 0.4]} />
+          <meshBasicMaterial
+            color={pal.paintWhite}
+            transparent
+            opacity={pal.paintWhiteAlpha}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Curbside parallel (2.20m x 6.00m) parking bay lines strictly parallel to curb heading. */
+function CurbsideParallelBays({
+  staticProps,
+  theme,
+}: {
+  staticProps: readonly StaticProp[];
+  theme: ThemeMode;
+}) {
+  const pal = TW_PALETTES[theme];
+  const bayTex = useMemo(() => getParkingBayTexture(theme, 'parallel'), [theme]);
+
+  const bays = useMemo(() => {
+    // Only draw curbside parallel bays under parked roadside cars (not workzone trucks/buses)
+    return staticProps
+      .filter((p) => p.type === 'sedan' || p.type === 'suv' || p.type === 'taxi')
+      .slice(0, 6);
+  }, [staticProps]);
+
+  if (bays.length === 0) return null;
+
+  return (
+    <group name="tw-curbside-parallel-bays">
+      {bays.map((b, idx) => {
+        const pos = physToThree(b.x, b.y, MARKING_Y);
+        return (
+          <group key={b.id || idx} position={pos} rotation={[0, b.heading, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+              {/* Exact Taiwan curbside parallel bay: 6.00m along curb (local X) x 2.20m wide (local Z) */}
+              <planeGeometry args={[6.0, 2.2]} />
+              <meshBasicMaterial
+                map={bayTex ?? undefined}
+                transparent
+                opacity={pal.paintWhiteAlpha * 0.78}
+                depthWrite={false}
+                polygonOffset
+                polygonOffsetFactor={-1}
+                polygonOffsetUnits={-1}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+interface NormalizedMarkingsBundle {
+  markings: TwMarkingItem[];
+  synthCrosswalks: Array<{ x: number; y: number; heading: number; width: number }>;
+}
+
+/**
+ * Enforces Rule 1 (Neihu/Zuoying intersection sequence: Car Stop Line 0.35m -> Scooter Stop Box 2.80m
+ * -> Zebra Crosswalk 3.80m -> Intersection Conflict Square, and Two-Stage Turn Box 2.4m x 4.5m in inner
+ * right corner directly ahead of cross-street crosswalk facing cross-street green launch direction)
+ * and Rule 5 (Pedestrian Refuge Island ONLY on >= 4-lane divided wide arterials, width >= 11.5m).
+ */
+function normalizeTaiwanMarkings(roadGeometry: RoadGeometry): NormalizedMarkingsBundle {
+  const rawMarkings = roadGeometry.tw_markings ?? [];
+  const crosswalks = roadGeometry.crosswalks ?? [];
+  const bounds = roadGeometry.bounds;
+  const spanX = bounds.maxX - bounds.minX;
+  const spanY = bounds.maxY - bounds.minY;
+  const isMultiLeg = spanY >= 36 && crosswalks.length >= 2;
+  const cwHalfDepth = 1.9; // 3.80m zebra crosswalk half-depth
+  const boxGap = 0.35;
+  const scooterBoxHalfDepth = 1.4; // 2.80m scooter stop box half-depth
+  const behindCwDist = cwHalfDepth + boxGap + scooterBoxHalfDepth; // 3.65m behind crosswalk center
+  const twoStageHalfLen = 2.25; // 4.50m two-stage turn box half-length
+  const aheadCwDist = cwHalfDepth + boxGap + twoStageHalfLen; // 4.50m ahead of crosswalk center
+
+  const out: TwMarkingItem[] = [];
+  const synthCrosswalks: Array<{ x: number; y: number; heading: number; width: number }> = [];
+
+  // Track which crosswalk approaches already received a scooter stop box
+  const coveredApproaches = new Set<string>();
+
+  for (const item of rawMarkings) {
+    if (item.kind === 'scooter_stop_box') {
+      // Find matching crosswalk along this approach
+      let matchedCw = null as (typeof crosswalks)[number] | null;
+      let bestDist = Infinity;
+      for (const cw of crosswalks) {
+        const d = Math.hypot(cw.x - item.x, cw.y - item.y);
+        if (d < 12.0 && d < bestDist) {
+          bestDist = d;
+          matchedCw = cw;
+        }
+      }
+
+      if (matchedCw) {
+        // Place scooter stop box STRICTLY on the outer (-heading) side behind the crosswalk!
+        const c = Math.cos(item.heading);
+        const s = Math.sin(item.heading);
+        const nx = matchedCw.x - c * behindCwDist;
+        const ny = matchedCw.y - s * behindCwDist;
+        // Keep lateral offset on the right-hand approach half of the road
+        const latOffset =
+          -(item.x - matchedCw.x) * s + (item.y - matchedCw.y) * c;
+        const halfRoad = Math.max(2.6, (matchedCw.width ?? 6.0) * 0.25);
+        const clampedLat =
+          Math.abs(latOffset) > 0.4
+            ? Math.sign(latOffset) * Math.min(Math.abs(latOffset), halfRoad)
+            : -halfRoad;
+        const boxX = nx - s * clampedLat;
+        const boxY = ny + c * clampedLat;
+        const boxW = Math.min(
+          Math.max(item.width ?? halfRoad * 1.9, 3.0),
+          Math.max(3.2, (matchedCw.width ?? 6.0) * 0.47)
+        );
+        coveredApproaches.add(
+          `${Math.round(matchedCw.x)},${Math.round(matchedCw.y)},${Math.round(item.heading * 10)}`
+        );
+        out.push({
+          ...item,
+          x: boxX,
+          y: boxY,
+          width: boxW,
+          length: 2.8,
+        });
+      } else {
+        // Corridor arterial (e.g. S19/S21/S28): ensure crosswalk sits AHEAD of scooter_stop_box
+        const c = Math.cos(item.heading);
+        const s = Math.sin(item.heading);
+        const roadCenterY = (bounds.minY + bounds.maxY) * 0.5;
+        const roadW = Math.max(6.0, Math.min(13.0, spanY - 1.2));
+        const cwX = Math.min(bounds.maxX - 9.5, item.x + behindCwDist);
+        const boxX = cwX - behindCwDist;
+        const synthKey = `${Math.round(cwX)},${Math.round(roadCenterY)}`;
+        if (!coveredApproaches.has(`synth:${synthKey}`)) {
+          coveredApproaches.add(`synth:${synthKey}`);
+          synthCrosswalks.push({
+            x: cwX,
+            y: roadCenterY,
+            heading: item.heading,
+            width: roadW,
+          });
+        }
+        out.push({
+          ...item,
+          x: boxX,
+          y: item.y,
+          length: 2.8,
+        });
+      }
+      continue;
+    }
+
+    if (item.kind === 'two_stage_turn_box') {
+      if (isMultiLeg) {
+        // Place two-stage turn box in inner right-side corner directly AHEAD of wide cross-street crosswalks
+        // (width >= 10m) so it never blocks a narrow 1-lane leg and strictly aligns with cross-street launch!
+        const eastCw = crosswalks.find(
+          (cw) => Math.abs(Math.cos(cw.heading)) > 0.7 && cw.x > 8 && (cw.width ?? 0) >= 10.0
+        );
+        const southWideCw = crosswalks.find(
+          (cw) => Math.abs(Math.sin(cw.heading)) > 0.7 && cw.y < -5 && (cw.width ?? 0) >= 10.0
+        );
+
+        if (eastCw) {
+          // NE inner corner directly AHEAD of East-leg crosswalk, facing WEST (PI) launch direction
+          out.push({
+            ...item,
+            id: `${item.id ?? '2stage'}_ne`,
+            x: eastCw.x - aheadCwDist,
+            y: eastCw.y + Math.min(4.85, (eastCw.width ?? 12.4) * 0.37),
+            heading: Math.PI,
+            width: 2.4,
+            length: 4.5,
+            sign_pos: [eastCw.x - 1.2, eastCw.y + (eastCw.width ?? 12.4) * 0.5 + 1.15],
+          });
+        }
+        if (southWideCw) {
+          // SE inner corner directly AHEAD of wide South-leg crosswalk, facing NORTH (+PI/2) launch direction
+          out.push({
+            ...item,
+            id: `${item.id ?? '2stage'}_se`,
+            x: southWideCw.x + Math.min(4.2, (southWideCw.width ?? 12.0) * 0.34),
+            y: southWideCw.y + aheadCwDist,
+            heading: Math.PI / 2,
+            width: 2.4,
+            length: 4.5,
+            sign_pos: undefined,
+          });
+        }
+        if (!eastCw && !southWideCw) {
+          out.push({ ...item, width: 2.4, length: 4.5, heading: item.heading + Math.PI / 2 });
+        }
+      } else {
+        // Straight corridor arterial (S19/S21/S28): place AHEAD of east crosswalk in right-side inner corner
+        // facing cross-street NORTH launch (+PI/2) with long 4.5m edge parallel to cross-street
+        const cwX = synthCrosswalks.length > 0 ? synthCrosswalks[0].x : 18.8;
+        const boxX = Math.min(bounds.maxX - 3.0, cwX + cwHalfDepth + boxGap + 1.35);
+        const boxY = Math.max(bounds.minY + 2.45, Math.min(bounds.maxY - 2.45, -1.0));
+        out.push({
+          ...item,
+          x: boxX,
+          y: boxY,
+          heading: Math.PI / 2,
+          width: 2.4,
+          length: 4.5,
+          sign_pos: [boxX + 1.7, bounds.minY + 0.4],
+        });
+      }
+      continue;
+    }
+
+    out.push(item);
+  }
+
+  // On wide multi-leg intersections (e.g. S10, S12), auto-complete matching outer-to-inner
+  // Scooter Stop Boxes + 0.35m Car Stop Lines on EVERY crosswalk approach that lacks one!
+  if (isMultiLeg && spanX >= 45) {
+    for (const cw of crosswalks) {
+      const isEastWestArm = Math.abs(Math.cos(cw.heading)) > 0.7;
+      if (isEastWestArm) {
+        // East arm (x > 0): westbound approach has heading PI, right half is y > 0
+        // West arm (x < 0): eastbound approach has heading 0, right half is y < 0
+        const approachHeading = cw.x > 0 ? Math.PI : 0;
+        const key = `${Math.round(cw.x)},${Math.round(cw.y)},${Math.round(approachHeading * 10)}`;
+        if (!coveredApproaches.has(key) && cw.width >= 8.0) {
+          coveredApproaches.add(key);
+          const dirX = Math.cos(approachHeading);
+          const rightY = cw.x > 0 ? cw.width * 0.25 : -cw.width * 0.25;
+          out.push({
+            id: `TWM_SBOX_AUTO_${cw.x > 0 ? 'E' : 'W'}`,
+            kind: 'scooter_stop_box',
+            x: cw.x - dirX * behindCwDist,
+            y: cw.y + rightY,
+            heading: approachHeading,
+            width: Math.min(6.2, cw.width * 0.46),
+            length: 2.8,
+            label: '機車停等區',
+          });
+        }
+      } else {
+        // South arm (y < 0): northbound approach has heading +PI/2, right half is x > 0
+        const approachHeading = cw.y < 0 ? Math.PI / 2 : -Math.PI / 2;
+        const key = `${Math.round(cw.x)},${Math.round(cw.y)},${Math.round(approachHeading * 10)}`;
+        if (!coveredApproaches.has(key) && cw.width >= 5.5) {
+          coveredApproaches.add(key);
+          const dirY = Math.sin(approachHeading);
+          const rightX = cw.y < 0 ? cw.width * 0.25 : -cw.width * 0.25;
+          out.push({
+            id: `TWM_SBOX_AUTO_${cw.y < 0 ? 'S' : 'N'}`,
+            kind: 'scooter_stop_box',
+            x: cw.x + rightX,
+            y: cw.y - dirY * behindCwDist,
+            heading: approachHeading,
+            width: Math.min(5.6, cw.width * 0.45),
+            length: 2.8,
+            label: '機車停等區',
+          });
+        }
+      }
+    }
+  }
+
+  return { markings: out, synthCrosswalks };
+}
+
+// ---------------------------------------------------------------------------
 // Main Layer Export
 // ---------------------------------------------------------------------------
 
 /**
  * Authentic Taiwan road marking & hazard overlay layer at y = 0.009m
  * (between base RoadSurfaceMesh markings at 0.006m and mesh_contact_ao at 0.015m).
- * Renders worn translucent CanvasTextures (zero pure-white plastic glare) with
- * depthWrite: false and polygonOffsetFactor: -1 to eliminate Z-fighting.
+ * All textures render at 2048px with anisotropy = 16, depthWrite: false, and polygonOffsetFactor: -1.
  */
 export function TaiwanMarkingsLayer({
   roadGeometry,
@@ -1642,7 +1998,12 @@ export function TaiwanMarkingsLayer({
   visible = true,
   overlays,
 }: TaiwanMarkingsLayerProps) {
-  const markings = roadGeometry.tw_markings ?? [];
+  const normalized = useMemo(
+    () => normalizeTaiwanMarkings(roadGeometry),
+    [roadGeometry]
+  );
+  const markings = normalized.markings;
+  const synthCrosswalks = normalized.synthCrosswalks;
   const dooringHazards = useMemo(
     () =>
       (roadGeometry.tw_hazards ?? []).filter((h) => h.kind === 'dooring_event'),
@@ -1657,16 +2018,34 @@ export function TaiwanMarkingsLayer({
   );
 
   const showOffTracking = Boolean(overlays?.lanes) && offTrackingHazards.length > 0;
+  const hasCurbsideCars = (roadGeometry.static_props ?? []).some(
+    (p) => p.type === 'sedan' || p.type === 'suv' || p.type === 'taxi'
+  );
 
   if (
     !visible ||
-    (markings.length === 0 && dooringHazards.length === 0 && !showOffTracking)
+    (markings.length === 0 &&
+      synthCrosswalks.length === 0 &&
+      dooringHazards.length === 0 &&
+      !showOffTracking &&
+      !hasCurbsideCars)
   ) {
     return null;
   }
 
   return (
     <group name="taiwan-markings-layer-root">
+      {synthCrosswalks.map((cw, idx) => (
+        <SynthesizedZebraCrosswalk
+          key={`synth-cw-${idx}`}
+          x={cw.x}
+          y={cw.y}
+          heading={cw.heading}
+          width={cw.width}
+          theme={theme}
+        />
+      ))}
+
       {markings.map((item, idx) => {
         const key = `${item.kind}-${item.id ?? idx}`;
         switch (item.kind) {
@@ -1680,8 +2059,18 @@ export function TaiwanMarkingsLayer({
             return <SlowVehicleLane key={key} item={item} theme={theme} />;
           case 'yellow_box_junction':
             return <YellowBoxJunction key={key} item={item} theme={theme} />;
-          case 'green_crosswalk_refuge':
-            return <GreenCrosswalkRefuge key={key} item={item} theme={theme} />;
+          case 'green_crosswalk_refuge': {
+            // Rule 5 strict gate: ONLY wide >= 4-lane divided arterials (span >= 11.5m) get a concrete refuge island!
+            const allowRefugeIsland = (item.width ?? 0) >= 11.5;
+            return (
+              <GreenCrosswalkRefuge
+                key={key}
+                item={item}
+                theme={theme}
+                allowRefugeIsland={allowRefugeIsland}
+              />
+            );
+          }
           case 'offset_left_turn':
             return <OffsetLeftTurn key={key} item={item} theme={theme} />;
           case 'optical_speed_bars':
@@ -1696,6 +2085,14 @@ export function TaiwanMarkingsLayer({
             return null;
         }
       })}
+
+      {/* Rule 1 curbside parallel parking bay calibration (2.20m x 6.00m strictly aligned to curb) */}
+      {hasCurbsideCars && (
+        <CurbsideParallelBays
+          staticProps={roadGeometry.static_props ?? []}
+          theme={theme}
+        />
+      )}
 
       {dooringHazards.map((hazard, idx) => (
         <DooringEventPanel
