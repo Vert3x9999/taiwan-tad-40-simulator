@@ -164,6 +164,10 @@ function interpolateFrame(
 
     const hasZ = typeof e0.z === 'number' || typeof e1.z === 'number';
     const hasPitch = typeof e0.pitch === 'number' || typeof e1.pitch === 'number';
+    const v0 = typeof e0.v === 'number' ? e0.v : 1.0;
+    const v1 = typeof e1.v === 'number' ? e1.v : 1.0;
+    const interpVis = v0 + (v1 - v0) * alpha;
+    const activeTurn = alpha < 0.5 ? (e0.turn ?? e0.turn_signal) : (e1.turn ?? e1.turn_signal);
 
     return {
       id: e0.id,
@@ -177,9 +181,13 @@ function interpolateFrame(
       speed: e0.speed + (e1.speed - e0.speed) * alpha,
       steer: e0.steer + (e1.steer - e0.steer) * alpha,
       state: alpha < 0.5 ? e0.state : e1.state,
+      v: interpVis,
+      brake: alpha < 0.5 ? e0.brake : e1.brake,
+      reverse: alpha < 0.5 ? e0.reverse : e1.reverse,
+      turn: activeTurn,
       ehmi,
       siren: alpha < 0.5 ? e0.siren : e1.siren,
-      turn_signal: alpha < 0.5 ? e0.turn_signal : e1.turn_signal,
+      turn_signal: activeTurn,
       phase: e0.phase + (e1.phase - e0.phase) * alpha,
     };
   });

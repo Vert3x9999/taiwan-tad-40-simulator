@@ -174,11 +174,20 @@ export interface EmissiveMaterialHandles {
   batonNodes: THREE.Object3D[];
 }
 
+export interface FadeMaterialEntry {
+  mat: THREE.Material;
+  baseTransparent: boolean;
+  baseOpacity: number;
+  baseDepthWrite: boolean;
+}
+
 export interface ClonedModelInstance {
   scene: THREE.Group;
   emissives: EmissiveMaterialHandles;
+  /** Pre-cached per-instance materials for zero-GC opacity fading (NEVER cloned inside useFrame!). */
+  fadeMaterials: FadeMaterialEntry[];
   hasContactAo: boolean;
-  /** Disposes ONLY the per-instance cloned emissive materials (never shared geometry/clay materials). */
+  /** Disposes ONLY the per-instance cloned materials (never shared geometry/cache materials). */
   dispose: () => void;
 }
 
@@ -509,7 +518,8 @@ export function createClonedModelInstance(
   modelKey?: ModelAssetKey,
   theme: ThemeMode = 'dark',
   clayOverrideTier?: ClayTierKey,
-  variantSeed?: string
+  variantSeed?: string,
+  isolatedForFade = false
 ): ClonedModelInstance {
   const clonedScene = sourceScene.clone(true);
   const emissives: EmissiveMaterialHandles = {
@@ -523,6 +533,32 @@ export function createClonedModelInstance(
     batonNodes: [],
   };
   const clonedMaterials: THREE.Material[] = [];
+  const fadeMaterials: FadeMaterialEntry[] = [];
+  const fadeDedup = new Map<THREE.Material, THREE.Material>();
+  const registerFadeMat = (mat: THREE.Material, alreadyCloned: boolean): THREE.Material => {
+    if (!isolatedForFade) return mat;
+    if (alreadyCloned) {
+      fadeMaterials.push({
+        mat,
+        baseTransparent: mat.transparent,
+        baseOpacity: mat.opacity,
+        baseDepthWrite: mat.depthWrite,
+      });
+      return mat;
+    }
+    const existing = fadeDedup.get(mat);
+    if (existing) return existing;
+    const isolated = mat.clone();
+    fadeDedup.set(mat, isolated);
+    clonedMaterials.push(isolated);
+    fadeMaterials.push({
+      mat: isolated,
+      baseTransparent: isolated.transparent,
+      baseOpacity: isolated.opacity,
+      baseDepthWrite: isolated.depthWrite,
+    });
+    return isolated;
+  };
   let hasContactAo = false;
 
   const pushHandle = (slot: EmissiveSlotKind, mat: THREE.MeshStandardMaterial) => {
@@ -567,7 +603,7 @@ export function createClonedModelInstance(
       obj.scale.x *= sx;
       obj.scale.z *= sz;
       obj.position.y += deltaY;
-      const aoMat = getThemedContactAoMaterial(theme);
+      const aoMat = registerFadeMat(getThemedContactAoMaterial(theme), false);
       obj.material = Array.isArray(obj.material)
         ? obj.material.map(() => aoMat)
         : aoMat;
@@ -590,11 +626,12 @@ export function createClonedModelInstance(
           const cloned = prepareEmissiveClone(mat, slot);
           clonedMaterials.push(cloned);
           pushHandle(slot, cloned);
-          return cloned;
+          return registerFadeMat(cloned, true);
         }
         const themed = getThemedClayMaterial(mat, theme, modelKey, clayOverrideTier, variantSeed);
-        if (themed !== mat) replaced = true;
-        return themed;
+        const finalMat = registerFadeMat(themed, false);
+        if (finalMat !== mat) replaced = true;
+        return finalMat;
       });
       if (replaced) {
         obj.material = nextMats;
@@ -606,7 +643,7 @@ export function createClonedModelInstance(
         const cloned = prepareEmissiveClone(obj.material, slot);
         clonedMaterials.push(cloned);
         pushHandle(slot, cloned);
-        obj.material = cloned;
+        obj.material = registerFadeMat(cloned, true);
       } else {
         const themed = getThemedClayMaterial(
           obj.material,
@@ -615,8 +652,9 @@ export function createClonedModelInstance(
           clayOverrideTier,
           variantSeed
         );
-        if (themed !== obj.material) {
-          obj.material = themed;
+        const finalMat = registerFadeMat(themed, false);
+        if (finalMat !== obj.material) {
+          obj.material = finalMat;
         }
       }
     }
@@ -629,6 +667,7 @@ export function createClonedModelInstance(
   return {
     scene: clonedScene,
     emissives,
+    fadeMaterials,
     hasContactAo,
     dispose: () => {
       for (const mat of clonedMaterials) {
@@ -641,19 +680,30 @@ export function createClonedModelInstance(
 /**
  * React hook that loads a .glb via self-hosted Draco and returns a cloned scene instance
  * with theme-aware Studio Clay overrides, deeper contact AO, and independent emissive clones.
+ * Set `isolatedForFade = true` for dynamic vehicles so materials are pre-cached once on mount
+ * (ZERO material.clone() in useFrame!).
  */
 export function useClonedGlbModel(
   key: ModelAssetKey,
   theme: ThemeMode = 'dark',
   clayOverrideTier?: ClayTierKey,
-  variantSeed?: string
+  variantSeed?: string,
+  isolatedForFade = false
 ): ClonedModelInstance {
   const url = getModelUrl(key);
   const gltf = useGLTF(url, DRACO_DECODER_PATH);
 
   const instance = useMemo(
-    () => createClonedModelInstance(gltf.scene, key, theme, clayOverrideTier, variantSeed),
-    [gltf.scene, key, theme, clayOverrideTier, variantSeed]
+    () =>
+      createClonedModelInstance(
+        gltf.scene,
+        key,
+        theme,
+        clayOverrideTier,
+        variantSeed,
+        isolatedForFade
+      ),
+    [gltf.scene, key, theme, clayOverrideTier, variantSeed, isolatedForFade]
   );
 
   useEffect(() => () => instance.dispose(), [instance]);

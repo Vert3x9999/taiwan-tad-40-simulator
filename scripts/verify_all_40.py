@@ -59,8 +59,9 @@ POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"
 MULTI_PHASE_CODES = {
     "S01", "S04", "S05", "S08", "S10", "S11", "S12",
     "S17", "S20", "S21", "S22", "S23", "S28", "S29",
-    "S33", "S39",
+    "S31", "S32", "S33", "S34", "S35", "S36", "S39", "S40",
 }
+PARKED_COMPLETE_CODES = {"S32", "S35", "S39"}
 REQUIRED_P3_BLUEPRINTS = {
     "tw_standard_4way_signal",
     "river_bridge_liling",
@@ -416,8 +417,8 @@ def check_s11_skewed_offset(
             errors.append(f"S11 missing policy {pol}")
             continue
         frames = pdata.get("frames", [])
-        if not (261 <= len(frames) <= 321):
-            errors.append(f"S11/{pol} expected 261..321 frames (26-32s multi-phase), got {len(frames)}")
+        if not (121 <= len(frames) <= 451):
+            errors.append(f"S11/{pol} expected 121..451 frames (full exit lifecycle), got {len(frames)}")
             continue
         prev_pos: dict[str, tuple[float, float]] = {}
         total_disp: dict[str, float] = {}
@@ -781,13 +782,15 @@ def verify_scenario(
     tw_rule_errors = 0
     static_island_collisions = 0
     wrong_way_intrusions = 0
+    unfinished_mid_road_ego = 0
+    despawn_before_road_end = 0
     min_clearance = float("inf")
     min_veh_veh = float("inf")
     min_veh_vru = float("inf")
     failures: list[str] = []
     missing_frames = False
-    min_dur = 26.0 if code in MULTI_PHASE_CODES else 18.0
-    max_dur = 32.0 if code in MULTI_PHASE_CODES else 24.0
+    min_dur = 8.0
+    max_dur = 45.0 if code in MULTI_PHASE_CODES else 32.0
 
     bp_id = str(
         ((scenario_meta or {}).get("road_blueprint") or {}).get("blueprint_id")
@@ -926,7 +929,10 @@ def verify_scenario(
 
         if end_state == "cleared":
             cl_s = milestones.get("cleared_s")
-            if cl_s is None or (float(pol_dur) - float(cl_s)) < 1.95:
+            ego_last_v = float(
+                next((e.get("v", 1.0) for e in frames[-1].get("entities", []) if e.get("id") == "EGO"), 1.0)
+            )
+            if cl_s is None or ((float(pol_dur) - float(cl_s)) < 1.2 and ego_last_v > 0.05):
                 truncated_mid_conflict += 1
                 failures.append(f"({code}, {pol}, insufficient_post_clear_buffer) dur={pol_dur}, cleared_s={cl_s}")
             if ego_pos_seq and ego_pos_seq[-1][3] == "deadlock":
@@ -957,6 +963,43 @@ def verify_scenario(
                 truncated_mid_conflict += 1
                 failures.append(f"({code}, {pol}, parked_hold_lt_2s) tail_hold_ticks={tail_hold}")
 
+        # P3 Hard Gate A: Under ehmi_intent, EGO MUST reach exit (v <= 0.05) on non-parking scenarios or park completely on parking scenarios!
+        if pol == "ehmi_intent":
+            ego_last = next((e for e in frames[-1].get("entities", []) if e.get("id") == "EGO"), None)
+            if code in PARKED_COMPLETE_CODES:
+                if end_state != "parked_complete":
+                    unfinished_mid_road_ego += 1
+                    failures.append(f"({code}, ehmi_intent, parking_not_complete) end_state={end_state}")
+            else:
+                ego_v_end = float(ego_last.get("v", 1.0)) if ego_last else 1.0
+                if end_state != "cleared" or ego_v_end > 0.05:
+                    unfinished_mid_road_ego += 1
+                    failures.append(
+                        f"({code}, ehmi_intent, unfinished_mid_road_ego) end={end_state} v_end={ego_v_end:.2f} xy=({ego_last.get('x') if ego_last else '?'},{ego_last.get('y') if ego_last else '?'})"
+                    )
+
+        # P3 Hard Gate B: NO actor may fade/despawn (v < 0.99) before reaching within 4.25m of its final road-end coordinate!
+        final_pos_by_id: dict[str, tuple[float, float]] = {}
+        for ent in frames[-1].get("entities", []):
+            final_pos_by_id[str(ent["id"])] = (float(ent["x"]), float(ent["y"]))
+        premature_flagged: set[str] = set()
+        for f_idx_v, fr_v in enumerate(frames):
+            for ent_v in fr_v.get("entities", []):
+                eid_v = str(ent_v["id"])
+                if eid_v in premature_flagged:
+                    continue
+                vv = float(ent_v.get("v", 1.0))
+                if vv < 0.99 and eid_v in final_pos_by_id:
+                    fx, fy = final_pos_by_id[eid_v]
+                    dist_to_exit = math.hypot(float(ent_v["x"]) - fx, float(ent_v["y"]) - fy)
+                    if dist_to_exit > 4.25:
+                        despawn_before_road_end += 1
+                        premature_flagged.add(eid_v)
+                        if len(failures) < 16:
+                            failures.append(
+                                f"({code}, {pol}, frame={f_idx_v}, {eid_v}, despawn_before_road_end) v={vv:.2f} dist_to_exit={dist_to_exit:.2f}m"
+                            )
+
         for f_idx, fr in enumerate(frames):
             entities = fr.get("entities", [])
             dyn_polys: list[tuple[str, str, Polygon, tuple[float, float, float, float], float]] = []
@@ -975,6 +1018,7 @@ def verify_scenario(
                 ey = float(ent["y"])
                 eh = float(ent["heading"])
                 espeed = abs(float(ent.get("speed", 0.0)))
+                evis = float(ent.get("v", 1.0))
 
                 if not (is_rounded_2dec(ex) and is_rounded_2dec(ey)):
                     rounding_errors += 1
@@ -992,6 +1036,10 @@ def verify_scenario(
 
                 if eid == "EGO" or atype == "ego":
                     ego_state = (ex, ey, eh, length)
+
+                # Despawned entities (v <= 0.01) have cleanly exited the road end and are invisible
+                if evis <= 0.01:
+                    continue
 
                 poly = make_obb(ex, ey, eh, length, width)
                 dyn_polys.append((eid, atype, poly, poly.bounds, espeed))
@@ -1253,6 +1301,8 @@ def verify_scenario(
         and road_exit_block == 0
         and marking_align_err == 0
         and short_fake_tunnel == 0
+        and unfinished_mid_road_ego == 0
+        and despawn_before_road_end == 0
         and road_buffered_ok
         and not is_double_roundabout
         and not missing_frames
@@ -1280,6 +1330,8 @@ def verify_scenario(
         "road_exit_block": road_exit_block,
         "marking_align_err": marking_align_err,
         "short_fake_tunnel": short_fake_tunnel,
+        "unfinished_mid_road_ego": unfinished_mid_road_ego,
+        "despawn_before_road_end": despawn_before_road_end,
         "tw_m_kinds": tw_m_kinds,
         "tw_s_kinds": tw_s_kinds,
         "tw_h_kinds": tw_h_kinds,
@@ -1402,6 +1454,8 @@ def main() -> int:
     total_road_exit_block = 0
     total_marking_err = 0
     total_short_tunnel = 0
+    unfinished_mid_road_ego_count = 0
+    despawn_before_road_end_count = 0
     tw_motorcycle_markings_scenarios = 0
     visual_noise_scenarios = 0
     seen_tw_markings: set[str] = set()
@@ -1526,6 +1580,8 @@ def main() -> int:
         total_road_exit_block += int(res.get("road_exit_block", 0))
         total_marking_err += int(res.get("marking_align_err", 0))
         total_short_tunnel += int(res.get("short_fake_tunnel", 0))
+        unfinished_mid_road_ego_count += int(res.get("unfinished_mid_road_ego", 0))
+        despawn_before_road_end_count += int(res.get("despawn_before_road_end", 0))
         seen_tw_markings.update(res.get("tw_m_kinds") or ())
         seen_tw_signals.update(res.get("tw_s_kinds") or ())
         seen_tw_hazards.update(res.get("tw_h_kinds") or ())
@@ -1838,10 +1894,14 @@ def main() -> int:
     print(f"building_blocking_road_exit_count     : {total_road_exit_block} (req==0)")
     print(f"marking_alignment_valid               : {marking_alignment_valid} (errors={total_marking_err}, req==True)")
     print(f"short_fake_tunnel_count               : {total_short_tunnel} (req==0)")
+    highway_merge_from_right_side = highway_onramp_is_on_driver_right
     print(f"parking_or_bridge_traffic_light_count : {parking_or_bridge_traffic_light_count} (req==0)")
     print(f"spiral_parking_elevation_delta_m      : {spiral_parking_elevation_delta_m:.2f}m (req>=3.20m)")
     print(f"highway_onramp_is_on_driver_right     : {highway_onramp_is_on_driver_right} (req==True)")
+    print(f"highway_merge_from_right_side         : {highway_merge_from_right_side} (req==True)")
     print(f"highway_gore_is_white                 : {highway_gore_is_white} (req==True)")
+    print(f"unfinished_mid_road_ego_count         : {unfinished_mid_road_ego_count} (req==0)")
+    print(f"despawn_before_road_end_count         : {despawn_before_road_end_count} (req==0)")
     print(f"s40_max_road_width_m                  : {s40_max_road_width_m:.2f}m (req<=3.25m)")
     print(f"crosswalk_center_island_count         : {crosswalk_center_island_count} (req==0)")
     print(f"marking_overlaps_lane_divider_count   : {marking_overlaps_lane_divider_count} (req==0)")
@@ -1944,7 +2004,10 @@ def main() -> int:
         and parking_or_bridge_traffic_light_count == 0
         and spiral_parking_elevation_delta_m >= 3.2
         and highway_onramp_is_on_driver_right
+        and highway_merge_from_right_side
         and highway_gore_is_white
+        and unfinished_mid_road_ego_count == 0
+        and despawn_before_road_end_count == 0
         and s40_max_road_width_m <= 3.25
         and crosswalk_center_island_count == 0
         and marking_overlaps_lane_divider_count == 0

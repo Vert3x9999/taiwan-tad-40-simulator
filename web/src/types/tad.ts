@@ -103,6 +103,7 @@ export interface TimelineMilestones {
   conflict_start_s: number;
   yield_trigger_s: number;
   cleared_s: number | null;
+  exit_fade_start_s?: number | null;
   special_event_s?: number;
   special_event_key?: string;
 }
@@ -511,6 +512,10 @@ export interface SimEntityState {
   speed: number;
   steer: number;
   state: EntityMotionState;
+  v?: number;
+  brake?: boolean;
+  reverse?: boolean;
+  turn?: -1 | 0 | 1;
   ehmi: boolean;
   siren: boolean;
   turn_signal: -1 | 0 | 1;

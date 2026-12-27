@@ -97,10 +97,12 @@ function HeadlightGroundCone({
   length,
   width,
   strong,
+  matRef,
 }: {
   length: number;
   width: number;
   strong: boolean;
+  matRef?: React.RefObject<THREE.MeshBasicMaterial | null>;
 }) {
   const beamTex = useMemo(() => getHeadlightBeamTexture(), []);
   const reach = strong ? 8.2 : 5.8;
@@ -112,6 +114,7 @@ function HeadlightGroundCone({
     >
       <planeGeometry args={[reach, Math.max(width * 2.05, 3.2)]} />
       <meshBasicMaterial
+        ref={matRef}
         map={beamTex ?? undefined}
         color="#FFF5DC"
         transparent
@@ -128,16 +131,19 @@ function FallbackContactShadow({
   length,
   width,
   opacity = 0.5,
+  matRef,
 }: {
   length: number;
   width: number;
   opacity?: number;
+  matRef?: React.RefObject<THREE.MeshBasicMaterial | null>;
 }) {
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} renderOrder={2}>
       <planeGeometry args={[length * 1.16, width * 1.22]} />
       <meshBasicMaterial
+        ref={matRef}
         map={shadowTex ?? undefined}
         color="#000000"
         transparent
@@ -243,18 +249,27 @@ function DynamicGlbVehicleActor({
 }) {
   const rootRef = useRef<THREE.Group>(null);
   const leanRef = useRef<THREE.Group>(null);
+  const shadowMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const beamMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const reverseGroupRef = useRef<THREE.Group>(null);
+  const turnLeftGroupRef = useRef<THREE.Group>(null);
+  const turnRightGroupRef = useRef<THREE.Group>(null);
   const latestStateRef = useRef<SimEntityState | null>(null);
   const prevSpeedRef = useRef<number | null>(null);
   const prevTimeRef = useRef<number | null>(null);
   const smoothedAccelRef = useRef<number>(0);
+  const fadeActiveRef = useRef<boolean>(false);
+  const lastAppliedVisRef = useRef<number>(1.0);
 
   const modelKey = getEntityModelKey(actor.type);
   const isMicroEbike = actor.type === 'micro_ebike';
+  // Pre-cache isolated materials ONCE on mount so exit fading is 100% zero-GC (NEVER material.clone() in useFrame!)
   const model = useClonedGlbModel(
     modelKey,
     theme,
     isMicroEbike ? 'micro_ebike' : undefined,
-    actor.id
+    actor.id,
+    true
   );
 
   const dim = getMetricDim(dimensions, actor.type, {
@@ -264,6 +279,7 @@ function DynamicGlbVehicleActor({
   });
   const L = actor.length || dim.length;
   const W = actor.width || dim.width;
+  const H = actor.height || dim.height;
 
   const isTwoWheeler =
     actor.type === 'scooter' ||
@@ -271,6 +287,7 @@ function DynamicGlbVehicleActor({
     actor.type === 'bicycle';
   const isEmergency =
     actor.type === 'ambulance' || actor.type === 'fire_truck';
+  const baseShadowOpacity = actor.type === 'ego' ? 0.54 : isTwoWheeler ? 0.42 : 0.48;
   const headlightsActive =
     isHeadlightsOn(climate.time_of_day, climate.weather) ||
     climate.weather === 'light_rain';
@@ -278,6 +295,22 @@ function DynamicGlbVehicleActor({
     climate.time_of_day === 'night_urban' ||
     climate.time_of_day === 'night_glare' ||
     climate.time_of_day === 'tunnel_transition';
+  const baseBeamOpacity = isStrongBeam ? 0.5 : 0.24;
+
+  // Hard reset cached fade materials whenever model/actor mounts or switches (zero residual ghost cars!)
+  useEffect(() => {
+    fadeActiveRef.current = false;
+    lastAppliedVisRef.current = 1.0;
+    for (let i = 0; i < model.fadeMaterials.length; i++) {
+      const entry = model.fadeMaterials[i];
+      entry.mat.transparent = entry.baseTransparent;
+      entry.mat.depthWrite = entry.baseDepthWrite;
+      entry.mat.opacity = entry.baseOpacity;
+      entry.mat.needsUpdate = true;
+    }
+    if (shadowMatRef.current) shadowMatRef.current.opacity = baseShadowOpacity;
+    if (beamMatRef.current) beamMatRef.current.opacity = baseBeamOpacity;
+  }, [model, actor.id, baseShadowOpacity, baseBeamOpacity]);
 
   useFrame((state) => {
     const live = useSimStore.getState().liveFrame ?? fallbackFrameRef.current;
@@ -291,7 +324,56 @@ function DynamicGlbVehicleActor({
       return;
     }
 
+    const vis =
+      typeof ent.v === 'number' && Number.isFinite(ent.v)
+        ? THREE.MathUtils.clamp(ent.v, 0, 1)
+        : 1.0;
+
+    // Despawned vehicle (v <= 0.02): hide group immediately without allocating/cloning anything
+    if (vis <= 0.02) {
+      root.visible = false;
+      return;
+    }
+
     root.visible = true;
+
+    // Zero-GC opacity synchronization on pre-cached per-instance materials
+    const wantsFade = vis < 0.99;
+    if (wantsFade !== fadeActiveRef.current || Math.abs(vis - lastAppliedVisRef.current) > 0.005) {
+      const flipped = wantsFade !== fadeActiveRef.current;
+      fadeActiveRef.current = wantsFade;
+      lastAppliedVisRef.current = vis;
+      const list = model.fadeMaterials;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        if (wantsFade) {
+          if (!entry.mat.transparent) {
+            entry.mat.transparent = true;
+            entry.mat.needsUpdate = true;
+          }
+          entry.mat.depthWrite = false;
+          entry.mat.opacity = entry.baseOpacity * vis;
+        } else {
+          if (entry.mat.transparent !== entry.baseTransparent) {
+            entry.mat.transparent = entry.baseTransparent;
+            entry.mat.needsUpdate = true;
+          }
+          entry.mat.depthWrite = entry.baseDepthWrite;
+          entry.mat.opacity = entry.baseOpacity;
+        }
+      }
+      if (shadowMatRef.current) {
+        shadowMatRef.current.opacity = baseShadowOpacity * vis;
+      }
+      if (beamMatRef.current) {
+        beamMatRef.current.opacity = baseBeamOpacity * vis;
+      }
+      if (flipped && !wantsFade) {
+        // Explicit clean restore on scrub/replay reset
+        lastAppliedVisRef.current = 1.0;
+      }
+    }
+
     const zElev = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
     const pitchRad = typeof ent.pitch === 'number' && Number.isFinite(ent.pitch) ? ent.pitch : 0;
     const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
@@ -321,7 +403,7 @@ function DynamicGlbVehicleActor({
 
     // Subtle two-wheeler turn roll pivoted cleanly at ground contact line (y = 0)
     if (leanRef.current && isTwoWheeler) {
-      const speedFactor = THREE.MathUtils.clamp(ent.speed / 4.5, 0, 1);
+      const speedFactor = THREE.MathUtils.clamp(Math.abs(ent.speed) / 4.5, 0, 1);
       const targetRoll = THREE.MathUtils.clamp(
         -ent.steer * 0.42 * speedFactor,
         -0.22,
@@ -336,8 +418,9 @@ function DynamicGlbVehicleActor({
       leanRef.current.rotation.z = microBob;
     }
 
-    // 1. Brake lights: decel < -0.4 m/s^2 OR stopped / deadlock / yielding -> deep crimson HDR 2.8
+    // 1. Brake lights: explicit `ent.brake` OR decel < -0.4 m/s^2 OR stopped / deadlock / yielding -> deep crimson HDR 2.8
     const isBraking =
+      Boolean(ent.brake) ||
       smoothedAccelRef.current < -0.4 ||
       ent.state === 'stopped' ||
       ent.state === 'deadlock' ||
@@ -354,8 +437,25 @@ function DynamicGlbVehicleActor({
       for (let i = 0; i < brakeList.length; i++) {
         brakeList[i].color.copy(brakeColor);
         brakeList[i].emissive.copy(brakeColor);
-        brakeList[i].emissiveIntensity = brakeIntensity;
+        brakeList[i].emissiveIntensity = brakeIntensity * vis;
       }
+    }
+
+    // 1B. White reverse lights (lightweight rear-inner emissive lenses, zero .glb change)
+    if (reverseGroupRef.current) {
+      const isReversing =
+        Boolean(ent.reverse) || ent.speed < -0.1 || ent.state === 'reversing';
+      reverseGroupRef.current.visible = isReversing && vis > 0.12;
+    }
+
+    // 1C. Low-key amber turn signals (~1.5 Hz blink, -1 = left / -Z, +1 = right / +Z)
+    const turnDir = ent.turn ?? ent.turn_signal ?? 0;
+    const blinkOn = Math.sin(wallT * Math.PI * 3.0) > 0;
+    if (turnLeftGroupRef.current) {
+      turnLeftGroupRef.current.visible = turnDir === -1 && blinkOn && vis > 0.12;
+    }
+    if (turnRightGroupRef.current) {
+      turnRightGroupRef.current.visible = turnDir === 1 && blinkOn && vis > 0.12;
     }
 
     // 2. EGO eHMI breathing amber strip (always readable even at wave trough)
@@ -444,7 +544,8 @@ function DynamicGlbVehicleActor({
         <FallbackContactShadow
           length={L}
           width={W}
-          opacity={actor.type === 'ego' ? 0.54 : isTwoWheeler ? 0.42 : 0.48}
+          opacity={baseShadowOpacity}
+          matRef={shadowMatRef}
         />
       )}
 
@@ -466,7 +567,57 @@ function DynamicGlbVehicleActor({
           length={L}
           width={W}
           strong={isStrongBeam}
+          matRef={beamMatRef}
         />
+      )}
+
+      {/* Lightweight rear-inner white reverse lights (zero .glb edits) */}
+      {!isTwoWheeler && (
+        <group ref={reverseGroupRef} visible={false} name="micro-reverse-lights">
+          {[-W * 0.22, W * 0.22].map((zOff, idx) => (
+            <mesh key={idx} position={[-L * 0.495, Math.min(0.85, H * 0.42), zOff]}>
+              <boxGeometry args={[0.04, 0.075, 0.16]} />
+              <meshStandardMaterial
+                color="#F8FBFF"
+                emissive="#FFFFFF"
+                emissiveIntensity={2.6}
+                toneMapped={false}
+              />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Lightweight low-key amber left (-Z) & right (+Z) corner turn indicators (~1.5Hz) */}
+      {actor.type !== 'bicycle' && (
+        <>
+          <group ref={turnLeftGroupRef} visible={false} name="micro-turn-left">
+            {[L * 0.485, -L * 0.485].map((xOff, idx) => (
+              <mesh key={idx} position={[xOff, Math.min(0.82, H * 0.42), -W * 0.43]}>
+                <boxGeometry args={[0.07, 0.065, 0.11]} />
+                <meshStandardMaterial
+                  color="#F5A63B"
+                  emissive="#F59E2D"
+                  emissiveIntensity={2.2}
+                  toneMapped={false}
+                />
+              </mesh>
+            ))}
+          </group>
+          <group ref={turnRightGroupRef} visible={false} name="micro-turn-right">
+            {[L * 0.485, -L * 0.485].map((xOff, idx) => (
+              <mesh key={idx} position={[xOff, Math.min(0.82, H * 0.42), W * 0.43]}>
+                <boxGeometry args={[0.07, 0.065, 0.11]} />
+                <meshStandardMaterial
+                  color="#F5A63B"
+                  emissive="#F59E2D"
+                  emissiveIntensity={2.2}
+                  toneMapped={false}
+                />
+              </mesh>
+            ))}
+          </group>
+        </>
       )}
 
       {/* glTF (+Y up, +Z forward) rotated +PI/2 around +Y so nose aligns strictly with local +X */}

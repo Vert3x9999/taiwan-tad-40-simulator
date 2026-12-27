@@ -238,6 +238,15 @@ export function PathRibbon({
       return;
     }
 
+    const egoVis =
+      typeof ego.v === 'number' && Number.isFinite(ego.v)
+        ? THREE.MathUtils.clamp(ego.v, 0, 1)
+        : 1.0;
+    if (egoVis <= 0.02) {
+      if (geometry.drawRange.count !== 0) geometry.setDrawRange(0, 0);
+      return;
+    }
+
     const egoLen = egoLengthRef.current || 4.79;
     const egoWid = egoWidthRef.current || 1.92;
     const corridorHalfW = egoWid * 0.88 * 0.5;
@@ -543,7 +552,7 @@ export function PathRibbon({
 
     material.uniforms.uColor.value.copy(currentColorRef.current);
     material.uniforms.uRailColor.value.copy(currentRailRef.current);
-    material.uniforms.uOpacity.value = currentOpacityRef.current;
+    material.uniforms.uOpacity.value = currentOpacityRef.current * egoVis;
     material.uniforms.uTotalLen.value = finalLen;
   });
 

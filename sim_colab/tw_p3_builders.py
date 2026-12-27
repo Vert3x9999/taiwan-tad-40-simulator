@@ -696,13 +696,13 @@ def build_night_market_barricade_dropoff(code: str, dims: Dict[str, Any], mp: An
     }
 
     actors = [
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.6, s_init=1.0, priority=2, stop_s=15.0, turn_signal_window=(10.0, 26.0, -1)),
-        mp.ActorSpec("VEH_OPP", "taxi", "human", "周邊巷道離場計程車", "Perimeter Alley Exiting Taxi", mp.SplinePath(opp_pts), 3.8, s_init=2.0, priority=1),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.8, s_init=1.0, priority=2, stop_s=13.0, turn_signal_window=(10.0, 26.0, 1)),
+        mp.ActorSpec("VEH_OPP", "taxi", "human", "周邊巷道離場計程車", "Perimeter Alley Exiting Taxi", mp.SplinePath(opp_pts), 3.9, s_init=2.0, priority=1, stop_s=9.5),
         mp.ActorSpec("SCOOT_1", "scooter", "scooter", "夜市周邊機車", "Night Market Perimeter Scooter", mp.SplinePath(scoot_pts), 4.0, s_init=0.5, priority=3, start_delay=1.2),
         mp.ActorSpec("PED_1", "pedestrian", "pedestrian", "封街徒步區遊客 1", "Pedestrianized Night-Market Visitor 1", mp.SplinePath(ped1_pts), 1.05, priority=0, is_ped=True),
         mp.ActorSpec("PED_2", "pedestrian", "pedestrian", "封街徒步區遊客 2", "Pedestrianized Night-Market Visitor 2", mp.SplinePath(ped2_pts), 1.00, priority=0, is_ped=True),
-        mp.ActorSpec("PED_3", "pedestrian", "pedestrian", "夜市口過街遊客 3", "Night-Market Entrance Visitor 3", mp.SplinePath(ped3_pts), 1.25, priority=0, is_ped=True, start_delay=1.0),
-        mp.ActorSpec("PED_4", "ped_stroller", "pedestrian", "夜市親子嬰兒車", "Night-Market Parent with Stroller", mp.SplinePath(ped4_pts), 0.95, priority=0, is_ped=True, start_delay=2.0),
+        mp.ActorSpec("PED_3", "pedestrian", "pedestrian", "夜市口過街遊客 3", "Night-Market Entrance Visitor 3", mp.SplinePath(ped3_pts), 1.35, priority=0, is_ped=True, start_delay=0.0),
+        mp.ActorSpec("PED_4", "ped_stroller", "pedestrian", "夜市親子嬰兒車", "Night-Market Parent with Stroller", mp.SplinePath(ped4_pts), 1.15, priority=0, is_ped=True, start_delay=0.2),
     ]
 
     bp = mp.make_blueprint("night_market_barricade_dropoff", "night_market_barricade", main_w, main_w, 2, has_forbidden_zone=True)
@@ -845,11 +845,11 @@ def build_surface_parking_lot_250(code: str, dims: Dict[str, Any], mp: Any) -> T
         mp.cubic_bezier((6.5, -1.65), (9.8, -1.65), (11.0, -2.8), (11.0, -5.8), 35)[:-1],
         mp.make_line_pts((11.0, -5.8), (11.0, -6.25), 10),
     ])
-    # Neighboring SUV exits North bay x=+4.2 into north aisle (y=+1.65) heading West (-X)
+    # Neighboring SUV exits North bay x=+4.2 into north aisle (y=+1.65) heading West through Exit Barrier Gate (-23.5) to -25.5!
     backout_pts = np.vstack([
         mp.make_line_pts((4.2, 5.95), (4.2, 3.2), 20)[:-1],
         mp.cubic_bezier((4.2, 3.2), (4.2, 1.85), (1.8, 1.65), (-1.5, 1.65), 30)[:-1],
-        mp.make_line_pts((-1.5, 1.65), (-23.0, 1.65), 45),
+        mp.make_line_pts((-1.5, 1.65), (-25.5, 1.65), 50),
     ])
     ped1_pts = mp.make_line_pts((-7.5, 9.6), (-7.5, -9.6), 60)
     ped2_pts = mp.make_line_pts((14.0, 9.8), (-14.0, 9.8), 55)
@@ -889,9 +889,10 @@ def build_surface_parking_lot_250(code: str, dims: Dict[str, Any], mp: Any) -> T
     }
 
     actors = [
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 尋位)", "TAD Autonomous Vehicle (EGO Parking)", mp.SplinePath(ego_pts), 3.1, s_init=0.8, priority=2, stop_s=12.0, turn_signal_window=(26.0, 39.0, -1)),
-        mp.ActorSpec("VEH_BACKOUT", "suv", "human", "倒車出庫盲區休旅車", "Backing-Out Blind-Spot SUV", mp.SplinePath(backout_pts), 2.4, s_init=0.2, priority=1, start_delay=1.2),
-        mp.ActorSpec("PED_SHOPPER", "ped_stroller", "pedestrian", "推車突穿購物行人", "Darting Shopper with Stroller", mp.SplinePath(ped1_pts), 1.05, s_init=1.0, priority=0, is_ped=True, start_delay=0.8),
+        # stop_s=9.4 holds EGO at x=-13.6 (bumper -11.2, >3.2m clear of shopper at x=-7.5 -> ZERO permanent aisle deadlock!)
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 尋位)", "TAD Autonomous Vehicle (EGO Parking)", mp.SplinePath(ego_pts), 3.4, s_init=0.8, priority=2, stop_s=9.4, turn_signal_window=(25.0, 39.0, 1)),
+        mp.ActorSpec("VEH_BACKOUT", "suv", "human", "倒車出庫離場休旅車", "Exiting Blind-Spot SUV", mp.SplinePath(backout_pts), 2.9, s_init=0.2, priority=1, start_delay=0.6),
+        mp.ActorSpec("PED_SHOPPER", "ped_stroller", "pedestrian", "推車突穿購物行人", "Darting Shopper with Stroller", mp.SplinePath(ped1_pts), 1.25, s_init=1.0, priority=0, is_ped=True, start_delay=0.2),
         mp.ActorSpec("PED_WALK", "pedestrian", "pedestrian", "停車場人行道行人", "Parking Sidewalk Pedestrian", mp.SplinePath(ped2_pts), 1.15, s_init=0.2, priority=0, is_ped=True),
     ]
 

@@ -1279,13 +1279,27 @@ export function SurfaceParkingScenarioRig({
     [bayCentersX, theme]
   );
 
-  // Subtle exit barrier animation at west exit lane (ready for Sprint 3 exit gate連動)
-  useFrame(() => {
+  // Real vehicle-proximity exit barrier linkage: smoothly raises 85° upward (-X rot for +Z boom) when nearest car <= 3.5m, lowers after passing!
+  useFrame((_, delta) => {
     if (!exitBoomRef.current) return;
-    const t = useSimStore.getState().liveFrame?.t ?? 0;
-    const isOpen = t >= 12.0 && t <= 22.0;
-    const targetRot = isOpen ? Math.PI * 0.44 : 0.03;
-    exitBoomRef.current.rotation.x += (targetRot - exitBoomRef.current.rotation.x) * 0.1;
+    const frame = useSimStore.getState().liveFrame;
+    const gateX = -23.5;
+    const gateY = 1.65; // Westbound exit lane centerline directly beneath boom arm
+    let minDist = 999;
+    if (frame?.entities) {
+      for (let i = 0; i < frame.entities.length; i++) {
+        const e = frame.entities[i];
+        const vis = typeof e.v === 'number' ? e.v : 1.0;
+        if (vis <= 0.03) continue;
+        if (e.id.startsWith('PED')) continue;
+        const d = Math.hypot(e.x - gateX, e.y - gateY);
+        if (d < minDist) minDist = d;
+      }
+    }
+    const isOpen = minDist <= 3.6;
+    const targetRot = isOpen ? -(Math.PI * 85) / 180 : -0.02;
+    const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 7.5);
+    exitBoomRef.current.rotation.x += (targetRot - exitBoomRef.current.rotation.x) * blend;
   });
 
   const wheelStopColor = theme === 'dark' ? '#8E94A0' : '#B5B2AA';
@@ -1413,13 +1427,26 @@ export function UndergroundGarageStructure({
     []
   );
 
-  // Animate parking barrier gate arm smoothly raising/lowering in simulation time
-  useFrame(() => {
+  // Animate underground garage barrier arm smoothly to 85° upward based on nearest approaching vehicle proximity
+  useFrame((_, delta) => {
     if (!boomPivotRef.current) return;
-    const t = useSimStore.getState().liveFrame?.t ?? 0;
-    const open = t >= 1.5 && t <= 11.5;
-    const targetZ = open ? Math.PI * 0.44 : 0.02;
-    boomPivotRef.current.rotation.x += (targetZ - boomPivotRef.current.rotation.x) * 0.12;
+    const frame = useSimStore.getState().liveFrame;
+    const gatePhysX = roadGeometry ? roadGeometry.bounds.minX + 5.5 : -7.0;
+    const gatePhysY = roadGeometry ? -0.8 : -1.0;
+    let minDist = 999;
+    if (frame?.entities) {
+      for (let i = 0; i < frame.entities.length; i++) {
+        const e = frame.entities[i];
+        const vis = typeof e.v === 'number' ? e.v : 1.0;
+        if (vis <= 0.03 || e.id.startsWith('PED')) continue;
+        const d = Math.hypot(e.x - gatePhysX, e.y - gatePhysY);
+        if (d < minDist) minDist = d;
+      }
+    }
+    const open = minDist <= 4.2;
+    const targetRot = open ? (Math.PI * 85) / 180 : 0.02;
+    const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 7.5);
+    boomPivotRef.current.rotation.x += (targetRot - boomPivotRef.current.rotation.x) * blend;
   });
 
   // Derive gate & column positions from S35 roadGeometry when mounted in scenario mode

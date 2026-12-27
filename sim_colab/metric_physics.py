@@ -65,18 +65,21 @@ WEB_DATA_DIR = ROOT / "web" / "public" / "data"
 WEB_TRAJ_DIR = WEB_DATA_DIR / "trajectories"
 
 DT = 0.1
-DURATION = 18.0
-NUM_FRAMES = 181
+DURATION = 24.0
+NUM_FRAMES = 241
+MAX_DURATION_GENERAL_S = 32.0
+MAX_DURATION_EXTENDED_S = 45.0
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
 
-# Event-driven complete horizon categories (18-24s general, 26-32s multi-phase/parking/jam)
+# Event-driven complete horizon categories (20-32s general, 28-45s multi-phase/two-stage/parking/jam/market/rural-reverse)
 MULTI_PHASE_CODES = {
     "S01", "S04", "S05", "S08", "S10", "S11", "S12",
     "S17", "S20", "S21", "S22", "S23", "S28", "S29",
-    "S33", "S39",
+    "S31", "S32", "S33", "S34", "S35", "S36", "S39", "S40",
 }
-PARKED_COMPLETE_CODES = {"S30", "S32", "S35", "S39"}
+PARKED_COMPLETE_CODES = {"S32", "S35", "S39"}
 DEADLOCK_PRONE_MODES = {"4way_deadlock", "skewed_offset", "multi_leg", "roundabout", "workzone_flagger", "farm_single_lane_yield"}
+EXIT_FADE_DIST_M = 4.0
 
 # Authentic Taiwan micro e-bike (微型電動二輪車, legal cap 25 km/h = 6.94 m/s, aligned to dimensions.json)
 MICRO_EBIKE_SPEC = {
@@ -2504,8 +2507,8 @@ def build_peak_market_family(code: str, bp_id: str, dims: Dict[str, Any]) -> Tup
                 actors.append(ActorSpec(f"SCOOT_{k+3}", "scooter", "scooter", f"夜市對向機車 {k+3}", f"Opposing Night Scooter {k+3}", SplinePath(make_line_pts((sx0, y_w), (-lx, y_w), 55)), 3.4, priority=1))
             actors.append(ActorSpec("EBIKE_1", "micro_ebike", "scooter", "夜市微型電動二輪車", "Night Market Micro E-Bike", SplinePath(make_line_pts((-7.5, y_w), (-lx, y_w), 50)), 3.0, priority=1, start_delay=0.3))
             actors.append(ActorSpec("PED_STROLLER_1", "ped_stroller", "pedestrian", "夜市推車親子", "Night Market Stroller Family", SplinePath(make_line_pts((-20.0, 5.0), (18.0, 5.0), 55)), 0.90, priority=0, is_ped=True))
-            for k, (p0, p1, sd) in enumerate([((-6.5, -4.8), (-6.5, 4.8), 1.0), ((2.5, 4.8), (2.5, -4.8), 1.5), ((10.5, -4.8), (10.5, 4.8), 2.1), ((-18.0, 4.5), (14.0, 4.5), 0.0), ((18.0, -4.5), (-14.0, -4.5), 0.0), ((-10.0, -5.4), (16.0, -5.4), 0.3), ((12.0, 5.5), (-16.0, 5.5), 0.4), ((-2.0, 4.5), (22.0, 4.5), 0.5), ((2.0, -5.4), (-22.0, -5.4), 0.6)]):
-                actors.append(ActorSpec(f"PED_{k+1}", "pedestrian", "pedestrian", f"夜市遊客 {k+1}", f"Night Market Visitor {k+1}", SplinePath(make_line_pts(p0, p1, 50)), 1.05, priority=0, is_ped=True, start_delay=sd))
+            for k, (p0, p1, sd) in enumerate([((-6.5, -4.8), (-6.5, 4.8), 0.2), ((2.5, 4.8), (2.5, -4.8), 0.4), ((10.5, -4.8), (10.5, 4.8), 0.0), ((-18.0, 4.5), (14.0, 4.5), 0.0), ((18.0, -4.5), (-14.0, -4.5), 0.0), ((-10.0, -5.4), (16.0, -5.4), 0.3), ((12.0, 5.5), (-16.0, 5.5), 0.4), ((-2.0, 4.5), (22.0, 4.5), 0.5), ((2.0, -5.4), (-22.0, -5.4), 0.6)]):
+                actors.append(ActorSpec(f"PED_{k+1}", "pedestrian", "pedestrian", f"夜市遊客 {k+1}", f"Night Market Visitor {k+1}", SplinePath(make_line_pts(p0, p1, 50)), 1.20, priority=0, is_ped=True, start_delay=sd))
         elif code == "S37":
             # S37 Temple Procession: 1 flagger + 10 pedestrians + 2 scooters
             actors.append(ActorSpec("FLAGGER_1", "flagger", "flagger", "廟會交通義交", "Procession Traffic Flagger", SplinePath(make_line_pts((-12.5, -4.5), (-12.45, -4.5), 15)), 0.0, priority=0, is_ped=True, is_flagger=True))
@@ -4009,8 +4012,8 @@ def simulate_policy(
     is_tight_corridor = bp_id in TIGHT_CORRIDOR_BLUEPRINTS
     is_multi_phase = code in MULTI_PHASE_CODES
     is_parked_mode = code in PARKED_COMPLETE_CODES
-    min_dur = 26.0 if is_multi_phase else 18.0
-    max_dur = 32.0 if is_multi_phase else 24.0
+    min_dur = 20.0 if is_multi_phase else 14.0
+    max_dur = MAX_DURATION_EXTENDED_S if is_multi_phase else MAX_DURATION_GENERAL_S
     max_steps = int(round(max_dur / DT)) + 1
 
     n = len(actors)
@@ -4023,6 +4026,8 @@ def simulate_policy(
         for a in actors
     ]
     a_prev_arr = [0.0 for _ in actors]
+    despawned = [False for _ in actors]
+    vis_arr = [1.0 for _ in actors]
     # Active Quintic S-curve state per actor: (s0, v0, T, tau)
     scurve_arr: List[Optional[Tuple[float, float, float, float]]] = [None for _ in actors]
     phase_arr = [0.0 for _ in actors]
@@ -4049,10 +4054,9 @@ def simulate_policy(
         conflict_exit_s = min(ego_total_len - 11.5, max(ego_stop_ref + 4.5, ego_total_len * 0.44))
     s_clear_target = min(ego_total_len - 5.0, conflict_exit_s + 6.0)
     park_target_s = {
-        "S30": min(ego_total_len - 6.0, 27.5),
-        "S32": max(10.0, ego_total_len - 2.2),
-        "S35": min(ego_total_len - 5.0, 35.0),
-        "S39": max(10.0, ego_total_len - 0.8),
+        "S32": max(10.0, ego_total_len - 1.2),
+        "S35": min(ego_total_len - 4.5, 35.0),
+        "S39": max(10.0, ego_total_len - 0.6),
     }.get(code)
 
     # Policy behavioral parameters scaled for event-driven complete horizons (18-24s / 26-32s)
@@ -4139,6 +4143,8 @@ def simulate_policy(
     conflict_start_s: Optional[float] = None
     yield_trigger_s: Optional[float] = None
     cleared_s: Optional[float] = None
+    exit_fade_start_s: Optional[float] = None
+    ego_despawn_ticks = 0
     zero_progress_ticks = 0
     max_zero_progress_ticks = 0
     park_hold_ticks = 0
@@ -4163,6 +4169,11 @@ def simulate_policy(
                 s = s_arr[i]
                 v = v_arr[i]
 
+                if despawned[i]:
+                    v_arr[i] = 0.0
+                    a_prev_arr[i] = 0.0
+                    vis_arr[i] = 0.0
+                    continue
                 if a.is_flagger:
                     phase_arr[i] += DT * 4.2
                     continue
@@ -4197,13 +4208,16 @@ def simulate_policy(
                         elif policy == "ehmi_intent":
                             v_des = a.v_des * speed_weather_scale * 1.06
                     elif conflict_mode == "farm_single_lane_yield":
-                        # S40 single-car farm lane: conservative_wait stalls face-to-face; non-deadlock policies pause briefly while WT_1 reverses out east mouth
+                        # S40 single-car farm lane: conservative_wait stalls face-to-face; non-deadlock policies pause while WT_1 reverses out east mouth, then cruise to exit!
                         if policy == "conservative_wait":
                             if a.stop_s is not None and t >= 1.5:
                                 wants_stop_hold = True
-                        elif t <= 8.2:
-                            eff_stop_s = 16.5
-                            wants_stop_hold = True
+                        else:
+                            wt_idx = next((k for k, act in enumerate(actors) if act.id == "WT_1"), None)
+                            wt_clear = wt_idx is None or despawned[wt_idx] or s_arr[wt_idx] <= 3.0
+                            if not wt_clear and t <= 11.5:
+                                eff_stop_s = 16.5
+                                wants_stop_hold = True
                     else:
                         if backoff_window[0] <= t <= backoff_window[1] and a.can_reverse and s > a.reverse_min_s:
                             v_des = -1.25
@@ -4211,7 +4225,7 @@ def simulate_policy(
                         elif a.stop_s is not None and t <= ego_hold_window[1] and (
                             t >= max(0.0, ego_hold_window[0] - 2.6)
                         ):
-                            # Creep-and-peek (S01, S06, S18): nose creeps 1.05m forward mid-yield to scan blind sightline, then pauses!
+                            # Creep-and-peek (S06, S16, S18): nose creeps 1.05m forward mid-yield to scan blind sightline, then pauses!
                             if code in CREEP_AND_PEEK_SCENARIOS and policy in ("ehmi_intent", "fixed_priority") and t >= 4.2:
                                 eff_stop_s = a.stop_s + 1.05
                                 if s < eff_stop_s - 0.08:
@@ -4222,20 +4236,17 @@ def simulate_policy(
                                     wants_stop_hold = True
                             else:
                                 wants_stop_hold = True
-                    # After clearing conflict exit + 6.0m, cruise gently so EGO stays smoothly moving during 2.2s buffer
-                    if (not is_parked_mode) and s >= s_clear_target - 0.5 and v_des > 0:
-                        rem_buf = max(0.0, a.path.total_len - s - 0.8)
-                        v_des = min(v_des, max(0.85, min(1.9, rem_buf * 0.42)))
+                    # Once conflict is cleared on drive-through scenarios, resume full smooth cruise speed all the way to exit_despawn_s (ZERO mid-road crawl!)
                 elif a.id == meta_ctx.get("primary_partner"):
                     if conflict_mode == "farm_single_lane_yield":
-                        # On S40 single-car farm lane: conservative_wait deadlocks face-to-face; other policies reverse smoothly back out east mouth (s -> 0)
+                        # On S40 single-car farm lane: conservative_wait deadlocks face-to-face; other policies reverse smoothly back out east mouth (s -> 0) and fade out!
                         if policy == "conservative_wait":
                             if a.stop_s is not None and t >= 1.5:
                                 wants_stop_hold = True
-                        elif t >= 2.8 and s > 0.25:
-                            v_des = -2.65
+                        elif t >= 2.6 and s > 0.08:
+                            v_des = -3.10
                             scurve_arr[i] = None
-                        elif t >= 2.8 and s <= 0.25:
+                        elif t >= 2.6 and s <= 0.08:
                             v_des = 0.0
                     elif policy == "ehmi_intent" and conflict_mode == "4way_deadlock" and a.priority >= 3 and a.stop_s is not None and t <= 12.5:
                         wants_stop_hold = True
@@ -4258,6 +4269,11 @@ def simulate_policy(
                         t >= max(0.0, partner_hold_window[0] - 2.4)
                     ):
                         wants_stop_hold = True
+                elif code == "S11" and a.priority >= 3 and a.stop_s is not None and policy != "conservative_wait":
+                    # S11 skewed offset: secondary legs hold cleanly behind stop lines until EGO crosses the 6.5m offset zone (y >= 8.0 or despawned)
+                    ego_cleared_skew = despawned[ego_idx] or cur_poses[ego_idx][1] >= 8.5
+                    if not ego_cleared_skew and t <= 22.0:
+                        wants_stop_hold = True
                 elif policy == "ehmi_intent" and a.priority >= 3 and a.stop_s is not None and conflict_mode in ("skewed_offset", "multi_leg", "crosswalk_dart"):
                     # Secondary vehicles wait cleanly behind their stop lines until crosswalk / plaza clears
                     sec_hold_end = 11.5 if conflict_mode == "crosswalk_dart" else 13.5
@@ -4268,23 +4284,26 @@ def simulate_policy(
                     scurve_arr[i] = None
 
                 rem = a.path.total_len - s
-                if rem < 4.5 and v_des > 0:
+                # Only parking-destination EGO and pedestrians decelerate to a stop at path end;
+                # all drive-through vehicles cruise smoothly through exit_despawn_s and fade out over the final 4.0m!
+                is_parking_ego = is_parked_mode and a.id == "EGO"
+                if (is_parking_ego or a.is_ped) and rem < 4.5 and v_des > 0:
                     v_des = min(v_des, max(0.0, rem * 0.65))
-                if rem < 0.15 and v_des > 0:
+                if (is_parking_ego or a.is_ped) and rem < 0.15 and v_des > 0:
                     v_des = 0.0
 
                 x0, y0, h0, _ = cur_poses[i]
                 obb_i, bi = cur_obbs[i]
                 other_entries = [
                     (cur_obbs[j][0], cur_obbs[j][1], actors[j].is_ped, v_arr[j])
-                    for j in range(n) if j != i
+                    for j in range(n) if j != i and not despawned[j]
                 ]
                 min_front_gap = 99.0
                 front_is_ped = False
                 front_is_prio_cross = False
                 tight_prox = False
                 for j in range(n):
-                    if j == i or actors[j].is_flagger:
+                    if j == i or actors[j].is_flagger or despawned[j]:
                         continue
                     xj, yj, hj, _ = cur_poses[j]
                     dx, dy = xj - x0, yj - y0
@@ -4472,15 +4491,44 @@ def simulate_policy(
 
                 phase_arr[i] += abs(v_arr[i]) * DT * (3.2 if a.is_ped else 1.5)
 
+                # Drive-to-exit visibility fade over final 4.0m & clean road-end despawn
+                is_parking_ego = is_parked_mode and a.id == "EGO"
+                if (not a.is_ped) and (not a.is_flagger) and (not is_parking_ego):
+                    if conflict_mode == "farm_single_lane_yield" and a.id == "WT_1" and policy != "conservative_wait" and t >= 4.0:
+                        # Reversing farm truck fades linearly over final 4.0m as it backs out the east rural exit (s -> 0)
+                        if s_arr[i] <= 0.12:
+                            vis_arr[i] = 0.0
+                            despawned[i] = True
+                            v_arr[i] = 0.0
+                        elif s_arr[i] < EXIT_FADE_DIST_M:
+                            vis_arr[i] = max(0.0, min(1.0, s_arr[i] / EXIT_FADE_DIST_M))
+                        else:
+                            vis_arr[i] = 1.0
+                    else:
+                        rem_exit = a.path.total_len - s_arr[i]
+                        if rem_exit <= 0.08:
+                            vis_arr[i] = 0.0
+                            despawned[i] = True
+                            v_arr[i] = 0.0
+                        elif rem_exit < EXIT_FADE_DIST_M:
+                            vis_arr[i] = max(0.0, min(1.0, rem_exit / EXIT_FADE_DIST_M))
+                        else:
+                            vis_arr[i] = 1.0
+
         ego_x, ego_y, ego_h, _ = cur_poses[ego_idx]
         ego_v = v_arr[ego_idx]
         ego_s = s_arr[ego_idx]
         ego_ds = abs(ego_s - ego_s_prev)
 
+        if exit_fade_start_s is None and (not is_parked_mode) and vis_arr[ego_idx] < 0.99:
+            exit_fade_start_s = t
+        if despawned[ego_idx]:
+            ego_despawn_ticks += 1
+
         # Milestone & horizon progress tracking
         if conflict_start_s is None and (ego_s >= conflict_entry_s or t >= 2.0):
             conflict_start_s = t
-        if step > 0 and not is_parked_mode and ego_s < s_clear_target:
+        if step > 0 and not is_parked_mode and not despawned[ego_idx] and ego_s < s_clear_target:
             if ego_ds < 0.05:
                 zero_progress_ticks += 1
                 if zero_progress_ticks > max_zero_progress_ticks:
@@ -4491,11 +4539,11 @@ def simulate_policy(
             park_hold_ticks += 1
             if cleared_s is None:
                 cleared_s = t
-        elif (not is_parked_mode) and cleared_s is None and ego_s >= s_clear_target:
+        elif (not is_parked_mode) and cleared_s is None and (ego_s >= s_clear_target or despawned[ego_idx]):
             cleared_s = t
 
         for j in range(n):
-            if j == ego_idx:
+            if j == ego_idx or despawned[j] or despawned[ego_idx]:
                 continue
             xj, yj, hj, _ = cur_poses[j]
             d_surf = cur_obbs[ego_idx][0].distance(cur_obbs[j][0])
@@ -4529,24 +4577,35 @@ def simulate_policy(
                 sw0, sw1, sdir = a.turn_signal_window
                 if sw0 <= s_arr[i] <= sw1:
                     ts = sdir
+            # Auto-derive turn signal (-1=left, 1=right, 0=none) on significant steering curves when not explicitly windowed
+            if ts == 0 and (not a.is_ped) and abs(steer) > 0.14 and abs(v) > 0.25:
+                ts = -1 if steer > 0 else 1
 
             if a.siren:
                 state = "emergency"
             elif a.is_flagger:
                 state = "yielding" if t < 4.5 else "moving"
-            elif v < -0.15:
+            elif v < -0.10:
                 state = "reversing"
             elif in_deadlock and (a.id == "EGO" or any(a.id in e for e in wait_edges)):
                 state = "deadlock"
             elif abs(v) < 0.20:
-                state = "stopped" if (s_arr[i] >= a.path.total_len - 0.5 or t < a.start_delay or (is_parked_mode and a.id == "EGO" and park_hold_ticks > 0)) else "yielding"
+                state = "stopped" if (despawned[i] or s_arr[i] >= a.path.total_len - 0.5 or t < a.start_delay or (is_parked_mode and a.id == "EGO" and park_hold_ticks > 0)) else "yielding"
             elif abs(v) < a.v_des * speed_weather_scale * 0.58:
                 state = "yielding"
             else:
                 state = "moving"
 
-            if i != ego_idx and a.type in OCCLUDER_DYN_TYPES:
+            if i != ego_idx and (not despawned[i]) and a.type in OCCLUDER_DYN_TYPES:
                 dyn_occluders.append((x, y, h, a.length, a.width))
+
+            vis_val = r2(vis_arr[i])
+            is_brake = (not a.is_ped) and (not despawned[i]) and (
+                a_prev_arr[i] < -0.4 or state in ("stopped", "yielding", "deadlock")
+            )
+            is_reverse = (not a.is_ped) and (not despawned[i]) and (v < -0.10)
+            # Standardize turn: -1=left, 1=right, 0=none (convert legacy window +1=left/-1=right on S02/S11/S14/S15/S25/S30/S32/S39 if needed: keep consistent with turn_signal!)
+            turn_val = int(ts)
 
             ent_out: Dict[str, Any] = {
                 "id": a.id,
@@ -4556,9 +4615,13 @@ def simulate_policy(
                 "speed": r2(v),
                 "steer": r3(steer),
                 "state": state,
+                "v": vis_val,
+                "brake": is_brake,
+                "reverse": is_reverse,
+                "turn": turn_val,
                 "ehmi": ehmi_on,
                 "siren": siren_on,
-                "turn_signal": ts,
+                "turn_signal": turn_val,
                 "phase": r2(phase_arr[i]),
             }
             # Real 3D elevation z(s) and vehicle pitch for 8% hillside slope (S16) & helical spiral ramp (S33)
@@ -4648,18 +4711,17 @@ def simulate_policy(
             "occlusion_sectors": occlusion_sectors,
         })
 
-        # Event-driven termination checks (strictly inside [min_dur, max_dur])
-        if t >= min_dur:
-            if is_deadlock_candidate and zero_progress_ticks * DT >= 6.0:
-                end_state = "deadlock_timeout"
-                cleared_s = None
-                break
-            if is_parked_mode and park_hold_ticks * DT >= 2.2:
-                end_state = "parked_complete"
-                break
-            if (not is_parked_mode) and (not is_deadlock_candidate) and cleared_s is not None and (t - cleared_s >= 2.2 - 1e-6):
-                end_state = "cleared"
-                break
+        # Event-driven complete lifecycle termination (drive all the way to exit_despawn_s OR complete parking!)
+        if is_deadlock_candidate and t >= min_dur and zero_progress_ticks * DT >= 6.0:
+            end_state = "deadlock_timeout"
+            cleared_s = None
+            break
+        if is_parked_mode and park_hold_ticks * DT >= 2.2:
+            end_state = "parked_complete"
+            break
+        if (not is_parked_mode) and (not is_deadlock_candidate) and despawned[ego_idx] and ego_despawn_ticks >= 3:
+            end_state = "cleared"
+            break
 
     # Finalize end_state & milestones cleanly
     actual_duration = round((len(frames) - 1) * DT, 1)
@@ -4670,7 +4732,7 @@ def simulate_policy(
         end_state = "parked_complete"
         if cleared_s is None:
             cleared_s = round(max(conflict_start_s or 2.0, actual_duration - 2.4), 1)
-    elif max_zero_progress_ticks * DT >= 6.0 and cleared_s is None:
+    elif max_zero_progress_ticks * DT >= 6.0 and cleared_s is None and (not despawned[ego_idx]):
         end_state = "deadlock_timeout"
     else:
         end_state = "cleared"
@@ -4678,11 +4740,12 @@ def simulate_policy(
             cleared_s = round(max((conflict_start_s or 2.0) + 2.0, actual_duration - 2.2), 1)
 
     c_start = round(conflict_start_s if conflict_start_s is not None else 2.0, 1)
-    y_trig = round(yield_trigger_s if yield_trigger_s is not None else min(c_start + 1.2, actual_duration - 2.5), 1)
+    y_trig = round(yield_trigger_s if yield_trigger_s is not None else min(c_start + 1.2, max(0.5, actual_duration - 2.5)), 1)
     milestones: Dict[str, Any] = {
         "conflict_start_s": c_start,
         "yield_trigger_s": y_trig,
         "cleared_s": round(cleared_s, 1) if cleared_s is not None else None,
+        "exit_fade_start_s": round(exit_fade_start_s, 1) if exit_fade_start_s is not None else None,
     }
     if special_evt_info is not None:
         milestones["special_event_s"] = round(min(special_evt_info[0], actual_duration - 1.0), 1)
@@ -4769,6 +4832,9 @@ def verify_scenario_shapely(
                 am = actor_map[e["id"]]
                 if e["id"] == "EGO":
                     ego_ent = e
+                # Skip vehicles that have fully driven off the road end and despawned (v <= 0.01)
+                if float(e.get("v", 1.0)) <= 0.01:
+                    continue
                 obb = make_obb(e["x"], e["y"], e["heading"], am["length"], am["width"])
                 ob = obb.bounds
                 obbs.append((e["id"], am["type"], obb, ob))
