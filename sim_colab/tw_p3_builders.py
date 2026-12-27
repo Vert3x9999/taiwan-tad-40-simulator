@@ -1,0 +1,983 @@
+#!/usr/bin/env python3
+"""
+P3 Authentic Taiwan Scenario Builders (1:1 Metric anchored on 2025 Tesla Model Y: 4.79m x 1.92m x 1.62m).
+
+Replaces redundant street clones across S01..S40 with 10 high-value localized Taiwan road scenarios:
+  - S01: tw_standard_4way_signal        (Neihu/Zuoying 3-5 signal 4-way divided junction, zero parked leg cars)
+  - S02: river_bridge_liling            (Liling-type long river bridge, physical car/scooter divider, emergency bay)
+  - S06: asymmetric_alley_pole_310      (Asymmetric narrow alley: 1 corner car + protruding utility pole, zero 4-way sym)
+  - S16: hillside_8pct_skew_junction    (8% grade sloped skewed junction with real z(s) elevation & pitch)
+  - S20: freeway_stop_and_go_jam        (3-lane freeway stop-and-go braking waves + late exit ramp cut-in)
+  - S25: road_crash_incident_bypass     (Two skewed hazard-flashing crashed cars + triangle/cones + authorized bypass)
+  - S32: night_market_barricade_dropoff (Pedestrianized night market barricade + perimeter alley drop-off bay)
+  - S33: spiral_parking_ramp_3d         (Helical multi-story parking ramp with real z(s) elevation & pitch)
+  - S39: surface_parking_lot_250        (2.50m x 5.50m surface parking lot + backing-out blind spot + shopper dart)
+  - S40: rural_ultra_narrow_farm_300    (3.05m single-car Taiwan rural farm road, NO highway passing bay, junction turnout)
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
+
+
+def build_tw_standard_4way_signal(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S01: Standard Taiwan Neihu/Zuoying 4-way divided multi-aspect signalized junction (ZERO 4-leg parked cars)."""
+    bounds = {"minX": -34.0, "maxX": 34.0, "minY": -30.0, "maxY": 30.0}
+    bbox = box(-34.0, -30.0, 34.0, 30.0)
+    arm_w = 14.6  # 1.85m median + 3.25m fast + 3.125m outer mixed each side = 14.6m divided 4-lane
+    half_arm = arm_w * 0.5  # 7.3m
+
+    ew_arm = mp.make_road_rect(-34.0, 0.0, 34.0, 0.0, arm_w)
+    ns_arm = mp.make_road_rect(0.0, -30.0, 0.0, 30.0, arm_w)
+    drivable = mp.fillet_union([ew_arm, ns_arm], bbox, fillet_r=3.5)
+    sidewalks = mp.sidewalk_bands_from_drivable(drivable, bbox, 2.4)
+
+    # Strict keep-right lanes clearing central 1.85m refuge island ([-0.925, +0.925]) by >= 0.80m!
+    ego_pts = mp.make_line_pts((-31.0, -2.65), (31.0, -2.65), 110)
+    vehe_pts = mp.make_line_pts((31.0, 2.65), (-31.0, 2.65), 110)
+    vehs_pts = mp.make_line_pts((2.65, -27.5), (2.65, 27.5), 100)
+    vehn_pts = mp.make_line_pts((-2.65, 27.5), (-2.65, -27.5), 100)
+    scoot1_pts = mp.make_line_pts((-23.5, -5.55), (31.0, -5.55), 100)
+    scoot2_pts = mp.make_line_pts((31.0, 5.55), (-31.0, 5.55), 100)
+    ped_pts = mp.make_line_pts((16.0, -8.8), (16.0, 8.8), 65)
+
+    cw = dims["roads"]["crosswalk"]
+    cw_len = max(3.8, float(cw.get("length", 3.8)))
+    crosswalks = [
+        {"x": 16.0, "y": 0.0, "heading": 0.0, "width": 13.8, "length": cw_len, "stripe_width": 0.4, "stripe_gap": 0.4},
+        {"x": -16.0, "y": 0.0, "heading": 0.0, "width": 13.8, "length": cw_len, "stripe_width": 0.4, "stripe_gap": 0.4},
+        {"x": 0.0, "y": -15.0, "heading": mp.r3(math.pi / 2), "width": 13.8, "length": cw_len, "stripe_width": 0.4, "stripe_gap": 0.4},
+        {"x": 0.0, "y": 15.0, "heading": mp.r3(math.pi / 2), "width": 13.8, "length": cw_len, "stripe_width": 0.4, "stripe_gap": 0.4},
+    ]
+
+    # ZERO parked cars on any of the 4 legs; only clean corner urban street furniture outside curbs
+    static_props = [
+        mp.make_prop("TREE_NE", "tree", 22.5, 9.2, dims, 0.0, "foliage"),
+        mp.make_prop("TREE_SW", "tree", -22.5, -9.2, dims, 0.0, "foliage"),
+        mp.make_prop("BUS_SHELT_NW", "bus_shelter", -24.0, 9.0, dims, 0.0, "glass"),
+        mp.make_prop("ARC_SE", "arcade_pillar", 22.0, -8.9, dims, 0.0, "concrete"),
+    ]
+
+    lanes = [
+        {"id": "L_WE_FAST", "kind": "urban_fast", "width": 3.25, "centerline": mp.subsample_polyline(ego_pts, 6)},
+        {"id": "L_EW_FAST", "kind": "urban_fast", "width": 3.25, "centerline": mp.subsample_polyline(vehe_pts, 6)},
+        {"id": "L_SN_FAST", "kind": "urban_fast", "width": 3.25, "centerline": mp.subsample_polyline(vehs_pts, 6)},
+        {"id": "L_NS_FAST", "kind": "urban_fast", "width": 3.25, "centerline": mp.subsample_polyline(vehn_pts, 6)},
+        {"id": "L_WE_MIX", "kind": "urban_mixed", "width": 3.55, "centerline": mp.subsample_polyline(scoot1_pts, 6)},
+        {"id": "L_EW_MIX", "kind": "urban_mixed", "width": 3.55, "centerline": mp.subsample_polyline(scoot2_pts, 6)},
+    ]
+
+    # Outer-to-inner exact Rule 1 markings: double centerline + car stop lines behind 2.80m scooter stop boxes
+    markings = [
+        {"kind": "solid", "points": [[-34.0, 0.0], [-18.2, 0.0]]},
+        {"kind": "solid", "points": [[18.2, 0.0], [34.0, 0.0]]},
+        {"kind": "solid", "points": [[0.0, -30.0], [0.0, -17.2]]},
+        {"kind": "solid", "points": [[0.0, 17.2], [0.0, 30.0]]},
+        {"kind": "dashed", "points": [[-34.0, -4.15], [-21.5, -4.15]]},
+        {"kind": "dashed", "points": [[21.5, 4.15], [34.0, 4.15]]},
+        {"kind": "stop_line", "points": [[-21.25, -7.1], [-21.25, -1.0]]},
+        {"kind": "stop_line", "points": [[21.25, 1.0], [21.25, 7.1]]},
+        {"kind": "stop_line", "points": [[1.0, -20.25], [7.1, -20.25]]},
+        {"kind": "stop_line", "points": [[-7.1, 20.25], [-1.0, 20.25]]},
+    ]
+
+    meter_annotations = [
+        {"p1": [-26.0, -4.15], "p2": [-26.0, -0.90], "label": "3.25 m 快車道", "label_en": "3.25 m fast lane"},
+        {"p1": [-21.25, -4.2], "p2": [-18.45, -4.2], "label": "2.80 m 機車停等區", "label_en": "2.80 m scooter stop box"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": crosswalks,
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "tw_standard_4way_signal",
+            "clear_width_m": arm_w,
+            "total_width_m": arm_w,
+            "signal_aspects": 5,
+        },
+    }
+
+    # EGO stops cleanly behind car stop line (x=-21.25, front bumper <= -22.5 -> center -24.9 -> s_stop=6.1)
+    # Orthogonal VEH_S/VEH_N hold behind their stop lines (y=+-20.25 -> center +-23.9 -> s_stop=3.6) during EW phase
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 5.2, s_init=0.8, priority=2, stop_s=6.0, can_reverse=False),
+        mp.ActorSpec("VEH_E", "sedan", "human", "東向對向轎車", "Westbound Opposing Sedan", mp.SplinePath(vehe_pts), 5.4, s_init=2.0, priority=1, stop_s=6.0),
+        mp.ActorSpec("VEH_S", "taxi", "human", "南向停等計程車", "South-Approach Waiting Taxi", mp.SplinePath(vehs_pts), 4.8, s_init=0.6, priority=3, stop_s=3.4, start_delay=8.2),
+        mp.ActorSpec("VEH_N", "suv", "human", "北向停等休旅車", "North-Approach Waiting SUV", mp.SplinePath(vehn_pts), 4.6, s_init=0.6, priority=3, stop_s=3.4, start_delay=8.5),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "停等區領先起步機車", "Lead-Launch Stop-Box Scooter", mp.SplinePath(scoot1_pts), 6.2, s_init=3.6, priority=1),
+        mp.ActorSpec("SCOOT_2", "scooter", "scooter", "對向慢車道機車", "Opposing Slow-Lane Scooter", mp.SplinePath(scoot2_pts), 5.8, s_init=2.5, priority=1),
+        mp.ActorSpec("PED_1", "pedestrian", "pedestrian", "東側庇護島行人", "East Refuge-Island Pedestrian", mp.SplinePath(ped_pts), 1.30, s_init=0.5, priority=0, is_ped=True, start_delay=0.8),
+    ]
+
+    bp = mp.make_blueprint("tw_standard_4way_signal", "urban_arterial_4way", arm_w, arm_w, 4)
+    meta_ctx = {
+        "conflict_mode": "multi_leg",
+        "primary_partner": "VEH_S",
+        "wait_cycle": [["EGO", "VEH_S"], ["EGO", "PED_1"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "urban_arterial_4way",
+            "clear_width_m": arm_w,
+            "lane_width_m": 3.25,
+            "summary": "標準台灣四線分隔大十字路口（3–5 燈懸臂號誌、機車停等區、待轉區與庇護島）",
+            "summary_en": "Standard Taiwan 4-lane divided signalized intersection (3-5 aspect cantilever signals, scooter stop box, two-stage turn box, refuge island)",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_river_bridge_liling(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S02: Liling-type long river bridge with physical car/scooter divider guardrail, crosswind & emergency pull-over bay."""
+    bounds = {"minX": -38.0, "maxX": 38.0, "minY": -7.2, "maxY": 11.4}
+    main_deck = box(-38.0, -5.8, 38.0, 6.2)
+    emerg_bay = Polygon([(-12.0, 6.2), (-8.0, 9.2), (10.0, 9.2), (14.0, 6.2)])
+    drivable = unary_union([main_deck, emerg_bay]).buffer(0)
+    sidewalks = [poly_to_coords_safe(box(-38.0, -7.0, 38.0, -5.8), mp)]
+
+    # Physical car/scooter divider guardrail along y = -2.65 (rigid obstacle separating scooter lane y=-4.25 & car lanes y=+0.30/+3.85!)
+    static_props: List[Dict[str, Any]] = []
+    for idx_b, bx in enumerate(range(-33, 36, 6)):
+        static_props.append(mp.make_prop(f"BRG_DIV_{idx_b+1}", "jersey_barrier", float(bx), -2.65, dims, 0.0, "concrete", length=5.6, width=0.45, height=0.85))
+    for idx_g, gx in enumerate([-26.0, -16.0, 18.0, 28.0]):
+        static_props.append(mp.make_prop(f"BRG_RAIL_N{idx_g+1}", "guardrail", gx, 6.55, dims, 0.0, "galvanized"))
+    static_props.append(mp.make_prop("BRG_GANTRY", "gantry", 16.0, 1.8, dims, 0.0, "highway_green", width=15.0))
+
+    # Bridgehead weave: EGO enters slow car lane (y=+0.30) and smoothly changes to fast lane (y=+3.85) past slow truck
+    ego_pts = mp.catmull_rom_chain([
+        (-34.0, 0.30), (-20.0, 0.30), (-11.0, 1.40), (-2.0, 3.85), (14.0, 3.85), (34.0, 3.85)
+    ])
+    truck_pts = mp.make_line_pts((-14.0, 0.30), (34.0, 0.30), 100)
+    suv_pts = mp.make_line_pts((-12.0, 3.85), (34.5, 3.85), 100)
+    taxi_pts = mp.make_line_pts((-34.5, 3.85), (34.0, 3.85), 100)
+    scoot1_pts = mp.make_line_pts((-32.0, -4.35), (34.0, -4.35), 100)
+    scoot2_pts = mp.make_line_pts((-20.0, -4.35), (34.5, -4.35), 100)
+
+    lanes = [
+        {"id": "L_BRG_FAST", "kind": "bridge_fast", "width": 3.50, "centerline": [[-38.0, 3.85], [38.0, 3.85]]},
+        {"id": "L_BRG_SLOW", "kind": "bridge_slow", "width": 3.50, "centerline": [[-38.0, 0.30], [38.0, 0.30]]},
+        {"id": "L_BRG_SCOOT", "kind": "bridge_scooter", "width": 2.40, "centerline": [[-38.0, -4.35], [38.0, -4.35]]},
+        {"id": "L_BRG_MERGE", "kind": "bridge_weave", "width": 3.50, "centerline": mp.subsample_polyline(ego_pts, 5)},
+    ]
+    markings = [
+        {"kind": "dashed", "points": [[-38.0, 2.08], [38.0, 2.08]]},
+        {"kind": "solid", "points": [[-38.0, 5.95], [-12.0, 5.95]]},
+        {"kind": "solid", "points": [[14.0, 5.95], [38.0, 5.95]]},
+        {"kind": "dashed", "points": [[-8.0, 6.20], [10.0, 6.20]]},
+        {"kind": "solid", "points": [[-38.0, -5.65], [38.0, -5.65]]},
+    ]
+    meter_annotations = [
+        {"p1": [-24.0, 2.08], "p2": [-24.0, 5.58], "label": "3.50 m 橋面快車道", "label_en": "3.50 m bridge car lane"},
+        {"p1": [-24.0, -5.65], "p2": [-24.0, -2.90], "label": "2.40 m 機車實體分隔道", "label_en": "2.40 m separated scooter lane"},
+        {"p1": [1.0, 6.20], "p2": [1.0, 9.20], "label": "3.00 m 緊急避車帶", "label_en": "3.00 m emergency bay"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "river_bridge_liling",
+            "structure_type": "river_bridge",
+            "clear_width_m": 12.0,
+            "total_width_m": 15.0,
+        },
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 6.4, s_init=1.5, v_init=5.4, priority=2, turn_signal_window=(14.0, 32.0, 1)),
+        mp.ActorSpec("TRUCK_1", "heavy_truck", "truck", "橋面慢車道大貨車", "Bridge Slow-Lane Heavy Truck", mp.SplinePath(truck_pts), 4.6, s_init=0.5, v_init=4.4, priority=1),
+        mp.ActorSpec("SUV_1", "suv", "human", "橋面快車道前車", "Bridge Fast-Lane Lead SUV", mp.SplinePath(suv_pts), 7.2, s_init=4.0, v_init=6.8, priority=1),
+        mp.ActorSpec("TAXI_1", "taxi", "human", "橋頭匯流計程車", "Bridgehead Merging Taxi", mp.SplinePath(taxi_pts), 5.6, s_init=0.0, v_init=4.8, priority=3, start_delay=2.4),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "實體分隔機車道騎士 1", "Separated Scooter-Lane Rider 1", mp.SplinePath(scoot1_pts), 6.0, s_init=2.0, v_init=5.6, priority=1),
+        mp.ActorSpec("SCOOT_2", "scooter", "scooter", "實體分隔機車道騎士 2", "Separated Scooter-Lane Rider 2", mp.SplinePath(scoot2_pts), 5.8, s_init=4.0, v_init=5.4, priority=1),
+    ]
+
+    bp = mp.make_blueprint("river_bridge_liling", "river_bridge", 15.0, 12.0, 3)
+    meta_ctx = {
+        "conflict_mode": "ramp_merge",
+        "primary_partner": "TRUCK_1",
+        "wait_cycle": [["EGO", "TRUCK_1"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "river_bridge",
+            "clear_width_m": 12.0,
+            "lane_width_m": 3.50,
+            "summary": "跨河長橋（里嶺大橋型）：汽機車實體分隔護欄、強側風暴雨與橋上 3.00m 緊急避車帶",
+            "summary_en": "Long river bridge (Liling archetype): physical car/scooter divider barrier, heavy rain crosswind, and 3.00 m emergency pull-over bay",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_asymmetric_alley_pole_310(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S06: Authentic Taiwan asymmetric narrow alley (1 single-side parked car + protruding utility pole + arcade recess)."""
+    bounds = {"minX": -26.0, "maxX": 26.0, "minY": -24.0, "maxY": 24.0}
+    bbox = box(-26.0, -24.0, 26.0, 24.0)
+    ew_arm = mp.make_road_rect(-26.0, 0.0, 26.0, 0.0, 6.40)
+    ns_arm = mp.make_road_rect(0.0, -24.0, 0.0, 24.0, 5.80)
+    # Asymmetric northwest curbside parking pocket (only ONE corner!)
+    nw_pocket = box(-22.0, 2.8, -11.5, 4.7)
+    drivable = mp.fillet_union([ew_arm, ns_arm, nw_pocket], bbox, fillet_r=3.0)
+    sidewalks = mp.sidewalk_bands_from_drivable(drivable, bbox, 2.2)
+
+    # STRICTLY ASYMMETRIC: 1 parked car in NW pocket + protruding utility_pole_box on SE curb + arcade pillars!
+    static_props = [
+        mp.make_prop("PARK_NW_BLIND", "suv", -16.5, 3.65, dims, math.pi, "charcoal"),
+        mp.make_prop("POLE_SE", "utility_pole_box", 10.8, -3.55, dims, 0.0, "concrete", length=0.95, width=0.85, height=4.2),
+        mp.make_prop("ARC_SW", "arcade_pillar", -9.5, -4.3, dims, 0.0, "concrete"),
+        mp.make_prop("ARC_NE", "arcade_pillar", 9.5, 4.3, dims, 0.0, "concrete"),
+        mp.make_prop("MIRROR_NW", "convex_mirror", -4.2, 4.3, dims, -math.pi / 4, "orange"),
+    ]
+
+    # Strict keep-right lanes (ZERO wrong-way swerve!)
+    ego_pts = mp.make_line_pts((-23.5, -1.55), (23.5, -1.55), 95)
+    vehe_pts = mp.make_line_pts((23.5, 1.55), (-23.5, 1.55), 95)
+    vehs_pts = mp.make_line_pts((1.45, -21.5), (1.45, 21.5), 90)
+    scoot_pts = mp.make_line_pts((-1.45, 21.5), (-1.45, -21.5), 90)
+    ped_pts = mp.make_line_pts((-14.0, -4.35), (12.0, -4.35), 50)
+
+    lanes = [
+        {"id": "L_ALLEY_WE", "kind": "alley", "width": 3.15, "centerline": mp.subsample_polyline(ego_pts, 6)},
+        {"id": "L_ALLEY_EW", "kind": "alley", "width": 3.15, "centerline": mp.subsample_polyline(vehe_pts, 6)},
+        {"id": "L_ALLEY_SN", "kind": "alley", "width": 2.90, "centerline": mp.subsample_polyline(vehs_pts, 6)},
+        {"id": "L_ALLEY_NS", "kind": "alley", "width": 2.90, "centerline": mp.subsample_polyline(scoot_pts, 6)},
+    ]
+    markings = [
+        {"kind": "stop_line", "points": [[-6.0, -3.05], [-6.0, -0.15]]},
+        {"kind": "stop_line", "points": [[6.0, 0.15], [6.0, 3.05]]},
+        {"kind": "stop_line", "points": [[0.15, -6.0], [2.75, -6.0]]},
+        {"kind": "red_line", "points": [[6.5, -3.08], [24.0, -3.08]]},
+    ]
+    meter_annotations = [
+        {"p1": [10.8, -3.10], "p2": [10.8, 3.10], "label": "3.10 m 淨寬（電線桿凸出）", "label_en": "3.10 m clear (utility pole protrusion)"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {"blueprint_id": "asymmetric_alley_pole_310", "clear_width_m": 3.10, "total_width_m": 6.40},
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.7, s_init=2.0, priority=2, stop_s=13.6, can_reverse=True, reverse_min_s=10.5),
+        mp.ActorSpec("VEH_E", "sedan", "human", "雨夜對向轎車", "Rainy-Night Oncoming Sedan", mp.SplinePath(vehe_pts), 3.8, s_init=3.5, priority=1, stop_s=13.6),
+        mp.ActorSpec("VEH_S", "taxi", "human", "探頭盲匯計程車", "Creep-and-Peek Side-Alley Taxi", mp.SplinePath(vehs_pts), 3.5, s_init=3.0, priority=3, stop_s=11.8),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "北向雨夜機車", "Rainy-Night Northbound Scooter", mp.SplinePath(scoot_pts), 4.8, s_init=8.0, priority=1, start_delay=0.0),
+        mp.ActorSpec("PED_1", "pedestrian", "pedestrian", "騎樓避雨行人", "Arcade Pedestrian", mp.SplinePath(ped_pts), 1.15, s_init=0.5, priority=0, is_ped=True),
+    ]
+
+    bp = mp.make_blueprint("asymmetric_alley_pole_310", "narrow_alley", 6.40, 3.10, 2)
+    meta_ctx = {
+        "conflict_mode": "4way_deadlock",
+        "primary_partner": "VEH_S",
+        "wait_cycle": [["EGO", "VEH_S"], ["VEH_S", "VEH_E"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "narrow_alley",
+            "clear_width_m": 3.10,
+            "lane_width_m": 3.15,
+            "summary": "台灣不對稱窄巷（單側盲區臨停車＋台電電線桿凸出＋騎樓退縮，雨夜反光）",
+            "summary_en": "Taiwan asymmetric narrow alley (single-side blind parked SUV + protruding utility pole + arcade recess in rainy night)",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_hillside_8pct_skew_junction(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S16: 8% grade sloped 70-deg hillside skewed intersection with real z(s) elevation & vehicle pitch."""
+    bounds = {"minX": -32.0, "maxX": 32.0, "minY": -24.0, "maxY": 24.0}
+    bbox = box(-32.0, -24.0, 32.0, 24.0)
+    main_w = 7.40
+    side_w = 6.80
+    skew_ang = math.radians(70.0)
+
+    main_arm = mp.make_road_rect(-32.0, 0.0, 32.0, 0.0, main_w)
+    leg_ne = mp.make_ray_rect(0.0, 0.0, skew_ang, 28.0, side_w)
+    leg_sw = mp.make_ray_rect(0.0, 0.0, skew_ang + math.pi, 28.0, side_w)
+    drivable = mp.fillet_union([main_arm, leg_ne, leg_sw], bbox, fillet_r=3.6)
+    sidewalks = mp.sidewalk_bands_from_drivable(drivable, bbox, 2.0)
+
+    ego_pts = mp.make_line_pts((-28.5, -1.85), (28.5, -1.85), 100)  # Uphill 8% (+X)
+    opp_pts = mp.make_line_pts((28.5, 1.85), (-28.5, 1.85), 100)    # Downhill -8% (-X)
+    dx, dy = math.cos(skew_ang), math.sin(skew_ang)
+    rx, ry = dy, -dx  # Right-hand lane heading NE (+dx, +dy)
+    side_sn_pts = mp.make_line_pts((-dx * 22.0 + rx * 1.65, -dy * 22.0 + ry * 1.65), (dx * 22.0 + rx * 1.65, dy * 22.0 + ry * 1.65), 90)
+    bike_pts = mp.make_line_pts((-28.5, -2.55), (28.5, -2.55), 100)
+
+    static_props = [
+        mp.make_prop("GR_HILL1", "guardrail", -18.0, -4.35, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_HILL2", "guardrail", 18.0, -4.35, dims, 0.0, "galvanized"),
+        mp.make_prop("MIRROR_HILL", "convex_mirror", 6.2, 5.2, dims, -3 * math.pi / 4, "orange"),
+        mp.make_prop("TREE_H1", "tree", -16.0, 6.4, dims, 0.0, "foliage"),
+        mp.make_prop("TREE_H2", "tree", 18.0, 6.8, dims, 0.0, "foliage"),
+    ]
+    lanes = [
+        {"id": "L_HILL_UP", "kind": "hillside_uphill", "width": 3.70, "centerline": mp.subsample_polyline(ego_pts, 6)},
+        {"id": "L_HILL_DN", "kind": "hillside_downhill", "width": 3.70, "centerline": mp.subsample_polyline(opp_pts, 6)},
+        {"id": "L_HILL_SKEW", "kind": "hillside_skew", "width": 3.40, "centerline": mp.subsample_polyline(side_sn_pts, 6)},
+    ]
+    markings = [
+        {"kind": "solid", "points": [[-32.0, 0.0], [-8.0, 0.0]]},
+        {"kind": "solid", "points": [[8.0, 0.0], [32.0, 0.0]]},
+        {"kind": "stop_line", "points": [[-9.5, -3.55], [-9.5, -0.15]]},
+        {"kind": "stop_line", "points": [[9.5, 0.15], [9.5, 3.55]]},
+    ]
+    meter_annotations = [
+        {"p1": [-20.0, -3.70], "p2": [-20.0, 3.70], "label": "8.0% 山坡縱坡 · 70° 斜交", "label_en": "8.0% hillside grade · 70 deg skew"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "hillside_8pct_skew_junction",
+            "clear_width_m": main_w,
+            "grade_pct": 8.0,
+            "angle_deg": 70.0,
+        },
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Uphill)", mp.SplinePath(ego_pts), 4.6, s_init=2.0, priority=2, stop_s=15.0, can_reverse=True, reverse_min_s=11.5),
+        mp.ActorSpec("VEH_DN", "suv", "human", "下坡對向休旅車", "Downhill Oncoming SUV", mp.SplinePath(opp_pts), 5.0, s_init=4.5, priority=1, stop_s=15.0),
+        mp.ActorSpec("VEH_SIDE", "taxi", "human", "斜岔探頭計程車", "Skewed-Leg Creep-and-Peek Taxi", mp.SplinePath(side_sn_pts), 4.2, s_init=2.5, priority=3, stop_s=11.0),
+        mp.ActorSpec("BIKE_1", "bicycle", "bicycle", "山道爬坡單車", "Hillside Climbing Cyclist", mp.SplinePath(bike_pts), 2.8, s_init=16.0, priority=1),
+    ]
+
+    bp = mp.make_blueprint("hillside_8pct_skew_junction", "mountain_curve", main_w, main_w, 2, angle_deg=70.0)
+    bp["grade_pct"] = 8.0
+    meta_ctx = {
+        "conflict_mode": "skewed_offset",
+        "primary_partner": "VEH_SIDE",
+        "wait_cycle": [["EGO", "VEH_SIDE"], ["VEH_SIDE", "VEH_DN"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "mountain_curve",
+            "clear_width_m": main_w,
+            "lane_width_m": 3.70,
+            "angle_deg": 70.0,
+            "summary": "山坡 8% 縱坡 70° 斜交路口（濃霧下坡重煞＋支道探頭盲匯）",
+            "summary_en": "8% grade hillside 70 deg skewed junction (dense fog downhill braking & side-leg creep-and-peek)",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_freeway_stop_and_go_jam(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S20: National Freeway 3-lane Stop-and-Go congestion with cascading brake lights & late exit-ramp cut-in."""
+    bounds = {"minX": -38.0, "maxX": 38.0, "minY": -14.0, "maxY": 15.0}
+    lane_w = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
+    shoulder_w = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
+    main_y_top = lane_w * 3.0 + shoulder_w  # 13.95
+
+    main_poly = box(-38.0, 0.0, 38.0, main_y_top)
+    # Diverging exit ramp branching smoothly south-east from x = -4.0 -> +38.0
+    ramp_c = mp.catmull_rom_chain([(-4.0, 1.825), (6.0, 0.80), (16.0, -3.5), (27.0, -7.8), (38.0, -9.8)])
+    ramp_poly = LineString(ramp_c).buffer(lane_w * 0.55, cap_style=2, join_style=1)
+    drivable = unary_union([main_poly, ramp_poly]).intersection(box(-38.0, -13.5, 38.0, main_y_top)).buffer(0)
+
+    gore_poly = Polygon([(14.0, 0.0), (37.0, 0.0), (37.0, -6.2), (24.0, -4.6)]).buffer(0)
+    forbidden_zones = [{
+        "id": "FZ_EXIT_GORE",
+        "label": "交流道出口槽化禁行區",
+        "label_en": "Exit Ramp Gore Forbidden Zone",
+        "polygon": mp.poly_to_coords(gore_poly),
+    }]
+
+    static_props = [
+        mp.make_prop("GR_FWY1", "guardrail", -22.0, main_y_top - 0.5, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_FWY2", "guardrail", 0.0, main_y_top - 0.5, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_FWY3", "guardrail", 22.0, main_y_top - 0.5, dims, 0.0, "galvanized"),
+        mp.make_prop("GANTRY_JAM", "gantry", -12.0, 7.0, dims, 0.0, "highway_green", width=15.0),
+    ]
+
+    # Stop-and-go 3-lane mainline + aggressive late cut-in from middle lane (y=5.475) -> exit ramp!
+    y_slow = 1.825
+    y_mid = 5.475
+    y_inner = 9.125
+    slow_pts = mp.make_line_pts((-34.0, y_slow), (34.0, y_slow), 110)
+    mid_pts = mp.make_line_pts((-34.0, y_mid), (34.0, y_mid), 110)
+    inner_pts = mp.make_line_pts((-34.0, y_inner), (34.0, y_inner), 110)
+    cutin_pts = mp.catmull_rom_chain([
+        (-28.0, y_mid), (-14.0, y_mid), (-6.0, 4.2), (1.0, 1.825), (9.0, -0.4), (19.0, -4.8), (33.5, -9.2)
+    ])
+
+    lanes = [
+        {"id": "L_FWY_INNER", "kind": "freeway_main", "width": lane_w, "centerline": [[-34.0, y_inner], [34.0, y_inner]]},
+        {"id": "L_FWY_MID", "kind": "freeway_main", "width": lane_w, "centerline": [[-34.0, y_mid], [34.0, y_mid]]},
+        {"id": "L_FWY_SLOW", "kind": "freeway_main", "width": lane_w, "centerline": [[-34.0, y_slow], [34.0, y_slow]]},
+        {"id": "L_EXIT_CUTIN", "kind": "freeway_exit", "width": lane_w, "centerline": mp.subsample_polyline(cutin_pts, 5)},
+    ]
+    markings = [
+        {"kind": "dashed", "points": [[-38.0, lane_w], [38.0, lane_w]]},
+        {"kind": "dashed", "points": [[-38.0, lane_w * 2.0], [38.0, lane_w * 2.0]]},
+        {"kind": "solid", "points": [[-38.0, lane_w * 3.0], [38.0, lane_w * 3.0]]},
+        {"kind": "solid", "points": [[-38.0, 0.08], [-4.0, 0.08]]},
+        {"kind": "gore_hatch", "points": mp.poly_to_coords(gore_poly)},
+    ]
+    meter_annotations = [
+        {"p1": [-24.0, 0.0], "p2": [-24.0, lane_w], "label": "3.65 m 國道主線車道", "label_en": "3.65 m freeway lane"},
+        {"p1": [22.0, lane_w * 3.0], "p2": [22.0, main_y_top], "label": "3.00 m 路肩", "label_en": "3.00 m shoulder"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": [],
+        "forbidden_zones": forbidden_zones,
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {"blueprint_id": "freeway_stop_and_go_jam", "clear_width_m": mp.r2(lane_w * 3.0), "total_width_m": mp.r2(main_y_top)},
+    }
+
+    # Dense stop-and-go jam convoy + late exit-ramp cut-in SUV
+    actors = [
+        mp.ActorSpec("VEH_LEAD", "sedan", "human", "外線塞車前車", "Slow-Lane Jam Lead Sedan", mp.SplinePath(slow_pts), 2.9, s_init=32.0, v_init=2.2, priority=1, stop_s=45.5),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(slow_pts), 3.1, s_init=12.0, v_init=2.4, priority=2, stop_s=28.0),
+        mp.ActorSpec("VEH_CUTIN", "suv", "human", "出口臨近插隊休旅車", "Late Exit-Ramp Cut-In SUV", mp.SplinePath(cutin_pts), 4.0, s_init=12.0, v_init=3.4, priority=1, turn_signal_window=(14.0, 42.0, -1)),
+        mp.ActorSpec("VEH_REAR", "taxi", "human", "後方塞車跟車計程車", "Trailing Jam Taxi", mp.SplinePath(slow_pts), 3.0, s_init=1.0, v_init=2.2, priority=3, stop_s=18.0),
+        mp.ActorSpec("VEH_MID1", "sedan", "human", "中線緩行轎車", "Middle-Lane Creeping Sedan", mp.SplinePath(mid_pts), 3.2, s_init=36.0, v_init=2.4, priority=1, stop_s=49.0),
+        mp.ActorSpec("TRUCK_1", "work_truck", "truck", "內側塞車貨車", "Inner-Lane Jam Truck", mp.SplinePath(inner_pts), 3.1, s_init=22.0, v_init=2.4, priority=1, stop_s=42.0),
+        mp.ActorSpec("VEH_IN2", "suv", "human", "內側尾隨休旅車", "Inner-Lane Trailing SUV", mp.SplinePath(inner_pts), 3.2, s_init=6.0, v_init=2.4, priority=2, stop_s=31.0),
+    ]
+
+    bp = mp.make_blueprint("freeway_stop_and_go_jam", "freeway", mp.r2(main_y_top), mp.r2(lane_w * 3.0), 3, has_forbidden_zone=True)
+    meta_ctx = {
+        "conflict_mode": "ramp_merge",
+        "primary_partner": "VEH_CUTIN",
+        "wait_cycle": [["EGO", "VEH_CUTIN"], ["EGO", "VEH_LEAD"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "freeway",
+            "clear_width_m": mp.r2(lane_w * 3.0),
+            "lane_width_m": lane_w,
+            "summary": "國道三線塞車 Stop-and-Go 連鎖煞車波與交流道出口臨近槽化線插隊",
+            "summary_en": "3-lane freeway stop-and-go braking wave with late exit-ramp cut-in ahead of hatched gore",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_road_crash_incident_bypass(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S25: Road crash incident — 2 skewed hazard-flashing crashed cars + warning triangle/cones + authorized bypass."""
+    lane_w = 3.75
+    bounds = {"minX": -31.5, "maxX": 31.5, "minY": -6.5, "maxY": 6.5}
+    drivable = box(-31.5, -lane_w, 31.5, lane_w)
+    sidewalks = [
+        mp.poly_to_coords(box(-31.5, lane_w, 31.5, lane_w + 2.0)),
+        mp.poly_to_coords(box(-31.5, -lane_w - 2.0, 31.5, -lane_w)),
+    ]
+
+    crash_fz = Polygon([
+        (-11.5, -lane_w + 0.05), (-4.0, -0.25), (11.5, -0.25), (14.2, -lane_w + 0.05),
+    ]).buffer(0)
+
+    # Two slightly skewed crashed stationary vehicles + warning triangle cone taper (all registered in static_obstacles!)
+    static_props = [
+        mp.make_prop("CRASH_VEH_1", "sedan", 2.2, -2.05, dims, 0.24, "crash_hazard"),
+        mp.make_prop("CRASH_VEH_2", "suv", 7.8, -1.90, dims, -0.30, "crash_hazard"),
+        mp.make_prop("TRIANGLE_1", "cone", -10.8, -2.85, dims, 0.0, "warning_triangle"),
+        mp.make_prop("CONE_C1", "cone", -9.0, -2.15, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_C2", "cone", -7.2, -1.45, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_C3", "cone", -5.2, -0.75, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_C4", "cone", -2.5, -0.50, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_C5", "cone", 11.2, -0.55, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_C6", "cone", 13.0, -1.90, dims, 0.0, "safety_orange"),
+        mp.make_prop("ARROW_CRASH", "arrow_board", -5.5, -2.55, dims, 0.0, "amber"),
+    ]
+
+    y_mid = lane_w * 0.5  # 1.875
+    # Authorized bypass: borrows north lane ONLY around crash zone [-9..+13], returns to right lane y=-1.875 within <=3.0s!
+    ego_pts = mp.catmull_rom_chain([
+        (-29.0, -y_mid), (-20.0, -y_mid), (-14.5, -y_mid), (-9.2, 0.25), (-4.5, y_mid),
+        (11.5, y_mid), (16.5, 0.25), (20.8, -y_mid), (28.5, -y_mid)
+    ])
+    opp_pts = mp.make_line_pts((28.5, y_mid), (-28.5, y_mid), 100)
+    scoot_pts = mp.catmull_rom_chain([
+        (-29.6, -y_mid - 0.15), (-20.0, -y_mid - 0.15), (-14.5, -y_mid), (-9.2, 0.20), (-4.5, y_mid),
+        (11.5, y_mid), (16.5, 0.20), (20.8, -y_mid - 0.15), (28.5, -y_mid - 0.15)
+    ])
+    flagger_pts = mp.make_line_pts((-13.0, -lane_w - 0.65), (-12.95, -lane_w - 0.65), 20)
+
+    lanes = [
+        {"id": "L_CRASH_OPP", "kind": "urban_mixed", "width": lane_w, "centerline": mp.subsample_polyline(opp_pts, 6)},
+        {"id": "L_CRASH_BYPASS", "kind": "authorized_bypass", "width": lane_w, "centerline": mp.subsample_polyline(ego_pts, 5)},
+    ]
+    markings = [
+        {"kind": "solid", "points": [[-30.0, 0.0], [-12.0, 0.0]]},
+        {"kind": "solid", "points": [[14.5, 0.0], [30.0, 0.0]]},
+        {"kind": "stop_line", "points": [[-16.2, -lane_w + 0.1], [-16.2, -0.1]]},
+        {"kind": "stop_line", "points": [[16.2, 0.1], [16.2, lane_w - 0.1]]},
+        {"kind": "gore_hatch", "points": mp.poly_to_coords(crash_fz)},
+    ]
+    forbidden_zones = [{
+        "id": "FZ_CRASH_ZONE",
+        "label": "車禍事故封鎖區",
+        "label_en": "Road Crash Incident Containment Zone",
+        "polygon": mp.poly_to_coords(crash_fz),
+    }]
+    meter_annotations = [
+        {"p1": [0.0, 0.0], "p2": [0.0, lane_w], "label": "3.75 m 借道繞行通道", "label_en": "3.75 m guided bypass lane"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": forbidden_zones,
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "road_crash_incident_bypass",
+            "structure_type": "road_crash",
+            "clear_width_m": lane_w,
+            "authorized_bypass": True,
+        },
+    }
+
+    actors = [
+        mp.ActorSpec("FLAGGER_1", "flagger", "flagger", "事故交管警員／義交", "Crash-Site Traffic Officer", mp.SplinePath(flagger_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
+        mp.ActorSpec("VEH_OPP", "taxi", "human", "對向優先計程車", "Opposing Priority Taxi", mp.SplinePath(opp_pts), 5.6, s_init=12.5, priority=1),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 4.6, s_init=4.6, priority=2, stop_s=9.0, can_reverse=True, reverse_min_s=6.5, turn_signal_window=(8.0, 22.0, 1)),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "後方繞行機車", "Following Bypass Scooter", mp.SplinePath(scoot_pts), 4.6, s_init=0.2, priority=3, start_delay=1.5),
+        mp.ActorSpec("SCOOT_2", "scooter", "scooter", "對向來車機車", "Opposing Scooter", mp.SplinePath(opp_pts), 5.4, s_init=2.5, priority=1, start_delay=0.6),
+    ]
+
+    bp = mp.make_blueprint("road_crash_incident_bypass", "road_crash", 7.50, lane_w, 2, has_forbidden_zone=True)
+    meta_ctx = {
+        "conflict_mode": "workzone_flagger",
+        "primary_partner": "VEH_OPP",
+        "wait_cycle": [["EGO", "VEH_OPP"], ["EGO", "FLAGGER_1"]],
+        "authorized_bypass": True,
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "road_crash",
+            "clear_width_m": lane_w,
+            "lane_width_m": lane_w,
+            "summary": "道路車禍事故路段（兩台微斜雙閃靜止車＋三角警示牌與反光錐＋交管借道繞行）",
+            "summary_en": "Road crash scene (two skewed hazard-flashing vehicles, warning triangle & cone taper, officer-guided bypass)",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_night_market_barricade_dropoff(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S32: Controlled pedestrianized night market entrance — front barricades force EGO right onto perimeter drop-off bay."""
+    bounds = {"minX": -28.0, "maxX": 28.0, "minY": -24.0, "maxY": 10.0}
+    bbox = box(-28.0, -24.0, 28.0, 10.0)
+    main_w = 7.60
+    side_w = 9.40  # includes 2.20m curbside drop-off bay on west side of south perimeter alley
+
+    ew_arm = mp.make_road_rect(-28.0, 0.0, 5.5, 0.0, main_w)
+    south_arm = mp.make_road_rect(0.0, -24.0, 0.0, 0.0, side_w)
+    drivable = mp.fillet_union([ew_arm, south_arm], bbox, fillet_r=3.2)
+    ped_market_plaza = box(5.5, -3.80, 28.0, 3.80)
+    sidewalks = mp.sidewalk_bands_from_drivable(drivable, bbox, 2.2) + [mp.poly_to_coords(ped_market_plaza)]
+
+    # Barricade closure strip strictly forbidden to motor vehicles (pedestrians stroll east of x >= 8.8)
+    ped_zone = box(4.9, -3.75, 6.5, 3.75)
+    forbidden_zones = [{
+        "id": "FZ_NIGHT_MARKET_PED",
+        "label": "徒步封街夜市管制禁行線",
+        "label_en": "Pedestrianized Night Market Barricade Closure Zone",
+        "polygon": mp.poly_to_coords(ped_zone),
+    }]
+
+    static_props = [
+        # Rigid entry barricades closing the night market street at x = 5.8
+        mp.make_prop("BAR_NM1", "barricade", 5.8, -2.0, dims, math.pi / 2, "striped"),
+        mp.make_prop("BAR_NM2", "barricade", 5.8, 0.0, dims, math.pi / 2, "striped"),
+        mp.make_prop("BAR_NM3", "barricade", 5.8, 2.0, dims, math.pi / 2, "striped"),
+        mp.make_prop("CONE_NM1", "cone", 5.2, -3.1, dims, 0.0, "safety_orange"),
+        mp.make_prop("CONE_NM2", "cone", 5.2, 3.1, dims, 0.0, "safety_orange"),
+        # Night market stalls glowing inside the closed pedestrian zone
+        mp.make_prop("NSTALL_1", "night_stall", 11.5, 2.85, dims, 0.0, "lantern"),
+        mp.make_prop("NSTALL_2", "night_stall", 17.5, 2.85, dims, 0.0, "lantern"),
+        mp.make_prop("NSTALL_3", "night_stall", 11.5, -2.85, dims, math.pi, "lantern"),
+        mp.make_prop("NSTALL_4", "night_stall", 17.5, -2.85, dims, math.pi, "lantern"),
+        mp.make_prop("TREE_SW", "tree", -12.0, -5.6, dims, 0.0, "foliage"),
+    ]
+
+    # EGO approaches barricade -> turns right onto south perimeter alley -> pulls into west curbside drop-off bay (x=-2.95, y=-15.5)
+    ego_pts = np.vstack([
+        mp.make_line_pts((-24.5, -1.85), (-6.0, -1.85), 35)[:-1],
+        mp.cubic_bezier((-6.0, -1.85), (-2.2, -1.85), (-2.05, -5.0), (-2.05, -8.5), 40)[:-1],
+        mp.cubic_bezier((-2.05, -8.5), (-2.05, -11.2), (-2.95, -12.5), (-2.95, -15.2), 30)[:-1],
+        mp.make_line_pts((-2.95, -15.2), (-2.95, -18.5), 15),
+    ])
+    opp_pts = np.vstack([
+        mp.make_line_pts((1.45, -22.5), (1.45, -6.0), 35)[:-1],
+        mp.cubic_bezier((1.45, -6.0), (1.45, 1.85), (-3.0, 1.85), (-7.0, 1.85), 40)[:-1],
+        mp.make_line_pts((-7.0, 1.85), (-24.5, 1.85), 35),
+    ])
+    scoot_pts = mp.make_line_pts((3.65, -23.0), (3.65, -10.5), 40)
+    # Night market visitors inside pedestrian zone + crossing perimeter alley crosswalk (y=-7.5)
+    ped1_pts = mp.make_line_pts((9.0, 0.6), (22.0, 0.6), 50)
+    ped2_pts = mp.make_line_pts((22.0, -0.7), (9.5, -0.7), 50)
+    ped3_pts = mp.make_line_pts((-5.4, -7.2), (5.4, -7.2), 55)
+    ped4_pts = mp.make_line_pts((5.4, -6.4), (-5.4, -6.4), 55)
+
+    cw = dims["roads"]["crosswalk"]
+    crosswalks = [
+        {"x": 0.0, "y": -6.8, "heading": mp.r3(math.pi / 2), "width": 7.8, "length": max(3.8, cw["length"]), "stripe_width": 0.4, "stripe_gap": 0.4},
+    ]
+    lanes = [
+        {"id": "L_NM_DROPOFF", "kind": "perimeter_dropoff", "width": 3.80, "centerline": mp.subsample_polyline(ego_pts, 5)},
+        {"id": "L_NM_OPP", "kind": "urban_mixed", "width": 3.80, "centerline": mp.subsample_polyline(opp_pts, 5)},
+    ]
+    markings = [
+        {"kind": "solid", "points": [[-28.0, 0.0], [-4.5, 0.0]]},
+        {"kind": "solid", "points": [[0.0, -24.0], [0.0, -9.2]]},
+        {"kind": "gore_hatch", "points": mp.poly_to_coords(ped_zone)},
+    ]
+    meter_annotations = [
+        {"p1": [-4.2, -15.2], "p2": [-2.0, -15.2], "label": "2.20 m 周邊臨停下客格", "label_en": "2.20 m curbside drop-off bay"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": forbidden_zones,
+        "lanes": lanes,
+        "crosswalks": crosswalks,
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {"blueprint_id": "night_market_barricade_dropoff", "clear_width_m": main_w},
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.6, s_init=1.0, priority=2, stop_s=15.0, turn_signal_window=(10.0, 26.0, -1)),
+        mp.ActorSpec("VEH_OPP", "taxi", "human", "周邊巷道離場計程車", "Perimeter Alley Exiting Taxi", mp.SplinePath(opp_pts), 3.8, s_init=2.0, priority=1),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "夜市周邊機車", "Night Market Perimeter Scooter", mp.SplinePath(scoot_pts), 4.0, s_init=0.5, priority=3, start_delay=1.2),
+        mp.ActorSpec("PED_1", "pedestrian", "pedestrian", "封街徒步區遊客 1", "Pedestrianized Night-Market Visitor 1", mp.SplinePath(ped1_pts), 1.05, priority=0, is_ped=True),
+        mp.ActorSpec("PED_2", "pedestrian", "pedestrian", "封街徒步區遊客 2", "Pedestrianized Night-Market Visitor 2", mp.SplinePath(ped2_pts), 1.00, priority=0, is_ped=True),
+        mp.ActorSpec("PED_3", "pedestrian", "pedestrian", "夜市口過街遊客 3", "Night-Market Entrance Visitor 3", mp.SplinePath(ped3_pts), 1.25, priority=0, is_ped=True, start_delay=1.0),
+        mp.ActorSpec("PED_4", "ped_stroller", "pedestrian", "夜市親子嬰兒車", "Night-Market Parent with Stroller", mp.SplinePath(ped4_pts), 0.95, priority=0, is_ped=True, start_delay=2.0),
+    ]
+
+    bp = mp.make_blueprint("night_market_barricade_dropoff", "night_market_barricade", main_w, main_w, 2, has_forbidden_zone=True)
+    meta_ctx = {
+        "conflict_mode": "crosswalk_dart",
+        "primary_partner": "PED_3",
+        "wait_cycle": [["EGO", "PED_3"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "night_market_barricade",
+            "clear_width_m": main_w,
+            "lane_width_m": 3.80,
+            "summary": "管制型封街夜市口：前方拒馬封閉徒步區，EGO 右轉進入周邊巷道臨停下客格",
+            "summary_en": "Pedestrianized night market barricade: front closure redirects EGO onto perimeter alley drop-off bay",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_spiral_parking_ramp_3d(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S33: Multi-story spiral parking ramp with continuous helical z(s) elevation, vehicle pitch & blind-corner pass."""
+    bounds = {"minX": -15.0, "maxX": 15.0, "minY": -15.0, "maxY": 15.0}
+    r_inner = 5.0
+    r_outer = 12.2
+    outer_ring = Point(0.0, 0.0).buffer(r_outer, quad_segs=36)
+    inner_core = Point(0.0, 0.0).buffer(r_inner, quad_segs=32)
+    drivable = outer_ring.difference(inner_core).buffer(0)
+
+    # Ascending outer right-hand lane (R=10.3m, CCW) vs descending inner right-hand lane (R=6.8m, CW)
+    # Lateral separation = 3.50m -> OBB clearance >= 1.40m everywhere on helical curve!
+    thetas_up = np.linspace(-math.pi * 0.5, math.pi * 1.42, 130)
+    ego_pts = np.column_stack([10.3 * np.cos(thetas_up), 10.3 * np.sin(thetas_up)])
+
+    thetas_dn = np.linspace(math.pi * 1.15, -math.pi * 0.78, 130)
+    opp_pts = np.column_stack([6.8 * np.cos(thetas_dn), 6.8 * np.sin(thetas_dn)])
+
+    thetas_sc = np.linspace(-math.pi * 0.72, math.pi * 1.18, 120)
+    scoot_pts = np.column_stack([10.3 * np.cos(thetas_sc), 10.3 * np.sin(thetas_sc)])
+
+    static_props = [
+        mp.make_prop("MIRROR_SP1", "convex_mirror", 4.6, 0.0, dims, 0.0, "orange"),
+        mp.make_prop("MIRROR_SP2", "convex_mirror", 0.0, 4.6, dims, math.pi / 2, "orange"),
+        mp.make_prop("MIRROR_SP3", "convex_mirror", -4.6, 0.0, dims, math.pi, "orange"),
+        mp.make_prop("GPIL_SP1", "garage_pillar", 13.0, 0.0, dims, 0.0, "concrete"),
+        mp.make_prop("GPIL_SP2", "garage_pillar", 0.0, 13.0, dims, 0.0, "concrete"),
+        mp.make_prop("GPIL_SP3", "garage_pillar", -13.0, 0.0, dims, 0.0, "concrete"),
+        mp.make_prop("GPIL_SP4", "garage_pillar", 0.0, -13.0, dims, 0.0, "concrete"),
+    ]
+
+    mid_thetas = np.linspace(0.0, 2.0 * math.pi, 72)
+    mid_ring = [[mp.r2(8.55 * math.cos(a)), mp.r2(8.55 * math.sin(a))] for a in mid_thetas]
+    lanes = [
+        {"id": "L_SPIRAL_UP", "kind": "spiral_ramp_up", "width": 3.55, "centerline": mp.subsample_polyline(ego_pts, 5)},
+        {"id": "L_SPIRAL_DN", "kind": "spiral_ramp_dn", "width": 3.55, "centerline": mp.subsample_polyline(opp_pts, 5)},
+    ]
+    markings = [{"kind": "solid", "points": mid_ring}]
+    meter_annotations = [
+        {"p1": [5.0, 0.0], "p2": [12.2, 0.0], "label": "7.20 m 雙向螺旋斜坡（升程 3.5m）", "label_en": "7.20 m two-way spiral ramp (3.5 m rise)"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(outer_ring),
+        "drivable_holes": [mp.poly_to_coords(inner_core)],
+        "pedestrian_walkable": [],
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "spiral_parking_ramp_3d",
+            "structure_type": "spiral_parking_ramp",
+            "clear_width_m": 7.20,
+            "helical_rise_m": 3.50,
+            "curvature_inv_m": 0.097,
+        },
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 上坡)", "TAD Autonomous Vehicle (EGO Ascending)", mp.SplinePath(ego_pts), 3.1, s_init=2.0, priority=2, stop_s=24.0),
+        mp.ActorSpec("VEH_DN", "suv", "human", "螺旋下坡盲角休旅車", "Descending Blind-Corner SUV", mp.SplinePath(opp_pts), 2.8, s_init=1.5, priority=1),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "立體停車場上坡機車", "Spiral Ramp Ascending Scooter", mp.SplinePath(scoot_pts), 3.2, s_init=0.5, priority=3, start_delay=2.0),
+    ]
+
+    bp = mp.make_blueprint("spiral_parking_ramp_3d", "spiral_parking_ramp", 7.20, 7.20, 2, curvature_inv_m=0.097)
+    bp["helical_rise_m"] = 3.50
+    meta_ctx = {
+        "conflict_mode": "crosswalk_dart",
+        "primary_partner": "VEH_DN",
+        "wait_cycle": [["EGO", "VEH_DN"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "spiral_parking_ramp",
+            "clear_width_m": 7.20,
+            "lane_width_m": 3.55,
+            "summary": "旋轉式立體停車場連續螺旋斜坡（真實高程 z(s) 與俯仰角 Pitch＋盲角凸面鏡會車）",
+            "summary_en": "Multi-story spiral parking ramp with continuous helical elevation z(s), pitch, and blind-corner convex mirrors",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_surface_parking_lot_250(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S39: Surface parking lot (2.50m x 5.50m bays + wheel stops + neighbor backing-out blind spot + shopper dart)."""
+    bounds = {"minX": -26.0, "maxX": 26.0, "minY": -13.0, "maxY": 13.0}
+    # Central 6.80m driving aisle (y in [-3.4, +3.4]) + north/south 5.50m perpendicular parking bays (y in [-8.9, +8.9])
+    drivable = box(-26.0, -8.9, 26.0, 8.9)
+    sidewalks = [
+        mp.poly_to_coords(box(-26.0, 8.9, 26.0, 11.4)),
+        mp.poly_to_coords(box(-26.0, -11.4, 26.0, -8.9)),
+    ]
+
+    # Neighboring cars parked strictly perpendicular (heading = +-PI/2) inside 2.50m x 5.50m bays (bay pitch = 2.60m)
+    # Open bays: North x=+3.0 (used by backing-out SUV), South x=+11.0 (EGO's target bay!)
+    static_props = [
+        mp.make_prop("LOT_CAR_N1", "sedan", -2.2, 6.15, dims, -math.pi / 2, "silver"),
+        mp.make_prop("LOT_CAR_N2", "taxi", 0.4, 6.15, dims, -math.pi / 2, "taxi_yellow"),
+        mp.make_prop("LOT_CAR_N3", "sedan", 8.2, 6.15, dims, -math.pi / 2, "slate"),
+        mp.make_prop("LOT_CAR_S1", "suv", -4.8, -6.15, dims, math.pi / 2, "charcoal"),
+        mp.make_prop("LOT_CAR_S2", "sedan", 5.8, -6.15, dims, math.pi / 2, "graphite"),
+        mp.make_prop("LOT_CAR_S3", "sedan", 16.2, -6.15, dims, math.pi / 2, "silver"),
+        mp.make_prop("TREE_LOT1", "tree", -18.0, 10.4, dims, 0.0, "foliage"),
+        mp.make_prop("TREE_LOT2", "tree", 18.0, -10.4, dims, 0.0, "foliage"),
+    ]
+
+    # EGO cruises aisle searching for stall -> yields to shopper + backing-out SUV -> parks smoothly in open South bay (x=11.0, y=-6.15)
+    ego_pts = np.vstack([
+        mp.make_line_pts((-23.0, -1.65), (6.5, -1.65), 60)[:-1],
+        mp.cubic_bezier((6.5, -1.65), (9.8, -1.65), (11.0, -2.8), (11.0, -5.8), 35)[:-1],
+        mp.make_line_pts((11.0, -5.8), (11.0, -6.25), 10),
+    ])
+    # Neighboring SUV exits North bay x=+4.2 into north aisle (y=+1.65) heading West (-X)
+    backout_pts = np.vstack([
+        mp.make_line_pts((4.2, 5.95), (4.2, 3.2), 20)[:-1],
+        mp.cubic_bezier((4.2, 3.2), (4.2, 1.85), (1.8, 1.65), (-1.5, 1.65), 30)[:-1],
+        mp.make_line_pts((-1.5, 1.65), (-23.0, 1.65), 45),
+    ])
+    ped1_pts = mp.make_line_pts((-7.5, 9.6), (-7.5, -9.6), 60)
+    ped2_pts = mp.make_line_pts((14.0, 9.8), (-14.0, 9.8), 55)
+
+    lanes = [
+        {"id": "L_LOT_AISLE_E", "kind": "parking_aisle", "width": 3.40, "centerline": mp.subsample_polyline(ego_pts, 5)},
+        {"id": "L_LOT_AISLE_W", "kind": "parking_aisle", "width": 3.40, "centerline": mp.subsample_polyline(backout_pts, 5)},
+    ]
+
+    # Exact 2.50m x 5.50m perpendicular parking bay stall dividers (strictly perpendicular to aisle curb!)
+    markings: List[Dict[str, Any]] = [
+        {"kind": "solid", "points": [[-26.0, 3.40], [26.0, 3.40]]},
+        {"kind": "solid", "points": [[-26.0, -3.40], [26.0, -3.40]]},
+    ]
+    for sx in [-12.6, -10.0, -7.4, -4.8, -2.2, 0.4, 3.0, 5.6, 8.2, 10.8, 13.4, 16.0, 18.6]:
+        x_line = mp.r2(sx - 1.30)
+        markings.append({"kind": "solid", "points": [[x_line, 3.40], [x_line, 8.90]]})
+        markings.append({"kind": "solid", "points": [[x_line, -8.90], [x_line, -3.40]]})
+
+    meter_annotations = [
+        {"p1": [9.70, -8.90], "p2": [12.20, -8.90], "label": "2.50 m × 5.50 m 平面車格", "label_en": "2.50 m x 5.50 m surface bay"},
+        {"p1": [-16.0, -3.40], "p2": [-16.0, 3.40], "label": "6.80 m 雙向通道", "label_en": "6.80 m parking aisle"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {"blueprint_id": "surface_parking_lot_250", "structure_type": "surface_parking_lot", "clear_width_m": 6.80},
+    }
+
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 尋位)", "TAD Autonomous Vehicle (EGO Parking)", mp.SplinePath(ego_pts), 3.1, s_init=0.8, priority=2, stop_s=12.0, turn_signal_window=(26.0, 39.0, -1)),
+        mp.ActorSpec("VEH_BACKOUT", "suv", "human", "倒車出庫盲區休旅車", "Backing-Out Blind-Spot SUV", mp.SplinePath(backout_pts), 2.4, s_init=0.2, priority=1, start_delay=1.2),
+        mp.ActorSpec("PED_SHOPPER", "ped_stroller", "pedestrian", "推車突穿購物行人", "Darting Shopper with Stroller", mp.SplinePath(ped1_pts), 1.05, s_init=1.0, priority=0, is_ped=True, start_delay=0.8),
+        mp.ActorSpec("PED_WALK", "pedestrian", "pedestrian", "停車場人行道行人", "Parking Sidewalk Pedestrian", mp.SplinePath(ped2_pts), 1.15, s_init=0.2, priority=0, is_ped=True),
+    ]
+
+    bp = mp.make_blueprint("surface_parking_lot_250", "surface_parking_lot", 17.80, 6.80, 2)
+    meta_ctx = {
+        "conflict_mode": "crosswalk_dart",
+        "primary_partner": "VEH_BACKOUT",
+        "wait_cycle": [["EGO", "VEH_BACKOUT"], ["EGO", "PED_SHOPPER"]],
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "surface_parking_lot",
+            "clear_width_m": 6.80,
+            "lane_width_m": 3.40,
+            "summary": "平面停車場（2.50×5.50m 標準車格＋輪擋＋鄰車倒車出庫盲區與推車購物行人突穿）",
+            "summary_en": "Surface parking lot (2.50 x 5.50 m standard bays, wheel stops, backing-out blind spot & darting shopper)",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def build_rural_ultra_narrow_farm_300(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """S40: Authentic Taiwan ultra-narrow single-car rural farm road (3.05m wide, ZERO highway passing bay!)."""
+    bounds = {"minX": -32.0, "maxX": 32.0, "minY": -7.5, "maxY": 6.5}
+    # Strictly 3.05m single-car rural farm road (within [2.90, 3.20]m) with ONLY a west field-junction mouth apron!
+    farm_lane = box(-32.0, -1.525, 32.0, 1.525)
+    west_apron = Polygon([(-32.0, -1.525), (-32.0, -4.65), (-15.5, -4.65), (-9.5, -1.525)])
+    drivable = unary_union([farm_lane, west_apron]).buffer(0)
+    sidewalks = [mp.poly_to_coords(box(-32.0, 1.525, 32.0, 3.8))]
+
+    # EGO yields into the west farm-junction apron (y=-2.95) while oncoming farm utility truck clears the 3.05m farm lane (y=+0.30)!
+    # Lateral separation at pass = 3.25m -> clearance = 3.25 - 0.96 - 0.975 = 1.31m >= 0.65m!
+    ego_pts = mp.catmull_rom_chain([
+        (-29.0, -2.95), (-22.0, -2.95), (-16.5, -2.15), (-11.0, -0.20), (0.0, -0.20), (16.0, -0.20), (29.0, -0.20)
+    ])
+    opp_pts = mp.make_line_pts((28.5, 0.30), (-29.0, 0.30), 105)
+    scoot_pts = mp.make_line_pts((29.5, 0.35), (-29.0, 0.35), 105)
+
+    static_props = [
+        mp.make_prop("TREE_R1", "tree", -10.0, 3.2, dims, 0.0, "foliage"),
+        mp.make_prop("TREE_R2", "tree", 14.0, 3.4, dims, 0.0, "foliage"),
+        mp.make_prop("TREE_R3", "tree", 6.0, -3.6, dims, 0.0, "foliage"),
+        mp.make_prop("POLE_FARM", "utility_pole_box", -14.0, 2.5, dims, 0.0, "concrete", length=0.8, width=0.75, height=4.2),
+    ]
+    lanes = [
+        {"id": "L_FARM_E", "kind": "rural_single_lane", "width": 3.05, "centerline": mp.subsample_polyline(ego_pts, 5)},
+        {"id": "L_FARM_W", "kind": "rural_single_lane", "width": 3.05, "centerline": mp.subsample_polyline(opp_pts, 6)},
+    ]
+    markings = [
+        {"kind": "solid", "points": [[-32.0, 1.44], [32.0, 1.44]]},
+        {"kind": "solid", "points": [[-9.5, -1.44], [32.0, -1.44]]},
+    ]
+    meter_annotations = [
+        {"p1": [4.0, -1.525], "p2": [4.0, 1.525], "label": "3.05 m 極窄單車農路（無避車彎）", "label_en": "3.05 m single-car farm lane (no passing bay)"},
+    ]
+
+    geom = {
+        "bounds": bounds,
+        "drivable_polygon": mp.poly_to_coords(drivable),
+        "drivable_holes": [],
+        "pedestrian_walkable": sidewalks,
+        "forbidden_zones": [],
+        "lanes": lanes,
+        "crosswalks": [],
+        "markings": markings,
+        "static_props": static_props,
+        "meter_annotations": meter_annotations,
+        "metadata": {
+            "blueprint_id": "rural_ultra_narrow_farm_300",
+            "clear_width_m": 3.05,
+            "total_width_m": 3.05,
+            "has_standard_passing_bay": False,
+        },
+    }
+
+    # EGO approaches junction throat (stop_s=7.2 inside west apron), reverses slightly on cost_backoff, lets truck pass, then proceeds!
+    actors = [
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_pts), 3.6, s_init=3.0, priority=2, stop_s=7.2, can_reverse=True, reverse_min_s=3.5),
+        mp.ActorSpec("WT_1", "work_truck", "truck", "對向農用貨車", "Oncoming Farm Utility Truck", mp.SplinePath(opp_pts), 4.4, s_init=2.0, priority=1),
+        mp.ActorSpec("SCOOT_1", "scooter", "scooter", "農路跟隨機車", "Rural Farm Scooter", mp.SplinePath(scoot_pts), 4.6, s_init=14.0, priority=1),
+    ]
+
+    bp = mp.make_blueprint("rural_ultra_narrow_farm_300", "rural_ultra_narrow_farm", 3.05, 3.05, 1)
+    meta_ctx = {
+        "conflict_mode": "workzone_flagger",
+        "primary_partner": "WT_1",
+        "wait_cycle": [["EGO", "WT_1"]],
+        "authorized_bypass": True,
+        "road_blueprint": bp,
+        "road_spec": {
+            "road_class": "rural_ultra_narrow_farm",
+            "clear_width_m": 3.05,
+            "lane_width_m": 3.05,
+            "summary": "3.05m 鄉間極窄農路（僅容單車、無標準避車彎），靠農路口退縮角慢速倒車讓行",
+            "summary_en": "3.05 m ultra-narrow single-car rural farm road (no standard passing bay); reverse yield at field-junction apron",
+        },
+    }
+    return geom, actors, meta_ctx
+
+
+def poly_to_coords_safe(poly: Polygon, mp: Any) -> List[List[float]]:
+    return mp.poly_to_coords(poly)

@@ -52,9 +52,38 @@ TRAJ_DIR = WEB_DATA_DIR / "trajectories"
 
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
 MULTI_PHASE_CODES = {
-    "S04", "S05", "S08", "S10", "S11", "S12",
-    "S17", "S21", "S22", "S23", "S28", "S29",
+    "S01", "S04", "S05", "S08", "S10", "S11", "S12",
+    "S17", "S20", "S21", "S22", "S23", "S28", "S29",
+    "S33", "S39",
 }
+REQUIRED_P3_BLUEPRINTS = {
+    "tw_standard_4way_signal",
+    "river_bridge_liling",
+    "asymmetric_alley_pole_310",
+    "hillside_8pct_skew_junction",
+    "freeway_stop_and_go_jam",
+    "road_crash_incident_bypass",
+    "night_market_barricade_dropoff",
+    "spiral_parking_ramp_3d",
+    "surface_parking_lot_250",
+    "rural_ultra_narrow_farm_300",
+}
+STANDARD_ZERO_PARKED_LEG_CODES = {"S01", "S05", "S10", "S12"}
+FOUR_WAY_JUNCTION_BPS = {
+    "tw_standard_4way_signal",
+    "narrow_alley_4way_270",
+    "narrow_alley_4way_290",
+    "narrow_alley_4way_310",
+    "asymmetric_alley_pole_310",
+    "multi_leg_5way_urban",
+    "multi_leg_6way_plaza",
+    "skewed_offset_66deg",
+    "asymmetric_flash_junction_tw",
+}
+PARKED_VEHICLE_TYPES = {"sedan", "suv", "taxi", "work_truck"}
+ISLAND_OBSTACLE_TYPES = {"island", "refuge_island", "divider_island"}
+BUILDING_MASSING_PATH = ROOT / "web" / "src" / "scene" / "BuildingMassing.tsx"
+STRUCTURES_RIG_PATH = ROOT / "web" / "src" / "scene" / "TaiwanStructuresRig.tsx"
 VALID_END_STATES = {"cleared", "deadlock_timeout", "parked_complete"}
 SCOOTER_4_MARKINGS = {
     "two_stage_turn_box",
@@ -157,9 +186,11 @@ TIGHT_CORRIDOR_BLUEPRINTS = {
     "narrow_alley_4way_270",
     "narrow_alley_4way_290",
     "narrow_alley_4way_310",
+    "asymmetric_alley_pole_310",
     "alley_delivery_bottleneck",
     "peak_wet_market_420",
     "night_market_lantern_440",
+    "rural_ultra_narrow_farm_300",
 }
 
 INDEX_MAX_BYTES = 80 * 1024  # 80 KB
@@ -262,9 +293,10 @@ def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
             errors.append(f"{label}: expected {expected}, got {actual}")
 
     ego = ent.get("ego", {})
-    assert_close("ego.length", ego.get("length"), 4.75)
+    assert_close("ego.length", ego.get("length"), 4.79)
     assert_close("ego.width", ego.get("width"), 1.92)
-    assert_close("ego.height", ego.get("height"), 1.44)
+    assert_close("ego.height", ego.get("height"), 1.62)
+    assert_close("ego.mirror_width", ego.get("mirror_width"), 2.13)
 
     scooter = ent.get("scooter", {})
     assert_close("scooter.width", scooter.get("width"), 0.72)
@@ -277,14 +309,24 @@ def check_metric_ratios(dims: dict[str, Any]) -> list[str]:
             )
 
     ebike = ent.get("micro_ebike", {})
-    assert_close("micro_ebike.length", ebike.get("length"), 1.75)
-    assert_close("micro_ebike.width", ebike.get("width"), 0.66)
+    assert_close("micro_ebike.length", ebike.get("length"), 1.65)
+    assert_close("micro_ebike.width", ebike.get("width"), 0.65)
     assert_close("micro_ebike.height", ebike.get("height"), 1.38)
 
     amb = ent.get("ambulance", {})
-    assert_close("ambulance.length", amb.get("length"), 5.40)
-    assert_close("ambulance.width", amb.get("width"), 2.00)
-    assert_close("ambulance.height", amb.get("height"), 2.45)
+    assert_close("ambulance.length", amb.get("length"), 5.38)
+    assert_close("ambulance.width", amb.get("width"), 1.95)
+    assert_close("ambulance.height", amb.get("height"), 2.38)
+
+    rf = roads.get("rural_farm_road", {})
+    assert_close("rural_farm_road.total_width_min", rf.get("total_width_min"), 2.90)
+    assert_close("rural_farm_road.total_width_max", rf.get("total_width_max"), 3.20)
+
+    pk = roads.get("parking", {})
+    assert_close("parking.surface_bay_width", pk.get("surface_bay_width"), 2.50)
+    assert_close("parking.surface_bay_length", pk.get("surface_bay_length"), 5.50)
+    assert_close("parking.curbside_bay_width", pk.get("curbside_bay_width"), 2.20)
+    assert_close("parking.curbside_bay_length", pk.get("curbside_bay_length"), 6.00)
 
     pm = roads.get("peak_market", {})
     assert_close("peak_market.clear_width", pm.get("clear_width"), 4.20)
@@ -509,7 +551,162 @@ def build_static_obstacles(
             poly = make_obb(x, y, heading, length, width)
             obstacles.append((pid, ptype, poly, poly.bounds))
 
+    # Rule 5: Register rigid pedestrian refuge islands & concrete divider_gap islands as vehicle obstacles!
+    for m in geom.get("tw_markings") or []:
+        mk = str(m.get("kind", ""))
+        if mk == "green_crosswalk_refuge" and m.get("refuge_island"):
+            ri = m["refuge_island"]
+            poly = make_obb(
+                float(ri["x"]),
+                float(ri["y"]),
+                float(ri.get("heading", m.get("heading", 0.0))),
+                float(ri.get("length", 3.2)),
+                float(ri.get("width", 1.85)),
+            )
+            obstacles.append((f"{m.get('id', 'REFUGE')}_island", "refuge_island", poly, poly.bounds))
+        elif mk == "divider_gap":
+            dx0 = float(m.get("x", 0.0))
+            dy0 = float(m.get("y", 2.75))
+            dh = float(m.get("heading", 0.0))
+            dw = float(m.get("width", 0.40))
+            dlen = float(m.get("length", 36.0))
+            gc = m.get("gap_center") or [dx0, dy0]
+            glen = float(m.get("gap_length", 7.5))
+            half_l = dlen * 0.5
+            g_rel = (float(gc[0]) - dx0) * math.cos(dh) + (float(gc[1]) - dy0) * math.sin(dh)
+            for s_idx, (s0, s1) in enumerate([(-half_l, g_rel - glen * 0.5), (g_rel + glen * 0.5, half_l)]):
+                if s1 - s0 > 0.5:
+                    smid = 0.5 * (s0 + s1)
+                    sx = dx0 + smid * math.cos(dh)
+                    sy = dy0 + smid * math.sin(dh)
+                    poly = make_obb(sx, sy, dh, s1 - s0, dw)
+                    obstacles.append((f"{m.get('id', 'DGAP')}_seg{s_idx}", "divider_island", poly, poly.bounds))
+
     return obstacles
+
+
+def check_p3_geometry_rules(
+    code: str,
+    bp_id: str,
+    geom: dict[str, Any],
+    drivable_poly: Polygon,
+) -> tuple[int, int, int, int, int, list[str]]:
+    """
+    Evaluate P3 Taiwan Road Engineering hard gates on road geometry:
+      Returns (sym_4leg_parked, invalid_refuge_island, marking_align_err, short_fake_tunnel, road_exit_block, errs)
+    """
+    errs: list[str] = []
+    sym_4leg_parked = 0
+    invalid_refuge_island = 0
+    marking_align_err = 0
+    short_fake_tunnel = 0
+    road_exit_block = 0
+
+    props = geom.get("static_props") or []
+    # 1. Symmetrical 4-leg parked cars check
+    parked_cars = [p for p in props if str(p.get("type", "")) in PARKED_VEHICLE_TYPES]
+    if code in STANDARD_ZERO_PARKED_LEG_CODES and len(parked_cars) > 0:
+        sym_4leg_parked += len(parked_cars)
+        errs.append(f"({code}, symmetrical_or_unwanted_leg_parked) standard junction has {len(parked_cars)} parked leg cars")
+    elif bp_id in FOUR_WAY_JUNCTION_BPS and len(parked_cars) >= 3:
+        legs_hit: set[str] = set()
+        for p in parked_cars:
+            px, py = float(p["x"]), float(p["y"])
+            if abs(px) >= abs(py):
+                legs_hit.add("E" if px >= 0 else "W")
+            else:
+                legs_hit.add("N" if py >= 0 else "S")
+        if len(legs_hit) >= 3:
+            sym_4leg_parked += 1
+            errs.append(f"({code}, symmetrical_four_leg_parked_car) legs={sorted(legs_hit)}")
+
+    # 2. Rule 5: Refuge island strictly gated to >= 4-lane wide divided roads (crosswalk span >= 11.5m)
+    tw_markings = geom.get("tw_markings") or []
+    crosswalks = geom.get("crosswalks") or []
+    for m in tw_markings:
+        mk = str(m.get("kind", ""))
+        if mk == "green_crosswalk_refuge":
+            gw = float(m.get("width", 0.0))
+            ri = m.get("refuge_island")
+            if ri is not None and gw < 11.5:
+                invalid_refuge_island += 1
+                errs.append(f"({code}, rule5_narrow_refuge_island) span={gw:.2f}m < 11.5m")
+        elif mk == "scooter_stop_box":
+            sl = float(m.get("length", 0.0))
+            if abs(sl - 2.80) > 0.05:
+                marking_align_err += 1
+                errs.append(f"({code}, scooter_stop_box_depth) length={sl:.2f}m != 2.80m")
+            sx, sy, sh = float(m["x"]), float(m["y"]), float(m.get("heading", 0.0))
+            dx, dy = math.cos(sh), math.sin(sh)
+            # Must sit strictly BEHIND (outer side of) at least one crosswalk along approach heading!
+            behind_cw = False
+            for cw in crosswalks:
+                proj = (float(cw["x"]) - sx) * dx + (float(cw["y"]) - sy) * dy
+                if 1.8 <= proj <= 6.5:
+                    behind_cw = True
+                    break
+            if crosswalks and not behind_cw:
+                marking_align_err += 1
+                errs.append(f"({code}, scooter_stop_box_order) ({sx},{sy}) h={sh:.2f} not behind any crosswalk")
+        elif mk == "two_stage_turn_box":
+            tw_w = float(m.get("width", 0.0))
+            tw_l = float(m.get("length", 0.0))
+            th = float(m.get("heading", 0.0))
+            if abs(tw_w - 2.40) > 0.05 or abs(tw_l - 4.50) > 0.05:
+                marking_align_err += 1
+                errs.append(f"({code}, two_stage_box_dims) {tw_w:.2f}x{tw_l:.2f} != 2.40x4.50")
+            # Cross-street green launch heading: must NEVER be 0.0 pointing straight along Eastbound approach!
+            if abs(math.sin(th)) < 0.90 and math.cos(th) > 0.0:
+                marking_align_err += 1
+                errs.append(f"({code}, two_stage_box_heading) heading={th:.3f} not aligned to cross-street launch")
+            if not drivable_poly.buffer(0.25).contains(Point(float(m["x"]), float(m["y"]))):
+                marking_align_err += 1
+                errs.append(f"({code}, two_stage_box_off_road) ({m['x']},{m['y']})")
+
+    for cw in crosswalks:
+        if abs(float(cw.get("stripe_width", 0.0)) - 0.40) > 1e-3 or float(cw.get("length", 0.0)) < 3.50 - 1e-3:
+            marking_align_err += 1
+            errs.append(f"({code}, crosswalk_dims) stripe={cw.get('stripe_width')}, len={cw.get('length')}")
+
+    # 3. Rule 6: Zero short fake tunnels (< 45m)
+    meta = geom.get("metadata") or {}
+    t_len = meta.get("tunnel_length_m")
+    if t_len is not None and float(t_len) < 45.0:
+        short_fake_tunnel += 1
+        errs.append(f"({code}, short_fake_tunnel) tunnel_length_m={t_len} < 45.0m")
+    for p in props:
+        if "tunnel" in str(p.get("type", "")).lower() and float(p.get("length", 0.0)) < 45.0:
+            short_fake_tunnel += 1
+            errs.append(f"({code}, short_fake_tunnel_prop) {p.get('id')} len={p.get('length')}")
+
+    # 4. Rule 3: Check no static obstacle blocks open road exit portals at boundary
+    b = geom.get("bounds") or {}
+    min_x, max_x = float(b.get("minX", -30)), float(b.get("maxX", 30))
+    min_y, max_y = float(b.get("minY", -30)), float(b.get("maxY", 30))
+    if bp_id not in ("night_market_barricade_dropoff", "surface_parking_lot_250", "spiral_parking_ramp_3d"):
+        for lane in geom.get("lanes") or []:
+            cl = lane.get("centerline") or []
+            if len(cl) < 2:
+                continue
+            for end_pt in (cl[0], cl[-1]):
+                ex, ey = float(end_pt[0]), float(end_pt[1])
+                near_b = (
+                    abs(ex - min_x) < 4.5 or abs(ex - max_x) < 4.5
+                    or abs(ey - min_y) < 4.5 or abs(ey - max_y) < 4.5
+                )
+                if not near_b:
+                    continue
+                end_circle = Point(ex, ey).buffer(0.85)
+                for p in props:
+                    pt = str(p.get("type", ""))
+                    if pt in ("gantry", "umbrella", "tree", "convex_mirror", "guardrail", "sound_wall", "jersey_barrier"):
+                        continue
+                    px, py = float(p["x"]), float(p["y"])
+                    if end_circle.contains(Point(px, py)):
+                        road_exit_block += 1
+                        errs.append(f"({code}, road_exit_blocked) prop {p.get('id')} blocks lane end ({ex},{ey})")
+
+    return sym_4leg_parked, invalid_refuge_island, marking_align_err, short_fake_tunnel, road_exit_block, errs
 
 
 def geometry_signature(geom: dict[str, Any]) -> str:
@@ -581,6 +778,8 @@ def verify_scenario(
     truncated_mid_conflict = 0
     ebike_speed_errors = 0
     tw_rule_errors = 0
+    static_island_collisions = 0
+    wrong_way_intrusions = 0
     min_clearance = float("inf")
     min_veh_veh = float("inf")
     min_veh_vru = float("inf")
@@ -599,7 +798,21 @@ def verify_scenario(
     exception_reasons: set[str] = set()
     exception_max_speed = 0.0
 
-    # Check double roundabout prohibition
+    # P3 Taiwan Road Engineering geometry checks (Rules 1-6)
+    sym_4leg_parked, invalid_refuge_island, marking_align_err, short_fake_tunnel, road_exit_block, p3_geom_errs = (
+        check_p3_geometry_rules(code, bp_id, geom, drivable_poly)
+    )
+    static_island_collisions += invalid_refuge_island
+    failures.extend(p3_geom_errs)
+
+    # S40 rural ultra-narrow farm road rule check (Rule 7: 2.90-3.20m width, NO highway passing bay)
+    if code == "S40":
+        md = geom.get("metadata") or {}
+        if float(md.get("total_width_m", 99.0)) > 3.20 + 1e-3 or md.get("has_standard_passing_bay", True) is not False:
+            tw_rule_errors += 1
+            failures.append(f"(S40, rural_farm_rule7) total_width={md.get('total_width_m')}, passing_bay={md.get('has_standard_passing_bay')}")
+
+    # Check double roundabout prohibition (S33 spiral parking ramp has 1 central core hole & 0 islands -> allowed!)
     island_count = sum(1 for p in geom.get("static_props", []) if str(p.get("type", "")) == "island")
     is_double_roundabout = (
         ("double" in bp_id.lower() and "roundabout" in bp_id.lower())
@@ -855,16 +1068,21 @@ def verify_scenario(
                                             f"({code}, {pol}, frame={f_idx}, {id_a}, {id_b}, veh-vru_clearance) d={d:.3f}m v_veh={v_veh:.2f}m/s tight={is_tight_corridor}"
                                         )
 
-            # 1b. Dynamic-Static OBB checks
-            for id_a, _, poly_a, b_a, _ in dyn_polys:
-                for sid, _, poly_s, b_s in static_obs:
+            # 1b. Dynamic-Static OBB checks (incl. rigid refuge_island & divider_island!)
+            for id_a, atype_a, poly_a, b_a, _ in dyn_polys:
+                for sid, stype, poly_s, b_s in static_obs:
+                    # Pedestrians may stand/cross over refuge islands; vehicles NEVER may!
+                    if atype_a in VRU_TYPES and stype in ("refuge_island", "divider_island"):
+                        continue
                     if not bbox_disjoint(b_a, b_s, pad=0.0):
                         area = poly_a.intersection(poly_s).area
                         if area > AREA_TOL:
                             overlap_count += 1
+                            if stype in ISLAND_OBSTACLE_TYPES:
+                                static_island_collisions += 1
                             if len(failures) < 16:
                                 failures.append(
-                                    f"({code}, {pol}, frame={f_idx}, {id_a}, static:{sid}) overlap={area:.4f}m2"
+                                    f"({code}, {pol}, frame={f_idx}, {id_a}, static:{sid}[{stype}]) overlap={area:.4f}m2"
                                 )
                             min_clearance = 0.0
                             continue
@@ -874,6 +1092,60 @@ def verify_scenario(
                         d = poly_a.distance(poly_s)
                         if d < min_clearance:
                             min_clearance = d
+
+            # 1c. Rule 2: Strict Taiwan Keep-Right & Lane-Centering check (zero unauthorized wrong-way intrusion!)
+            if code in ("S01", "S05", "S06", "S09"):
+                for id_a, atype_a, poly_a, b_a, _ in dyn_polys:
+                    if atype_a in VRU_TYPES:
+                        continue
+                    ent_ref = next((e for e in entities if e["id"] == id_a), None)
+                    if ent_ref is None:
+                        continue
+                    ex, ey, eh = float(ent_ref["x"]), float(ent_ref["y"]), float(ent_ref["heading"])
+                    if abs(ex) > 8.5 and abs(ey) < 7.5:
+                        if math.cos(eh) > 0.85 and b_a[3] > 0.06:
+                            wrong_way_intrusions += 1
+                            if len(failures) < 16:
+                                failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_EW) ymax={b_a[3]:.2f}>0")
+                        elif math.cos(eh) < -0.85 and b_a[1] < -0.06:
+                            wrong_way_intrusions += 1
+                            if len(failures) < 16:
+                                failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_WE) ymin={b_a[1]:.2f}<0")
+                    elif abs(ey) > 8.5 and abs(ex) < 7.5:
+                        if math.sin(eh) > 0.85 and b_a[0] < -0.06:
+                            wrong_way_intrusions += 1
+                            if len(failures) < 16:
+                                failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_SN) xmin={b_a[0]:.2f}<0")
+                        elif math.sin(eh) < -0.85 and b_a[2] > 0.06:
+                            wrong_way_intrusions += 1
+                            if len(failures) < 16:
+                                failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_NS) xmax={b_a[2]:.2f}>0")
+            elif code in ("S04", "S08", "S17", "S22", "S23", "S26", "S19", "S21", "S30", "S38"):
+                center_y = {"S19": 6.05, "S21": 6.05, "S30": 5.125, "S38": 5.65}.get(code, 0.0)
+                for id_a, atype_a, poly_a, b_a, _ in dyn_polys:
+                    if atype_a in VRU_TYPES:
+                        continue
+                    ent_ref = next((e for e in entities if e["id"] == id_a), None)
+                    if ent_ref is None:
+                        continue
+                    eh = float(ent_ref["heading"])
+                    if math.cos(eh) > 0.85 and b_a[3] > center_y + 0.06:
+                        wrong_way_intrusions += 1
+                        if len(failures) < 16:
+                            failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_arterial_E) ymax={b_a[3]:.2f}>{center_y:.2f}")
+                    elif math.cos(eh) < -0.85 and b_a[1] < center_y - 0.06:
+                        wrong_way_intrusions += 1
+                        if len(failures) < 16:
+                            failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_arterial_W) ymin={b_a[1]:.2f}<{center_y:.2f}")
+            elif code in ("S24", "S25", "S36"):
+                # Authorized bypass: verify EGO returns cleanly to its right-hand lane center (<= 0.18m) once x >= 22.0
+                target_ry = -1.65 if code == "S36" else -1.875
+                ego_ref = next((e for e in entities if e["id"] == "EGO"), None)
+                if ego_ref is not None and float(ego_ref["x"]) >= 22.0:
+                    if abs(float(ego_ref["y"]) - target_ry) > 0.18:
+                        wrong_way_intrusions += 1
+                        if len(failures) < 16:
+                            failures.append(f"({code}, {pol}, f={f_idx}, EGO, bypass_return_err) y={ego_ref['y']} target={target_ry}")
 
             # 2. Off-road and forbidden zone checks
             for id_a, atype, poly_a, b_a, _ in dyn_polys:
@@ -953,6 +1225,15 @@ def verify_scenario(
                                         f"({code}, {pol}, frame={f_idx}, occl[{s_idx}].v[{v_idx}], fov_violation) angle={math.degrees(rel):.2f}deg > 70deg"
                                     )
 
+    # Verify real 3D elevation z(s) and pitch on sloped hillside (S16) & helical spiral parking ramp (S33)
+    if code in ("S16", "S33"):
+        ehmi_frames = (policies_data.get("ehmi_intent") or {}).get("frames") or []
+        zs = [float(e["z"]) for fr in ehmi_frames for e in fr.get("entities", []) if e.get("id") == "EGO" and "z" in e]
+        pitches = [abs(float(e["pitch"])) for fr in ehmi_frames for e in fr.get("entities", []) if e.get("id") == "EGO" and "pitch" in e]
+        if not zs or (max(zs) - min(zs)) < 0.8 or not pitches or max(pitches) < 0.02:
+            tw_rule_errors += 1
+            failures.append(f"({code}, missing_3d_elevation_or_pitch) dz={max(zs)-min(zs) if zs else 0:.2f}, max_pitch={max(pitches) if pitches else 0:.3f}")
+
     if min_clearance == float("inf"):
         min_clearance = 99.99
 
@@ -965,6 +1246,12 @@ def verify_scenario(
         and truncated_mid_conflict == 0
         and ebike_speed_errors == 0
         and tw_rule_errors == 0
+        and sym_4leg_parked == 0
+        and wrong_way_intrusions == 0
+        and static_island_collisions == 0
+        and road_exit_block == 0
+        and marking_align_err == 0
+        and short_fake_tunnel == 0
         and road_buffered_ok
         and not is_double_roundabout
         and not missing_frames
@@ -986,6 +1273,12 @@ def verify_scenario(
         "trunc_err": truncated_mid_conflict,
         "ebike_err": ebike_speed_errors,
         "tw_rule_err": tw_rule_errors,
+        "sym_4leg_parked": sym_4leg_parked,
+        "wrong_way_intrusions": wrong_way_intrusions,
+        "static_island_collisions": static_island_collisions,
+        "road_exit_block": road_exit_block,
+        "marking_align_err": marking_align_err,
+        "short_fake_tunnel": short_fake_tunnel,
         "tw_m_kinds": tw_m_kinds,
         "tw_s_kinds": tw_s_kinds,
         "tw_h_kinds": tw_h_kinds,
@@ -1102,6 +1395,12 @@ def main() -> int:
     total_trunc_err = 0
     total_ebike_err = 0
     total_tw_rule_err = 0
+    total_sym_4leg = 0
+    total_wrong_way = 0
+    total_island_coll = 0
+    total_road_exit_block = 0
+    total_marking_err = 0
+    total_short_tunnel = 0
     tw_motorcycle_markings_scenarios = 0
     visual_noise_scenarios = 0
     seen_tw_markings: set[str] = set()
@@ -1220,6 +1519,12 @@ def main() -> int:
             total_ebike_err += res["ebike_err"]
         if res.get("tw_rule_err", 0) > 0:
             total_tw_rule_err += res["tw_rule_err"]
+        total_sym_4leg += int(res.get("sym_4leg_parked", 0))
+        total_wrong_way += int(res.get("wrong_way_intrusions", 0))
+        total_island_coll += int(res.get("static_island_collisions", 0))
+        total_road_exit_block += int(res.get("road_exit_block", 0))
+        total_marking_err += int(res.get("marking_align_err", 0))
+        total_short_tunnel += int(res.get("short_fake_tunnel", 0))
         seen_tw_markings.update(res.get("tw_m_kinds") or ())
         seen_tw_signals.update(res.get("tw_s_kinds") or ())
         seen_tw_hazards.update(res.get("tw_h_kinds") or ())
@@ -1330,21 +1635,49 @@ def main() -> int:
         and total_tw_rule_err == 0
     )
 
+    # Verify P2/P3 architectural guards in frontend BuildingMassing & TaiwanStructuresRig
+    if BUILDING_MASSING_PATH.exists():
+        bm_src = BUILDING_MASSING_PATH.read_text(encoding="utf-8")
+        m_ex = re.search(r"ROAD_END_EXCLUSION_LEN_M\s*=\s*([0-9.]+)", bm_src)
+        if not m_ex or float(m_ex.group(1)) < 25.0:
+            total_road_exit_block += 1
+            hygiene_errors.append("BuildingMassing.tsx missing ROAD_END_EXCLUSION_LEN_M >= 25.0 Rule 3 guard")
+    if STRUCTURES_RIG_PATH.exists():
+        sr_src = STRUCTURES_RIG_PATH.read_text(encoding="utf-8")
+        m_tun = re.search(r"MIN_LEGAL_TUNNEL_LENGTH_M\s*=\s*([0-9.]+)", sr_src)
+        if not m_tun or float(m_tun.group(1)) < 45.0:
+            total_short_tunnel += 1
+            hygiene_errors.append("TaiwanStructuresRig.tsx missing MIN_LEGAL_TUNNEL_LENGTH_M >= 45.0 Rule 6 guard")
+
+    marking_alignment_valid = (total_marking_err == 0)
+    missing_p3_bps = sorted(REQUIRED_P3_BLUEPRINTS - blueprint_ids)
+    p3_scenarios_ok = (len(missing_p3_bps) == 0)
+    if missing_p3_bps:
+        uniqueness_errors.append(f"Missing P3 localized Taiwan blueprints: {missing_p3_bps}")
+        uniqueness_ok = False
+
     print("-" * 128)
-    print(f"overlap_count                      : {total_overlaps}")
-    print(f"off_road_or_forbidden_zone_count   : {total_off_road}")
-    print(f"occlusion_violation_count          : {total_occl_err}")
-    print(f"clearance_violation_count          : {total_clr_err}")
-    print(f"truncated_mid_conflict_count       : {total_trunc_err} (req==0)")
-    print(f"micro_ebike_speed_violation_count  : {total_ebike_err} (req==0, <=25 km/h)")
-    print(f"tw_rule_behavior_violation_count   : {total_tw_rule_err} (flashing-red>=1s & rail yellow-box)")
-    print(f"tw_extended_rules_covered          : {tw_extended_rules_covered} (markings={len(seen_tw_markings & REQUIRED_TW_MARKINGS)}/{len(REQUIRED_TW_MARKINGS)}, signals={len(seen_tw_signals & REQUIRED_TW_SIGNALS)}/{len(REQUIRED_TW_SIGNALS)}, hazards={len(seen_tw_hazards & REQUIRED_TW_HAZARDS)}/{len(REQUIRED_TW_HAZARDS)}, noise={len(seen_visual_noise & REQUIRED_VISUAL_NOISE)}/{len(REQUIRED_VISUAL_NOISE)})")
-    print(f"tw_motorcycle_markings_scenarios   : {tw_motorcycle_markings_scenarios} (req>=6)")
-    print(f"visual_noise_scenarios             : {visual_noise_scenarios} (req>=6)")
-    print(f"s31_trajectory_gzip_bytes          : {s31_gzip_bytes} ({s31_gzip_bytes/1024:.1f} KB, req<350 KB)")
-    print(f"coord_rounding_violation_count     : {total_round_err}")
-    print(f"double_roundabout_count            : {double_roundabout_count} (req==0)")
-    print(f"road_buffered_polygon_present      : {road_buffered_count}/40")
+    print(f"overlap_count                         : {total_overlaps}")
+    print(f"off_road_or_forbidden_zone_count      : {total_off_road}")
+    print(f"symmetrical_four_leg_parked_car_count : {total_sym_4leg} (req==0)")
+    print(f"wrong_way_lane_intrusion_count        : {total_wrong_way} (req==0)")
+    print(f"static_island_collision_count         : {total_island_coll} (req==0)")
+    print(f"building_blocking_road_exit_count     : {total_road_exit_block} (req==0)")
+    print(f"marking_alignment_valid               : {marking_alignment_valid} (errors={total_marking_err}, req==True)")
+    print(f"short_fake_tunnel_count               : {total_short_tunnel} (req==0)")
+    print(f"double_roundabout_count               : {double_roundabout_count} (req==0)")
+    print(f"p3_localized_tw_blueprints            : {len(REQUIRED_P3_BLUEPRINTS) - len(missing_p3_bps)}/{len(REQUIRED_P3_BLUEPRINTS)}")
+    print(f"occlusion_violation_count             : {total_occl_err}")
+    print(f"clearance_violation_count             : {total_clr_err}")
+    print(f"truncated_mid_conflict_count          : {total_trunc_err} (req==0)")
+    print(f"micro_ebike_speed_violation_count     : {total_ebike_err} (req==0, <=25 km/h)")
+    print(f"tw_rule_behavior_violation_count      : {total_tw_rule_err} (flashing-red>=1s, rail yellow-box, 3D z/pitch, rural Rule 7)")
+    print(f"tw_extended_rules_covered             : {tw_extended_rules_covered} (markings={len(seen_tw_markings & REQUIRED_TW_MARKINGS)}/{len(REQUIRED_TW_MARKINGS)}, signals={len(seen_tw_signals & REQUIRED_TW_SIGNALS)}/{len(REQUIRED_TW_SIGNALS)}, hazards={len(seen_tw_hazards & REQUIRED_TW_HAZARDS)}/{len(REQUIRED_TW_HAZARDS)}, noise={len(seen_visual_noise & REQUIRED_VISUAL_NOISE)}/{len(REQUIRED_VISUAL_NOISE)})")
+    print(f"tw_motorcycle_markings_scenarios      : {tw_motorcycle_markings_scenarios} (req>=6)")
+    print(f"visual_noise_scenarios                : {visual_noise_scenarios} (req>=6)")
+    print(f"s31_trajectory_gzip_bytes             : {s31_gzip_bytes} ({s31_gzip_bytes/1024:.1f} KB, req<350 KB)")
+    print(f"coord_rounding_violation_count        : {total_round_err}")
+    print(f"road_buffered_polygon_present         : {road_buffered_count}/40")
     print(
         f"general_min_veh_veh_m / veh_vru_m  : "
         f"{min(general_vv):.3f}m (>=0.65m) / {min(general_vr):.3f}m (>=1.00m)"
@@ -1415,6 +1748,13 @@ def main() -> int:
         pass_count == 40
         and total_overlaps == 0
         and total_off_road == 0
+        and total_sym_4leg == 0
+        and total_wrong_way == 0
+        and total_island_coll == 0
+        and total_road_exit_block == 0
+        and marking_alignment_valid
+        and total_short_tunnel == 0
+        and p3_scenarios_ok
         and total_occl_err == 0
         and total_clr_err == 0
         and total_trunc_err == 0

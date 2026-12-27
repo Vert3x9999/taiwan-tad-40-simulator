@@ -33,6 +33,7 @@ import json
 import math
 import re
 import shutil
+import sys
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
+
+_THIS_DIR = str(Path(__file__).resolve().parent)
+if _THIS_DIR not in sys.path:
+    sys.path.insert(0, _THIS_DIR)
+import tw_p3_builders as p3b
 
 ROOT = Path(r"d:\TAD")
 DIMENSIONS_PATH = ROOT / "constants" / "dimensions.json"
@@ -62,30 +68,34 @@ DURATION = 18.0
 NUM_FRAMES = 181
 POLICIES = ["fixed_priority", "conservative_wait", "cost_backoff", "ehmi_intent"]
 
-# Event-driven complete horizon categories
+# Event-driven complete horizon categories (18-24s general, 26-32s multi-phase/parking/jam)
 MULTI_PHASE_CODES = {
-    "S04", "S05", "S08", "S10", "S11", "S12",
-    "S17", "S21", "S22", "S23", "S28", "S29",
+    "S01", "S04", "S05", "S08", "S10", "S11", "S12",
+    "S17", "S20", "S21", "S22", "S23", "S28", "S29",
+    "S33", "S39",
 }
-PARKED_COMPLETE_CODES = {"S30", "S35", "S40"}
+PARKED_COMPLETE_CODES = {"S30", "S32", "S35", "S39"}
 DEADLOCK_PRONE_MODES = {"4way_deadlock", "skewed_offset", "multi_leg", "roundabout", "workzone_flagger"}
 
-# Authentic Taiwan micro e-bike (微型電動二輪車, legal cap 25 km/h = 6.94 m/s)
+# Authentic Taiwan micro e-bike (微型電動二輪車, legal cap 25 km/h = 6.94 m/s, aligned to dimensions.json)
 MICRO_EBIKE_SPEC = {
-    "length": 1.75,
-    "width": 0.66,
+    "length": 1.65,
+    "width": 0.65,
     "height": 1.38,
     "wheelbase": 1.16,
     "min_turn_radius": 1.95,
 }
 MICRO_EBIKE_MAX_SPEED_MPS = 6.94
 FLASHING_RED_SCENARIOS = {"S05", "S09", "S29"}
-CREEP_AND_PEEK_SCENARIOS = {"S01", "S06", "S18"}
+CREEP_AND_PEEK_SCENARIOS = {"S06", "S16", "S18"}
 
-# Full 40-scenario Taiwan overlay map (strictly 0 new scenarios)
+# Full 40-scenario Taiwan overlay map (strictly 40 scenarios, zero redundant clones)
 TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
-    "S01": {"hazards": ["creep_and_peek"]},
-    "S02": {"noise": ["wet_ghost_reflection", "drain_manhole", "asphalt_patch"]},
+    "S01": {
+        "markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "green_crosswalk_refuge", "offset_left_turn"],
+        "signals": ["leading_ped_interval"],
+    },
+    "S02": {"noise": ["wet_ghost_reflection", "drain_manhole", "asphalt_patch", "elevated_bridge_stripes"]},
     "S03": {"markings": ["optical_speed_bars"]},
     "S04": {
         "markings": ["no_motorcycle_lane", "scooter_stop_box", "slow_vehicle_lane", "reversible_lane"],
@@ -107,14 +117,14 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
     "S12": {"markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "offset_left_turn"]},
     "S14": {"noise": ["elevated_bridge_stripes", "asphalt_patch"]},
     "S15": {"hazards": ["off_tracking_blindspot"]},
-    "S16": {"markings": ["optical_speed_bars"]},
+    "S16": {"markings": ["optical_speed_bars"], "hazards": ["creep_and_peek"]},
     "S17": {"markings": ["yellow_box_junction", "optical_speed_bars", "rail_tracks"], "signals": ["rail_crossing"]},
     "S18": {"hazards": ["creep_and_peek"], "noise": ["branch_occluded_sign", "asphalt_patch", "drain_manhole"]},
     "S19": {
         "markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box", "slow_vehicle_lane", "divider_gap"],
         "hazards": ["micro_ebike", "divider_gap_cutin"],
     },
-    "S20": {"markings": ["no_motorcycle_lane", "slow_vehicle_lane", "divider_gap"], "hazards": ["divider_gap_cutin"]},
+    "S20": {"noise": ["asphalt_patch", "elevated_bridge_stripes"]},
     "S21": {"markings": ["two_stage_turn_box", "no_motorcycle_lane", "scooter_stop_box"]},
     "S22": {"markings": ["green_crosswalk_refuge"], "signals": ["flashing_ped_signal", "exclusive_ped_phase"]},
     "S23": {
@@ -123,7 +133,7 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
         "hazards": ["dooring_event"],
     },
     "S24": {"hazards": ["off_tracking_blindspot"], "noise": ["asphalt_patch", "blacked_out_markings"]},
-    "S25": {"noise": ["blacked_out_markings", "wet_ghost_reflection"]},
+    "S25": {"hazards": ["double_parking_bypass"], "noise": ["blacked_out_markings", "wet_ghost_reflection"]},
     "S26": {"markings": ["slow_vehicle_lane"], "hazards": ["off_tracking_blindspot"]},
     "S27": {
         "hazards": ["double_parking_bypass", "micro_ebike", "dooring_event"],
@@ -160,9 +170,11 @@ TIGHT_CORRIDOR_BLUEPRINTS = {
     "narrow_alley_4way_270",
     "narrow_alley_4way_290",
     "narrow_alley_4way_310",
+    "asymmetric_alley_pole_310",
     "alley_delivery_bottleneck",
     "peak_wet_market_420",
     "night_market_lantern_440",
+    "rural_ultra_narrow_farm_300",
 }
 
 VRU_TYPES = {"pedestrian", "ped_stroller", "ped_wheelchair", "flagger", "crossing_guard"}
@@ -300,17 +312,21 @@ def weather_tint_for(time_of_day: str, weather: str) -> str:
 
 SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     "S01": {
-        "blueprint_id": "narrow_alley_4way_290",
+        "blueprint_id": "tw_standard_4way_signal",
         "time_of_day": "noon_harsh", "weather": "clear_dry",
-        "name_en": "Noon Harsh Backlight & Asphalt Glare",
-        "description_en": "Direct overhead sunlight and windshield reflection degrade pure-vision detection of oncoming driver hand gestures and faded lane markings in a narrow alley.",
+        "name": "標準台灣多燈大十字路口待轉與左轉交織（正午強逆光）",
+        "description": "對標台北內湖／高雄左營 4 線分隔大十字路口，含 3–5 燈懸臂號誌、機車停等區領先起步、禁行機車道、偏心左轉與橫向斑馬線前待轉區交織。",
+        "name_en": "Standard Taiwan 3-5 Signal 4-Way Junction (Noon Glare)",
+        "description_en": "Neihu/Zuoying-standard 4-lane divided Taiwan intersection with 3-5 aspect cantilever signals, lead-launch scooter stop box, two-stage turn box, offset left-turn, and central refuge island under harsh noon glare.",
         "source_title_en": "CNA: MOTC Approves Tesla TAD 5,600 km Road Test (Sunny, Rainy, Foggy & Day/Night)",
     },
     "S02": {
-        "blueprint_id": "narrow_alley_4way_310",
+        "blueprint_id": "river_bridge_liling",
         "time_of_day": "dusk_rush", "weather": "heavy_downpour",
-        "name_en": "Heavy Rain Wet-Road Reflection & Longer Braking",
-        "description_en": "Torrential rain creates specular headlight reflections on flooded asphalt, lowering surface friction and impairing yield-signal recognition.",
+        "name": "跨河長橋汽機車實體分隔與強側風暴雨匯流（里嶺大橋型）",
+        "description": "里嶺大橋型跨河長橋面臨暴雨積水與強側風，快慢車道以實體護欄隔開外側機車道，並於橋頭多車道交織段旁設 3.00m 橋上緊急避車帶。",
+        "name_en": "Long River Bridge Divided Car-Scooter Lanes & Heavy Rain Crosswind",
+        "description_en": "Liling-archetype long river bridge in heavy rain and crosswinds with a physical car/scooter divider barrier, bridgehead multi-lane weave, and 3.00 m emergency pull-over bay.",
         "source_title_en": "NOWnews: TAD Road Testing Across Weather Conditions and Unsignalized Junctions",
     },
     "S03": {
@@ -335,10 +351,12 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "VSCC Official Review and Road-Test Monitoring Announcement",
     },
     "S06": {
-        "blueprint_id": "narrow_alley_4way_310",
+        "blueprint_id": "asymmetric_alley_pole_310",
         "time_of_day": "night_glare", "weather": "heavy_downpour",
-        "name_en": "Rainy Night Dark-Tint Windshield Glare",
-        "description_en": "Heavy rain combined with dark Taiwan windshield tint and streetlight glare minimizes human gesture visibility and spikes headlight-flash ambiguity.",
+        "name": "雨夜不對稱窄巷電線桿凸出與隔熱紙反光會車",
+        "description": "台灣老舊街區不對稱窄巷結合單側盲區臨停車、路邊凸出電線桿變電箱與騎樓柱列，在暴雨夜間與深色隔熱紙反光下進行探頭盲匯與會車。",
+        "name_en": "Rainy Night Asymmetric Narrow Alley Utility Pole & Windshield Glare",
+        "description_en": "Taiwan asymmetric narrow alley with single-side blind parked SUV, protruding utility pole transformer box, and arcade pillars under rainy-night windshield glare.",
         "source_title_en": "MOTC IOT: ITS HMI and Nighttime Visual Interaction Safety Research",
     },
     "S07": {
@@ -405,10 +423,12 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
     },
     "S16": {
-        "blueprint_id": "mountain_fog_blind_curve",
+        "blueprint_id": "hillside_8pct_skew_junction",
         "time_of_day": "dawn_low_sun", "weather": "dense_fog",
-        "name_en": "Mountain Blind Curve Narrow Two-Way Pass in Fog",
-        "description_en": "Tight hillside curvature and dense fog conceal oncoming SUVs and cyclists, demanding early deceleration and conservative centerline clearance.",
+        "name": "山坡 8% 縱坡斜交路口盲區匯入與重煞會車",
+        "description": "山坡 8% 陡坡與 70° 非正交斜交路口伴隨清晨濃霧與楔型減速標線，考驗上坡起步、下坡制動與支道探頭盲匯禮讓。",
+        "name_en": "Hillside 8% Grade Skewed Junction Blind Merge & Uphill Yield",
+        "description_en": "8% grade hillside 70 deg skewed junction in dense morning fog with optical speed bars, testing uphill launch, downhill braking, and blind side-leg creep-and-peek.",
         "source_title_en": "7Car: TAD Test Routes Extend into Mountain Roads and Narrow Curves",
     },
     "S17": {
@@ -433,11 +453,13 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "MOTC Road Safety Portal: Scooter and Senior Traffic Accident Statistics",
     },
     "S20": {
-        "blueprint_id": "scooter_arterial_3lane",
+        "blueprint_id": "freeway_stop_and_go_jam",
         "time_of_day": "noon_harsh", "weather": "humid_haze",
-        "name_en": "Scooter Narrow-Gap Lane Filtering & Overtaking",
-        "description_en": "White-plate scooters filter through sub-1 m lateral gaps between slow-moving sedans and taxis, penalizing any abrupt steering jitter.",
-        "source_title_en": "MOTC IOT: Taiwan Scooter Lane-Filtering and AV Interaction Safety Study",
+        "name": "國道三線塞車走走停停連鎖煞車與交流道出口插隊",
+        "description": "國道三線主線尖峰低速 Stop-and-Go 塞車引發連鎖煞車波，同時鄰線車輛於交流道出口槽化線前強行向右插隊切入。",
+        "name_en": "Freeway 3-Lane Stop-and-Go Traffic Jam & Exit Ramp Cut-In",
+        "description_en": "Dense 3-lane freeway stop-and-go congestion triggers cascading brake-light waves while an adjacent SUV executes a last-second cut-in toward the exit ramp ahead of the hatched gore.",
+        "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
     },
     "S21": {
         "blueprint_id": "scooter_waiting_box_junction",
@@ -468,10 +490,12 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "UDN: Workzone Bottlenecks Designated as Official VSCC Test Scenarios",
     },
     "S25": {
-        "blueprint_id": "workzone_taper_flagger",
+        "blueprint_id": "road_crash_incident_bypass",
         "time_of_day": "night_glare", "weather": "light_rain",
-        "name_en": "Night Cone Taper Detour & Flagger Baton Control",
-        "description_en": "Wet-road glare and flashing arrow boards accompany an irregular cone taper controlled by a flagger waving an illuminated baton.",
+        "name": "道路車禍事故雙閃靜止車、三角警示牌與交管借道繞行",
+        "description": "前方發生兩車微偏斜事故靜止並開啟雙黃警示燈，現場擺設反光三角警示牌與漸變交通錐，由交管人員指揮 EGO 授權借道對向並於 3 秒內切回己方車道。",
+        "name_en": "Road Crash Incident Hazard-Flashing Wreckage, Warning Triangle & Guided Bypass",
+        "description_en": "Two skewed stationary crashed vehicles flash hazard lights behind a warning triangle and cone taper; a traffic officer guides EGO through an authorized opposing-lane bypass before returning right.",
         "source_title_en": "7Car: Workzone Cone Taper and Live Traffic-Control Gesture Testing",
     },
     "S26": {
@@ -517,18 +541,22 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "New Taipei City Police: Wet-Market Narrow-Alley Mixed Traffic Risk Analysis",
     },
     "S32": {
-        "blueprint_id": "peak_wet_market_420",
-        "time_of_day": "noon_harsh", "weather": "clear_dry",
-        "name_en": "Wet Market Stall Pushcarts & Overlapping Umbrella Occlusion",
-        "description_en": "Research extension: roadside umbrellas and encroaching vendor tables create overlapping blind-spot sectors along a 4.20 m clear market aisle.",
+        "blueprint_id": "night_market_barricade_dropoff",
+        "time_of_day": "night_urban", "weather": "clear_dry",
+        "name": "管制型封街夜市拒馬阻斷與周邊巷道臨停下客",
+        "description": "研究延伸情境：前方觀光夜市實施徒步區封街並設置拒馬禁止車輛進入，EGO 辨識封閉後右轉進入周邊巷道、禮讓過街人潮並於 2.20×6.00m 路邊臨停格完成下客。",
+        "name_en": "Pedestrianized Night Market Barricade & Perimeter Alley Drop-Off",
+        "description_en": "Research extension: barricades close the pedestrianized night-market street ahead, prompting EGO to turn onto the perimeter alley, yield to strolling families, and pull into a 2.20 x 6.00 m curbside drop-off bay.",
         "source_title_en": "New Taipei City Police: Market Stall Encroachment and Blind-Spot Prevention",
     },
     "S33": {
-        "blueprint_id": "peak_wet_market_420",
+        "blueprint_id": "spiral_parking_ramp_3d",
         "time_of_day": "dawn_low_sun", "weather": "clear_dry",
-        "name_en": "Market Shoppers Walking Abreast, Lingering & Mid-Crossing U-Turns",
-        "description_en": "Research extension: shoppers pause beside produce stalls and abruptly reverse direction mid-crossing, repeatedly triggering pedestrian priority yields.",
-        "source_title_en": "MOTC Road Safety Portal: Senior Pedestrians in Unsignalized Alley Interactions",
+        "name": "旋轉式立體停車場連續螺旋斜坡與盲角會車",
+        "description": "研究延伸情境：台灣常見旋轉式立體停車場具連續 3.5m 螺旋高程變化與車身俯仰角 Pitch，EGO 沿外環上坡於盲角凸面鏡處與內環下坡休旅車平順會車。",
+        "name_en": "Multi-Story Spiral Parking Ramp Helical Elevation & Blind-Corner Pass",
+        "description_en": "Research extension: continuous helical parking ramp with real z(s) elevation and vehicle pitch; ascending EGO meets a descending SUV around blind concrete walls equipped with convex mirrors.",
+        "source_title_en": "Legislative Yuan Brief: Narrow-Passage Right-of-Way and Unsignalized Safety",
     },
     "S34": {
         "blueprint_id": "night_market_lantern_440",
@@ -566,17 +594,21 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "MOTC Road Safety Portal: Senior and Vulnerable Road-User Protection",
     },
     "S39": {
-        "blueprint_id": "old_street_flagstone_450",
+        "blueprint_id": "surface_parking_lot_250",
         "time_of_day": "noon_harsh", "weather": "windy_gust",
-        "name_en": "Historic Old-Street Flagstone Shared Pedestrian Corridor",
-        "description_en": "Research extension: an unmarked flagstone tourist street without curbs blends storefront overhangs, bicycles, and strolling visitors.",
+        "name": "平面停車場通道尋位、鄰車倒車出庫盲區與購物行人突穿",
+        "description": "研究延伸情境：平面停車場內設標準 2.50×5.50m 垂直車格與混凝土輪擋，EGO 沿通道尋位時閃避推嬰兒車購物行人突穿與鄰車倒車出庫盲區後平順停入空位。",
+        "name_en": "Surface Parking Lot Aisle Search, Backing-Out Blind Spot & Shopper Dart",
+        "description_en": "Research extension: Taiwan surface parking lot with 2.50 x 5.50 m perpendicular bays and wheel stops; EGO yields to a darting stroller shopper and backing-out SUV before parking cleanly.",
         "source_title_en": "Legislative Yuan Brief: Shared-Space Unmarked Historic Street Safety",
     },
     "S40": {
-        "blueprint_id": "rural_passing_bay_single",
+        "blueprint_id": "rural_ultra_narrow_farm_300",
         "time_of_day": "dawn_low_sun", "weather": "dense_fog",
-        "name_en": "Rural Single-Lane Farm Road Passing-Bay Negotiation",
-        "description_en": "Research extension: dense morning fog on a single-lane rural road with a 7.00 m turnout bay tests distance-to-bay reverse-yield negotiation.",
+        "name": "鄉間極窄農路（3.05m 單車寬無避車彎）退讓倒車會車",
+        "description": "研究延伸情境：台灣鄉間 3.05m 極窄農路僅容單車寬且無標準避車彎，晨霧中與對向農用貨車正面相遇，須退回農路口退縮角禮讓通過後再行駛。",
+        "name_en": "Ultra-Narrow Taiwan Rural Farm Road (3.05 m, No Passing Bay) Reverse Yield",
+        "description_en": "Research extension: 3.05 m single-car Taiwan farm lane without a highway passing bay; dense morning fog forces EGO to reverse-yield into a field-junction apron before resuming.",
         "source_title_en": "MOTC IOT: Rural Narrow-Road Passing Behavior and External Intent Interface",
     },
 }
@@ -804,30 +836,80 @@ def make_prop(
 
 
 def build_static_obstacle_polys(
-    static_props: List[Dict[str, Any]],
+    geom: Dict[str, Any],
     dims: Dict[str, Any],
 ) -> Tuple[List[Tuple[Polygon, Tuple[float, float, float, float]]], List[Tuple[Polygon, Tuple[float, float, float, float]]]]:
-    """Return (vehicle_obstacles, ped_obstacles) as (Polygon, bounds) tuples."""
+    """Return (vehicle_obstacles, ped_obstacles) as (Polygon, bounds) tuples, including rigid islands & dividers."""
     veh_obs: List[Tuple[Polygon, Tuple[float, float, float, float]]] = []
     ped_obs: List[Tuple[Polygon, Tuple[float, float, float, float]]] = []
     ent_dims = dims["entities"]
-    for p in static_props:
+    for p in geom.get("static_props", []):
         t = p["type"]
         x, y, h = float(p["x"]), float(p["y"]), float(p.get("heading", 0.0))
         if t in ("umbrella", "convex_mirror", "tree"):
             pole_r = float(ent_dims.get(t, {}).get("pole_radius", 0.08))
             poly = make_circle(x, y, pole_r, quad_segs=10)
+            entry = (poly, poly.bounds)
+            veh_obs.append(entry)
+            ped_obs.append(entry)
         elif t == "island":
             r = float(p.get("radius", dims["roads"]["roundabout"]["island_radius"]))
             poly = make_circle(x, y, r, quad_segs=24)
+            entry = (poly, poly.bounds)
+            veh_obs.append(entry)
+            ped_obs.append(entry)
+        elif t == "gantry":
+            # Overhead highway sign portal (6.20m clearance): only side support posts are ground obstacles
+            spec = ent_dims.get("gantry", {})
+            span_w = float(p.get("width", spec.get("width", 14.0)))
+            half_w = span_w * 0.5
+            nx = -math.sin(h)
+            ny = math.cos(h)
+            for sign in (-1.0, 1.0):
+                poly = make_circle(x + nx * half_w * sign, y + ny * half_w * sign, 0.30, quad_segs=10)
+                entry = (poly, poly.bounds)
+                veh_obs.append(entry)
+                ped_obs.append(entry)
         else:
             spec = ent_dims.get(t, {})
             L = float(p.get("length", spec.get("length", 1.0)))
             W = float(p.get("width", spec.get("width", spec.get("depth", 1.0))))
             poly = make_obb(x, y, h, L, W)
-        entry = (poly, poly.bounds)
-        veh_obs.append(entry)
-        ped_obs.append(entry)
+            entry = (poly, poly.bounds)
+            veh_obs.append(entry)
+            ped_obs.append(entry)
+
+    # Rule 5: Register rigid pedestrian refuge islands & concrete divider islands as vehicle obstacles!
+    for m in geom.get("tw_markings", []):
+        mk = m.get("kind")
+        if mk == "green_crosswalk_refuge" and m.get("refuge_island"):
+            ri = m["refuge_island"]
+            poly = make_obb(
+                float(ri["x"]),
+                float(ri["y"]),
+                float(ri.get("heading", m.get("heading", 0.0))),
+                float(ri.get("length", 3.2)),
+                float(ri.get("width", 1.85)),
+            )
+            veh_obs.append((poly, poly.bounds))
+        elif mk == "divider_gap":
+            dx0 = float(m.get("x", 0.0))
+            dy0 = float(m.get("y", 2.75))
+            dh = float(m.get("heading", 0.0))
+            dw = float(m.get("width", 0.40))
+            dlen = float(m.get("length", 36.0))
+            gc = m.get("gap_center") or [dx0, dy0]
+            glen = float(m.get("gap_length", 7.5))
+            half_l = dlen * 0.5
+            g_rel = (float(gc[0]) - dx0) * math.cos(dh) + (float(gc[1]) - dy0) * math.sin(dh)
+            segs = [(-half_l, g_rel - glen * 0.5), (g_rel + glen * 0.5, half_l)]
+            for s0, s1 in segs:
+                if s1 - s0 > 0.5:
+                    smid = 0.5 * (s0 + s1)
+                    sx = dx0 + smid * math.cos(dh)
+                    sy = dy0 + smid * math.sin(dh)
+                    poly = make_obb(sx, sy, dh, s1 - s0, dw)
+                    veh_obs.append((poly, poly.bounds))
     return veh_obs, ped_obs
 
 
@@ -1041,82 +1123,53 @@ def make_blueprint(
 
 def build_alley_4way(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any], List[ActorSpec], Dict[str, Any]]:
     """
-    3 distinct narrow 4-way alley blueprints:
-      - narrow_alley_4way_270 (S09): total 4.80m, clear 2.70m
-      - narrow_alley_4way_290 (S01, S05): total 5.20m, clear 2.90m
-      - narrow_alley_4way_310 (S02, S06): total 5.50m, clear 3.10m
+    Clean unsignalized 4-way alley blueprints (ZERO 4-way symmetrical parked leg cars; strict keep-right lane-centering):
+      - narrow_alley_4way_290 (S05): clean 5.80m unsignalized 4-way alley (0 parked leg cars)
+      - narrow_alley_4way_270 (S09): 5.40m night narrow alley with ONLY 1 asymmetric SW corner blind-spot parked car
     """
     if bp_id == "narrow_alley_4way_270":
-        arm_w, clear_w, half_b = 4.80, 2.70, 24.5
-    elif bp_id == "narrow_alley_4way_310":
-        arm_w, clear_w, half_b = 5.50, 3.10, 25.5
+        arm_w, clear_w, half_b = 5.40, 2.70, 25.0
+        lane_off = 1.38
     else:
-        arm_w, clear_w, half_b = 5.20, 2.90, 24.5
+        arm_w, clear_w, half_b = 5.80, 2.90, 25.0
+        lane_off = 1.48
 
     bounds = {"minX": -half_b, "maxX": half_b, "minY": -half_b, "maxY": half_b}
     bbox = box(-half_b, -half_b, half_b, half_b)
     ns_arm = make_road_rect(0, -half_b, 0, half_b, arm_w)
     ew_arm = make_road_rect(-half_b, 0, half_b, 0, arm_w)
-    drivable = fillet_union([ns_arm, ew_arm], bbox, fillet_r=3.0 if arm_w < 5.0 else 3.2)
+    parts = [ns_arm, ew_arm]
+    if bp_id == "narrow_alley_4way_270":
+        # Single asymmetric SW curbside pocket for 1 blind-spot parked car (never 4-leg symmetrical!)
+        parts.append(box(-21.5, -4.80, -13.5, -2.50))
+    drivable = fillet_union(parts, bbox, fillet_r=3.2)
     sidewalks = sidewalk_bands_from_drivable(drivable, bbox, 2.1)
 
-    # Parked cars creating authentic pinch points; placed strictly inside arm curbs with zero lane overlap
     half_arm = arm_w * 0.5
-    park_off = half_arm - 0.96  # leaves 0.035m curb buffer for 1.85m sedan
-    if bp_id == "narrow_alley_4way_270":
-        park_dist = 18.2
-        park_type_pair = ("sedan", "taxi")
-        lane_off = 1.30
-    elif bp_id == "narrow_alley_4way_310":
-        park_dist = 18.8
-        park_type_pair = ("suv", "sedan")
-        lane_off = 1.45
-    else:
-        park_dist = 18.2
-        park_type_pair = ("sedan", "sedan")
-        lane_off = 1.38
-
-    static_props = [
-        make_prop("PARK_S", park_type_pair[0], -park_off, -park_dist, dims, math.pi / 2, "slate"),
-        make_prop("PARK_N", park_type_pair[1], +park_off, +park_dist, dims, -math.pi / 2, "silver"),
-        make_prop("PARK_E", "sedan", +park_dist, -park_off, dims, math.pi, "charcoal"),
-        make_prop("PARK_W", "sedan", -park_dist, +park_off, dims, 0.0, "graphite"),
-    ]
-    # Add corner props inside sidewalks (zero overlap with vehicles or sidewalks)
+    static_props: List[Dict[str, Any]] = []
     c_off = half_arm + 1.15
-    if code in ("S01", "S05"):
+    if code == "S05":
+        # S05: ZERO parked leg cars — clean unsignalized alley focus on 4-way flash-yield negotiation
         static_props.extend([
             make_prop("ARC_NE", "arcade_pillar", c_off + 2.8, c_off + 1.0, dims, 0.0, "concrete"),
             make_prop("ARC_SW", "arcade_pillar", -c_off - 2.8, -c_off - 1.0, dims, 0.0, "concrete"),
             make_prop("MIRROR_NW", "convex_mirror", -c_off - 1.5, c_off + 1.5, dims, -math.pi / 4, "orange"),
         ])
-    elif code in ("S02", "S06"):
-        static_props.extend([
-            make_prop("MIRROR_NE", "convex_mirror", c_off + 1.8, c_off + 1.8, dims, -3 * math.pi / 4, "orange"),
-            make_prop("TREE_NW", "tree", -c_off - 3.5, c_off + 1.2, dims, 0.0, "foliage"),
-            make_prop("TREE_SE", "tree", c_off + 3.5, -c_off - 1.2, dims, 0.0, "foliage"),
-        ])
     else:
+        # S09: ONLY 1 asymmetric SW corner parked car creating blind sightline
         static_props.extend([
+            make_prop("PARK_SW_BLIND", "sedan", -17.5, -3.72, dims, 0.0, "slate"),
             make_prop("MIRROR_NE", "convex_mirror", c_off + 1.4, c_off + 1.4, dims, -3 * math.pi / 4, "orange"),
             make_prop("ARC_SE", "arcade_pillar", c_off + 2.5, -c_off - 1.0, dims, 0.0, "concrete"),
             make_prop("CONE_NW", "cone", -c_off - 0.6, c_off + 0.6, dims, 0.0, "safety_orange"),
         ])
 
-    # EGO & opposing vehicles traverse straight through junction, shifting ONLY beyond +-13.8m (clear of waiting stop-line vehicles at +-9.3m!)
+    # Strict Taiwan keep-right lane-centering end-to-end (ZERO wrong-way exit lane intrusion!)
     ext = half_b - 2.6
-    ego_pts = catmull_rom_chain([
-        (+lane_off, -ext), (+lane_off, -13.0), (+lane_off, -5.0), (+lane_off, 0.0), (+lane_off, 10.5), (+lane_off * 0.5, 13.8), (-lane_off, 16.5), (-lane_off, ext)
-    ])
-    vehn_pts = catmull_rom_chain([
-        (-lane_off, ext), (-lane_off, 13.0), (-lane_off, 5.0), (-lane_off, 0.0), (-lane_off, -10.5), (-lane_off * 0.5, -13.8), (+lane_off, -16.5), (+lane_off, -ext)
-    ])
-    vehe_pts = catmull_rom_chain([
-        (ext, +lane_off), (13.0, +lane_off), (5.0, +lane_off), (0.0, +lane_off), (-10.5, +lane_off), (-13.8, +lane_off * 0.5), (-16.5, -lane_off), (-ext, -lane_off)
-    ])
-    vehw_pts = catmull_rom_chain([
-        (-ext, -lane_off), (-13.0, -lane_off), (-5.0, -lane_off), (0.0, -lane_off), (10.5, -lane_off), (13.8, -lane_off * 0.5), (16.5, +lane_off), (ext, +lane_off)
-    ])
+    ego_pts = make_line_pts((+lane_off, -ext), (+lane_off, ext), 95)
+    vehn_pts = make_line_pts((-lane_off, ext), (-lane_off, -ext), 95)
+    vehe_pts = make_line_pts((ext, +lane_off), (-ext, +lane_off), 95)
+    vehw_pts = make_line_pts((-ext, -lane_off), (ext, -lane_off), 95)
 
     lanes = [
         {"id": "L_SN", "kind": "alley", "width": clear_w, "centerline": subsample_polyline(ego_pts, 6)},
@@ -1126,17 +1179,17 @@ def build_alley_4way(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[Dict[
     ]
 
     markings = [
-        {"kind": "stop_line", "points": [[-0.2, -5.6], [r2(half_arm - 0.15), -5.6]]},
-        {"kind": "stop_line", "points": [[r2(-half_arm + 0.15), 5.6], [0.2, 5.6]]},
-        {"kind": "stop_line", "points": [[5.6, -0.2], [5.6, r2(half_arm - 0.15)]]},
-        {"kind": "stop_line", "points": [[-5.6, r2(-half_arm + 0.15)], [-5.6, 0.2]]},
+        {"kind": "stop_line", "points": [[0.15, -5.8], [r2(half_arm - 0.15), -5.8]]},
+        {"kind": "stop_line", "points": [[r2(-half_arm + 0.15), 5.8], [-0.15, 5.8]]},
+        {"kind": "stop_line", "points": [[5.8, 0.15], [5.8, r2(half_arm - 0.15)]]},
+        {"kind": "stop_line", "points": [[-5.8, r2(-half_arm + 0.15)], [-5.8, -0.15]]},
         {"kind": "red_line", "points": [[r2(half_arm - 0.12), -half_b + 1.0], [r2(half_arm - 0.12), -6.2]]},
         {"kind": "red_line", "points": [[r2(-half_arm + 0.12), 6.2], [r2(-half_arm + 0.12), half_b - 1.0]]},
     ]
 
     meter_annotations = [
-        {"p1": [r2(-park_off + 0.92), -park_dist], "p2": [r2(half_arm), -park_dist], "label": f"{clear_w:.2f} m 淨寬", "label_en": f"{clear_w:.2f} m clear width"},
         {"p1": [r2(-half_arm), -19.0], "p2": [r2(half_arm), -19.0], "label": f"{arm_w:.2f} m 巷寬", "label_en": f"{arm_w:.2f} m alley width"},
+        {"p1": [0.0, -14.0], "p2": [r2(half_arm), -14.0], "label": f"{clear_w:.2f} m 淨寬", "label_en": f"{clear_w:.2f} m clear width"},
     ]
 
     geom = {
@@ -1255,9 +1308,10 @@ def build_skewed_offset_66deg(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str
     ped_pts = make_line_pts((-13.5, -4.6), (-13.5, 4.6), 55)
 
     cw = dims["roads"]["crosswalk"]
+    cw_len = max(3.8, float(cw["length"]))
     crosswalks = [
-        {"x": -13.5, "y": 0.0, "heading": 0.0, "width": r2(road_w - 0.3), "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
-        {"x": 13.5, "y": 0.0, "heading": 0.0, "width": r2(road_w - 0.3), "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": -13.5, "y": 0.0, "heading": 0.0, "width": r2(road_w - 0.3), "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": 13.5, "y": 0.0, "heading": 0.0, "width": r2(road_w - 0.3), "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
     ]
 
     static_props = [
@@ -1382,10 +1436,11 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
     ped_pts = make_line_pts((16.5, -7.8), (16.5, 7.8), 60)
 
     cw = dims["roads"]["crosswalk"]
+    cw_len = max(3.8, float(cw["length"]))
     crosswalks = [
-        {"x": 16.5, "y": 0.0, "heading": 0.0, "width": 13.4, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
-        {"x": -16.5, "y": 0.0, "heading": 0.0, "width": 13.4, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
-        {"x": 0.0, "y": -12.5, "heading": r3(math.pi / 2), "width": 6.6, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": 16.5, "y": 0.0, "heading": 0.0, "width": 13.4, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": -16.5, "y": 0.0, "heading": 0.0, "width": 13.4, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": 0.0, "y": -12.5, "heading": r3(math.pi / 2), "width": 6.6, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
     ]
     static_props = [
         make_prop("TREE_SE", "tree", 22.0, -8.3, dims, 0.0, "foliage"),
@@ -1458,10 +1513,10 @@ def build_multi_leg_5way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
 
 
 def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any], List[ActorSpec], Dict[str, Any]]:
-    """6-leg complex radial urban junction (S10)."""
+    """6-leg complex radial urban junction (S10) — widened to 14.6m divided arterial clearing central 1.85m refuge island."""
     bounds = {"minX": -32.0, "maxX": 32.0, "minY": -28.0, "maxY": 28.0}
     bbox = box(-32.0, -28.0, 32.0, 28.0)
-    main_w = 13.0
+    main_w = 14.6
     leg_w = 6.8
 
     arms = [
@@ -1470,7 +1525,7 @@ def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         make_ray_rect(0.0, 0.0, math.radians(125.0), 34.0, leg_w),
         make_ray_rect(0.0, 0.0, math.radians(-50.0), 34.0, leg_w),
         make_ray_rect(0.0, 0.0, math.radians(-128.0), 34.0, leg_w),
-        Point(0.0, 0.0).buffer(11.2, quad_segs=24),
+        Point(0.0, 0.0).buffer(11.6, quad_segs=24),
     ]
     drivable = fillet_union(arms, bbox, fillet_r=3.0)
     sidewalks = sidewalk_bands_from_drivable(drivable, bbox, 2.2)
@@ -1479,7 +1534,6 @@ def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
     a_sw = math.radians(-128.0)
     a_ne = math.radians(55.0)
     sw_dx, sw_dy = math.cos(a_sw), math.sin(a_sw)
-    # Right-hand lane when driving IN along (-sw_dx, -sw_dy): right normal = (-sw_dy, sw_dx)
     sw_rx, sw_ry = -sw_dy, sw_dx
     ne_dx, ne_dy = math.cos(a_ne), math.sin(a_ne)
     ne_rx, ne_ry = ne_dy, -ne_dx
@@ -1494,10 +1548,11 @@ def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         make_line_pts(p2, p3, 30),
     ])
 
-    vehe_pts = make_line_pts((28.0, 1.65), (-28.0, 1.65), 95)
-    vehw_pts = make_line_pts((-28.0, -1.65), (28.0, -1.65), 95)
-    bus_pts = make_line_pts((-26.0, -4.65), (26.0, -4.65), 95)
-    scoot1_pts = make_line_pts((28.0, 4.90), (-28.0, 4.90), 95)
+    # Vehicles clear central 1.85m refuge island ([-0.925, +0.925]) by >= 0.80m!
+    vehe_pts = make_line_pts((28.0, 2.65), (-28.0, 2.65), 95)
+    vehw_pts = make_line_pts((-28.0, -2.65), (28.0, -2.65), 95)
+    bus_pts = make_line_pts((-26.0, -5.65), (26.0, -5.65), 95)
+    scoot1_pts = make_line_pts((28.0, 5.75), (-28.0, 5.75), 95)
 
     # SE -> NW diagonal car
     a_se = math.radians(-50.0)
@@ -1517,15 +1572,16 @@ def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
     ])
 
     cw = dims["roads"]["crosswalk"]
+    cw_len = max(3.8, float(cw["length"]))
     crosswalks = [
-        {"x": 18.0, "y": 0.0, "heading": 0.0, "width": 12.4, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
-        {"x": -18.0, "y": 0.0, "heading": 0.0, "width": 12.4, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": 18.0, "y": 0.0, "heading": 0.0, "width": 13.8, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": -18.0, "y": 0.0, "heading": 0.0, "width": 13.8, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
     ]
     static_props = [
-        make_prop("TREE_E1", "tree", 24.0, 7.8, dims, 0.0, "foliage"),
-        make_prop("TREE_W1", "tree", -24.0, -7.8, dims, 0.0, "foliage"),
-        make_prop("ARC_1", "arcade_pillar", 23.0, -7.6, dims, 0.0, "concrete"),
-        make_prop("ARC_2", "arcade_pillar", -23.0, 7.6, dims, 0.0, "concrete"),
+        make_prop("TREE_E1", "tree", 24.0, 8.8, dims, 0.0, "foliage"),
+        make_prop("TREE_W1", "tree", -24.0, -8.8, dims, 0.0, "foliage"),
+        make_prop("ARC_1", "arcade_pillar", 23.0, -8.6, dims, 0.0, "concrete"),
+        make_prop("ARC_2", "arcade_pillar", -23.0, 8.6, dims, 0.0, "concrete"),
     ]
     lanes = [
         {"id": "L_6W_EW", "kind": "fast", "width": 3.25, "centerline": subsample_polyline(vehe_pts, 6)},
@@ -1563,7 +1619,7 @@ def build_multi_leg_6way(code: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any
         ActorSpec("VEH_E", "sedan", "human", "主幹道西行車", "Westbound Fast Sedan", SplinePath(vehe_pts), 5.6, s_init=6.0, priority=1, stop_s=13.5),
         ActorSpec("VEH_W", "taxi", "human", "主幹道東行計程車", "Eastbound Fast Taxi", SplinePath(vehw_pts), 5.4, s_init=4.0, priority=1, stop_s=13.5),
         ActorSpec("BUS_1", "bus", "bus", "市區幹線公車", "Urban Arterial Bus", SplinePath(bus_pts), 4.4, s_init=2.0, priority=1),
-        ActorSpec("VEH_DIAG", "suv", "human", "東南斜向匯流休旅", "SE Diagonal Merging SUV", SplinePath(diag_pts), 4.5, s_init=1.5, priority=3, stop_s=11.0, start_delay=0.8),
+        ActorSpec("VEH_DIAG", "suv", "human", "東南斜向匯流休旅", "SE Diagonal Merging SUV", SplinePath(diag_pts), 4.5, s_init=1.0, priority=3, stop_s=7.8, start_delay=0.8),
         ActorSpec("SCOOT_1", "scooter", "scooter", "西行白牌機車", "Westbound Scooter", SplinePath(scoot1_pts), 6.0, s_init=3.0, priority=1),
     ]
 
@@ -1832,8 +1888,9 @@ def build_asymmetric_flash_junction_tw(code: str, dims: Dict[str, Any]) -> Tuple
     ped_pts = make_line_pts((13.0, -5.4), (13.0, 5.4), 55)
 
     cw = dims["roads"]["crosswalk"]
+    cw_len = max(3.8, float(cw["length"]))
     crosswalks = [
-        {"x": 13.0, "y": 0.0, "heading": 0.0, "width": 7.8, "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
+        {"x": 13.0, "y": 0.0, "heading": 0.0, "width": 7.8, "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"]},
     ]
     static_props = [
         make_prop("MIRROR_NE", "convex_mirror", 7.8, 5.6, dims, -3 * math.pi / 4, "orange"),
@@ -2491,26 +2548,33 @@ def build_emergency_or_hospital(code: str, bp_id: str, dims: Dict[str, Any]) -> 
       - emergency_boulevard_wide (S30): 3.25m fast + 3.75m mixed + 1.90m scooter + opposing, ambulance + fire_truck
       - hospital_er_dropoff (S38): hospital ER boulevard with bus_shelter + barricades + ambulance + ped_wheelchair + bus + taxi
     """
-    bounds = {"minX": -34.0, "maxX": 34.0, "minY": -6.8, "maxY": 11.6}
+    bounds = {"minX": -34.0, "maxX": 34.0, "minY": -6.8, "maxY": 12.2}
     fast_w = float(dims["roads"]["urban"]["fast_lane"])     # 3.25
     mixed_w = float(dims["roads"]["urban"]["mixed_lane"])   # 3.75
     scoot_w = float(dims["roads"]["urban"]["scooter_lane"]) # 1.90
-    y_bot, y_top = -4.05, 8.95
     if bp_id == "hospital_er_dropoff":
-        y_bot = -4.65  # wider ER drop-off apron
+        y_bot, y_top = -4.65, 9.85  # 14.50m wide 4-lane divided hospital boulevard with central refuge island at y=5.65
+        amb_pts = make_line_pts((-30.0, 0.90), (30.5, 0.90), 110)
+        ego_pts = catmull_rom_chain([(-13.0, -0.35), (-9.0, -0.35), (-3.5, -1.25), (2.5, -1.75), (14.0, -1.75), (29.0, -1.75)])
+        veh3_pts = catmull_rom_chain([(2.0, -0.35), (6.0, -0.35), (11.5, -1.25), (17.5, -1.75), (30.5, -1.75)])
+        veh1_pts = catmull_rom_chain([(-16.0, 2.85), (-11.0, 2.85), (-5.0, 3.30), (1.0, 3.55), (18.0, 3.55), (30.5, 3.55)])
+        veh2_pts = catmull_rom_chain([(-1.0, 2.85), (3.5, 2.85), (9.0, 3.30), (15.0, 3.55), (30.5, 3.55)])
+        scoot_pts = catmull_rom_chain([(-19.0, -3.45), (-11.0, -3.50), (-3.0, -3.55), (14.0, -3.55), (30.5, -3.55)])
+        opp_pts = make_line_pts((30.0, 8.15), (-30.0, 8.15), 100)
+    else:
+        y_bot, y_top = -4.05, 9.05
+        amb_pts = make_line_pts((-30.0, 1.40), (30.5, 1.40), 110)
+        ego_pts = catmull_rom_chain([(-13.0, 0.10), (-9.0, 0.10), (-3.5, -0.75), (2.5, -1.25), (14.0, -1.25), (29.0, -1.25)])
+        veh3_pts = catmull_rom_chain([(2.0, 0.10), (6.0, 0.10), (11.5, -0.75), (17.5, -1.25), (30.5, -1.25)])
+        veh1_pts = catmull_rom_chain([(-16.0, 3.45), (-11.0, 3.45), (-5.0, 3.85), (1.0, 4.10), (18.0, 4.10), (30.5, 4.10)])
+        veh2_pts = catmull_rom_chain([(-1.0, 3.45), (3.5, 3.45), (9.0, 3.85), (15.0, 4.10), (30.5, 4.10)])
+        scoot_pts = catmull_rom_chain([(-19.0, -3.15), (-11.0, -3.20), (-3.0, -3.32), (14.0, -3.32), (30.5, -3.32)])
+        opp_pts = make_line_pts((30.0, 7.35), (-30.0, 7.35), 100)
     drivable = box(-34.0, y_bot, 34.0, y_top)
     sidewalks = [
         poly_to_coords(box(-34.0, r2(y_bot - 2.1), 34.0, y_bot)),
         poly_to_coords(box(-34.0, y_top, 34.0, r2(y_top + 2.1))),
     ]
-
-    amb_pts = make_line_pts((-30.0, 1.70), (30.5, 1.70), 110)
-    ego_pts = catmull_rom_chain([(-13.0, 0.30), (-9.0, 0.30), (-3.5, -0.65), (2.5, -1.25), (14.0, -1.25), (29.0, -1.25)])
-    veh3_pts = catmull_rom_chain([(2.0, 0.30), (6.0, 0.30), (11.5, -0.65), (17.5, -1.25), (30.5, -1.25)])
-    veh1_pts = catmull_rom_chain([(-16.0, 3.65), (-11.0, 3.65), (-5.0, 4.15), (1.0, 4.38), (18.0, 4.38), (30.5, 4.38)])
-    veh2_pts = catmull_rom_chain([(-1.0, 3.65), (3.5, 3.65), (9.0, 4.15), (15.0, 4.38), (30.5, 4.38)])
-    scoot_pts = catmull_rom_chain([(-19.0, -3.15), (-11.0, -3.20), (-3.0, -3.32), (14.0, -3.32), (30.5, -3.32)])
-    opp_pts = make_line_pts((30.0, 7.35), (-30.0, 7.35), 100)
 
     static_props: List[Dict[str, Any]] = []
     if bp_id == "emergency_boulevard_wide":
@@ -2535,10 +2599,10 @@ def build_emergency_or_hospital(code: str, bp_id: str, dims: Dict[str, Any]) -> 
     else:  # hospital_er_dropoff (S38)
         static_props.extend([
             make_prop("ER_SHELT", "bus_shelter", -4.0, -5.7, dims, 0.0, "hospital"),
-            make_prop("BAR_ER1", "barricade", -12.0, -4.25, dims, 0.0, "striped"),
-            make_prop("BAR_ER2", "barricade", 8.0, -4.25, dims, 0.0, "striped"),
-            make_prop("TREE_N1", "tree", -12.0, 10.2, dims, 0.0, "foliage"),
-            make_prop("TREE_N2", "tree", 18.0, 10.2, dims, 0.0, "foliage"),
+            make_prop("BAR_ER1", "barricade", -12.0, -4.35, dims, 0.0, "striped"),
+            make_prop("BAR_ER2", "barricade", 8.0, -4.35, dims, 0.0, "striped"),
+            make_prop("TREE_N1", "tree", -12.0, 11.0, dims, 0.0, "foliage"),
+            make_prop("TREE_N2", "tree", 18.0, 11.0, dims, 0.0, "foliage"),
         ])
         wc_pts = make_line_pts((-14.0, -5.2), (16.0, -5.2), 55)
         ped_pts = make_line_pts((18.0, -5.8), (-12.0, -5.8), 55)
@@ -2688,7 +2752,7 @@ def build_workzone_or_delivery(code: str, bp_id: str, dims: Dict[str, Any]) -> T
         "markings": markings,
         "static_props": static_props,
         "meter_annotations": meter_annotations,
-        "metadata": {"blueprint_id": bp_id, "clear_width_m": lane_w, "workzone_truck": True},
+        "metadata": {"blueprint_id": bp_id, "clear_width_m": lane_w, "workzone_truck": True, "authorized_bypass": True},
     }
 
     # Stop line at x=-16.2: EGO starts at -29.0; front bumper >= 1.3m behind (-17.5) -> center at -19.88 -> s = 9.1
@@ -2743,12 +2807,12 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
       - scooter_waiting_box_junction (S21, S28): arterial with scooter waiting-box geometry + arcade pillars + parked taxi
       - double_parked_arterial (S27): double-parked sedan + suv + garbage_truck squeezing outer lane
     """
-    bounds = {"minX": -32.0, "maxX": 32.0, "minY": -6.4, "maxY": 11.8}
+    bounds = {"minX": -32.0, "maxX": 32.0, "minY": -6.6, "maxY": 12.2}
     fast_w = float(dims["roads"]["urban"]["fast_lane"])     # 3.25
     mixed_w = float(dims["roads"]["urban"]["mixed_lane"])   # 3.75
     scoot_w = float(dims["roads"]["urban"]["scooter_lane"]) # 1.90
-    y_bot = -3.65
-    y_top = 9.10
+    y_bot = -3.85
+    y_top = 9.55
     drivable = box(-32.0, y_bot, 32.0, y_top)
     sidewalks = [
         poly_to_coords(box(-32.0, r2(y_bot - 2.1), 32.0, y_bot)),
@@ -2758,76 +2822,82 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
     static_props: List[Dict[str, Any]] = []
     if bp_id == "double_parked_arterial":
         static_props.extend([
-            make_prop("PARK_ILLEGAL_1", "sedan", 2.0, -2.50, dims, 0.0, "slate"),
-            make_prop("PARK_ILLEGAL_2", "suv", -10.0, -2.48, dims, 0.0, "charcoal"),
-            make_prop("ARC_1", "arcade_pillar", -18.0, -4.8, dims, 0.0, "concrete"),
-            make_prop("ARC_2", "arcade_pillar", 18.0, -4.8, dims, 0.0, "concrete"),
-            make_prop("TREE_N1", "tree", 0.0, 10.3, dims, 0.0, "foliage"),
+            make_prop("PARK_ILLEGAL_1", "sedan", 2.0, -2.65, dims, 0.0, "slate"),
+            make_prop("PARK_ILLEGAL_2", "suv", -10.0, -2.62, dims, 0.0, "charcoal"),
+            make_prop("ARC_1", "arcade_pillar", -18.0, -4.95, dims, 0.0, "concrete"),
+            make_prop("ARC_2", "arcade_pillar", 18.0, -4.95, dims, 0.0, "concrete"),
+            make_prop("TREE_N1", "tree", 0.0, 10.75, dims, 0.0, "foliage"),
         ])
     elif bp_id == "scooter_waiting_box_junction":
         static_props.extend([
-            make_prop("ARC_1", "arcade_pillar", -20.0, -4.8, dims, 0.0, "concrete"),
-            make_prop("ARC_2", "arcade_pillar", -4.0, -4.8, dims, 0.0, "concrete"),
-            make_prop("ARC_3", "arcade_pillar", 14.0, -4.8, dims, 0.0, "concrete"),
-            make_prop("TREE_N1", "tree", -14.0, 10.3, dims, 0.0, "foliage"),
-            make_prop("TREE_N2", "tree", 16.0, 10.3, dims, 0.0, "foliage"),
+            make_prop("ARC_1", "arcade_pillar", -20.0, -4.95, dims, 0.0, "concrete"),
+            make_prop("ARC_2", "arcade_pillar", -4.0, -4.95, dims, 0.0, "concrete"),
+            make_prop("ARC_3", "arcade_pillar", 14.0, -4.95, dims, 0.0, "concrete"),
+            make_prop("TREE_N1", "tree", -14.0, 10.75, dims, 0.0, "foliage"),
+            make_prop("TREE_N2", "tree", 16.0, 10.75, dims, 0.0, "foliage"),
         ])
         if code == "S28":
-            static_props.append(make_prop("PARK_DOUBLE_28", "work_truck", -19.5, -2.55, dims, 0.0, "logistics"))
+            static_props.append(make_prop("PARK_DOUBLE_28", "work_truck", -19.5, -2.68, dims, 0.0, "logistics"))
     else:  # scooter_arterial_3lane
         static_props.extend([
-            make_prop("BUS_SHELT", "bus_shelter", -16.0, -4.8, dims, 0.0, "glass"),
-            make_prop("TREE_S1", "tree", 16.0, -4.8, dims, 0.0, "foliage"),
-            make_prop("TREE_N1", "tree", -8.0, 10.3, dims, 0.0, "foliage"),
-            make_prop("TREE_N2", "tree", 20.0, 10.3, dims, 0.0, "foliage"),
+            make_prop("BUS_SHELT", "bus_shelter", -16.0, -4.95, dims, 0.0, "glass"),
+            make_prop("TREE_S1", "tree", 16.0, -4.95, dims, 0.0, "foliage"),
+            make_prop("TREE_N1", "tree", -8.0, 10.75, dims, 0.0, "foliage"),
+            make_prop("TREE_N2", "tree", 20.0, 10.75, dims, 0.0, "foliage"),
         ])
 
-    # Clear >= 0.69m lateral spacing between parallel lanes:
-    # Fast lane [2.40, 5.65] -> veh1 at y=4.38 (BUS width 2.50 -> [3.13, 5.63])
-    # Filtering scooter lane -> scoot3 at y=2.06 ([1.70, 2.42] -> 0.71m to BUS, 0.72m to EGO!)
-    # Mixed lane [-1.35, 2.40] -> ego/veh2 at y=0.02 ([-0.94, +0.98])
-    # Scooter lane [-3.65, -1.35] -> scooters staggered longitudinally at y=-2.35 ([-2.71, -1.99] -> 1.05m to EGO!)
-    ego_pts = make_line_pts((-27.5, 0.02), (27.5, 0.02), 100)
-    veh1_pts = make_line_pts((-26.0, 4.38), (27.5, 4.38), 100)
-    veh2_pts = make_line_pts((-12.0, 0.02), (27.5, 0.02), 90)
-    opp_pts = make_line_pts((27.5, 7.55), (-27.5, 7.55), 100)
-    scoot3_pts = make_line_pts((-28.5, 2.06), (28.5, 2.06), 100)
-    scoot4_pts = catmull_rom_chain([(-16.0, -2.35), (-8.5, -2.25), (-2.0, -0.95), (5.0, 0.02), (28.0, 0.02)])
+    # Clear >= 0.72m lateral spacing AND >= 0.29m clearance from concrete divider_gap island at y=2.75 ([2.55, 2.95]):
+    # Fast lane [2.95, 6.05] -> veh1 at y=4.55 (BUS width 2.50 -> [3.30, 5.80])
+    # Filtering scooter lane -> scoot3 at y=1.90 ([1.54, 2.26] -> 0.29m to divider, 0.73m to EGO!)
+    # Mixed lane [-1.35, 2.40] -> ego/veh2 at y=-0.15 ([-1.11, +0.81])
+    # Scooter lane [-3.85, -1.35] -> scooters staggered at y=-2.50 ([-2.86, -2.14] -> 1.03m to EGO!)
+    ego_pts = make_line_pts((-27.5, -0.15), (27.5, -0.15), 100)
+    veh1_pts = make_line_pts((-26.0, 4.55), (27.5, 4.55), 100)
+    veh2_pts = make_line_pts((-12.0, -0.15), (27.5, -0.15), 90)
+    opp_pts = make_line_pts((27.5, 7.85), (-27.5, 7.85), 100)
+    scoot3_pts = make_line_pts((-28.5, 1.90), (28.5, 1.90), 100)
+    scoot4_pts = catmull_rom_chain([(-16.0, -2.50), (-8.5, -2.35), (-2.0, -1.05), (5.0, -0.15), (28.0, -0.15)])
 
     if bp_id == "double_parked_arterial":
-        # Detour smoothly into mixed lane (y=0.02) clear of parked vehicles at x=-10 & x=+2 (y=-2.50) + dooring evasive swerve around PARK_ILLEGAL_1 (x=+2.0)
-        scoot1_pts = catmull_rom_chain([(-26.0, -2.35), (-18.0, -2.35), (-15.0, 0.02), (-3.0, 0.02), (2.0, 0.45), (8.0, 0.02), (13.0, -2.35), (28.0, -2.35)])
-        scoot2_pts = catmull_rom_chain([(-28.5, -2.35), (-18.5, -2.35), (-15.2, 0.02), (8.0, 0.02), (13.0, -2.35), (28.0, -2.35)])
-        scoot4_pts = catmull_rom_chain([(-19.0, 0.02), (-6.0, 0.02), (2.0, 0.55), (8.5, 0.02), (14.0, 0.02), (28.0, 0.02)])
+        # Detour smoothly into mixed lane (y=-0.15) clear of parked vehicles at x=-10 & x=+2 (y=-2.65) + dooring evasive swerve
+        scoot1_pts = catmull_rom_chain([(-26.0, -2.50), (-18.0, -2.50), (-15.0, -0.15), (-3.0, -0.15), (2.0, 0.30), (8.0, -0.15), (13.0, -2.50), (28.0, -2.50)])
+        scoot2_pts = catmull_rom_chain([(-28.5, -2.50), (-18.5, -2.50), (-15.2, -0.15), (8.0, -0.15), (13.0, -2.50), (28.0, -2.50)])
+        scoot4_pts = catmull_rom_chain([(-19.0, -0.15), (-6.0, -0.15), (2.0, 0.40), (8.5, -0.15), (14.0, -0.15), (28.0, -0.15)])
     elif code == "S28":
-        # Bypass PARK_DOUBLE_28 (work_truck at x=-19.5, y=-2.55 -> x in [-22.05, -16.95], y in [-3.50, -1.60])
-        scoot1_pts = catmull_rom_chain([(-14.5, -2.35), (-6.0, -2.35), (28.5, -2.35)])
-        scoot2_pts = catmull_rom_chain([(-29.5, -2.35), (-25.5, -2.35), (-22.5, 0.02), (-15.0, 0.02), (-11.0, -2.35), (28.5, -2.35)])
-        scoot4_pts = catmull_rom_chain([(-14.0, -2.35), (-7.0, -2.10), (-1.5, -0.85), (5.0, 0.02), (28.0, 0.02)])
+        scoot1_pts = catmull_rom_chain([(-14.5, -2.50), (-6.0, -2.50), (28.5, -2.50)])
+        scoot2_pts = catmull_rom_chain([(-29.5, -2.50), (-25.5, -2.50), (-22.5, -0.15), (-15.0, -0.15), (-11.0, -2.50), (28.5, -2.50)])
+        scoot4_pts = catmull_rom_chain([(-14.0, -2.50), (-7.0, -2.20), (-1.5, -0.95), (5.0, -0.15), (28.0, -0.15)])
     else:
-        scoot1_pts = make_line_pts((-26.0, -2.35), (28.5, -2.35), 100)
-        scoot2_pts = make_line_pts((-29.5, -2.35), (28.5, -2.35), 100)
-    scoot5_pts = make_line_pts((-14.5, -2.35), (28.5, -2.35), 90) if code == "S28" else make_line_pts((-29.5, -2.35), (28.5, -2.35), 100)
+        scoot1_pts = make_line_pts((-26.0, -2.50), (28.5, -2.50), 100)
+        scoot2_pts = make_line_pts((-29.5, -2.50), (28.5, -2.50), 100)
+    scoot5_pts = make_line_pts((-14.5, -2.50), (28.5, -2.50), 90) if code == "S28" else make_line_pts((-29.5, -2.50), (28.5, -2.50), 100)
 
     lanes = [
-        {"id": "L_FAST", "kind": "urban_fast", "width": fast_w, "centerline": [[-32.0, 4.025], [32.0, 4.025]]},
-        {"id": "L_MIXED", "kind": "urban_mixed", "width": mixed_w, "centerline": [[-32.0, 0.525], [32.0, 0.525]]},
-        {"id": "L_SCOOTER", "kind": "scooter_lane", "width": scoot_w, "centerline": [[-32.0, -2.30], [32.0, -2.30]]},
-        {"id": "L_OPP", "kind": "urban_fast", "width": fast_w, "centerline": [[32.0, 7.275], [-32.0, 7.275]]},
+        {"id": "L_FAST", "kind": "urban_fast", "width": fast_w, "centerline": [[-32.0, 4.45], [32.0, 4.45]]},
+        {"id": "L_MIXED", "kind": "urban_mixed", "width": mixed_w, "centerline": [[-32.0, 0.55], [32.0, 0.55]]},
+        {"id": "L_SCOOTER", "kind": "scooter_lane", "width": scoot_w, "centerline": [[-32.0, -2.50], [32.0, -2.50]]},
+        {"id": "L_OPP", "kind": "urban_fast", "width": fast_w, "centerline": [[32.0, 7.80], [-32.0, 7.80]]},
     ]
     markings = [
-        {"kind": "solid", "points": [[-32.0, 5.65], [32.0, 5.65]]},
-        {"kind": "dashed", "points": [[-32.0, 2.40], [32.0, 2.40]]},
-        {"kind": "solid", "points": [[-32.0, -1.35], [32.0, -1.35]]},
+        {"kind": "solid", "points": [[-32.0, 6.05], [32.0, 6.05]]},
+        {"kind": "dashed", "points": [[-32.0, 2.75], [32.0, 2.75]]},
+        {"kind": "solid", "points": [[-32.0, -1.45], [32.0, -1.45]]},
     ]
-    if bp_id == "scooter_waiting_box_junction":
-        # Draw white waiting box rectangle in markings
-        markings.append({"kind": "solid", "points": [[8.0, -3.45], [14.0, -3.45], [14.0, -1.55], [8.0, -1.55], [8.0, -3.45]]})
+    cw_spec = dims["roads"]["crosswalk"]
+    crosswalks_sc: List[Dict[str, Any]] = []
+    if code in ("S19", "S21", "S28"):
+        # Approach crosswalk at x=18.8 so Rule 1 scooter_stop_box sits strictly behind (x=15.3) & two_stage_turn_box sits ahead (x=22.3)!
+        crosswalks_sc.append({
+            "x": 18.8, "y": 2.85, "heading": 0.0, "width": 12.8,
+            "length": max(3.8, float(cw_spec["length"])),
+            "stripe_width": cw_spec["stripe_width"], "stripe_gap": cw_spec["stripe_gap"],
+        })
+        markings.append({"kind": "stop_line", "points": [[13.75, -3.65], [13.75, 5.85]]})
 
     meter_annotations = [
-        {"p1": [-22.0, 2.40], "p2": [-22.0, 5.65], "label": "3.25 m 快車道", "label_en": "3.25 m fast lane"},
-        {"p1": [-22.0, -1.35], "p2": [-22.0, 2.40], "label": "3.75 m 混合車道", "label_en": "3.75 m mixed lane"},
-        {"p1": [-22.0, -3.25], "p2": [-22.0, -1.35], "label": "1.90 m 機慢車道", "label_en": "1.90 m scooter lane"},
+        {"p1": [-22.0, 2.75], "p2": [-22.0, 6.05], "label": "3.25 m 快車道", "label_en": "3.25 m fast lane"},
+        {"p1": [-22.0, -1.45], "p2": [-22.0, 2.75], "label": "3.75 m 混合車道", "label_en": "3.75 m mixed lane"},
+        {"p1": [-22.0, -3.55], "p2": [-22.0, -1.45], "label": "1.90 m 機慢車道", "label_en": "1.90 m scooter lane"},
     ]
 
     geom = {
@@ -2837,11 +2907,16 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
         "pedestrian_walkable": sidewalks,
         "forbidden_zones": [],
         "lanes": lanes,
-        "crosswalks": [],
+        "crosswalks": crosswalks_sc,
         "markings": markings,
         "static_props": static_props,
         "meter_annotations": meter_annotations,
-        "metadata": {"blueprint_id": bp_id, "clear_width_m": 8.90, "scooter_lane_m": scoot_w},
+        "metadata": {
+            "blueprint_id": bp_id,
+            "clear_width_m": 8.90,
+            "scooter_lane_m": scoot_w,
+            "authorized_bypass": code in ("S27", "S28"),
+        },
     }
 
     # Distinct actor counts per code (S19, S20, S21, S27, S28)!
@@ -2889,7 +2964,7 @@ def build_scooter_arterial_family(code: str, bp_id: str, dims: Dict[str, Any]) -
             ActorSpec("VEH_OPP", "sedan", "human", "對向轎車", "Opposing Sedan", SplinePath(opp_pts), 5.4, s_init=2.0, v_init=5.0, priority=1),
         ]
     elif code == "S27":
-        ebike27_pts = make_line_pts((-28.5, 0.02), (27.5, 0.02), 100)
+        ebike27_pts = make_line_pts((-28.5, -0.15), (27.5, -0.15), 100)
         actors = [
             ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 4.4, s_init=5.0, v_init=4.0, priority=2, stop_s=24.0),
             ActorSpec("SCOOT_4", "scooter", "scooter", "閃避開門殺切入機車", "Dooring-Evasive Detour Scooter", SplinePath(scoot4_pts), 5.0, s_init=1.0, v_init=4.6, priority=1, turn_signal_window=(10.0, 26.0, 1)),
@@ -3115,17 +3190,18 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
         }
         return geom, actors, meta_ctx
 
-    # Remaining 5 crosswalk/arterial blueprints: S04, S08, S22, S23, S26
+    # Remaining 5 crosswalk/arterial blueprints: S04, S08, S22, S23 (4-lane divided school boulevard), S26
     cfg = {
-        "commuter_arterial_dawn":   {"lane_w": 3.75, "cw_x": 3.5, "blocker": ("work_truck", -3.2, -2.72)},
-        "dusk_twilight_crosswalk":  {"lane_w": 3.85, "cw_x": 2.5, "blocker": ("sedan", -3.8, -2.82)},
-        "commercial_zebra_plaza":   {"lane_w": 4.60, "cw_x": 2.0, "blocker": ("taxi", -4.2, -3.55)},
-        "school_zone_dropoff":      {"lane_w": 4.00, "cw_x": 3.0, "blocker": ("suv", -3.6, -2.95)},
-        "bus_stop_curb_pocket":     {"lane_w": 4.50, "cw_x": 4.5, "blocker": ("bus", -5.2, -3.15)},
+        "commuter_arterial_dawn":   {"lane_w": 4.35, "cw_x": 3.5, "blocker": ("work_truck", -3.2, -3.32)},
+        "dusk_twilight_crosswalk":  {"lane_w": 4.35, "cw_x": 2.5, "blocker": ("sedan", -3.8, -3.35)},
+        "commercial_zebra_plaza":   {"lane_w": 4.95, "cw_x": 2.0, "blocker": ("taxi", -4.2, -3.85)},
+        "school_zone_dropoff":      {"lane_w": 6.75, "cw_x": 3.0, "blocker": ("suv", -3.6, -5.60)},
+        "bus_stop_curb_pocket":     {"lane_w": 5.15, "cw_x": 4.5, "blocker": ("bus", -5.2, -3.75)},
     }[bp_id]
 
     lane_w = cfg["lane_w"]
     cw_x = cfg["cw_x"]
+    cw_len = max(3.8, float(cw["length"]))
     bounds = {"minX": -28.0, "maxX": 28.0, "minY": r2(-lane_w - 3.0), "maxY": r2(lane_w + 3.0)}
     drivable = box(-28.0, -lane_w, 28.0, lane_w)
     sidewalks = [
@@ -3134,7 +3210,7 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
     ]
     crosswalks = [{
         "x": cw_x, "y": 0.0, "heading": 0.0, "width": r2(lane_w * 2.0 - 0.3),
-        "length": cw["length"], "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"],
+        "length": cw_len, "stripe_width": cw["stripe_width"], "stripe_gap": cw["stripe_gap"],
     }]
 
     b_type, bx, by = cfg["blocker"]
@@ -3160,10 +3236,10 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
         ])
     elif bp_id == "school_zone_dropoff":
         static_props.extend([
-            make_prop("PARK_PARENT", "sedan", -12.0, -2.95, dims, 0.0, "silver"),
+            make_prop("PARK_PARENT", "sedan", -12.0, -5.60, dims, 0.0, "silver"),
             make_prop("BAR_SCH1", "barricade", -7.8, -lane_w - 0.5, dims, 0.0, "striped"),
             make_prop("BAR_SCH2", "barricade", 9.5, -lane_w - 0.5, dims, 0.0, "striped"),
-            make_prop("CONE_SCH1", "cone", 7.5, -3.55, dims, 0.0, "safety_orange"),
+            make_prop("CONE_SCH1", "cone", 7.5, -6.20, dims, 0.0, "safety_orange"),
             make_prop("TREE_SCH", "tree", 16.0, lane_w + 1.3, dims, 0.0, "foliage"),
         ])
     else:  # bus_stop_curb_pocket (S26)
@@ -3174,14 +3250,14 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             make_prop("ARC_1", "arcade_pillar", 16.0, -lane_w - 1.3, dims, 0.0, "concrete"),
         ])
 
-    # EGO lane strictly clear of blocker & >= 0.73m lateral gap to opposing traffic!
-    ego_y = -0.45
+    # Strict Taiwan keep-right lane-centering: EGO strictly on y < 0 (y_max <= -0.29 < 0.0), opposing on y > 0!
+    ego_y = -2.65 if bp_id == "school_zone_dropoff" else -1.25
     opp_y = {
-        "commuter_arterial_dawn": 2.15,
-        "dusk_twilight_crosswalk": 2.25,
-        "commercial_zebra_plaza": 2.35,
-        "school_zone_dropoff": 2.25,
-        "bus_stop_curb_pocket": 2.55,
+        "commuter_arterial_dawn": 2.35,
+        "dusk_twilight_crosswalk": 2.35,
+        "commercial_zebra_plaza": 2.65,
+        "school_zone_dropoff": 2.65,
+        "bus_stop_curb_pocket": 2.65,
     }[bp_id]
     ego_pts = make_line_pts((-24.5, ego_y), (24.5, ego_y), 95)
     opp_pts = make_line_pts((24.5, opp_y), (-24.5, opp_y), 95)
@@ -3247,11 +3323,11 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             ActorSpec("TAXI_1", "taxi", "human", "商圈載客計程車", "Retail Pickup Taxi", SplinePath(opp_pts), 4.3, s_init=10.0, priority=3, stop_s=14.8),
             ActorSpec("SCOOT_1", "scooter", "scooter", "後方白牌機車", "Trailing Scooter", SplinePath(scoot_pts), 4.6, s_init=0.5, priority=4, start_delay=1.5),
         ]
-    elif bp_id == "school_zone_dropoff":  # S23 (with dooring_event evasive swerve around PARK_PARENT at x=-12.0, y=-2.95)
+    elif bp_id == "school_zone_dropoff":  # S23 (4-lane divided school boulevard + dooring evasive swerve on eastbound side!)
         cg_pts = make_line_pts((cw_x - 2.0, -lane_w - 0.8), (cw_x - 1.95, -lane_w - 0.8), 15)
         stroll_pts = make_line_pts((cw_x + 1.45, lane_w + 0.9), (cw_x + 1.45, -lane_w - 0.9), 60)
         scoot_door_pts = catmull_rom_chain([
-            (-25.5, -0.60), (-18.0, -0.60), (-14.5, 0.25), (-9.0, 0.30), (-5.5, -0.55), (24.5, -0.55)
+            (-25.5, -2.85), (-18.0, -2.85), (-14.5, -2.15), (-9.0, -2.15), (-5.5, -2.75), (24.5, -2.75)
         ])
         actors = [
             ActorSpec("GUARD_1", "crossing_guard", "flagger", "學區導護志工", "School Crossing Guard", SplinePath(cg_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
@@ -3287,6 +3363,29 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
 
 
 def build_scenario_scene(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[Dict[str, Any], List[ActorSpec], Dict[str, Any]]:
+    # P3 10 localized Taiwan authentic blueprints (zero redundant clones)
+    _this_mod = sys.modules[__name__]
+    if bp_id == "tw_standard_4way_signal":
+        return p3b.build_tw_standard_4way_signal(code, dims, _this_mod)
+    if bp_id == "river_bridge_liling":
+        return p3b.build_river_bridge_liling(code, dims, _this_mod)
+    if bp_id == "asymmetric_alley_pole_310":
+        return p3b.build_asymmetric_alley_pole_310(code, dims, _this_mod)
+    if bp_id == "hillside_8pct_skew_junction":
+        return p3b.build_hillside_8pct_skew_junction(code, dims, _this_mod)
+    if bp_id == "freeway_stop_and_go_jam":
+        return p3b.build_freeway_stop_and_go_jam(code, dims, _this_mod)
+    if bp_id == "road_crash_incident_bypass":
+        return p3b.build_road_crash_incident_bypass(code, dims, _this_mod)
+    if bp_id == "night_market_barricade_dropoff":
+        return p3b.build_night_market_barricade_dropoff(code, dims, _this_mod)
+    if bp_id == "spiral_parking_ramp_3d":
+        return p3b.build_spiral_parking_ramp_3d(code, dims, _this_mod)
+    if bp_id == "surface_parking_lot_250":
+        return p3b.build_surface_parking_lot_250(code, dims, _this_mod)
+    if bp_id == "rural_ultra_narrow_farm_300":
+        return p3b.build_rural_ultra_narrow_farm_300(code, dims, _this_mod)
+
     if bp_id in ("narrow_alley_4way_270", "narrow_alley_4way_290", "narrow_alley_4way_310"):
         return build_alley_4way(code, bp_id, dims)
     if bp_id == "skewed_offset_66deg":
@@ -3361,20 +3460,27 @@ def attach_taiwan_overlays(
     cw0 = cw_list[0] if cw_list else None
     props_by_id = {p["id"]: p for p in geom.get("static_props", [])}
 
-    # --- 1. Taiwan Markings ---
+    # --- 1. Taiwan Markings (Rule 1 exact order & Rule 5 refuge island gating) ---
     for mk in m_keys:
         if mk == "two_stage_turn_box":
-            if bp_id == "multi_leg_6way_plaza":
-                bx, by, bh, sx, sy = 10.5, -5.0, 0.0, 13.5, -7.8
+            # Rule 1: 2.40m x 4.50m strictly inside far-right inner corner AHEAD of cross-street crosswalk,
+            # aligned strictly with cross-street green launch direction (NEVER heading=0.0 facing same approach!)
+            if bp_id == "tw_standard_4way_signal":
+                # SE inner quadrant directly ahead of South crosswalk (y=-15.0, inner edge -13.1), launches North (+pi/2)
+                bx, by, bh, sx, sy = 5.25, -10.65, math.pi / 2, 8.8, -12.6
+            elif bp_id == "multi_leg_6way_plaza":
+                # NE inner quadrant directly ahead of East crosswalk (x=18.0, inner edge 16.1), launches West (pi)
+                bx, by, bh, sx, sy = 13.65, 5.20, math.pi, 16.0, 8.6
             elif bp_id == "multi_leg_5way_urban":
-                bx, by, bh, sx, sy = 10.2, -5.2, 0.0, 13.2, -8.0
-            else:  # scooter_arterial_3lane / scooter_waiting_box_junction (S19, S21, S28)
-                bx, by, bh, sx, sy = 11.0, -2.55, 0.0, 14.5, -4.35
+                # SE inner quadrant directly ahead of South crosswalk (y=-12.5, inner edge -10.6), launches North (+pi/2)
+                bx, by, bh, sx, sy = 4.90, -8.15, math.pi / 2, 8.2, -10.2
+            else:  # S19, S21, S28 scooter arterials (East crosswalk at x=18.8, inner edge 20.7) -> launches North (+pi/2)
+                bx, by, bh, sx, sy = 22.30, -2.35, math.pi / 2, 24.4, -4.65
             tw_markings.append({
                 "id": f"TWM_2STAGE_{code}",
                 "kind": "two_stage_turn_box",
                 "x": r2(bx), "y": r2(by), "heading": r3(bh),
-                "width": 2.4, "length": 4.8,
+                "width": 2.4, "length": 4.5,
                 "label": "待轉區",
                 "overflow": (code == "S21"),
                 "sign_pos": [r2(sx), r2(sy)],
@@ -3382,12 +3488,14 @@ def attach_taiwan_overlays(
             if code == "S21":
                 special_evt = (5.8, "two_stage_turn_box")
         elif mk == "no_motorcycle_lane":
-            if bp_id == "commuter_arterial_dawn":
-                nx, ny, nh = -12.0, 1.85, 0.0
+            if bp_id == "tw_standard_4way_signal":
+                nx, ny, nh = -25.5, -2.65, 0.0
+            elif bp_id == "commuter_arterial_dawn":
+                nx, ny, nh = -12.0, -1.25, 0.0
             elif bp_id == "multi_leg_5way_urban":
                 nx, ny, nh = -22.0, -1.62, 0.0
-            else:  # S19, S20, S21
-                nx, ny, nh = -10.0, 4.38, 0.0
+            else:  # S19, S21
+                nx, ny, nh = -10.0, 4.45, 0.0
             tw_markings.append({
                 "id": f"TWM_NOMOTO_{code}",
                 "kind": "no_motorcycle_lane",
@@ -3396,26 +3504,33 @@ def attach_taiwan_overlays(
                 "label": "禁行機車",
             })
         elif mk == "scooter_stop_box":
-            if bp_id == "commuter_arterial_dawn":
-                sx, sy, sh, sw = -0.6, -1.85, 0.0, 3.4
+            # Rule 1: Exact 2.80m depth strictly BEHIND (outer side of) approach crosswalk, facing oncoming traffic!
+            if bp_id == "tw_standard_4way_signal":
+                # West crosswalk x=-16.0 (outer edge -17.90) -> stop box centered at -19.50 ([-20.90, -18.10])
+                sx, sy, sh, sw = -19.50, -4.15, 0.0, 5.9
+            elif bp_id == "commuter_arterial_dawn":
+                # Crosswalk x=3.5 (outer edge +1.60) -> stop box centered at 0.00 ([-1.40, +1.40])
+                sx, sy, sh, sw = 0.00, -2.15, 0.0, 3.9
             elif bp_id == "multi_leg_6way_plaza":
-                sx, sy, sh, sw = -14.2, -3.25, 0.0, 6.0
+                # West crosswalk x=-18.0 (outer edge -19.90) -> stop box centered at -21.50 ([-22.90, -20.10])
+                sx, sy, sh, sw = -21.50, -4.15, 0.0, 6.2
             elif bp_id == "multi_leg_5way_urban":
-                sx, sy, sh, sw = -12.8, -3.40, 0.0, 6.2
-            else:  # S19, S21, S28
-                sx, sy, sh, sw = 15.5, -1.10, 0.0, 4.6
+                # West crosswalk x=-16.5 (outer edge -18.40) -> stop box centered at -20.00 ([-21.40, -18.60])
+                sx, sy, sh, sw = -20.00, -3.50, 0.0, 6.2
+            else:  # S19, S21, S28 (East crosswalk x=18.8, outer edge +16.90) -> stop box centered at 15.30 ([13.90, 16.70])
+                sx, sy, sh, sw = 15.30, -1.10, 0.0, 5.0
             tw_markings.append({
                 "id": f"TWM_SBOX_{code}",
                 "kind": "scooter_stop_box",
                 "x": r2(sx), "y": r2(sy), "heading": r3(sh),
-                "width": r2(sw), "length": 3.0,
+                "width": r2(sw), "length": 2.8,
                 "label": "機車停等區",
             })
         elif mk == "slow_vehicle_lane":
             if bp_id in ("commuter_arterial_dawn", "bus_stop_curb_pocket"):
-                lx0, lx1, ly = -24.0, 24.0, -2.85 if bp_id == "commuter_arterial_dawn" else -3.45
-            else:  # S19, S20, S28
-                lx0, lx1, ly = -28.0, 28.0, -2.35
+                lx0, lx1, ly = -24.0, 24.0, -3.25 if bp_id == "commuter_arterial_dawn" else -3.85
+            else:  # S19, S28
+                lx0, lx1, ly = -28.0, 28.0, -2.50
             tw_markings.append({
                 "id": f"TWM_SLOW_{code}",
                 "kind": "slow_vehicle_lane",
@@ -3429,7 +3544,9 @@ def attach_taiwan_overlays(
                 yx, yy, yw, yl = 4.0, 0.0, 5.4, 6.5
             elif bp_id == "asymmetric_flash_junction_tw":
                 yx, yy, yw, yl = 0.0, 0.0, 7.6, 8.8
-            else:  # S30, S38 emergency / hospital apron
+            elif bp_id == "hospital_er_dropoff":
+                yx, yy, yw, yl = -2.0, 1.0, 7.2, 10.0
+            else:  # S30 emergency boulevard
                 yx, yy, yw, yl = -2.0, 1.5, 7.2, 10.0
             hw, hl = yw * 0.5, yl * 0.5
             tw_markings.append({
@@ -3444,26 +3561,35 @@ def attach_taiwan_overlays(
             })
         elif mk == "green_crosswalk_refuge":
             if cw0 is not None:
-                gx, gy, gh, gw, gl = float(cw0["x"]), float(cw0["y"]), float(cw0["heading"]), float(cw0["width"]), float(cw0["length"])
-            else:  # S38 hospital ER crosswalk
-                gx, gy, gh, gw, gl = 10.5, 1.5, 0.0, 8.2, 3.5
+                gx, gy, gh, gw, gl = float(cw0["x"]), float(cw0["y"]), float(cw0["heading"]), float(cw0["width"]), max(3.8, float(cw0["length"]))
+                refuge_y = gy
+            else:  # S38 wide 4-lane divided hospital ER boulevard (central divider at y=5.65!)
+                gx, gy, gh, gw, gl = 10.5, 2.60, 0.0, 14.0, 3.8
+                refuge_y = 5.65
+            # Rule 5: Raised concrete refuge island (>=1.80m) ONLY on wide >= 4-lane divided arterials (span >= 11.5m)!
+            refuge_obj: Optional[Dict[str, Any]] = None
+            if gw >= 11.5:
+                refuge_obj = {
+                    "x": r2(gx), "y": r2(refuge_y), "heading": r3(gh),
+                    "width": 1.85, "length": 3.2,
+                }
             tw_markings.append({
                 "id": f"TWM_GREEN_CW_{code}",
                 "kind": "green_crosswalk_refuge",
                 "x": r2(gx), "y": r2(gy), "heading": r3(gh),
                 "width": r2(gw), "length": r2(gl),
-                "refuge_island": {
-                    "x": r2(gx), "y": r2(gy + 0.0), "heading": r3(gh),
-                    "width": 1.9, "length": 3.2,
-                },
+                "refuge_island": refuge_obj,
             })
         elif mk == "offset_left_turn":
-            if bp_id == "skewed_offset_66deg":
+            if bp_id == "tw_standard_4way_signal":
+                pts = [[-30.0, -2.65], [-24.5, -2.35], [-20.0, -2.05]]
+                ox, oy, oh = -24.5, -2.35, 0.06
+            elif bp_id == "skewed_offset_66deg":
                 pts = [[-22.0, -1.62], [-14.0, -1.05], [-7.5, -0.55]]
                 ox, oy, oh = -14.0, -1.05, 0.08
             elif bp_id == "multi_leg_6way_plaza":
-                pts = [[-24.0, -1.65], [-16.0, -0.85], [-10.0, -0.45]]
-                ox, oy, oh = -16.0, -0.85, 0.10
+                pts = [[-26.0, -2.65], [-19.5, -2.05], [-14.5, -1.65]]
+                ox, oy, oh = -19.5, -2.05, 0.08
             else:  # S12 multi_leg_5way_urban
                 pts = [[1.75, -21.0], [1.15, -14.0], [0.55, -8.5]]
                 ox, oy, oh = 1.15, -14.0, math.pi / 2 + 0.10
@@ -3476,11 +3602,13 @@ def attach_taiwan_overlays(
             })
         elif mk == "optical_speed_bars":
             if bp_id == "mountain_fog_blind_curve":
-                ox, oy, oh, ow = -14.0, -4.4 if code == "S03" else -5.1, 0.15, 3.2
+                ox, oy, oh, ow = -14.0, -4.4, 0.15, 3.2
+            elif bp_id == "hillside_8pct_skew_junction":
+                ox, oy, oh, ow = -17.0, -1.85, 0.0, 3.4
             elif bp_id == "community_shared_lane":
                 ox, oy, oh, ow = -10.0, -1.45, 0.0, 2.8
-            else:  # S23 school_zone_dropoff
-                ox, oy, oh, ow = -11.5, -0.45, 0.0, 3.6
+            else:  # S23 wide 4-lane school boulevard
+                ox, oy, oh, ow = -15.5, -2.65, 0.0, 3.4
             tw_markings.append({
                 "id": f"TWM_OPTICAL_{code}",
                 "kind": "optical_speed_bars",
@@ -3491,18 +3619,18 @@ def attach_taiwan_overlays(
             tw_markings.append({
                 "id": f"TWM_REV_{code}",
                 "kind": "reversible_lane",
-                "x": -4.0, "y": 0.95, "heading": 0.0,
+                "x": -4.0, "y": 1.05, "heading": 0.0,
                 "width": 3.5, "length": 36.0,
-                "points": [[-22.0, 0.95], [14.0, 0.95]],
+                "points": [[-22.0, 1.05], [14.0, 1.05]],
             })
             special_evt = (5.0, "reversible_lane")
         elif mk == "divider_gap":
             tw_markings.append({
                 "id": f"TWM_DGAP_{code}",
                 "kind": "divider_gap",
-                "x": 0.0, "y": 2.40, "heading": 0.0,
-                "width": 0.45, "length": 36.0,
-                "gap_center": [-2.0, 2.40],
+                "x": 0.0, "y": 2.75, "heading": 0.0,
+                "width": 0.40, "length": 36.0,
+                "gap_center": [-2.0, 2.75],
                 "gap_length": 7.5,
             })
         elif mk == "rail_tracks":
@@ -3593,7 +3721,7 @@ def attach_taiwan_overlays(
             prop_id = "PARK_PARENT" if code == "S23" else "PARK_ILLEGAL_1"
             p = props_by_id.get(prop_id)
             dx = float(p["x"]) if p else (-12.0 if code == "S23" else 2.0)
-            dy = float(p["y"]) if p else (-2.95 if code == "S23" else -2.50)
+            dy = float(p["y"]) if p else (-5.60 if code == "S23" else -2.65)
             trig = 5.4 if code == "S23" else 6.2
             tw_hazards.append({
                 "id": f"TWH_DOOR_{code}",
@@ -3607,7 +3735,7 @@ def attach_taiwan_overlays(
             })
             special_evt = (trig, "dooring_event")
         elif hk == "double_parking_bypass":
-            prop_id = "PARK_ILLEGAL_2" if code == "S27" else ("PARK_DOUBLE_28" if code == "S28" else "DELIV_TRUCK")
+            prop_id = "CRASH_VEH_1" if code == "S25" else ("PARK_ILLEGAL_2" if code == "S27" else ("PARK_DOUBLE_28" if code == "S28" else "DELIV_TRUCK"))
             p = props_by_id.get(prop_id)
             tw_hazards.append({
                 "id": f"TWH_DPARK_{code}",
@@ -3633,9 +3761,9 @@ def attach_taiwan_overlays(
             tw_hazards.append({
                 "id": f"TWH_DGAP_{code}",
                 "kind": "divider_gap_cutin",
-                "actor_id": "SCOOT_4" if code == "S19" else "VEH_1",
-                "trigger_s": 4.8 if code == "S19" else 4.2,
-                "x": -2.0, "y": 2.40, "heading": 0.0,
+                "actor_id": "SCOOT_4",
+                "trigger_s": 4.8,
+                "x": -2.0, "y": 2.75, "heading": 0.0,
             })
             if special_evt is None:
                 special_evt = (4.8, "divider_gap_cutin")
@@ -3860,7 +3988,7 @@ def simulate_policy(
     fz_polys = [Polygon(fz["polygon"]).buffer(0) for fz in geom.get("forbidden_zones", [])]
     forbidden_union = unary_union(fz_polys).buffer(0) if fz_polys else Polygon()
     forbidden_bounds = forbidden_union.bounds if not forbidden_union.is_empty else None
-    veh_static_obs, ped_static_obs = build_static_obstacle_polys(geom["static_props"], dims)
+    veh_static_obs, ped_static_obs = build_static_obstacle_polys(geom, dims)
 
     # Climate actively modulates solver dynamics!
     code = str(scenario_meta["code"])
@@ -3913,8 +4041,9 @@ def simulate_policy(
     s_clear_target = min(ego_total_len - 5.0, conflict_exit_s + 6.0)
     park_target_s = {
         "S30": min(ego_total_len - 6.0, 27.5),
+        "S32": max(10.0, ego_total_len - 2.2),
         "S35": min(ego_total_len - 5.0, 35.0),
-        "S40": min(ego_total_len - 8.0, 25.5),
+        "S39": max(10.0, ego_total_len - 0.8),
     }.get(code)
 
     # Policy behavioral parameters scaled for event-driven complete horizons (18-24s / 26-32s)
@@ -4035,6 +4164,13 @@ def simulate_policy(
                 v_des = a.v_des * speed_weather_scale * (ego_v_scale if a.id == "EGO" else 1.0)
                 if a.type == "micro_ebike":
                     v_des = min(v_des, MICRO_EBIKE_MAX_SPEED_MPS - 0.15)
+                # S20 Freeway Stop-and-Go realistic cascading braking wave
+                if bp_id == "freeway_stop_and_go_jam" and a.id in ("VEH_LEAD", "VEH_MID1", "TRUCK_1"):
+                    wave = math.sin(t * 0.65 + (0.0 if a.id == "VEH_LEAD" else 1.2))
+                    if wave < -0.35:
+                        v_des = 0.0
+                    elif wave < 0.25:
+                        v_des = min(v_des, 1.35)
                 wants_stop_hold = False
                 eff_stop_s = a.stop_s
                 if a.id == "EGO":
@@ -4074,7 +4210,9 @@ def simulate_policy(
                         rem_buf = max(0.0, a.path.total_len - s - 0.8)
                         v_des = min(v_des, max(0.85, min(1.9, rem_buf * 0.42)))
                 elif a.id == meta_ctx.get("primary_partner"):
-                    if a.stop_s is not None and t <= partner_hold_window[1] and (
+                    if policy == "ehmi_intent" and conflict_mode == "4way_deadlock" and a.priority >= 3 and a.stop_s is not None and t <= 12.5:
+                        wants_stop_hold = True
+                    elif a.stop_s is not None and t <= partner_hold_window[1] and (
                         t >= max(0.0, partner_hold_window[0] - 2.4)
                     ):
                         wants_stop_hold = True
@@ -4083,10 +4221,10 @@ def simulate_policy(
                         v_des = a.v_des * speed_weather_scale * 0.80
                     elif policy == "ehmi_intent" and conflict_mode in ("ramp_merge", "scooter_filter"):
                         v_des = a.v_des * speed_weather_scale * 0.88
-                elif conflict_mode == "4way_deadlock" and a.id in ("VEH_N", "VEH_W"):
+                elif conflict_mode == "4way_deadlock" and a.id in ("VEH_N", "VEH_W", "VEH_S"):
                     if policy == "ehmi_intent" and a.stop_s is not None:
-                        # Staggered eHMI turn-taking: VEH_N yields until EGO clears, VEH_W yields slightly longer
-                        stagger_end = (12.5 if not is_multi_phase else 15.5) if a.id == "VEH_N" else (15.5 if not is_multi_phase else 18.5)
+                        # Staggered eHMI turn-taking: VEH_N/VEH_S yields until EGO clears, VEH_W yields slightly longer
+                        stagger_end = (12.5 if not is_multi_phase else 15.5) if a.id in ("VEH_N", "VEH_S") else (15.5 if not is_multi_phase else 18.5)
                         if t <= stagger_end:
                             wants_stop_hold = True
                     elif a.stop_s is not None and t <= partner_hold_window[1] and (
@@ -4383,7 +4521,7 @@ def simulate_policy(
             if i != ego_idx and a.type in OCCLUDER_DYN_TYPES:
                 dyn_occluders.append((x, y, h, a.length, a.width))
 
-            frame_entities[i] = {
+            ent_out: Dict[str, Any] = {
                 "id": a.id,
                 "x": r2(x),
                 "y": r2(y),
@@ -4396,6 +4534,21 @@ def simulate_policy(
                 "turn_signal": ts,
                 "phase": r2(phase_arr[i]),
             }
+            # Real 3D elevation z(s) and vehicle pitch for 8% hillside slope (S16) & helical spiral ramp (S33)
+            if bp_id == "hillside_8pct_skew_junction":
+                grade = 0.08
+                ent_out["z"] = r2(max(0.0, (x + 32.0) * grade))
+                ent_out["pitch"] = r3(math.atan(grade * math.cos(h)))
+            elif bp_id == "spiral_parking_ramp_3d":
+                rise = 3.50
+                frac = max(0.0, min(1.0, s_arr[i] / max(1.0, a.path.total_len)))
+                if a.id == "VEH_DN":
+                    ent_out["z"] = r2(rise * (1.0 - frac))
+                    ent_out["pitch"] = r3(-math.atan(rise / max(1.0, a.path.total_len)))
+                else:
+                    ent_out["z"] = r2(rise * frac)
+                    ent_out["pitch"] = r3(math.atan(rise / max(1.0, a.path.total_len)))
+            frame_entities[i] = ent_out
 
         if yield_trigger_s is None and frame_entities[ego_idx]["state"] in ("yielding", "deadlock", "reversing"):
             yield_trigger_s = t
@@ -4562,7 +4715,7 @@ def verify_scenario_shapely(
     fz_polys = [Polygon(fz["polygon"]).buffer(0) for fz in geom.get("forbidden_zones", [])]
     forbidden_union = unary_union(fz_polys).buffer(0) if fz_polys else Polygon()
     fb = forbidden_union.bounds if not forbidden_union.is_empty else None
-    veh_static, ped_static = build_static_obstacle_polys(geom["static_props"], dims)
+    veh_static, ped_static = build_static_obstacle_polys(geom, dims)
 
     actor_map = {a["id"]: a for a in traj_data["actors"]}
     ego_len = float(dims["entities"]["ego"]["length"])
@@ -4610,7 +4763,8 @@ def verify_scenario_shapely(
                             overlaps += 1
                             min_clearance = 0.0
                             if len(errors) < 10:
-                                errors.append(f"{code}/{pol_id}/f{f_idx}: {e['id']} hits static#{s_idx} ({geom['static_props'][s_idx]['id']})")
+                                s_lbl = geom["static_props"][s_idx]["id"] if s_idx < len(geom["static_props"]) else f"island_or_divider#{s_idx}"
+                                errors.append(f"{code}/{pol_id}/f{f_idx}: {e['id']} hits static#{s_idx} ({s_lbl})")
                             continue
                     if min_clearance > 0.0 and not bbox_disjoint(ob, sb, pad=min(min_clearance, 2.0)):
                         d = obb.distance(obs)
@@ -4739,6 +4893,10 @@ def generate_all_40() -> None:
         fingerprint = hashlib.sha256(fp_payload.encode("utf-8")).hexdigest()[:16]
 
         # Upgrade scenario metadata (preserving verified Taiwan URLs & honest scope tags!)
+        if "name" in spec:
+            sc["name"] = spec["name"]
+        if "description" in spec:
+            sc["description"] = spec["description"]
         sc["template_id"] = bp_id
         sc["template_label"] = meta_ctx["road_spec"]["summary"]
         sc["category_label_en"] = CATEGORY_LABEL_EN.get(sc["category"], "TAD Scenario")
