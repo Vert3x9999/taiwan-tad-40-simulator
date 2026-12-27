@@ -295,20 +295,21 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
     const dt = Math.min(delta, 0.16);
     const controls = controlsRef.current;
 
-    // Tesla FSD Chase Camera: 8.4m behind Model Y center (~6.0m behind tail), 3.25m high, looking 14m ahead, FOV 43°
+    // Tesla FSD Chase Camera: pulled back 9.5m behind Model Y center (height 3.65m, looking 8.4m ahead at -0.85m)
+    // so full rear bumper, rear wheels, and ground contact shadow sit cleanly >=110px above the two-tier floating dock.
     if (cameraMode === 'fsd') {
       const liveFrame = useSimStore.getState().liveFrame;
       const ego = liveFrame?.entities.find((e) => e.id === 'EGO') ?? null;
       if (ego) {
         const fwdX = Math.cos(ego.heading);
         const fwdY = Math.sin(ego.heading);
-        const camPhysX = ego.x - fwdX * 8.4;
-        const camPhysY = ego.y - fwdY * 8.4;
-        const lookPhysX = ego.x + fwdX * 14.0;
-        const lookPhysY = ego.y + fwdY * 14.0;
+        const camPhysX = ego.x - fwdX * 9.5;
+        const camPhysY = ego.y - fwdY * 9.5;
+        const lookPhysX = ego.x + fwdX * 8.4;
+        const lookPhysY = ego.y + fwdY * 8.4;
 
-        const [cx, cy, cz] = physToThree(camPhysX, camPhysY, 3.25);
-        const [lx, ly, lz] = physToThree(lookPhysX, lookPhysY, 0.45);
+        const [cx, cy, cz] = physToThree(camPhysX, camPhysY, 3.65);
+        const [lx, ly, lz] = physToThree(lookPhysX, lookPhysY, -0.85);
         fsdPosTarget.set(cx, cy, cz);
         fsdLookTarget.set(lx, ly, lz);
 
@@ -317,7 +318,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
           camera.position.copy(fsdPosTarget);
           fsdLookCurrentRef.current.copy(fsdLookTarget);
           if (camera instanceof THREE.PerspectiveCamera) {
-            camera.fov = 43;
+            camera.fov = 44;
             camera.updateProjectionMatrix();
           }
           camera.lookAt(fsdLookCurrentRef.current);
@@ -327,7 +328,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
           damp3(fsdLookCurrentRef.current, fsdLookTarget, 0.18, dt);
           camera.lookAt(fsdLookCurrentRef.current);
           if (camera instanceof THREE.PerspectiveCamera) {
-            damp(camera, 'fov', 43, 0.18, dt);
+            damp(camera, 'fov', 44, 0.18, dt);
             camera.updateProjectionMatrix();
           }
         }
@@ -411,7 +412,7 @@ function SceneAuditBridge({
   scenarioCode: string;
   presetKey: CameraPresetKey;
 }) {
-  const { scene } = useThree();
+  const { scene, camera, gl } = useThree();
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
     win.__TAD_SCENE_AUDIT__ = () => {
@@ -444,10 +445,64 @@ function SceneAuditBridge({
         hasFogExp2: scene.fog instanceof THREE.FogExp2,
       };
     };
+    win.__TAD_PROJECT_ENTITIES__ = () => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const liveFrame = useSimStore.getState().liveFrame;
+      const entities: Array<{
+        id: string;
+        visible: boolean;
+        px: number;
+        py: number;
+        rearPx: number;
+        rearPy: number;
+      }> = [];
+      const vec = new THREE.Vector3();
+      const rearVec = new THREE.Vector3();
+      camera.updateMatrixWorld();
+
+      for (const ent of liveFrame?.entities ?? []) {
+        const vis = (ent.v ?? 1) > 0.05;
+        const elev = ent.z ?? 0;
+        const [wx, wy, wz] = physToThree(ent.x, ent.y, elev + 0.72);
+        vec.set(wx, wy, wz).project(camera);
+        const px = rect.left + (vec.x * 0.5 + 0.5) * rect.width;
+        const py = rect.top + (-vec.y * 0.5 + 0.5) * rect.height;
+
+        const halfLen = ent.id === 'EGO' ? 2.45 : 2.1;
+        const rxPhys = ent.x - Math.cos(ent.heading) * halfLen;
+        const ryPhys = ent.y - Math.sin(ent.heading) * halfLen;
+        const [rwx, rwy, rwz] = physToThree(rxPhys, ryPhys, elev + 0.05);
+        rearVec.set(rwx, rwy, rwz).project(camera);
+        const rearPx = rect.left + (rearVec.x * 0.5 + 0.5) * rect.width;
+        const rearPy = rect.top + (-rearVec.y * 0.5 + 0.5) * rect.height;
+
+        const inFrustum = vec.z >= -1 && vec.z <= 1;
+        entities.push({
+          id: ent.id,
+          visible: vis && inFrustum,
+          px,
+          py,
+          rearPx,
+          rearPy,
+        });
+      }
+      return {
+        canvasRect: {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        },
+        entities,
+      };
+    };
     return () => {
       delete win.__TAD_SCENE_AUDIT__;
+      delete win.__TAD_PROJECT_ENTITIES__;
     };
-  }, [scene, scenarioCode, presetKey]);
+  }, [scene, camera, gl, scenarioCode, presetKey]);
   return null;
 }
 

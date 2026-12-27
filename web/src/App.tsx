@@ -229,7 +229,7 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopNav
         theme={theme}
         onToggleTheme={toggleTheme}

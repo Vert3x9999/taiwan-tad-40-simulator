@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { SceneCanvas } from './SceneCanvas';
@@ -72,9 +73,9 @@ const POLICY_IDS: PolicyId[] = [
   'ehmi_intent',
 ];
 
-const SPEEDS: readonly PlaybackSpeed[] = [0.25, 0.5, 1, 1.5, 2];
+const SPEEDS: readonly PlaybackSpeed[] = [0.5, 1, 1.5, 2];
 
-const COMPLETION_HOLD_SEC = 1.8;
+const COMPLETION_HOLD_SEC = 1.5;
 
 const VRU_TYPES = new Set<EntityType>([
   'pedestrian',
@@ -387,7 +388,9 @@ export function SimulationStage({
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const [sheetState, setSheetState] = useState<BottomSheetState>('collapsed');
   const [hoveredEntity, setHoveredEntity] = useState<HoveredEntity | null>(null);
+  const [tooltipAnchor, setTooltipAnchor] = useState<{ x: number; y: number } | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [timelineHover, setTimelineHover] = useState<{
     sec: number;
     pct: number;
@@ -404,11 +407,57 @@ export function SimulationStage({
   const lastUiSyncRef = useRef<number>(0);
   const endHoldRemainingRef = useRef<number>(0);
   const sheetDragStartYRef = useRef<number | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const layersMenuRef = useRef<HTMLDivElement | null>(null);
+  const pointerClientRef = useRef<{ x: number; y: number } | null>(null);
+  const hoveredEntityRef = useRef<HoveredEntity | null>(null);
 
   const handleHoverEntity = useCallback((info: HoveredEntity | null) => {
+    hoveredEntityRef.current = info;
     setHoveredEntity(info);
     useSimStore.getState().setHoveredEntity(info);
+    if (info && pointerClientRef.current) {
+      setTooltipAnchor(pointerClientRef.current);
+    } else if (!info) {
+      setTooltipAnchor(null);
+    }
   }, []);
+
+  const handleCanvasPointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const next = { x: e.clientX, y: e.clientY };
+      pointerClientRef.current = next;
+      if (hoveredEntityRef.current) {
+        setTooltipAnchor(next);
+      }
+    },
+    []
+  );
+
+  // Close Layers popover on outside click or Escape key
+  useEffect(() => {
+    if (!layersOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        layersMenuRef.current &&
+        !layersMenuRef.current.contains(e.target as Node)
+      ) {
+        setLayersOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLayersOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [layersOpen]);
 
   // Push scenario climate to shared simStore for 3D WeatherClimateRig & Occlusion
   useEffect(() => {
@@ -916,14 +965,14 @@ export function SimulationStage({
     const ms = policyData?.timeline_milestones ?? scenario?.timeline_milestones;
     if (!ms || duration <= 0) return [];
     const items: Array<{
-      kind: 'conflict' | 'yield' | 'special' | 'cleared';
+      kind: 'conflict' | 'yield' | 'special' | 'cleared' | 'exit_fade';
       t: number;
       pct: number;
       label: string;
       color: string;
     }> = [];
     const pushTick = (
-      kind: 'conflict' | 'yield' | 'special' | 'cleared',
+      kind: 'conflict' | 'yield' | 'special' | 'cleared' | 'exit_fade',
       tVal: number | null | undefined,
       label: string,
       color: string
@@ -947,6 +996,7 @@ export function SimulationStage({
       pushTick('special', ms.special_event_s, spLabel, 'var(--alert)');
     }
     pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#58C48A');
+    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#52B8FF');
     return items;
   }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration, t, locale]);
 
@@ -1086,8 +1136,8 @@ export function SimulationStage({
     <div className="flex flex-col min-w-0 break-words">
       {/* Scenario Summary */}
       <div className="px-3.5 py-2.5 border-b border-[var(--border)] min-w-0">
-        <div className="flex items-center justify-between gap-2 font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-          <span className="truncate">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+          <span className="break-words">
             {t('railTelemetryPrefix')}
             {code}
           </span>
@@ -1203,13 +1253,13 @@ export function SimulationStage({
                 onClick={() => onChangePolicy(pid)}
                 className={`w-full ${
                   isMobile ? 'min-h-[40px] py-2' : 'py-1'
-                } px-2 flex items-center justify-between text-left font-mono-tech text-[10.5px] border transition-colors cursor-pointer min-w-0 ${
+                } px-2 flex items-center justify-between text-left font-mono-tech text-[10.5px] leading-snug border transition-colors cursor-pointer min-w-0 ${
                   active
                     ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
-                <span className="truncate">
+                <span className="break-words">
                   {active ? '● ' : '○ '}
                   {pLabel.full}
                 </span>
@@ -1357,9 +1407,40 @@ export function SimulationStage({
     </div>
   );
 
-  const dockBtnClass = isMobile
-    ? 'min-h-[40px] px-1.5 inline-flex items-center cursor-pointer transition-colors'
-    : 'cursor-pointer transition-colors';
+  // Edge-Flipping Floating Tooltip positioning inside stage-canvas-wrap (16px safe padding)
+  const tooltipPosStyle = useMemo<CSSProperties>(() => {
+    const wrap = canvasWrapRef.current;
+    if (!tooltipAnchor || !wrap) {
+      return { top: '16px', right: '16px' };
+    }
+    const rect = wrap.getBoundingClientRect();
+    const tipW = tooltipRef.current?.offsetWidth || 228;
+    const tipH = tooltipRef.current?.offsetHeight || 118;
+    const relX = tooltipAnchor.x - rect.left;
+    const relY = tooltipAnchor.y - rect.top;
+
+    // Flip to cursor LEFT whenever cursorX + tooltipW + 16 > canvasRect.right
+    let left =
+      tooltipAnchor.x + tipW + 16 > rect.right
+        ? relX - tipW - 16
+        : relX + 16;
+    left = Math.max(16, Math.min(Math.max(16, rect.width - tipW - 16), left));
+
+    // Flip above cursor if near bottom edge, then safe-clamp vertically with 16px margin
+    let top =
+      relY + tipH + 16 > rect.height - 16 ? relY - tipH - 16 : relY + 16;
+    top = Math.max(16, Math.min(Math.max(16, rect.height - tipH - 16), top));
+
+    return { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` };
+  }, [tooltipAnchor, hoveredEntity]);
+
+  const dockIconBtnClass = isMobile
+    ? 'min-h-[34px] min-w-[30px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors'
+    : 'h-7 min-w-[26px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors';
+
+  const dockPillBtnClass = isMobile
+    ? 'min-h-[34px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors'
+    : 'h-7 px-2 inline-flex items-center justify-center cursor-pointer transition-colors';
 
   return (
     <section
@@ -1367,12 +1448,15 @@ export function SimulationStage({
       data-testid="stage-section"
       data-scenario-code={code}
       data-camera-mode={cameraMode}
-      className="py-12 md:py-24 lg:py-28 border-b border-[var(--border)] overflow-x-hidden"
+      className="w-full max-w-[100vw] overflow-x-hidden pt-6 pb-12 md:pt-8 md:pb-20 lg:pt-10 lg:pb-24 border-b border-[var(--border)]"
     >
       {/* Stage Top Header */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mb-5 md:mb-6 flex flex-wrap items-end justify-between gap-3 md:gap-4">
-        <div className="min-w-0">
-          <div className="font-mono-tech text-[11px] tracking-[0.16em] text-[var(--text-muted)] uppercase flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <div
+        data-testid="stage-header"
+        className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mb-3.5 md:mb-4 flex flex-wrap items-end justify-between gap-2 md:gap-4"
+      >
+        <div className="min-w-0 flex-1 basis-[260px]">
+          <div className="font-mono-tech text-[11px] tracking-[0.14em] text-[var(--text-muted)] uppercase flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{t('stageEyebrow')}</span>
             <span className="opacity-40">/</span>
             <span className="text-[var(--text)]">{code}</span>
@@ -1385,12 +1469,12 @@ export function SimulationStage({
               </>
             )}
           </div>
-          <h2 className="font-display text-[clamp(1.4rem,2.8vw,2.4rem)] text-[var(--text)] mt-1.5 md:mt-2 break-words">
+          <h2 className="font-display text-[clamp(1.35rem,2.6vw,2.3rem)] text-[var(--text)] mt-1.5 md:mt-2 break-words">
             {scenarioTitle}
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 font-mono-tech text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-mono-tech text-[11px] shrink-0">
           <button
             type="button"
             onClick={() => handleStepScenario(-1)}
@@ -1434,16 +1518,17 @@ export function SimulationStage({
             isDesktopRail ? 'flex-row' : 'flex-col'
           } border-y md:border border-[var(--border)] bg-[var(--surface)] ${
             isMobile
-              ? 'h-[calc(100svh-72px)] min-h-[560px] max-h-[820px]'
-              : 'min-h-[74vh] lg:h-[78vh] lg:max-h-[860px]'
+              ? 'h-[calc(100svh-196px)] min-h-[530px] max-h-[720px]'
+              : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
           } overflow-hidden`}
         >
           {/* WebGL 1:1 Metric Canvas Viewport */}
           <div
+            ref={canvasWrapRef}
+            data-testid="stage-canvas-wrap"
             data-lenis-prevent
-            className={`relative flex-1 min-w-0 ${
-              isMobile ? 'h-full' : 'h-[74vh] lg:h-full'
-            } bg-[var(--bg)]`}
+            onPointerMove={handleCanvasPointerMove}
+            className="relative flex-1 min-w-0 h-full overflow-hidden bg-[var(--bg)]"
           >
             <MemoSceneCanvas
               theme={theme}
@@ -1459,19 +1544,19 @@ export function SimulationStage({
 
             {/* Top-Left Minimal Monospace HUD */}
             <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[calc(100%-24px)]">
-              <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text)] inline-flex items-center gap-2 w-fit max-w-full truncate">
+              <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full">
                 <span>{code}</span>
                 <span className="opacity-35">|</span>
                 <span>{cameraMode.toUpperCase()}</span>
                 <span className="opacity-35">|</span>
-                <span className="text-[var(--text-muted)] truncate">{activePolicyShort}</span>
+                <span className="text-[var(--text-muted)]">{activePolicyShort}</span>
               </div>
 
               {weatherText && (
-                <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text-muted)] inline-flex items-center gap-2 w-fit max-w-full text-[10.5px]">
+                <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text-muted)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]">
                   <span className="shrink-0">{t('railWeatherLabel')}</span>
                   <span className="opacity-35">|</span>
-                  <span className="text-[var(--text)] truncate">{weatherText}</span>
+                  <span className="text-[var(--text)]">{weatherText}</span>
                 </div>
               )}
 
@@ -1496,100 +1581,52 @@ export function SimulationStage({
               )}
             </div>
 
-            {/* Minimal Top-Center Completion Hold Badge (1.8s freeze on final frame) */}
-            {completionHold && (
+            {/* Canvas Legend Panel (toggled from [ 圖層 ▾ ] popover; hidden while Hover Tooltip is active) */}
+            {legendOpen && !hoveredEntity && (
               <div
-                data-testid="sim-complete-badge"
-                data-end-state={resolvedEndState}
-                className="pointer-events-none absolute top-3 sm:top-4 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 max-w-[calc(100%-24px)] whitespace-nowrap overflow-hidden text-ellipsis"
+                data-testid="canvas-legend-panel"
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-[212px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3 py-2.5 space-y-1.5 font-mono-tech text-[10px]"
               >
-                <span
-                  style={{
-                    color:
-                      resolvedEndState === 'deadlock_timeout'
-                        ? 'var(--alert)'
-                        : resolvedEndState === 'parked_complete'
-                          ? 'var(--ehmi)'
-                          : '#58C48A',
-                  }}
-                >
-                  [ {formatEndState(locale, resolvedEndState)} ]
-                </span>
-                <span className="opacity-35">|</span>
-                <span className="text-[var(--text)] tabular-nums">
-                  {duration.toFixed(1)}s
-                </span>
-                {finalMinClearanceM !== null && (
-                  <>
-                    <span className="opacity-35 hidden sm:inline">|</span>
-                    <span className="text-[var(--text-muted)] tabular-nums hidden sm:inline">
-                      {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)} m
-                    </span>
-                  </>
-                )}
+                <div className="text-[9.5px] tracking-[0.14em] text-[var(--text-muted)] uppercase pb-1 border-b border-[var(--border)]">
+                  {t('legendTitle')}
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text)]">
+                  <span className="w-3 h-2 shrink-0 border border-[var(--border-strong)] bg-[#EDF1F6]" />
+                  <span>{t('legendHero')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-2 shrink-0 border border-[var(--border)] bg-[#8E97A6]" />
+                  <span>{t('legendFleet')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-2 shrink-0 border border-[#8E4A4D]/70 bg-[#8E4A4D]/35" />
+                  <span>{t('legendBlindSpots')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#52B8FF]" />
+                  <span>{t('legendPathProceed')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#F2A33C]" />
+                  <span>{t('legendPathYield')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#E06C62]" />
+                  <span>{t('legendPathHold')}</span>
+                </div>
               </div>
             )}
 
-            {/* Collapsible Minimal Canvas Legend (top-right, hidden while Hover Tooltip is active) */}
-            {!hoveredEntity && (
-              <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 flex flex-col items-end font-mono-tech text-[10.5px]">
-                <button
-                  type="button"
-                  data-testid="canvas-legend-toggle"
-                  aria-expanded={legendOpen}
-                  onClick={() => setLegendOpen((open) => !open)}
-                  className={`${
-                    isMobile ? 'min-h-[36px] px-2.5' : 'px-2.5 py-1'
-                  } border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-sm text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer`}
-                >
-                  {t('legendToggle')}
-                </button>
-
-                {legendOpen && (
-                  <div
-                    data-testid="canvas-legend-panel"
-                    className="mt-1.5 w-[212px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3 py-2.5 space-y-1.5 text-[10px]"
-                  >
-                    <div className="text-[9.5px] tracking-[0.14em] text-[var(--text-muted)] uppercase pb-1 border-b border-[var(--border)]">
-                      {t('legendTitle')}
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text)]">
-                      <span className="w-3 h-2 shrink-0 border border-[var(--border-strong)] bg-[#EDF1F6]" />
-                      <span className="truncate">{t('legendHero')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                      <span className="w-3 h-2 shrink-0 border border-[var(--border)] bg-[#8E97A6]" />
-                      <span className="truncate">{t('legendFleet')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                      <span className="w-3 h-2 shrink-0 border border-[#8E4A4D]/70 bg-[#8E4A4D]/35" />
-                      <span className="truncate">{t('legendBlindSpots')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                      <span className="w-3 h-[2.5px] shrink-0 bg-[#52B8FF]" />
-                      <span className="truncate">{t('legendPathProceed')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                      <span className="w-3 h-[2.5px] shrink-0 bg-[#F2A33C]" />
-                      <span className="truncate">{t('legendPathYield')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[var(--text-muted)]">
-                      <span className="w-3 h-[2.5px] shrink-0 bg-[#E06C62]" />
-                      <span className="truncate">{t('legendPathHold')}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Clean Corner Hover Tooltip — reads identical TelemetrySnapshot as right rail */}
+            {/* Edge-Flipping Floating Hover Tooltip — reads identical TelemetrySnapshot as right rail */}
             {hoveredEntity && hoveredLiveInfo && (
               <div
+                ref={tooltipRef}
                 data-testid="entity-hover-tooltip"
-                className="pointer-events-none absolute top-3 right-3 sm:top-4 sm:right-4 z-20 min-w-[210px] max-w-[calc(100%-24px)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3.5 py-3 font-mono-tech text-[11px]"
+                style={tooltipPosStyle}
+                className="pointer-events-none absolute z-30 w-[228px] max-w-[calc(100%-32px)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3.5 py-2.5 font-mono-tech text-[11px] shadow-lg"
               >
-                <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
-                  <span className="text-[var(--text)] font-medium truncate">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+                  <span className="text-[var(--text)] font-medium break-words">
                     {pickText(
                       locale,
                       hoveredEntity.label_en,
@@ -1668,38 +1705,159 @@ export function SimulationStage({
               </button>
             )}
 
-            {/* Research-Grade Telemetry Scrubber Dock */}
+            {/* Two-Tier Floating Telemetry Playback Dock */}
             <div
               data-testid="telemetry-scrubber-dock"
               className={`absolute ${
                 isMobile
-                  ? 'bottom-[78px] left-2 right-2 px-2 py-1.5 gap-y-1'
-                  : 'bottom-3 left-3 right-3 px-3 py-1.5 gap-y-1'
-              } z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col font-mono-tech text-[11px] max-w-full`}
+                  ? 'bottom-[78px] w-[calc(100%-16px)] px-2.5 py-1.5'
+                  : 'bottom-3 w-[calc(100%-24px)] px-3.5 py-2'
+              } left-1/2 -translate-x-1/2 max-w-[820px] z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col gap-1.5 font-mono-tech text-[11px] shadow-lg`}
             >
-              {/* Row 1: Frame Step / Play / Replay + Interactive Timeline with Conflict Band & Milestones */}
-              <div className="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
-                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 text-[10.5px]">
+              {/* Completion Status Pill floating directly above timeline (1.5s soft hold) */}
+              {completionHold && (
+                <div
+                  data-testid="sim-complete-badge"
+                  data-end-state={resolvedEndState}
+                  className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30 px-3 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-24px)] shadow-md"
+                >
+                  <span
+                    style={{
+                      color:
+                        resolvedEndState === 'deadlock_timeout'
+                          ? 'var(--alert)'
+                          : resolvedEndState === 'parked_complete'
+                            ? 'var(--ehmi)'
+                            : '#58C48A',
+                    }}
+                  >
+                    ● {formatEndState(locale, resolvedEndState)} ({duration.toFixed(1)}s)
+                  </span>
+                  {finalMinClearanceM !== null && (
+                    <span className="text-[var(--text-muted)] tabular-nums hidden sm:inline">
+                      · {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)}m
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Tier 1: Full-Width Interactive Timeline (Current Sec | Scrubber + Milestones | Total Duration) */}
+              <div className="flex items-center gap-2.5 w-full min-w-0">
+                <span
+                  data-testid="playhead-current"
+                  className="text-[var(--text)] tabular-nums shrink-0 text-[10.5px] min-w-[38px]"
+                >
+                  {playheadSec.toFixed(1).padStart(4, '0')}s
+                </span>
+
+                <div
+                  onPointerMove={handleScrubberPointerMove}
+                  onPointerLeave={() => setTimelineHover(null)}
+                  className="relative flex-1 min-w-[60px] flex items-center py-2"
+                >
+                  {/* Subtle Conflict Window Highlight Band */}
+                  {conflictWindow.endPct > conflictWindow.startPct && (
+                    <div
+                      aria-hidden="true"
+                      data-testid="timeline-conflict-band"
+                      style={{
+                        left: `${conflictWindow.startPct}%`,
+                        width: `${Math.max(1, conflictWindow.endPct - conflictWindow.startPct)}%`,
+                      }}
+                      className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2 bg-[var(--ehmi)]/20 border-x border-[var(--ehmi)]/45"
+                    />
+                  )}
+
+                  {/* Floating Hover Timestamp + Nearest Event Preview */}
+                  {timelineHover && (
+                    <div
+                      data-testid="timeline-hover-preview"
+                      style={{
+                        left: `${Math.max(12, Math.min(88, timelineHover.pct))}%`,
+                      }}
+                      className="pointer-events-none absolute -top-8 -translate-x-1/2 z-30 px-2 py-0.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)] text-[10px] whitespace-nowrap flex items-center gap-1.5"
+                    >
+                      <span className="tabular-nums">
+                        {timelineHover.sec.toFixed(1)}s
+                      </span>
+                      <span className="opacity-35">·</span>
+                      <span className="text-[var(--text-muted)]">
+                        {timelineHover.label}
+                      </span>
+                    </div>
+                  )}
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={0.05}
+                    value={playheadSec}
+                    aria-label={t('dockScrubberAria')}
+                    onChange={(e) => handleScrub(parseFloat(e.target.value))}
+                    className="tad-slider relative z-10"
+                  />
+
+                  {/* Clickable Milestone Dot Markers (incl. exit_fade_start_s) */}
+                  {milestoneTicks.length > 0 && (
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 z-20">
+                      {milestoneTicks.map((tick) => (
+                        <button
+                          key={`${tick.kind}-${tick.t.toFixed(2)}`}
+                          type="button"
+                          tabIndex={-1}
+                          data-testid="timeline-milestone-tick"
+                          data-milestone-kind={tick.kind}
+                          data-milestone-sec={tick.t.toFixed(1)}
+                          title={`${tick.label} · ${tick.t.toFixed(1)}s`}
+                          onClick={() => handleScrub(tick.t)}
+                          style={{ left: `${tick.pct}%` }}
+                          className="pointer-events-auto absolute top-0 -translate-x-1/2 w-3.5 h-4 flex items-start justify-center cursor-pointer group"
+                        >
+                          <span
+                            style={{ backgroundColor: tick.color }}
+                            className="block w-1.5 h-1.5 rounded-full ring-1 ring-[var(--bg)] opacity-90 group-hover:scale-125 group-hover:opacity-100 transition-transform"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <span
+                  data-testid="playhead-duration"
+                  className="text-[var(--text-muted)] tabular-nums shrink-0 text-[10.5px] text-right min-w-[38px]"
+                >
+                  {duration.toFixed(1)}s
+                </span>
+              </div>
+
+              {/* Tier 2: Left (Playback) | Center (Pacing) | Right (Camera + Layers Popover) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1.5 border-t border-[var(--border)] text-[10.5px]">
+                {/* Left Group: Compact Playback Controls */}
+                <div
+                  className="flex items-center gap-0.5 shrink-0"
+                  title={t('dockShortcutsHint')}
+                >
                   <button
                     type="button"
                     data-testid="step-prev"
-                    title={t('dockPrevFrame')}
+                    title={t('dockPrevFrameTitle')}
+                    aria-label={t('dockPrevFrameTitle')}
                     onClick={() => handleStepFrame(-1)}
-                    className={`${
-                      isMobile ? 'min-h-[36px] px-1.5 inline-flex items-center' : ''
-                    } text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0`}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
                   >
-                    {isMobile ? '[ ‹ ]' : t('dockPrevFrame')}
+                    {t('dockPrevFrame')}
                   </button>
 
                   <button
                     type="button"
                     data-testid="play-pause"
                     aria-pressed={playing && !completionHold}
+                    title={t('dockPlayTitle')}
+                    aria-label={t('dockPlayTitle')}
                     onClick={handleTogglePlay}
-                    className={`${
-                      isMobile ? 'min-h-[36px] px-1.5 inline-flex items-center' : ''
-                    } text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer shrink-0`}
+                    className={`${dockIconBtnClass} border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--border-strong)]`}
                   >
                     {playing && !completionHold ? t('dockPause') : t('dockPlay')}
                   </button>
@@ -1707,122 +1865,29 @@ export function SimulationStage({
                   <button
                     type="button"
                     data-testid="step-next"
-                    title={t('dockNextFrame')}
+                    title={t('dockNextFrameTitle')}
+                    aria-label={t('dockNextFrameTitle')}
                     onClick={() => handleStepFrame(1)}
-                    className={`${
-                      isMobile ? 'min-h-[36px] px-1.5 inline-flex items-center' : ''
-                    } text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0`}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
                   >
-                    {isMobile ? '[ › ]' : t('dockNextFrame')}
+                    {t('dockNextFrame')}
                   </button>
 
                   <button
                     type="button"
                     data-testid="replay-btn"
-                    title={t('dockReplay')}
+                    title={t('dockReplayTitle')}
+                    aria-label={t('dockReplayTitle')}
                     onClick={handleReplay}
-                    className={`${
-                      isMobile ? 'min-h-[36px] px-1.5 inline-flex items-center' : ''
-                    } text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0`}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
                   >
-                    {isMobile ? '[ ↺ ]' : t('dockReplay')}
+                    {t('dockReplay')}
                   </button>
                 </div>
 
-                <div className="flex-1 flex items-center gap-2 min-w-[68px]">
-                  <div
-                    onPointerMove={handleScrubberPointerMove}
-                    onPointerLeave={() => setTimelineHover(null)}
-                    className="relative flex-1 flex items-center py-2"
-                  >
-                    {/* Subtle Conflict Window Highlight Band */}
-                    {conflictWindow.endPct > conflictWindow.startPct && (
-                      <div
-                        aria-hidden="true"
-                        data-testid="timeline-conflict-band"
-                        style={{
-                          left: `${conflictWindow.startPct}%`,
-                          width: `${Math.max(1, conflictWindow.endPct - conflictWindow.startPct)}%`,
-                        }}
-                        className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2 bg-[var(--ehmi)]/20 border-x border-[var(--ehmi)]/45"
-                      />
-                    )}
-
-                    {/* Floating Hover Timestamp + Nearest Event Preview */}
-                    {timelineHover && (
-                      <div
-                        data-testid="timeline-hover-preview"
-                        style={{
-                          left: `${Math.max(10, Math.min(90, timelineHover.pct))}%`,
-                        }}
-                        className="pointer-events-none absolute -top-8 -translate-x-1/2 z-30 px-2 py-0.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)] text-[10px] whitespace-nowrap flex items-center gap-1.5"
-                      >
-                        <span className="tabular-nums">
-                          {timelineHover.sec.toFixed(1)}s
-                        </span>
-                        <span className="opacity-35">·</span>
-                        <span className="text-[var(--text-muted)]">
-                          {timelineHover.label}
-                        </span>
-                      </div>
-                    )}
-
-                    <input
-                      type="range"
-                      min={0}
-                      max={duration}
-                      step={0.05}
-                      value={playheadSec}
-                      aria-label={t('dockScrubberAria')}
-                      onChange={(e) => handleScrub(parseFloat(e.target.value))}
-                      className="tad-slider relative z-10"
-                    />
-
-                    {milestoneTicks.length > 0 && (
-                      <div className="pointer-events-none absolute inset-x-0 top-0 h-3 z-20">
-                        {milestoneTicks.map((tick) => (
-                          <button
-                            key={`${tick.kind}-${tick.t.toFixed(2)}`}
-                            type="button"
-                            tabIndex={-1}
-                            data-testid="timeline-milestone-tick"
-                            data-milestone-kind={tick.kind}
-                            data-milestone-sec={tick.t.toFixed(1)}
-                            title={`${tick.label} · ${tick.t.toFixed(1)}s`}
-                            onClick={() => handleScrub(tick.t)}
-                            style={{ left: `${tick.pct}%` }}
-                            className="pointer-events-auto absolute top-0 -translate-x-1/2 w-3 h-3 flex items-start justify-center cursor-pointer group"
-                          >
-                            <span
-                              style={{ backgroundColor: tick.color }}
-                              className="block w-[2px] h-2.5 opacity-85 group-hover:opacity-100 group-hover:h-3 transition-all"
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <span
-                    data-testid="playhead-readout"
-                    className="text-[var(--text)] tabular-nums shrink-0 text-[10px] sm:text-[10.5px]"
-                  >
-                    {playheadSec.toFixed(1).padStart(4, '0')}s / {duration.toFixed(1)}s
-                  </span>
-                </div>
-              </div>
-
-              {/* Row 2: Speed, Auto Slow-Mo, 3-State Loop, Camera, Overlays, Quality, Rail */}
-              <div
-                className={`flex items-center justify-between gap-x-2 gap-y-1 min-w-0 border-t border-[var(--border)] pt-1 ${
-                  isMobile
-                    ? 'flex-nowrap overflow-x-auto whitespace-nowrap tad-scroll text-[10px]'
-                    : 'flex-wrap text-[10px]'
-                }`}
-              >
-                {/* Playback Rate + Auto Slow-Mo + 3-State Loop */}
-                <div className="flex items-center gap-x-1.5 shrink-0">
-                  <div className="flex items-center gap-0.5">
+                {/* Center Group: Speed + Slow-Mo Pill + 3-State Loop */}
+                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 shrink-0">
+                  <div className="inline-flex items-center border border-[var(--border)] bg-[var(--surface)]">
                     {SPEEDS.map((s) => (
                       <button
                         key={s}
@@ -1831,12 +1896,10 @@ export function SimulationStage({
                         aria-pressed={speed === s}
                         onClick={() => setSpeed(s)}
                         className={`${
-                          isMobile
-                            ? 'min-h-[34px] px-1.5 inline-flex items-center'
-                            : 'px-0.5'
-                        } transition-colors cursor-pointer ${
+                          isMobile ? 'min-h-[34px] px-1.5' : 'h-7 px-1.5'
+                        } inline-flex items-center justify-center transition-colors cursor-pointer ${
                           speed === s
-                            ? 'text-[var(--text)] underline underline-offset-4'
+                            ? 'bg-[var(--bg)] text-[var(--text)]'
                             : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
@@ -1850,12 +1913,10 @@ export function SimulationStage({
                     data-testid="toggle-auto-slowmo"
                     aria-pressed={autoSlowMo}
                     onClick={toggleAutoSlowMo}
-                    className={`${dockBtnClass} shrink-0 ${
+                    className={`${dockPillBtnClass} rounded-full border shrink-0 ${
                       autoSlowMo
-                        ? inConflictNow
-                          ? 'text-[var(--ehmi)] underline underline-offset-4'
-                          : 'text-[var(--ehmi)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                        ? 'border-[var(--ehmi)]/60 bg-[var(--ehmi)]/12 text-[var(--ehmi)]'
+                        : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {autoSlowMo && inConflictNow
@@ -1868,9 +1929,9 @@ export function SimulationStage({
                     data-testid="loop-mode-toggle"
                     data-loop-mode={loopMode}
                     onClick={handleCycleLoopMode}
-                    className={`${dockBtnClass} shrink-0 ${
+                    className={`${dockPillBtnClass} border border-[var(--border)] shrink-0 ${
                       loopMode === 'conflict'
-                        ? 'text-[var(--ehmi)]'
+                        ? 'text-[var(--ehmi)] border-[var(--ehmi)]/50'
                         : loopMode === 'once'
                           ? 'text-[var(--text)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
@@ -1880,21 +1941,18 @@ export function SimulationStage({
                   </button>
                 </div>
 
-                {/* Camera, Layer Overlays, Quality & Rail */}
-                <div
-                  className={`flex items-center gap-x-1.5 gap-y-0.5 min-w-0 ${
-                    isMobile ? 'flex-nowrap shrink-0' : 'flex-wrap'
-                  }`}
-                >
-                  <div className="flex items-center gap-0.5 shrink-0">
+                {/* Right Group: Compact 3-Segment Camera Switch + [ Layers ▾ ] Upward Popover */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex items-center border border-[var(--border)] bg-[var(--surface)]">
                     <button
                       type="button"
                       data-testid="camera-2d"
                       aria-pressed={cameraMode === '2d'}
+                      title="2D (1)"
                       onClick={() => onChangeCameraMode('2d')}
-                      className={`${dockBtnClass} ${
+                      className={`${dockPillBtnClass} ${
                         cameraMode === '2d'
-                          ? 'text-[var(--text)]'
+                          ? 'bg-[var(--bg)] text-[var(--text)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -1904,10 +1962,11 @@ export function SimulationStage({
                       type="button"
                       data-testid="camera-25d"
                       aria-pressed={cameraMode === '2.5d'}
+                      title="2.5D (2)"
                       onClick={() => onChangeCameraMode('2.5d')}
-                      className={`${dockBtnClass} ${
+                      className={`${dockPillBtnClass} border-x border-[var(--border)] ${
                         cameraMode === '2.5d'
-                          ? 'text-[var(--text)]'
+                          ? 'bg-[var(--bg)] text-[var(--text)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -1917,10 +1976,11 @@ export function SimulationStage({
                       type="button"
                       data-testid="camera-fsd"
                       aria-pressed={cameraMode === 'fsd'}
+                      title="FSD (3)"
                       onClick={() => onChangeCameraMode('fsd')}
-                      className={`${dockBtnClass} ${
+                      className={`${dockPillBtnClass} ${
                         cameraMode === 'fsd'
-                          ? 'text-[var(--text)] underline underline-offset-4'
+                          ? 'bg-[var(--bg)] text-[var(--text)]'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -1928,106 +1988,165 @@ export function SimulationStage({
                     </button>
                   </div>
 
-                  <span className="opacity-25 hidden sm:inline">|</span>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-obb"
-                    aria-pressed={overlays.obb}
-                    onClick={() => onToggleOverlay('obb')}
-                    className={`${dockBtnClass} shrink-0 ${
-                      overlays.obb
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {overlays.obb ? t('dockObbOn') : t('dockObbOff')}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-lanes"
-                    aria-pressed={overlays.lanes}
-                    onClick={() => onToggleOverlay('lanes')}
-                    className={`${dockBtnClass} shrink-0 ${
-                      overlays.lanes
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-occlusion"
-                    aria-pressed={overlays.occlusion}
-                    onClick={() => onToggleOverlay('occlusion')}
-                    className={`${dockBtnClass} shrink-0 ${
-                      overlays.occlusion
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff')}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="toggle-meters"
-                    aria-pressed={overlays.meters}
-                    onClick={() => onToggleOverlay('meters')}
-                    className={`${dockBtnClass} shrink-0 ${
-                      overlays.meters
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="quality-toggle"
-                    data-quality-mode={qualityMode}
-                    data-resolved-quality={resolvedQuality}
-                    onClick={cycleQualityMode}
-                    className={`${dockBtnClass} shrink-0 ${
-                      qualityMode === 'eco' || resolvedQuality === 'eco'
-                        ? 'text-[var(--ehmi)]'
-                        : 'text-[var(--text)]'
-                    }`}
-                  >
-                    {qualityLabel}
-                  </button>
-
-                  {isDesktopRail && (
+                  {/* Consolidated [ 圖層 ▾ ] Upward Popover Menu */}
+                  <div ref={layersMenuRef} className="relative shrink-0">
                     <button
                       type="button"
-                      data-testid="toggle-rail"
-                      aria-pressed={railOpen}
-                      onClick={() => setRailOpen((r) => !r)}
-                      className={`${dockBtnClass} shrink-0 ${
-                        railOpen
-                          ? 'text-[var(--text)]'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      data-testid="layers-toggle"
+                      aria-expanded={layersOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setLayersOpen((open) => !open)}
+                      className={`${dockPillBtnClass} border ${
+                        layersOpen
+                          ? 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)]'
+                          : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
-                      {t('dockRail')}
+                      {t('dockLayers')}
                     </button>
-                  )}
+
+                    {layersOpen && (
+                      <div
+                        data-testid="layers-popover"
+                        role="menu"
+                        className="absolute bottom-full right-0 mb-2 z-40 w-[204px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md p-2 space-y-1 shadow-xl font-mono-tech text-[10.5px]"
+                      >
+                        <div className="px-1.5 pb-1 border-b border-[var(--border)] text-[9.5px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                          {t('dockLayersTitle')}
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-obb"
+                          aria-pressed={overlays.obb}
+                          onClick={() => onToggleOverlay('obb')}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                            overlays.obb
+                              ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <span>{overlays.obb ? t('dockObbOn') : t('dockObbOff')}</span>
+                          <span className="text-[9px]">{overlays.obb ? '●' : '○'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-lanes"
+                          aria-pressed={overlays.lanes}
+                          onClick={() => onToggleOverlay('lanes')}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                            overlays.lanes
+                              ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <span>{overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}</span>
+                          <span className="text-[9px]">{overlays.lanes ? '●' : '○'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-occlusion"
+                          aria-pressed={overlays.occlusion}
+                          onClick={() => onToggleOverlay('occlusion')}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                            overlays.occlusion
+                              ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <span>
+                            {overlays.occlusion
+                              ? t('dockOcclusionOn')
+                              : t('dockOcclusionOff')}
+                          </span>
+                          <span className="text-[9px]">
+                            {overlays.occlusion ? '●' : '○'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-meters"
+                          aria-pressed={overlays.meters}
+                          onClick={() => onToggleOverlay('meters')}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                            overlays.meters
+                              ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <span>
+                            {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
+                          </span>
+                          <span className="text-[9px]">{overlays.meters ? '●' : '○'}</span>
+                        </button>
+
+                        <div className="my-1 border-t border-[var(--border)]" />
+
+                        <button
+                          type="button"
+                          data-testid="quality-toggle"
+                          data-quality-mode={qualityMode}
+                          data-resolved-quality={resolvedQuality}
+                          onClick={cycleQualityMode}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer ${
+                            qualityMode === 'eco' || resolvedQuality === 'eco'
+                              ? 'text-[var(--ehmi)]'
+                              : 'text-[var(--text)]'
+                          }`}
+                        >
+                          <span>{qualityLabel}</span>
+                          <span className="text-[9px] opacity-60">↻</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-legend"
+                          aria-pressed={legendOpen}
+                          onClick={() => setLegendOpen((open) => !open)}
+                          className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                            legendOpen
+                              ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                              : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <span>{legendOpen ? t('dockLegendOn') : t('dockLegendOff')}</span>
+                          <span className="text-[9px]">{legendOpen ? '●' : '○'}</span>
+                        </button>
+
+                        {isDesktopRail && (
+                          <button
+                            type="button"
+                            data-testid="toggle-rail"
+                            aria-pressed={railOpen}
+                            onClick={() => setRailOpen((r) => !r)}
+                            className={`w-full px-2 py-1.5 flex items-center justify-between text-left border transition-colors cursor-pointer ${
+                              railOpen
+                                ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                            }`}
+                          >
+                            <span>{railOpen ? t('dockRail') : t('dockRailOff')}</span>
+                            <span className="text-[9px]">{railOpen ? '●' : '○'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Breakpoints >=1440px (320px wide) & 1280–1439px (280px compact) Docked Right Telemetry Rail */}
+          {/* Breakpoints >=1440px (320px wide) & 1280–1439px (272px compact) Docked Right Telemetry Rail */}
           {isDesktopRail && railOpen && (
             <aside
               data-lenis-prevent
               data-testid="telemetry-rail"
               className={`${
-                tier === 'wide' ? 'w-[320px]' : 'w-[280px]'
+                tier === 'wide' ? 'w-[320px]' : 'w-[272px]'
               } shrink-0 border-l border-[var(--border)] bg-[var(--bg)] flex flex-col min-w-0 break-words overflow-y-auto overflow-x-hidden tad-scroll`}
             >
               {renderInspectorBody(true)}
@@ -2062,14 +2181,14 @@ export function SimulationStage({
                 <div className="flex justify-center">
                   <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
                 </div>
-                <div className="flex items-center justify-between gap-2 min-w-0 font-mono-tech text-[10.5px]">
+                <div className="flex items-center justify-between gap-2 min-w-0 font-mono-tech text-[10px]">
                   <div className="min-w-0 flex flex-col">
-                    <span className="text-[9.5px] text-[var(--text-muted)] uppercase truncate">
+                    <span className="text-[9.5px] text-[var(--text-muted)] uppercase">
                       {code} · {t('kpiLiveEgoSpeed')}
                     </span>
                     <span
                       data-testid="rail-ego-speed"
-                      className="text-[11.5px] text-[var(--text)] tabular-nums truncate"
+                      className="text-[10.5px] text-[var(--text)] tabular-nums"
                     >
                       {egoSpeedFormatted}
                     </span>
@@ -2089,7 +2208,7 @@ export function SimulationStage({
                         data-testid={`sheet-state-${stateKey}`}
                         aria-pressed={sheetState === stateKey}
                         onClick={() => setSheetState(stateKey)}
-                        className={`min-h-[40px] px-2.5 border text-[10.5px] font-mono-tech cursor-pointer transition-colors ${
+                        className={`min-h-[40px] px-2 border text-[10px] font-mono-tech cursor-pointer transition-colors ${
                           sheetState === stateKey
                             ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
                             : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
