@@ -56,6 +56,7 @@ const RIBBON_VERTEX_SHADER = /* glsl */ `
 
 const RIBBON_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uRailColor;
   uniform float uOpacity;
   uniform float uTotalLen;
   uniform float uFeatherLen;
@@ -67,25 +68,29 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
     float u = vRibbonCoord.y;
 
     float totalLen = max(0.3, uTotalLen);
-    float feather = min(uFeatherLen, max(0.22, totalLen * 0.65));
+    float feather = min(uFeatherLen, max(0.24, totalLen * 0.65));
 
-    // Gentle entry fade near EGO front bumper + 1.5m soft feathered tip
-    float entryFade = smoothstep(0.0, min(0.16, totalLen * 0.3), s);
+    // Gentle entry fade near Model Y front bumper + soft forward feathered tip
+    float entryFade = smoothstep(0.0, min(0.18, totalLen * 0.28), s);
     float tipStart = max(0.0, totalLen - feather);
     float tipFade = 1.0 - smoothstep(tipStart, totalLen, s);
 
-    // Clean Tesla-FSD corridor lateral profile (soft outer edges + subtle luminous rails)
-    float edgeMask = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u);
-    float railAccent =
-      smoothstep(0.18, 0.08, u) * smoothstep(0.02, 0.10, u) +
-      smoothstep(0.82, 0.92, u) * smoothstep(0.98, 0.90, u);
+    // Tesla Ice-Blue Autopilot ribbon: translucent fill + crisp luminous outer rails
+    float edgeMask = smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.92, u);
+    float leftRail = smoothstep(0.14, 0.06, u) * smoothstep(0.01, 0.06, u);
+    float rightRail = smoothstep(0.86, 0.94, u) * smoothstep(0.99, 0.94, u);
+    float railMask = clamp(leftRail + rightRail, 0.0, 1.0);
 
-    float profile = mix(0.82, 1.0, clamp(railAccent, 0.0, 1.0));
-    float alpha = uOpacity * entryFade * tipFade * edgeMask * profile;
+    // Subtle center spine sheen
+    float fillAlpha = uOpacity * (0.76 + 0.14 * (1.0 - abs(u - 0.5) * 2.0));
+    float railAlpha = min(0.92, uOpacity * 1.85);
+    float alpha = mix(fillAlpha, railAlpha, railMask) * entryFade * tipFade * edgeMask;
     if (alpha < 0.002) discard;
 
-    vec3 col = mix(uColor, min(uColor * 1.18, vec3(1.0)), railAccent * 0.35);
+    vec3 col = mix(uColor, uRailColor, railMask);
     gl_FragColor = vec4(col, alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -140,14 +145,15 @@ export function PathRibbon({
   const actorMapRef = useRef(actorMap);
   actorMapRef.current = actorMap;
 
-  const colorProceed = useMemo(
-    () => new THREE.Color(theme === 'dark' ? '#7CB4E8' : '#3A78B8'),
-    [theme]
-  );
-  const colorYield = useMemo(() => new THREE.Color('#D99B52'), []);
+  const colorProceed = useMemo(() => new THREE.Color('#2E8BFF'), []);
+  const colorProceedRail = useMemo(() => new THREE.Color('#7CC4FF'), []);
+  const colorYield = useMemo(() => new THREE.Color('#F2A33C'), []);
+  const colorYieldRail = useMemo(() => new THREE.Color('#FFD28A'), []);
   const colorHold = useMemo(() => new THREE.Color('#D6685E'), []);
-  const currentColorRef = useRef(new THREE.Color(theme === 'dark' ? '#7CB4E8' : '#3A78B8'));
-  const currentOpacityRef = useRef(0.38);
+  const colorHoldRail = useMemo(() => new THREE.Color('#F29C94'), []);
+  const currentColorRef = useRef(new THREE.Color('#2E8BFF'));
+  const currentRailRef = useRef(new THREE.Color('#7CC4FF'));
+  const currentOpacityRef = useRef(theme === 'dark' ? 0.44 : 0.38);
 
   const geometry = useMemo(() => {
     const geom = new THREE.BufferGeometry();
@@ -181,8 +187,9 @@ export function PathRibbon({
       vertexShader: RIBBON_VERTEX_SHADER,
       fragmentShader: RIBBON_FRAGMENT_SHADER,
       uniforms: {
-        uColor: { value: new THREE.Color(theme === 'dark' ? '#7CB4E8' : '#3A78B8') },
-        uOpacity: { value: 0.38 },
+        uColor: { value: new THREE.Color('#2E8BFF') },
+        uRailColor: { value: new THREE.Color('#7CC4FF') },
+        uOpacity: { value: theme === 'dark' ? 0.44 : 0.38 },
         uTotalLen: { value: 6.0 },
         uFeatherLen: { value: FEATHER_TIP_LEN_M },
       },
@@ -515,17 +522,26 @@ export function PathRibbon({
       : isYieldOrTrunc
         ? colorYield
         : colorProceed;
-    const targetOpacity = isHoldOrDeadlock
-      ? 0.46
+    const targetRail = isHoldOrDeadlock
+      ? colorHoldRail
       : isYieldOrTrunc
-        ? 0.44
-        : 0.38;
+        ? colorYieldRail
+        : colorProceedRail;
+    const targetOpacity = isHoldOrDeadlock
+      ? 0.48
+      : isYieldOrTrunc
+        ? 0.46
+        : theme === 'dark'
+          ? 0.44
+          : 0.38;
 
     const blend = 1 - Math.exp(-Math.min(delta, 0.1) * 10.0);
     currentColorRef.current.lerp(targetColor, blend);
+    currentRailRef.current.lerp(targetRail, blend);
     currentOpacityRef.current += (targetOpacity - currentOpacityRef.current) * blend;
 
     material.uniforms.uColor.value.copy(currentColorRef.current);
+    material.uniforms.uRailColor.value.copy(currentRailRef.current);
     material.uniforms.uOpacity.value = currentOpacityRef.current;
     material.uniforms.uTotalLen.value = finalLen;
   });

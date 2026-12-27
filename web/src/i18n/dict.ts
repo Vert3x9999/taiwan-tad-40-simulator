@@ -132,6 +132,7 @@ export const DICT = {
     dockScrubberAria: '模擬時間軸拉桿',
     dockCam2d: '[ 2D ]',
     dockCam25d: '[ 2.5D ]',
+    dockCamFsd: '[ FSD 視角 ]',
     dockObbOn: '[ OBB：開 ]',
     dockObbOff: '[ OBB：關 ]',
     dockLanesOn: '[ 車道：開 ]',
@@ -263,6 +264,10 @@ export const DICT = {
     dataCardDisclaimerTitle: '資料來源與非官方聲明：',
     dataCardDisclaimerFallback:
       '本平台所有物理軌跡、死鎖率與 eHMI 成效指標皆為開源研究模擬數據，非台灣交通部、車安中心（VSCC）或車廠官方實測遙測數據。30 項核心維度與 10 項研究延伸情境均已明確標示並附可查證之公開來源連結。',
+    dataCardAttributionTitle: '3D 資產來源與授權：',
+    dataCardAttributionBody:
+      '主角 2025 Tesla Model Y（1:1 尺度錨點 4.79×1.92×1.62m）採用 BloxBloger 授權模型（CC-BY-NC-4.0）；其餘車隊與台灣街景皆經 Blender 統一汽車級 PBR 洗材並為 CC0 1.0 授權。',
+    dataCardAttributionLink: '[ 檢視完整 LICENSES.md ↗ ]',
     dataCardFooterLeft: 'TAD // TW-40 研究工作台',
     dataCardFooterRight: '1:1 公制 · 開源研究',
 
@@ -279,8 +284,9 @@ export const DICT = {
     cmdkToggleTheme: '切換深色 / 淺色主題',
     cmdkThemeDarkToLight: '[ 深色 → 淺色 ]',
     cmdkThemeLightToDark: '[ 淺色 → 深色 ]',
-    cmdkToggleCamera: '切換 2D 平面 / 2.5D 等角視角',
-    cmdkCam25To2: '[ 2.5D → 2D ]',
+    cmdkToggleCamera: '切換 2D 平面 / 2.5D 等角 / FSD 追尾視角',
+    cmdkCam25To2: '[ 2.5D → FSD ]',
+    cmdkCamFsdTo2: '[ FSD → 2D ]',
     cmdkCam2To25: '[ 2D → 2.5D ]',
     cmdkToggleObb: '切換 OBB 碰撞邊界框線',
     cmdkToggleLanes: '切換車道線與禁行區圖層',
@@ -387,6 +393,7 @@ export const DICT = {
     dockScrubberAria: 'Simulation timeline scrubber',
     dockCam2d: '[ 2d ]',
     dockCam25d: '[ 2.5d ]',
+    dockCamFsd: '[ FSD Cam ]',
     dockObbOn: '[ obb: on ]',
     dockObbOff: '[ obb: off ]',
     dockLanesOn: '[ lanes: on ]',
@@ -519,6 +526,10 @@ export const DICT = {
     dataCardDisclaimerTitle: 'Provenance & Non-Official Disclaimer:',
     dataCardDisclaimerFallback:
       'All physical trajectories, deadlock rates, and eHMI metrics on this platform are open-source simulated benchmark data, not official telemetry from Taiwan MOTC, VSCC, or any OEM. The 30 officially disclosed core dimensions and 10 research extension scenarios are clearly tagged with verifiable public source citations.',
+    dataCardAttributionTitle: '3D Fleet Attribution & Licenses:',
+    dataCardAttributionBody:
+      'Hero 2025 Tesla Model Y (1:1 anchor 4.79x1.92x1.62m) by BloxBloger (CC-BY-NC-4.0); traffic fleet and Taiwan streetscape assets are unified via Blender Automotive PBR under CC0 1.0.',
+    dataCardAttributionLink: '[ View LICENSES.md ↗ ]',
     dataCardFooterLeft: 'TAD // TW-40 WORKBENCH',
     dataCardFooterRight: 'METRIC 1:1 · MIT OPEN RESEARCH',
 
@@ -535,8 +546,9 @@ export const DICT = {
     cmdkToggleTheme: 'Toggle Dark / Light Theme',
     cmdkThemeDarkToLight: '[ dark → light ]',
     cmdkThemeLightToDark: '[ light → dark ]',
-    cmdkToggleCamera: 'Switch 2D CAD / 2.5D Isometric',
-    cmdkCam25To2: '[ 2.5d → 2d ]',
+    cmdkToggleCamera: 'Cycle 2D CAD / 2.5D Isometric / FSD Chase Cam',
+    cmdkCam25To2: '[ 2.5d → FSD ]',
+    cmdkCamFsdTo2: '[ FSD → 2d ]',
     cmdkCam2To25: '[ 2d → 2.5d ]',
     cmdkToggleObb: 'Toggle OBB Wireframes',
     cmdkToggleLanes: 'Toggle Lane & Forbidden Zones',

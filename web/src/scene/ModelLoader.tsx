@@ -269,7 +269,9 @@ function prepareEmissiveClone(
 export interface ClayOverrideSpec {
   color: string;
   roughness: number;
+  metallic: number;
   clearcoat: number;
+  clearcoatRoughness: number;
 }
 
 export type ClayTierKey =
@@ -280,35 +282,54 @@ export type ClayTierKey =
   | 'ambulance'
   | 'micro_ebike';
 
+/** Four low-saturation realistic metallic clearcoat paint variants shared across traffic fleet. */
+export const TRAFFIC_METALLIC_PALETTE = [
+  '#8D96A4',
+  '#6C7482',
+  '#A4ACB8',
+  '#556070',
+] as const;
+
+function hashVariantIndex(seed?: string): number {
+  if (!seed) return 0;
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h >>> 0) % TRAFFIC_METALLIC_PALETTE.length;
+}
+
 /**
- * Tesla FSD-inspired Studio Clay material hierarchy by theme.
- * Preserves all 5 PBR slots (clay body, dark glass, matte trim, alloy rim, emissives)
- * while making EGO clearly read as the #1 focal vehicle in both themes.
+ * Unified 6-Slot Automotive Clearcoat PBR hierarchy by theme.
+ * Matches `scripts/build_unified_fleet.py` so the 2025 Tesla Model Y hero and all
+ * surrounding traffic vehicles share identical clearcoat specular, obsidian glass,
+ * matte rubber, and gunmetal alloy rim language with zero visual mismatch.
  */
 export const CLAY_THEME_OVERRIDES: Record<
   ThemeMode,
   Record<ClayTierKey, ClayOverrideSpec>
 > = {
   dark: {
-    ego_sedan: { color: '#F2F5F9', roughness: 0.34, clearcoat: 0.45 },
-    traffic_sedan: { color: '#9099A8', roughness: 0.56, clearcoat: 0.18 },
-    heavy: { color: '#7D8696', roughness: 0.62, clearcoat: 0.12 },
-    taxi: { color: '#CFAF56', roughness: 0.5, clearcoat: 0.22 },
-    ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
-    micro_ebike: { color: '#6E9B9E', roughness: 0.52, clearcoat: 0.22 },
+    ego_sedan: { color: '#F0F3F7', roughness: 0.26, metallic: 0.18, clearcoat: 0.90, clearcoatRoughness: 0.07 },
+    traffic_sedan: { color: '#8D96A4', roughness: 0.28, metallic: 0.35, clearcoat: 0.78, clearcoatRoughness: 0.09 },
+    heavy: { color: '#6C7482', roughness: 0.30, metallic: 0.32, clearcoat: 0.72, clearcoatRoughness: 0.10 },
+    taxi: { color: '#DFB324', roughness: 0.27, metallic: 0.22, clearcoat: 0.80, clearcoatRoughness: 0.08 },
+    ambulance: { color: '#ECEFF3', roughness: 0.27, metallic: 0.16, clearcoat: 0.82, clearcoatRoughness: 0.08 },
+    micro_ebike: { color: '#6E9B9E', roughness: 0.32, metallic: 0.24, clearcoat: 0.62, clearcoatRoughness: 0.12 },
   },
   light: {
-    ego_sedan: { color: '#FFFFFF', roughness: 0.32, clearcoat: 0.48 },
-    traffic_sedan: { color: '#8D96A3', roughness: 0.56, clearcoat: 0.18 },
-    heavy: { color: '#747D8B', roughness: 0.62, clearcoat: 0.12 },
-    taxi: { color: '#C9A443', roughness: 0.5, clearcoat: 0.22 },
-    ambulance: { color: '#C9CFD8', roughness: 0.44, clearcoat: 0.28 },
-    micro_ebike: { color: '#5A8588', roughness: 0.52, clearcoat: 0.22 },
+    ego_sedan: { color: '#F5F7FA', roughness: 0.25, metallic: 0.18, clearcoat: 0.92, clearcoatRoughness: 0.06 },
+    traffic_sedan: { color: '#8D96A4', roughness: 0.28, metallic: 0.35, clearcoat: 0.78, clearcoatRoughness: 0.09 },
+    heavy: { color: '#6C7482', roughness: 0.30, metallic: 0.32, clearcoat: 0.72, clearcoatRoughness: 0.10 },
+    taxi: { color: '#DFB324', roughness: 0.27, metallic: 0.22, clearcoat: 0.80, clearcoatRoughness: 0.08 },
+    ambulance: { color: '#ECEFF3', roughness: 0.27, metallic: 0.16, clearcoat: 0.82, clearcoatRoughness: 0.08 },
+    micro_ebike: { color: '#5A8588', roughness: 0.32, metallic: 0.24, clearcoat: 0.62, clearcoatRoughness: 0.12 },
   },
 };
 
 export const CONTACT_AO_OPACITY: Record<ThemeMode, number> = {
-  dark: 0.53,
+  dark: 0.55,
   light: 0.34,
 };
 
@@ -376,26 +397,27 @@ function resolveClayTier(
   clayOverrideTier?: ClayTierKey
 ): ClayTierKey | null {
   const name = materialName.toUpperCase();
-  if (!name.includes('MAT_CLAY')) return null;
+  const isPaint = name.includes('UNI_PAINT') || name.includes('MAT_CLAY');
+  if (!isPaint) return null;
 
   // Dedicated low-saturation teal-gray body tint for micro_ebike reusing scooter_rider.glb
   if (
     clayOverrideTier === 'micro_ebike' &&
-    (name === 'MAT_CLAY_TRAFFIC' || name === 'MAT_CLAY_ACCENT_BLUE')
+    (name.includes('TRAFFIC') || name === 'MAT_CLAY_ACCENT_BLUE')
   ) {
     return 'micro_ebike';
   }
 
   // Preserve accent colors (orange cones, red stripes, green crates, warm skin, blue accents, fire truck red)
-  if (name.includes('ACCENT') || name.includes('FIRE')) return null;
+  if (name.includes('ACCENT') || name.includes('FIRE') || name.includes('RED_STRIPE')) return null;
 
-  if (name === 'MAT_CLAY_EGO') {
+  if (name === 'UNI_PAINT_EGO' || name === 'MAT_CLAY_EGO') {
     return modelKey === 'ego_sedan' || !modelKey ? 'ego_sedan' : null;
   }
-  if (name === 'MAT_CLAY_AMBULANCE') return 'ambulance';
-  if (name === 'MAT_CLAY_TAXI') return 'taxi';
+  if (name === 'UNI_PAINT_AMBULANCE' || name === 'MAT_CLAY_AMBULANCE') return 'ambulance';
+  if (name === 'UNI_PAINT_TAXI' || name === 'MAT_CLAY_TAXI') return 'taxi';
   if (name === 'MAT_CLAY_HEAVY') return 'heavy';
-  if (name === 'MAT_CLAY_TRAFFIC') {
+  if (name.startsWith('UNI_PAINT_TRAFFIC') || name === 'MAT_CLAY_TRAFFIC') {
     if (
       modelKey === 'bus_city' ||
       modelKey === 'work_truck' ||
@@ -413,13 +435,19 @@ function getThemedClayMaterial(
   src: THREE.Material,
   theme: ThemeMode,
   modelKey?: ModelAssetKey,
-  clayOverrideTier?: ClayTierKey
+  clayOverrideTier?: ClayTierKey,
+  variantSeed?: string
 ): THREE.Material {
   const tier = resolveClayTier(src.name || '', modelKey, clayOverrideTier);
   if (!tier) return src;
 
   const spec = CLAY_THEME_OVERRIDES[theme][tier];
-  const cacheKey = `${theme}:${tier}`;
+  const useVariant =
+    (tier === 'traffic_sedan' || tier === 'heavy') && Boolean(variantSeed);
+  const vIdx = useVariant ? hashVariantIndex(variantSeed) : -1;
+  const resolvedColor =
+    vIdx >= 0 ? TRAFFIC_METALLIC_PALETTE[vIdx] : spec.color;
+  const cacheKey = `${theme}:${tier}:${vIdx}`;
   let perSrc = themedClayMaterialCache.get(src);
   if (!perSrc) {
     perSrc = new Map<string, THREE.Material>();
@@ -430,10 +458,12 @@ function getThemedClayMaterial(
 
   const cloned = src.clone();
   if (cloned instanceof THREE.MeshStandardMaterial) {
-    cloned.color.set(spec.color);
+    cloned.color.set(resolvedColor);
     cloned.roughness = spec.roughness;
+    cloned.metalness = spec.metallic;
     if (cloned instanceof THREE.MeshPhysicalMaterial) {
       cloned.clearcoat = spec.clearcoat;
+      cloned.clearcoatRoughness = spec.clearcoatRoughness;
     }
     cloned.needsUpdate = true;
   }
@@ -478,7 +508,8 @@ export function createClonedModelInstance(
   sourceScene: THREE.Group,
   modelKey?: ModelAssetKey,
   theme: ThemeMode = 'dark',
-  clayOverrideTier?: ClayTierKey
+  clayOverrideTier?: ClayTierKey,
+  variantSeed?: string
 ): ClonedModelInstance {
   const clonedScene = sourceScene.clone(true);
   const emissives: EmissiveMaterialHandles = {
@@ -561,7 +592,7 @@ export function createClonedModelInstance(
           pushHandle(slot, cloned);
           return cloned;
         }
-        const themed = getThemedClayMaterial(mat, theme, modelKey, clayOverrideTier);
+        const themed = getThemedClayMaterial(mat, theme, modelKey, clayOverrideTier, variantSeed);
         if (themed !== mat) replaced = true;
         return themed;
       });
@@ -581,7 +612,8 @@ export function createClonedModelInstance(
           obj.material,
           theme,
           modelKey,
-          clayOverrideTier
+          clayOverrideTier,
+          variantSeed
         );
         if (themed !== obj.material) {
           obj.material = themed;
@@ -613,14 +645,15 @@ export function createClonedModelInstance(
 export function useClonedGlbModel(
   key: ModelAssetKey,
   theme: ThemeMode = 'dark',
-  clayOverrideTier?: ClayTierKey
+  clayOverrideTier?: ClayTierKey,
+  variantSeed?: string
 ): ClonedModelInstance {
   const url = getModelUrl(key);
   const gltf = useGLTF(url, DRACO_DECODER_PATH);
 
   const instance = useMemo(
-    () => createClonedModelInstance(gltf.scene, key, theme, clayOverrideTier),
-    [gltf.scene, key, theme, clayOverrideTier]
+    () => createClonedModelInstance(gltf.scene, key, theme, clayOverrideTier, variantSeed),
+    [gltf.scene, key, theme, clayOverrideTier, variantSeed]
   );
 
   useEffect(() => () => instance.dispose(), [instance]);

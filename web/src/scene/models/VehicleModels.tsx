@@ -253,7 +253,8 @@ function DynamicGlbVehicleActor({
   const model = useClonedGlbModel(
     modelKey,
     theme,
-    isMicroEbike ? 'micro_ebike' : undefined
+    isMicroEbike ? 'micro_ebike' : undefined,
+    actor.id
   );
 
   const dim = getMetricDim(dimensions, actor.type, {
@@ -334,9 +335,9 @@ function DynamicGlbVehicleActor({
       leanRef.current.rotation.z = microBob;
     }
 
-    // 1. Brake lights: decel < -0.5 m/s^2 OR stopped / deadlock / yielding
+    // 1. Brake lights: decel < -0.4 m/s^2 OR stopped / deadlock / yielding -> deep crimson HDR 2.8
     const isBraking =
-      smoothedAccelRef.current < -0.5 ||
+      smoothedAccelRef.current < -0.4 ||
       ent.state === 'stopped' ||
       ent.state === 'deadlock' ||
       ent.state === 'yielding';
@@ -348,7 +349,7 @@ function DynamicGlbVehicleActor({
         : headlightsActive
           ? COLOR_BRAKE_RUNNING
           : COLOR_BRAKE_IDLE;
-      const brakeIntensity = isBraking ? 2.2 : headlightsActive ? 0.55 : 0.08;
+      const brakeIntensity = isBraking ? 2.8 : headlightsActive ? 0.85 : 0.25;
       for (let i = 0; i < brakeList.length; i++) {
         brakeList[i].color.copy(brakeColor);
         brakeList[i].emissive.copy(brakeColor);

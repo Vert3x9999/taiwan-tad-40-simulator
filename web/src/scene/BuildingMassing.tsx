@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import type {
+  ClimateProfile,
   Point2D,
   RoadGeometry,
   ScenarioMeta,
@@ -14,6 +15,7 @@ export interface BuildingMassingProps {
   roadGeometry: RoadGeometry;
   scenario: ScenarioMeta;
   theme: ThemeMode;
+  climate?: ClimateProfile | null;
 }
 
 interface BuildingInstanceSpec {
@@ -34,40 +36,58 @@ const THEME_BUILDING_STYLE: Record<
   { fill: string; fillOpacity: number; edge: string; edgeOpacity: number }
 > = {
   dark: {
-    fill: '#232836',
-    fillOpacity: 0.44,
-    edge: '#475168',
-    edgeOpacity: 0.46,
+    fill: '#222631',
+    fillOpacity: 0.93,
+    edge: '#3D4456',
+    edgeOpacity: 0.55,
   },
   light: {
-    fill: '#E9E7E1',
-    fillOpacity: 0.72,
-    edge: '#CBC7BE',
-    edgeOpacity: 0.45,
+    fill: '#EAE7E0',
+    fillOpacity: 0.94,
+    edge: '#C7C2B7',
+    edgeOpacity: 0.52,
   },
 };
 
 const FADED_OPACITY = 0.14;
 const MIN_SETBACK_M = 2.5;
+const ROAD_END_EXCLUSION_LEN_M = 25.0;
+const ROAD_END_LATERAL_PAD_M = 3.0;
 const MAX_BUILDINGS = 28;
 
 const BUILDING_FILL_VERTEX_SHADER = /* glsl */ `
   attribute float aInstanceAlpha;
   varying float vInstanceAlpha;
   varying vec3 vWorldNormal;
-  varying float vLocalY;
+  varying vec3 vLocalNormal;
+  varying vec3 vLocalPos;
+  varying vec3 vWorldPos;
+  varying vec3 vDims;
+  varying float vSeed;
 
   void main() {
     vInstanceAlpha = aInstanceAlpha;
-    vLocalY = position.y;
+    vLocalPos = position;
+    vLocalNormal = normal;
     vec4 localPos = vec4(position, 1.0);
     vec3 localNorm = normal;
     #ifdef USE_INSTANCING
       localPos = instanceMatrix * localPos;
       localNorm = mat3(instanceMatrix) * localNorm;
+      vDims = vec3(
+        length(instanceMatrix[0].xyz),
+        length(instanceMatrix[1].xyz),
+        length(instanceMatrix[2].xyz)
+      );
+      vSeed = floor(fract(sin(instanceMatrix[3][0] * 12.9898 + instanceMatrix[3][2] * 78.233) * 43758.5453) * 97.0);
+    #else
+      vDims = vec3(10.0, 12.0, 9.0);
+      vSeed = 37.0;
     #endif
+    vec4 wp = modelMatrix * localPos;
+    vWorldPos = wp.xyz;
     vWorldNormal = normalize(mat3(modelMatrix) * localNorm);
-    gl_Position = projectionMatrix * modelViewMatrix * localPos;
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
@@ -75,24 +95,120 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
   uniform float uBaseOpacity;
   uniform float uIsDark;
+  uniform float uNightWindows;
 
   varying float vInstanceAlpha;
   varying vec3 vWorldNormal;
-  varying float vLocalY;
+  varying vec3 vLocalNormal;
+  varying vec3 vLocalPos;
+  varying vec3 vWorldPos;
+  varying vec3 vDims;
+  varying float vSeed;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+  }
+
+  // 4x4 Bayer screen-door threshold for artifact-free foreground fade while keeping solid depthWrite
+  float bayer4x4(vec2 fragCoord) {
+    int x = int(mod(floor(fragCoord.x), 4.0));
+    int y = int(mod(floor(fragCoord.y), 4.0));
+    int idx = y * 4 + x;
+    if (idx == 0) return 0.0 / 16.0;
+    if (idx == 1) return 8.0 / 16.0;
+    if (idx == 2) return 2.0 / 16.0;
+    if (idx == 3) return 10.0 / 16.0;
+    if (idx == 4) return 12.0 / 16.0;
+    if (idx == 5) return 4.0 / 16.0;
+    if (idx == 6) return 14.0 / 16.0;
+    if (idx == 7) return 6.0 / 16.0;
+    if (idx == 8) return 3.0 / 16.0;
+    if (idx == 9) return 11.0 / 16.0;
+    if (idx == 10) return 1.0 / 16.0;
+    if (idx == 11) return 9.0 / 16.0;
+    if (idx == 12) return 15.0 / 16.0;
+    if (idx == 13) return 7.0 / 16.0;
+    if (idx == 14) return 13.0 / 16.0;
+    return 5.0 / 16.0;
+  }
 
   void main() {
+    // Dissolve foreground obstructing blocks cleanly so road markings & PathRibbon remain 100% unobstructed
+    if (vInstanceAlpha < 0.96) {
+      float fillVis = smoothstep(0.22, 0.96, vInstanceAlpha);
+      if (fillVis <= bayer4x4(gl_FragCoord.xy) + 0.01) discard;
+    }
+
     vec3 n = normalize(vWorldNormal);
+    vec3 ln = normalize(vLocalNormal);
+    vec3 viewDir = normalize(cameraPosition - vWorldPos);
     vec3 keyDir = normalize(vec3(0.45, 0.78, 0.42));
     float ndl = max(0.0, dot(n, keyDir));
     float hemi = n.y * 0.5 + 0.5;
-    // Crisp architectural clay shading (subtle roof lift & arcade recess depth)
-    float shade = mix(0.84, 1.06, hemi * 0.65 + ndl * 0.35);
-    if (vLocalY < 0.34 && vLocalY >= -0.01) {
-      shade *= mix(0.92, 0.96, uIsDark);
+    float shade = mix(0.76, 1.08, hemi * 0.62 + ndl * 0.38);
+
+    // Subtle Taiwan qilou ground arcade recess shadow (y in [0.0, 0.34])
+    if (vLocalPos.y < 0.34 && vLocalPos.y >= -0.01) {
+      shade *= mix(0.84, 0.76, uIsDark);
     }
-    vec3 col = clamp(uColor * shade, 0.0, 1.0);
-    float alpha = clamp(uBaseOpacity * vInstanceAlpha, 0.0, 1.0);
-    gl_FragColor = vec4(col, alpha);
+
+    vec3 col = uColor * shade;
+
+    // Rooftop parapet rim & darker inner roof deck (y > 0.945)
+    if (ln.y > 0.75) {
+      float edgeDist = min(0.5 - abs(vLocalPos.x), 0.5 - abs(vLocalPos.z));
+      if (edgeDist > 0.065) {
+        col *= mix(0.88, 0.72, uIsDark);
+      } else {
+        col *= 1.06;
+      }
+    }
+
+    // Crisp anti-aliased building-local facade window grid (zero world-axis aliasing)
+    if (abs(ln.y) < 0.4 && vLocalPos.y > 0.36 && vLocalPos.y < 0.91) {
+      float faceSpan = abs(ln.x) > 0.5 ? vDims.z : vDims.x;
+      float uMeters = abs(ln.x) > 0.5
+        ? (vLocalPos.z + 0.5) * vDims.z
+        : (vLocalPos.x + 0.5) * vDims.x;
+      float vMeters = vLocalPos.y * vDims.y;
+
+      // Keep concrete corner pilasters solid
+      float cornerMask = smoothstep(0.45, 0.75, uMeters) * (1.0 - smoothstep(faceSpan - 0.75, faceSpan - 0.45, uMeters));
+      // Grazing-angle fade eliminates pixel shimmer on steep oblique walls
+      float facingMask = smoothstep(0.16, 0.42, abs(dot(n, viewDir)));
+
+      float floorH = 3.25;
+      float bayW = 2.85;
+      vec2 grid = vec2(uMeters / bayW, vMeters / floorH);
+      vec2 cell = floor(grid);
+      vec2 f = fract(grid);
+
+      float wx = smoothstep(0.14, 0.21, f.x) * (1.0 - smoothstep(0.79, 0.86, f.x));
+      float wy = smoothstep(0.24, 0.31, f.y) * (1.0 - smoothstep(0.71, 0.78, f.y));
+      float winMask = wx * wy * cornerMask * facingMask;
+
+      if (winMask > 0.01) {
+        float bSeed = floor(vSeed + 0.5);
+        float faceId = abs(ln.x) > 0.5 ? (ln.x > 0.0 ? 1.0 : 2.0) : (ln.z > 0.0 ? 3.0 : 4.0);
+        float h = hash21(cell + vec2(bSeed * 1.37 + faceId * 7.13, bSeed * 2.11));
+        float h2 = hash21(cell + vec2(7.1 + faceId, bSeed * 3.17));
+
+        // Architectural recessed glazing in daylight & night
+        vec3 darkGlass = mix(vec3(0.42, 0.46, 0.50), vec3(0.052, 0.064, 0.092), uIsDark);
+        // Clean uniform warm-amber interior windows at night/dusk in Dark theme
+        vec3 warmLit = vec3(0.76, 0.60, 0.36) * (0.82 + 0.18 * h2);
+        float litProb = uNightWindows * uIsDark * 0.28;
+        float isLit = step(1.0 - litProb, h);
+
+        vec3 winCol = mix(darkGlass, warmLit, isLit);
+        col = mix(col, winCol, winMask * 0.92);
+      }
+    }
+
+    col = clamp(col, 0.0, 1.0);
+    gl_FragColor = vec4(col, uBaseOpacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -404,6 +520,45 @@ function generatePerimeterBuildings(
   const placed: BuildingInstanceSpec[] = [];
   const props = roadGeometry.static_props ?? [];
 
+  // Rule 3: Build absolute >=25m Road-End No-Build Exclusion Corridors (+3m each side)
+  // from every lane start/end point so buildings NEVER spawn blocking a road end!
+  const roadEndExclusions: Array<{
+    cx: number;
+    cy: number;
+    heading: number;
+    width: number;
+    depth: number;
+  }> = [];
+  for (const lane of roadGeometry.lanes ?? []) {
+    const pts = lane.centerline;
+    if (!pts || pts.length < 2) continue;
+    const corridorWidth = Math.max(lane.width ?? 3.5, 3.5) + ROAD_END_LATERAL_PAD_M * 2;
+    // Outward tangent from start point (pts[1] -> pts[0]) and end point (pts[n-2] -> pts[n-1])
+    const endpoints: Array<[Point2D, Point2D]> = [
+      [pts[0], pts[1]],
+      [pts[pts.length - 1], pts[pts.length - 2]],
+    ];
+    for (const [ep, prev] of endpoints) {
+      const dx = ep[0] - prev[0];
+      const dy = ep[1] - prev[1];
+      const segLen = Math.hypot(dx, dy);
+      if (segLen < 1e-4) continue;
+      const ux = dx / segLen;
+      const uy = dy / segLen;
+      // Only treat as an open road end if stepping 2m outward exits the drivable polygon
+      const probeX = ep[0] + ux * 2.0;
+      const probeY = ep[1] + uy * 2.0;
+      if (pointInPolygon(probeX, probeY, ring)) continue;
+      roadEndExclusions.push({
+        cx: ep[0] + ux * (ROAD_END_EXCLUSION_LEN_M * 0.5),
+        cy: ep[1] + uy * (ROAD_END_EXCLUSION_LEN_M * 0.5),
+        heading: Math.atan2(uy, ux),
+        width: ROAD_END_EXCLUSION_LEN_M,
+        depth: corridorWidth,
+      });
+    }
+  }
+
   const isCandidateValid = (
     cx: number,
     cy: number,
@@ -411,6 +566,12 @@ function generatePerimeterBuildings(
     width: number,
     depth: number
   ): boolean => {
+    // Rule 3 hard check: reject any building touching a 25m road-end corridor
+    for (const excl of roadEndExclusions) {
+      if (obbsOverlap({ cx, cy, heading, width, depth }, excl, 0.25)) {
+        return false;
+      }
+    }
     // Keep within expanded plinth neighborhood
     if (
       cx < bounds.minX - 15 ||
@@ -611,10 +772,20 @@ export function BuildingMassing({
   roadGeometry,
   scenario,
   theme,
+  climate,
 }: BuildingMassingProps) {
   const { camera } = useThree();
   const mode = useMemo(() => classifyBuildingMode(scenario), [scenario]);
   const style = THEME_BUILDING_STYLE[theme];
+  const activeTod = climate?.time_of_day ?? scenario.climate_profile?.time_of_day ?? 'noon_harsh';
+  const nightWindowStrength =
+    activeTod === 'night_urban' || activeTod === 'night_glare'
+      ? 1.0
+      : activeTod === 'dusk_rush'
+        ? 0.65
+        : activeTod === 'dawn_low_sun'
+          ? 0.28
+          : 0.0;
 
   const buildings = useMemo(() => {
     if (mode === 'off') return [];
@@ -684,11 +855,12 @@ export function BuildingMassing({
       fragmentShader: BUILDING_FILL_FRAGMENT_SHADER,
       uniforms: {
         uColor: { value: new THREE.Color(style.fill) },
-        uBaseOpacity: { value: style.fillOpacity },
+        uBaseOpacity: { value: 1.0 },
         uIsDark: { value: theme === 'dark' ? 1.0 : 0.0 },
+        uNightWindows: { value: nightWindowStrength },
       },
-      transparent: true,
-      depthWrite: false,
+      transparent: false,
+      depthWrite: true,
       side: THREE.FrontSide,
     });
   }, []);
@@ -708,11 +880,12 @@ export function BuildingMassing({
 
   useEffect(() => {
     fillMaterial.uniforms.uColor.value.set(style.fill);
-    fillMaterial.uniforms.uBaseOpacity.value = style.fillOpacity;
+    fillMaterial.uniforms.uBaseOpacity.value = 1.0;
     fillMaterial.uniforms.uIsDark.value = theme === 'dark' ? 1.0 : 0.0;
+    fillMaterial.uniforms.uNightWindows.value = nightWindowStrength;
     edgeMaterial.uniforms.uColor.value.set(style.edge);
     edgeMaterial.uniforms.uBaseOpacity.value = style.edgeOpacity;
-  }, [fillMaterial, edgeMaterial, style, theme]);
+  }, [fillMaterial, edgeMaterial, style, theme, nightWindowStrength]);
 
   useEffect(() => {
     return () => {
@@ -751,6 +924,22 @@ export function BuildingMassing({
     return physToThree((b.minX + b.maxX) * 0.5, (b.minY + b.maxY) * 0.5, 1.2);
   }, [roadGeometry.bounds]);
 
+  // 5 anchor points spanning the road footprint so south-side foreground blocks clear crosswalks & turn boxes
+  const roadAnchors = useMemo(() => {
+    const b = roadGeometry.bounds;
+    const cx = (b.minX + b.maxX) * 0.5;
+    const cy = (b.minY + b.maxY) * 0.5;
+    const dx = Math.max(4, (b.maxX - b.minX) * 0.30);
+    const dy = Math.max(4, (b.maxY - b.minY) * 0.30);
+    return [
+      physToThree(cx, cy, 1.0),
+      physToThree(cx - dx, cy, 1.0),
+      physToThree(cx + dx, cy, 1.0),
+      physToThree(cx, cy - dy, 1.0),
+      physToThree(cx, cy + dy, 1.0),
+    ];
+  }, [roadGeometry.bounds]);
+
   useFrame((_, delta) => {
     if (count === 0 || !instancedGeom || !edgeBundle) return;
 
@@ -764,14 +953,11 @@ export function BuildingMassing({
       egoPosThree.set(fallbackCenter[0], fallbackCenter[1], fallbackCenter[2]);
     }
 
-    roadCenterThree.set(fallbackCenter[0], fallbackCenter[1], fallbackCenter[2]);
-
     rayDir.subVectors(egoPosThree, camera.position);
     const rayLenSq = rayDir.lengthSq();
     if (rayLenSq < 1e-4) return;
 
-    roadRayDir.subVectors(roadCenterThree, camera.position);
-    const roadRayLenSq = roadRayDir.lengthSq();
+    const isLowChaseCam = camera.position.y < 6.5;
 
     // Sample up to 6 non-EGO vehicles for foreground sightline clearance
     const activeVehCount = Math.min(6, entities.length);
@@ -791,7 +977,7 @@ export function BuildingMassing({
       1.0,
       FADED_OPACITY / Math.max(0.14, baseFillOpacityRef.current)
     );
-    const lerpRate = 1 - Math.exp(-Math.min(delta, 0.1) * 9.0);
+    const lerpRate = 1 - Math.exp(-Math.min(delta, 0.1) * 14.0);
     let dirty = false;
 
     for (let i = 0; i < count; i++) {
@@ -801,40 +987,58 @@ export function BuildingMassing({
 
       let blocking = false;
 
-      // 1) Camera -> EGO cone (widened)
-      const tEgo =
-        ((bPos.x - camera.position.x) * rayDir.x +
-          (bPos.y - camera.position.y) * rayDir.y +
-          (bPos.z - camera.position.z) * rayDir.z) /
-        rayLenSq;
-      if (tEgo > 0.04 && tEgo < 0.96) {
-        const rx = camera.position.x + rayDir.x * tEgo;
-        const ry = camera.position.y + rayDir.y * tEgo;
-        const rz = camera.position.z + rayDir.z * tEgo;
-        if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 4.5 && ry < b.height + 2.2) {
+      // 0) Low FSD chase camera proximity clearance (never clip inside a roadside facade)
+      if (isLowChaseCam) {
+        const camDistXZ = Math.hypot(bx - camera.position.x, bz - camera.position.z);
+        if (camDistXZ < b.boundRadius + 3.2) {
           blocking = true;
         }
       }
 
-      // 2) Camera -> road corridor center foreground sweep
-      if (!blocking && roadRayLenSq > 1e-4) {
-        const tRoad =
-          ((bPos.x - camera.position.x) * roadRayDir.x +
-            (bPos.y - camera.position.y) * roadRayDir.y +
-            (bPos.z - camera.position.z) * roadRayDir.z) /
-          roadRayLenSq;
-        if (tRoad > 0.04 && tRoad < 0.94) {
-          const rx = camera.position.x + roadRayDir.x * tRoad;
-          const ry = camera.position.y + roadRayDir.y * tRoad;
-          const rz = camera.position.z + roadRayDir.z * tRoad;
-          if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 7.5 && ry < b.height + 2.5) {
+      // 1) Camera -> EGO cone (widened)
+      if (!blocking) {
+        const tEgo =
+          ((bPos.x - camera.position.x) * rayDir.x +
+            (bPos.y - camera.position.y) * rayDir.y +
+            (bPos.z - camera.position.z) * rayDir.z) /
+          rayLenSq;
+        if (tEgo > 0.04 && tEgo < 0.96) {
+          const rx = camera.position.x + rayDir.x * tEgo;
+          const ry = camera.position.y + rayDir.y * tEgo;
+          const rz = camera.position.z + rayDir.z * tEgo;
+          if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 4.8 && ry < b.height + 2.2) {
             blocking = true;
           }
         }
       }
 
+      // 2) Camera -> 5 road corridor anchors foreground sweep (only in overhead/2.5D views)
+      if (!blocking && !isLowChaseCam) {
+        for (let ai = 0; ai < roadAnchors.length; ai++) {
+          const [ax, ay, az] = roadAnchors[ai];
+          roadCenterThree.set(ax, ay, az);
+          roadRayDir.subVectors(roadCenterThree, camera.position);
+          const rLenSq = roadRayDir.lengthSq();
+          if (rLenSq < 1e-4) continue;
+          const tRoad =
+            ((bPos.x - camera.position.x) * roadRayDir.x +
+              (bPos.y - camera.position.y) * roadRayDir.y +
+              (bPos.z - camera.position.z) * roadRayDir.z) /
+            rLenSq;
+          if (tRoad > 0.04 && tRoad < 0.93) {
+            const rx = camera.position.x + roadRayDir.x * tRoad;
+            const ry = camera.position.y + roadRayDir.y * tRoad;
+            const rz = camera.position.z + roadRayDir.z * tRoad;
+            if (Math.hypot(bx - rx, bz - rz) < b.boundRadius + 5.6 && ry < b.height + 2.5) {
+              blocking = true;
+              break;
+            }
+          }
+        }
+      }
+
       // 3) Camera -> active vehicles sightline clearance (up to 6 actors)
-      if (!blocking && activeVehCount > 0) {
+      if (!blocking && !isLowChaseCam && activeVehCount > 0) {
         for (let vi = 0; vi < activeVehCount; vi++) {
           const ent = entities[vi];
           if (!ent || ent.id === 'EGO') continue;

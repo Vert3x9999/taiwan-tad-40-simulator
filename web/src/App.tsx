@@ -292,7 +292,7 @@ export function App() {
         onSelectScenario={handleSelectScenario}
         onToggleTheme={() => toggleTheme()}
         onToggleCameraMode={() =>
-          setCameraMode((m) => (m === '2.5d' ? '2d' : '2.5d'))
+          setCameraMode((m) => (m === '2.5d' ? 'fsd' : m === 'fsd' ? '2d' : '2.5d'))
         }
         onToggleOverlay={handleToggleOverlay}
         onJumpIndex={() => scrollToSelector('#index')}

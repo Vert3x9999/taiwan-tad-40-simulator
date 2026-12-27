@@ -2,7 +2,7 @@ export type ThemeMode = 'dark' | 'light';
 
 export type Locale = 'zh-TW' | 'en';
 
-export type CameraMode = '2d' | '2.5d';
+export type CameraMode = '2d' | '2.5d' | 'fsd';
 
 export type PolicyId =
   | 'fixed_priority'

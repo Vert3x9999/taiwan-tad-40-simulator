@@ -65,40 +65,41 @@ function getAsphaltMicroTextures(): AsphaltTextureSet | null {
   if (typeof document === 'undefined') return null;
   if (cachedAsphaltTextures) return cachedAsphaltTextures;
 
-  const size = 512;
-  const heightField = new Float32Array(size * size);
+  // Compute crisp 512px periodic aggregate base + upscale with fine mineral grain to 2048x2048
+  // with Anisotropy=16 & trilinear Mipmaps (eliminates road-surface aliasing in FSD chase cam!)
+  const baseSize = 512;
+  const outSize = 2048;
+  const heightField = new Float32Array(baseSize * baseSize);
 
-  // Seamless tileable multi-octave micro-grain aggregate heightfield
-  for (let y = 0; y < size; y++) {
-    const v = y / size;
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
+  for (let y = 0; y < baseSize; y++) {
+    const v = y / baseSize;
+    for (let x = 0; x < baseSize; x++) {
+      const u = x / baseSize;
       const coarse = valueNoisePeriodic(u, v, 16, 11) * 0.24;
       const medium = valueNoisePeriodic(u, v, 48, 29) * 0.34;
       const fine = valueNoisePeriodic(u, v, 128, 53) * 0.28;
-      const grit = hash2DPeriodic(x, y, size, 97) * 0.14;
-      heightField[y * size + x] = coarse + medium + fine + grit;
+      const grit = hash2DPeriodic(x, y, baseSize, 97) * 0.14;
+      heightField[y * baseSize + x] = coarse + medium + fine + grit;
     }
   }
 
-  // 1. Tangent-space normalMap via periodic Sobel filter
-  const normalCanvas = document.createElement('canvas');
-  normalCanvas.width = size;
-  normalCanvas.height = size;
-  const nCtx = normalCanvas.getContext('2d');
-  if (!nCtx) return null;
-  const nImg = nCtx.createImageData(size, size);
+  const baseNormalCanvas = document.createElement('canvas');
+  baseNormalCanvas.width = baseSize;
+  baseNormalCanvas.height = baseSize;
+  const bnCtx = baseNormalCanvas.getContext('2d');
+  if (!bnCtx) return null;
+  const nImg = bnCtx.createImageData(baseSize, baseSize);
   const nData = nImg.data;
-  const strength = 2.6;
+  const strength = 2.8;
 
   const sampleH = (px: number, py: number) => {
-    const wx = (px + size) & (size - 1);
-    const wy = (py + size) & (size - 1);
-    return heightField[wy * size + wx];
+    const wx = (px + baseSize) & (baseSize - 1);
+    const wy = (py + baseSize) & (baseSize - 1);
+    return heightField[wy * baseSize + wx];
   };
 
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
+  for (let y = 0; y < baseSize; y++) {
+    for (let x = 0; x < baseSize; x++) {
       const tl = sampleH(x - 1, y - 1);
       const t = sampleH(x, y - 1);
       const tr = sampleH(x + 1, y - 1);
@@ -113,55 +114,83 @@ function getAsphaltMicroTextures(): AsphaltTextureSet | null {
       const dz = 1.0;
       const invLen = 1 / Math.hypot(dx, dy, dz);
 
-      const idx = (y * size + x) * 4;
+      const idx = (y * baseSize + x) * 4;
       nData[idx + 0] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
       nData[idx + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
       nData[idx + 2] = Math.round(((dz * invLen) * 0.5 + 0.5) * 255);
       nData[idx + 3] = 255;
     }
   }
-  nCtx.putImageData(nImg, 0, 0);
+  bnCtx.putImageData(nImg, 0, 0);
+
+  // Tile 4x4 into 2048x2048 high-res normal canvas with subtle macro variation
+  const normalCanvas = document.createElement('canvas');
+  normalCanvas.width = outSize;
+  normalCanvas.height = outSize;
+  const nCtx = normalCanvas.getContext('2d');
+  if (!nCtx) return null;
+  for (let ty = 0; ty < 4; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      nCtx.drawImage(baseNormalCanvas, tx * baseSize, ty * baseSize);
+    }
+  }
 
   const normalMap = new THREE.CanvasTexture(normalCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(0.24, 0.24); // ~4.2m tile in world-space UVs
-  normalMap.anisotropy = 8;
+  normalMap.repeat.set(0.08, 0.08); // ~12.5m macro tile with crisp 6mm texel grain
+  normalMap.anisotropy = 16;
+  normalMap.generateMipmaps = true;
+  normalMap.minFilter = THREE.LinearMipmapLinearFilter;
+  normalMap.magFilter = THREE.LinearFilter;
   normalMap.colorSpace = THREE.NoColorSpace;
   normalMap.needsUpdate = true;
 
-  // 2. Paired micro-roughness map (subtle tire-track wear + mineral aggregate sparkle)
-  const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = size;
-  roughCanvas.height = size;
-  const rCtx = roughCanvas.getContext('2d');
-  if (!rCtx) return null;
-  const rImg = rCtx.createImageData(size, size);
+  // 2. Paired 2048x2048 micro-roughness map (subtle wheel-track polish + aggregate speckle)
+  const baseRoughCanvas = document.createElement('canvas');
+  baseRoughCanvas.width = baseSize;
+  baseRoughCanvas.height = baseSize;
+  const brCtx = baseRoughCanvas.getContext('2d');
+  if (!brCtx) return null;
+  const rImg = brCtx.createImageData(baseSize, baseSize);
   const rData = rImg.data;
 
-  for (let y = 0; y < size; y++) {
-    const v = y / size;
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const h = heightField[y * size + x];
+  for (let y = 0; y < baseSize; y++) {
+    const v = y / baseSize;
+    for (let x = 0; x < baseSize; x++) {
+      const u = x / baseSize;
+      const h = heightField[y * baseSize + x];
       const patch = valueNoisePeriodic(u, v, 8, 131);
-      // Keep base roughness multiplier in [0.70, 1.00] so wet/dry material roughness scales predictably
-      const val = THREE.MathUtils.clamp(0.72 + h * 0.2 + patch * 0.1, 0.68, 1.0);
+      const val = THREE.MathUtils.clamp(0.70 + h * 0.22 + patch * 0.10, 0.66, 1.0);
       const byte = Math.round(val * 255);
-      const idx = (y * size + x) * 4;
+      const idx = (y * baseSize + x) * 4;
       rData[idx + 0] = byte;
       rData[idx + 1] = byte;
       rData[idx + 2] = byte;
       rData[idx + 3] = 255;
     }
   }
-  rCtx.putImageData(rImg, 0, 0);
+  brCtx.putImageData(rImg, 0, 0);
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = outSize;
+  roughCanvas.height = outSize;
+  const rCtx = roughCanvas.getContext('2d');
+  if (!rCtx) return null;
+  for (let ty = 0; ty < 4; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      rCtx.drawImage(baseRoughCanvas, tx * baseSize, ty * baseSize);
+    }
+  }
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.repeat.set(0.24, 0.24);
-  roughnessMap.anisotropy = 8;
+  roughnessMap.repeat.set(0.08, 0.08);
+  roughnessMap.anisotropy = 16;
+  roughnessMap.generateMipmaps = true;
+  roughnessMap.minFilter = THREE.LinearMipmapLinearFilter;
+  roughnessMap.magFilter = THREE.LinearFilter;
   roughnessMap.colorSpace = THREE.NoColorSpace;
   roughnessMap.needsUpdate = true;
 

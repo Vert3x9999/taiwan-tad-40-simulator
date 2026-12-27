@@ -181,38 +181,47 @@ export function LookDevRig({
     gl.outputColorSpace = THREE.SRGBColorSpace;
   }, [gl, recipe.exposure]);
 
-  // Single-frame procedural studio IBL bake (ZERO external HDR/preset fetches)
-  const envResolution = isSoftware || isEco ? 128 : 256;
+  // Single-frame procedural studio IBL bake (512px high-res urban sky reflections; ZERO external HDR fetches)
+  const envResolution = isSoftware || isEco ? 128 : 512;
 
   return (
     <group name="studio-lookdev-rig">
       <Environment resolution={envResolution} frames={1}>
-        {/* (a) Large overhead studio softbox for smooth clay-car roof & hood highlights */}
+        {/* (a) Large overhead urban sky softbox for crisp automotive roof & hood clearcoat streaks */}
         <Lightformer
           form="rect"
-          intensity={recipe.overheadIntensity}
+          intensity={recipe.overheadIntensity * 1.15}
           color={recipe.overheadColor}
-          position={[0, 14, 0]}
+          position={[0, 16, 0]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={[28, 20, 1]}
+          scale={[34, 24, 1]}
         />
-        {/* (b) Cool side rim strip accentuating curved fenders, pillars, and scooter fairings */}
+        {/* (b) Primary cool horizon sky-strip accentuating curved Model Y fenders & obsidian glazing */}
         <Lightformer
           form="rect"
-          intensity={recipe.rimIntensity}
+          intensity={recipe.rimIntensity * 1.25}
           color={recipe.rimColor}
-          position={[-15, 7.5, -11]}
+          position={[-16, 7.2, -12]}
           rotation={[0, Math.PI / 4, 0]}
-          scale={[20, 4.5, 1]}
+          scale={[24, 4.2, 1]}
         />
-        {/* (c) Subtle warm-grey ground bounce lifting wheel arches and lower rocker panels */}
+        {/* (c) Opposite warm-neutral urban specular strip for balanced 360-deg clearcoat wrap */}
+        <Lightformer
+          form="rect"
+          intensity={recipe.rimIntensity * 0.92}
+          color={theme === 'dark' ? '#DCE6F8' : '#FFF7EB'}
+          position={[18, 8.5, 11]}
+          rotation={[0, -Math.PI * 0.72, 0]}
+          scale={[22, 3.6, 1]}
+        />
+        {/* (d) Subtle ground bounce lifting lower rocker panels and gunmetal turbine rims */}
         <Lightformer
           form="rect"
           intensity={recipe.bounceIntensity}
           color={recipe.bounceColor}
           position={[0, -5, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={[34, 34, 1]}
+          scale={[38, 38, 1]}
         />
       </Environment>
 

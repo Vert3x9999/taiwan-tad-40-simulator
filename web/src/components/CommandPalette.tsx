@@ -148,15 +148,19 @@ export function CommandPalette({
             <Command.Item
               value={
                 locale === 'en'
-                  ? 'Switch 2D CAD 2.5D Isometric Camera projection'
-                  : '切換 2D 平面 2.5D 等角 視角 相機 camera'
+                  ? 'Switch 2D CAD 2.5D Isometric FSD Chase Camera projection'
+                  : '切換 2D 平面 2.5D 等角 FSD 追尾 視角 相機 camera'
               }
               onSelect={() => runAndClose(onToggleCameraMode)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleCamera')}</span>
               <span className="text-[var(--text-muted)]">
-                {cameraMode === '2.5d' ? t('cmdkCam25To2') : t('cmdkCam2To25')}
+                {cameraMode === '2.5d'
+                  ? t('cmdkCam25To2')
+                  : cameraMode === 'fsd'
+                    ? t('cmdkCamFsdTo2')
+                    : t('cmdkCam2To25')}
               </span>
             </Command.Item>
 

@@ -484,7 +484,9 @@ function ArchitecturalStructuresInstanced({
   const mirrorHoodRef = useRef<THREE.InstancedMesh>(null);
   const mirrorGlassRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
+  const treeBranchRef = useRef<THREE.InstancedMesh>(null);
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
+  const treeCanopyLightRef = useRef<THREE.InstancedMesh>(null);
   const treeShadowRef = useRef<THREE.InstancedMesh>(null);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
 
@@ -702,25 +704,91 @@ function ArchitecturalStructuresInstanced({
       trees.forEach((p, i) => {
         const R = p.radius ?? def.radius;
         const H = p.height ?? def.height;
+        const yawBase = hashPropUnit(p, i, 701) * Math.PI * 2;
+        const pYaw: StaticProp = { ...p, heading: yawBase };
+
+        // Tapered main trunk
         composePropMatrix(
           m,
-          p,
-          [0, H * 0.28, 0],
-          [def.pole_radius, H * 0.56, def.pole_radius]
+          pYaw,
+          [0, H * 0.25, 0],
+          [def.pole_radius * 0.92, H * 0.50, def.pole_radius * 0.92]
         );
         treeTrunkRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0, H * 0.68, 0], [R, H * 0.42, R]);
-        treeCanopyRef.current?.setMatrixAt(i, m);
+
+        // Two angled secondary branches splitting out toward upper crown
         composePropMatrix(
           m,
-          p,
+          pYaw,
+          [R * 0.22, H * 0.48, R * 0.08],
+          [def.pole_radius * 0.46, H * 0.28, def.pole_radius * 0.46],
+          [0.14, 0, -0.52]
+        );
+        treeBranchRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.20, H * 0.45, -R * 0.14],
+          [def.pole_radius * 0.42, H * 0.25, def.pole_radius * 0.42],
+          [-0.22, 0.3, 0.48]
+        );
+        treeBranchRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        // Lower / core 2 dark-olive foliage clusters (staggered asymmetrical crown)
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.26, H * 0.62, R * 0.18],
+          [R * 0.72, H * 0.27, R * 0.68],
+          [0.12, 0.6, -0.08]
+        );
+        treeCanopyRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [R * 0.30, H * 0.59, -R * 0.20],
+          [R * 0.68, H * 0.24, R * 0.64],
+          [-0.1, 1.4, 0.14]
+        );
+        treeCanopyRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        // Upper 2 sun-kissed slightly lighter foliage clusters
+        composePropMatrix(
+          m,
+          pYaw,
+          [R * 0.06, H * 0.78, R * 0.04],
+          [R * 0.66, H * 0.26, R * 0.64],
+          [0.08, 2.1, 0.06]
+        );
+        treeCanopyLightRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.16, H * 0.70, -R * 0.24],
+          [R * 0.54, H * 0.22, R * 0.52],
+          [-0.14, 0.9, -0.1]
+        );
+        treeCanopyLightRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
           [0, 0.008, 0],
-          [R * 2.2, R * 2.2, 1],
+          [R * 2.35, R * 2.35, 1],
           [-Math.PI / 2, 0, 0]
         );
         treeShadowRef.current?.setMatrixAt(i, m);
       });
-      [treeTrunkRef, treeCanopyRef, treeShadowRef].forEach((r) => {
+      [
+        treeTrunkRef,
+        treeBranchRef,
+        treeCanopyRef,
+        treeCanopyLightRef,
+        treeShadowRef,
+      ].forEach((r) => {
         if (r.current) r.current.instanceMatrix.needsUpdate = true;
       });
     }
@@ -1017,19 +1085,43 @@ function ArchitecturalStructuresInstanced({
             castShadow
             receiveShadow
           >
-            <cylinderGeometry args={[0.85, 1.1, 1, 10]} />
-            <meshStandardMaterial color={palette.treeTrunk} roughness={0.9} />
+            <cylinderGeometry args={[0.72, 1.12, 1, 10]} />
+            <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
           </instancedMesh>
           <instancedMesh
-            ref={treeCanopyRef}
-            args={[undefined, undefined, trees.length]}
+            ref={treeBranchRef}
+            args={[undefined, undefined, trees.length * 2]}
             castShadow
             receiveShadow
           >
-            <dodecahedronGeometry args={[1, 1]} />
+            <cylinderGeometry args={[0.55, 0.92, 1, 8]} />
+            <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
+          </instancedMesh>
+          <instancedMesh
+            ref={treeCanopyRef}
+            args={[undefined, undefined, trees.length * 2]}
+            castShadow
+            receiveShadow
+          >
+            <icosahedronGeometry args={[1, 1]} />
             <meshStandardMaterial
               color={palette.treeFoliage}
-              roughness={0.86}
+              roughness={0.88}
+              flatShading
+            />
+          </instancedMesh>
+          <instancedMesh
+            ref={treeCanopyLightRef}
+            args={[undefined, undefined, trees.length * 2]}
+            castShadow
+            receiveShadow
+          >
+            <icosahedronGeometry args={[1, 1]} />
+            <meshStandardMaterial
+              color={palette.treeFoliage}
+              emissive="#18261A"
+              emissiveIntensity={0.22}
+              roughness={0.84}
               flatShading
             />
           </instancedMesh>

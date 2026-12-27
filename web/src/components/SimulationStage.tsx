@@ -1498,6 +1498,19 @@ export function SimulationStage({
                   >
                     {t('dockCam25d')}
                   </button>
+                  <button
+                    type="button"
+                    data-testid="camera-fsd"
+                    aria-pressed={cameraMode === 'fsd'}
+                    onClick={() => onChangeCameraMode('fsd')}
+                    className={`${dockBtnClass} ${
+                      cameraMode === 'fsd'
+                        ? 'text-[var(--text)] underline underline-offset-4'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('dockCamFsd')}
+                  </button>
                 </div>
 
                 <span className="opacity-25 hidden sm:inline">|</span>

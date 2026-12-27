@@ -179,9 +179,29 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   );
 
   const goal = cameraMode === '2d' ? fit2d : fit25d;
+  const fsdPosTarget = useMemo(() => new THREE.Vector3(), []);
+  const fsdLookTarget = useMemo(() => new THREE.Vector3(), []);
+  const fsdLookCurrentRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const fsdSnappedRef = useRef(false);
+  const prevCameraModeRef = useRef<CameraMode>(cameraMode);
 
   useEffect(() => {
     const controls = controlsRef.current;
+    const prevMode = prevCameraModeRef.current;
+    prevCameraModeRef.current = cameraMode;
+
+    if (cameraMode === 'fsd') {
+      fsdSnappedRef.current = false;
+      transitioningRef.current = false;
+      return;
+    }
+
+    if (prevMode === 'fsd' && controls) {
+      // Seed OrbitControls target from FSD look target for a smooth exit glide
+      controls.target.copy(fsdLookCurrentRef.current);
+      controls.update();
+    }
+
     if (!initializedRef.current) {
       initializedRef.current = true;
       camera.up.set(0, 1, 0);
@@ -203,9 +223,50 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   }, [camera, cameraMode, scenarioCode, goal]);
 
   useFrame((_, delta) => {
-    if (!transitioningRef.current) return;
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.16);
     const controls = controlsRef.current;
+
+    // Tesla FSD Chase Camera: 8.4m behind Model Y center (~6.0m behind tail), 3.25m high, looking 14m ahead, FOV 43°
+    if (cameraMode === 'fsd') {
+      const liveFrame = useSimStore.getState().liveFrame;
+      const ego = liveFrame?.entities.find((e) => e.id === 'EGO') ?? null;
+      if (ego) {
+        const fwdX = Math.cos(ego.heading);
+        const fwdY = Math.sin(ego.heading);
+        const camPhysX = ego.x - fwdX * 8.4;
+        const camPhysY = ego.y - fwdY * 8.4;
+        const lookPhysX = ego.x + fwdX * 14.0;
+        const lookPhysY = ego.y + fwdY * 14.0;
+
+        const [cx, cy, cz] = physToThree(camPhysX, camPhysY, 3.25);
+        const [lx, ly, lz] = physToThree(lookPhysX, lookPhysY, 0.45);
+        fsdPosTarget.set(cx, cy, cz);
+        fsdLookTarget.set(lx, ly, lz);
+
+        camera.up.set(0, 1, 0);
+        if (!fsdSnappedRef.current) {
+          camera.position.copy(fsdPosTarget);
+          fsdLookCurrentRef.current.copy(fsdLookTarget);
+          if (camera instanceof THREE.PerspectiveCamera) {
+            camera.fov = 43;
+            camera.updateProjectionMatrix();
+          }
+          camera.lookAt(fsdLookCurrentRef.current);
+          fsdSnappedRef.current = true;
+        } else {
+          damp3(camera.position, fsdPosTarget, 0.18, dt);
+          damp3(fsdLookCurrentRef.current, fsdLookTarget, 0.18, dt);
+          camera.lookAt(fsdLookCurrentRef.current);
+          if (camera instanceof THREE.PerspectiveCamera) {
+            damp(camera, 'fov', 43, 0.18, dt);
+            camera.updateProjectionMatrix();
+          }
+        }
+      }
+      return;
+    }
+
+    if (!transitioningRef.current) return;
 
     damp3(camera.position, goal.position, 0.2, dt);
 
@@ -258,6 +319,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
       <OrbitControls
         ref={controlsRef}
         makeDefault
+        enabled={cameraMode !== 'fsd'}
         enableDamping
         dampingFactor={0.08}
         enableRotate={cameraMode === '2.5d'}
@@ -443,12 +505,13 @@ export function SceneCanvas({
                 theme={theme}
               />
 
-              {/* Minimalist contextual perimeter buildings (urban/alley/market/school/roundabout only) */}
+              {/* Solid modern urban digital twin buildings (Rule 3 25m road-end exclusion + lit night windows) */}
               {scenario && (
                 <BuildingMassing
                   roadGeometry={roadGeometry}
                   scenario={scenario}
                   theme={theme}
+                  climate={activeClimate}
                 />
               )}
 
