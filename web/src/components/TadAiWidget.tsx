@@ -84,6 +84,55 @@ interface ChatMessage {
   loggedUnmapped?: boolean;
 }
 
+function sanitizeBackendActions(raw: unknown): AiActionCard[] {
+  if (!Array.isArray(raw)) return [];
+  const validUiActions = new Set<AiUiActionType>([
+    'camera_2d',
+    'camera_25d',
+    'camera_fsd',
+    'enable_slowmo',
+    'toggle_light',
+    'toggle_dark',
+    'open_cmdk',
+    'toggle_obb',
+    'scroll_opendata',
+  ]);
+  const out: AiActionCard[] = [];
+  for (let i = 0; i < raw.length && out.length < 3; i++) {
+    const item = raw[i] as Record<string, unknown> | null;
+    if (!item || typeof item !== 'object') continue;
+    const label = typeof item.label === 'string' ? item.label.trim() : '';
+    if (!label) continue;
+    if (item.kind === 'jump' && item.preset && typeof item.preset === 'object') {
+      const p = item.preset as Record<string, unknown>;
+      const code = typeof p.code === 'string' ? p.code.trim().toUpperCase() : '';
+      if (/^S(?:0[1-9]|[1-3][0-9]|40)$/.test(code)) {
+        out.push({
+          id: typeof item.id === 'string' && item.id ? item.id : `colab-jump-${i}`,
+          kind: 'jump',
+          label,
+          preset: {
+            ...(p as unknown as ScenarioDeepLinkPreset),
+            code,
+          },
+        });
+      }
+    } else if (
+      item.kind === 'ui_action' &&
+      typeof item.uiAction === 'string' &&
+      validUiActions.has(item.uiAction as AiUiActionType)
+    ) {
+      out.push({
+        id: typeof item.id === 'string' && item.id ? item.id : `colab-act-${i}`,
+        kind: 'ui_action',
+        label,
+        uiAction: item.uiAction as AiUiActionType,
+      });
+    }
+  }
+  return out;
+}
+
 function isLocalStaticPreview(): boolean {
   if (typeof window === 'undefined') return true;
   const h = window.location.hostname;
@@ -158,6 +207,7 @@ export function TadAiWidget({
     const localEval = evaluateLocalTadQuery(question, locale, scenarios, activeCode);
     let finalAnswer = localEval.answer;
     let finalSources: AiSourceRef[] = [...localEval.sources];
+    let finalActions: AiActionCard[] = [...localEval.actions];
     let loggedUnmapped = false;
 
     if (localEval.isUnmapped) {
@@ -208,7 +258,8 @@ export function TadAiWidget({
             ok?: boolean;
             mode?: ComputeMode;
             answer?: string;
-            sources?: Array<{ title?: string; href?: string }>;
+            sources?: Array<{ title?: string; href?: string; kind?: string; scrollTarget?: string }>;
+            suggested_actions?: unknown[];
             loggedUnmapped?: boolean;
           };
           if (data.mode) {
@@ -218,18 +269,33 @@ export function TadAiWidget({
             finalAnswer = data.answer.trim();
           }
           if (Array.isArray(data.sources) && data.sources.length > 0) {
-            const webRefs: AiSourceRef[] = data.sources
-              .filter((s) => s.href && /^https?:\/\//i.test(s.href))
+            const parsedRefs: AiSourceRef[] = data.sources
+              .filter((s) => (s.href && /^https?:\/\//i.test(s.href)) || (s.scrollTarget && s.title))
               .slice(0, 3)
-              .map((s, idx) => ({
-                id: `web-${Date.now()}-${idx}`,
-                title: (s.title || s.href || '').trim(),
-                kind: 'web',
-                href: s.href!.trim(),
-              }));
-            if (webRefs.length > 0) {
-              finalSources = [...webRefs, ...finalSources].slice(0, 4);
+              .map((s, idx) =>
+                s.href && /^https?:\/\//i.test(s.href)
+                  ? {
+                      id: `web-${Date.now()}-${idx}`,
+                      title: (s.title || s.href).trim(),
+                      kind: 'web' as const,
+                      href: s.href.trim(),
+                    }
+                  : {
+                      id: `srv-int-${Date.now()}-${idx}`,
+                      title: (s.title || '').trim(),
+                      kind: 'internal' as const,
+                      scrollTarget: s.scrollTarget,
+                    }
+              );
+            if (parsedRefs.length > 0) {
+              finalSources = [...parsedRefs, ...finalSources].slice(0, 4);
             }
+          }
+          const colabActions = sanitizeBackendActions(data.suggested_actions);
+          if (colabActions.length > 0) {
+            const seenLabels = new Set(colabActions.map((a) => a.label));
+            const merged = [...colabActions, ...finalActions.filter((a) => !seenLabels.has(a.label))];
+            finalActions = merged.slice(0, 3);
           }
           if (data.loggedUnmapped) {
             loggedUnmapped = true;
@@ -262,7 +328,7 @@ export function TadAiWidget({
       domain: localEval.domain,
       notStandalone: localEval.notStandalone,
       sources: finalSources,
-      actions: localEval.actions,
+      actions: finalActions,
       loggedUnmapped,
     };
     setMessages((prev) => [...prev, botMsg]);
@@ -381,21 +447,21 @@ export function TadAiWidget({
         <div
           data-testid="tad-ai-panel"
           data-lenis-prevent
-          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-2xl flex flex-col border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] shadow-xl overflow-hidden"
+          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-2xl flex flex-col border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] shadow-xl overflow-hidden"
         >
           {/* Header: clean title + status dot + tiny gear icon (Colab settings strictly collapsed by default) */}
-          <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+          <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="font-mono-tech text-[11px] tracking-[0.10em] text-[var(--text)] uppercase truncate">
                   {t('aiPanelTitle')}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 font-mono-tech text-[9.5px]">
+                <div className="flex items-center gap-2 mt-0.5 font-mono-tech text-[9.5px] min-w-0">
                   <span
                     data-testid="ai-compute-status"
                     data-compute-mode={computeMode}
                     style={{ color: computeModeColor }}
-                    className="shrink-0"
+                    className="truncate"
                   >
                     ● {computeModeLabel}
                   </span>
@@ -433,16 +499,16 @@ export function TadAiWidget({
             {settingsOpen && (
               <div
                 data-testid="ai-compute-drawer"
-                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 text-[10.5px]"
+                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 text-[10.5px] min-w-0 overflow-x-hidden"
               >
                 <p
                   data-testid="ai-colab-advanced-notice"
-                  className="text-[10.5px] leading-snug text-[var(--text-muted)] bg-[var(--surface)]/80 border border-[var(--border)] rounded px-2 py-1.5"
+                  className="text-[10.5px] leading-snug text-[var(--text-muted)] bg-[var(--surface)]/80 border border-[var(--border)] rounded px-2 py-1.5 min-w-0 break-words [overflow-wrap:anywhere]"
                 >
                   {t('aiColabAdvancedNotice')}
                 </p>
-                <div className="font-mono-tech">
-                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
+                <div className="font-mono-tech min-w-0">
+                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1 break-words">
                     {t('aiColabUrlLabel')}
                   </label>
                   <input
@@ -451,11 +517,11 @@ export function TadAiWidget({
                     value={colabUrl}
                     onChange={(e) => setColabUrl(e.target.value)}
                     placeholder={t('aiColabUrlPlaceholder')}
-                    className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </div>
-                <div className="font-mono-tech">
-                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
+                <div className="font-mono-tech min-w-0">
+                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1 break-words">
                     {t('aiColabTokenLabel')}
                   </label>
                   <input
@@ -464,10 +530,10 @@ export function TadAiWidget({
                     value={colabToken}
                     onChange={(e) => setColabToken(e.target.value)}
                     placeholder={t('aiColabTokenPlaceholder')}
-                    className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px] min-w-0">
                   <button
                     type="button"
                     data-testid="ai-colab-test"
@@ -489,7 +555,7 @@ export function TadAiWidget({
                 {colabStatusMsg && (
                   <div
                     data-testid="ai-colab-test-msg"
-                    className="font-mono-tech text-[9.5px] leading-snug text-[var(--text-muted)] break-words"
+                    className="font-mono-tech text-[9.5px] leading-snug text-[var(--text-muted)] min-w-0 break-words [overflow-wrap:anywhere]"
                   >
                     {colabStatusMsg}
                   </div>
@@ -502,16 +568,16 @@ export function TadAiWidget({
           <div
             ref={scrollRef}
             data-lenis-prevent
-            className="flex-1 overflow-y-auto tad-scroll px-3.5 py-3 space-y-3 text-[12px] leading-relaxed"
+            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden tad-scroll px-3.5 py-3 space-y-3 text-[12px] leading-relaxed"
           >
             {/* Welcome Card + Global Quick Question Pills */}
-            <div className="space-y-2">
-              <div className="p-2.5 border border-[var(--border)] bg-[var(--bg)] text-[var(--text)]">
+            <div className="space-y-2 min-w-0 max-w-full">
+              <div className="p-2.5 border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
                 {t('aiWelcome')}
               </div>
               <div
                 data-testid="tad-ai-quick-pills"
-                className="flex flex-wrap gap-1.5"
+                className="flex flex-wrap gap-1.5 min-w-0 max-w-full"
               >
                 {quickQuestions.map((qq) => (
                   <button
@@ -519,7 +585,7 @@ export function TadAiWidget({
                     type="button"
                     data-testid={qq.id}
                     onClick={() => void handleAsk(qq.text)}
-                    className="px-2 py-1 border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--ehmi)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[10px] leading-snug text-left cursor-pointer transition-colors duration-150"
+                    className="max-w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--ehmi)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[10px] leading-snug text-left whitespace-normal break-words [overflow-wrap:anywhere] cursor-pointer transition-colors duration-150"
                   >
                     {qq.text}
                   </button>
@@ -535,46 +601,48 @@ export function TadAiWidget({
                 data-ai-domain={msg.domain ?? undefined}
                 className={
                   msg.role === 'user'
-                    ? 'ml-8 p-2.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)]'
-                    : 'mr-1 border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text)] divide-y divide-[var(--border)]'
+                    ? 'ml-6 max-w-[calc(100%-24px)] min-w-0 overflow-hidden p-2.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)]'
+                    : 'w-full max-w-full min-w-0 overflow-hidden border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text)] divide-y divide-[var(--border)]'
                 }
               >
                 {msg.role === 'user' ? (
-                  <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                  <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0">
+                    {msg.text}
+                  </div>
                 ) : (
                   <>
                     {/* Section 1: Concise Direct Answer */}
-                    <div data-testid="ai-section-answer" className="p-2.5 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[9.5px] tracking-[0.08em] uppercase">
+                    <div data-testid="ai-section-answer" className="p-2.5 space-y-1.5 min-w-0 overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[9.5px] tracking-[0.08em] uppercase min-w-0">
                         <span
-                          className={
+                          className={`min-w-0 break-words ${
                             msg.tier === 1
                               ? 'text-[var(--ehmi)]'
                               : msg.tier === 2
                                 ? 'text-[var(--text)]'
                                 : 'text-[var(--text-muted)]'
-                          }
+                          }`}
                         >
                           ● {badgeLabel(msg)}
                         </span>
                         {msg.notStandalone && (
                           <span
                             data-testid="ai-not-standalone-tag"
-                            className="px-1.5 py-0.5 border border-[var(--border-strong)] text-[9px] text-[var(--text-muted)]"
+                            className="px-1.5 py-0.5 border border-[var(--border-strong)] text-[9px] text-[var(--text-muted)] max-w-full break-words"
                           >
                             {t('aiNotStandaloneTag')}
                           </span>
                         )}
                       </div>
 
-                      <div className="whitespace-pre-wrap break-words text-[12px] leading-[1.6] text-[var(--text)]">
+                      <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[12px] leading-[1.6] text-[var(--text)]">
                         {msg.text}
                       </div>
 
                       {msg.loggedUnmapped && (
                         <div
                           data-testid="ai-unmapped-badge"
-                          className="font-mono-tech text-[9.5px] text-[var(--text-muted)] pt-1"
+                          className="font-mono-tech text-[9.5px] text-[var(--text-muted)] pt-1 break-words [overflow-wrap:anywhere]"
                         >
                           {t('aiUnmappedLogged')}
                         </div>
@@ -583,12 +651,12 @@ export function TadAiWidget({
 
                     {/* Section 2: Cited Sources (Internal anchors or real verified web URLs — NEVER fabricated) */}
                     {msg.sources && msg.sources.length > 0 && (
-                      <div data-testid="ai-section-sources" className="px-2.5 py-2 space-y-1.5">
-                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)] flex items-center gap-1">
+                      <div data-testid="ai-section-sources" className="px-2.5 py-2 space-y-1.5 min-w-0 overflow-hidden">
+                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)] flex items-center gap-1 min-w-0">
                           <BookOpen className="w-2.5 h-2.5 shrink-0" />
-                          <span>{t('aiSourcesHeading')}</span>
+                          <span className="truncate">{t('aiSourcesHeading')}</span>
                         </div>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
                           {msg.sources.map((src) =>
                             src.kind === 'web' && src.href ? (
                               <a
@@ -597,9 +665,9 @@ export function TadAiWidget({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 data-testid="ai-source-link"
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full transition-colors duration-150"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full min-w-0 overflow-hidden transition-colors duration-150"
                               >
-                                <span className="truncate">{src.title}</span>
+                                <span className="truncate min-w-0">{src.title}</span>
                                 <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                               </a>
                             ) : (
@@ -613,9 +681,9 @@ export function TadAiWidget({
                                     setOpen(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full cursor-pointer transition-colors duration-150"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full min-w-0 overflow-hidden cursor-pointer transition-colors duration-150"
                               >
-                                <span className="truncate">{src.title}</span>
+                                <span className="truncate min-w-0">{src.title}</span>
                               </button>
                             )
                           )}
@@ -625,11 +693,11 @@ export function TadAiWidget({
 
                     {/* Section 3: Bottom Jump / One-Click UI Action Cards */}
                     {msg.actions && msg.actions.length > 0 && (
-                      <div data-testid="ai-section-actions" className="p-2.5 space-y-1.5 bg-[var(--surface)]/50">
-                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)]">
+                      <div data-testid="ai-section-actions" className="p-2.5 space-y-1.5 bg-[var(--surface)]/50 min-w-0 overflow-hidden">
+                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)] truncate">
                           {t('aiActionsHeading')}
                         </div>
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-col gap-1.5 min-w-0">
                           {msg.actions.map((act) =>
                             act.kind === 'jump' && act.preset ? (
                               <button
@@ -640,9 +708,9 @@ export function TadAiWidget({
                                 data-jump-severity={act.preset.crashSeverity ?? ''}
                                 data-jump-opponent={act.preset.opponentMode ?? ''}
                                 onClick={() => handleActionClick(act)}
-                                className="w-full px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
+                                className="w-full max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
                               >
-                                <span className="min-w-0 break-words">
+                                <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                                   {t('aiJumpPrefix')}
                                   {act.label}
                                 </span>
@@ -655,9 +723,9 @@ export function TadAiWidget({
                                 data-testid="ai-action-btn"
                                 data-action-type={act.uiAction ?? ''}
                                 onClick={() => handleActionClick(act)}
-                                className="w-full px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
+                                className="w-full max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
                               >
-                                <span className="min-w-0 break-words">
+                                <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                                   [ {act.label} ]
                                 </span>
                                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
@@ -673,7 +741,7 @@ export function TadAiWidget({
             ))}
 
             {thinking && (
-              <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] px-1">
+              <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] px-1 break-words">
                 {t('aiThinking')}
               </div>
             )}
@@ -682,7 +750,7 @@ export function TadAiWidget({
           {/* Input Bar */}
           <form
             onSubmit={handleSubmit}
-            className="p-2.5 border-t border-[var(--border)] bg-[var(--bg)] flex items-center gap-1.5"
+            className="p-2.5 border-t border-[var(--border)] bg-[var(--bg)] flex items-center gap-1.5 min-w-0 overflow-hidden"
           >
             <input
               ref={inputRef}

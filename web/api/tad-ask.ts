@@ -9,7 +9,17 @@ type ComputeMode = 'colab_gpu' | 'standard_api' | 'local_kb';
 
 interface WebSource {
   title: string;
-  href: string;
+  href?: string;
+  kind?: 'web' | 'internal';
+  scrollTarget?: string;
+}
+
+interface SuggestedAction {
+  id?: string;
+  kind: 'jump' | 'ui_action';
+  label: string;
+  preset?: Record<string, unknown>;
+  uiAction?: string;
 }
 
 interface AskPayload {
@@ -41,10 +51,10 @@ interface VercelRes {
 }
 
 const SYSTEM_PROMPT_ZH =
-  '你是台灣 Tesla TAD (原 FSD Supervised) 40 情境 1:1 公制物理研究工作台的全域顧問。請用繁體中文、精簡工程語氣（120–180 字內）回答台灣路測規範、Level 2 輔助駕駛責任邊界、網站操作、道路工程或突發異常路況處置，並明確提醒 TAD 仍屬 Level 2 輔助駕駛、駕駛人須隨時監控接管且負完全責任。嚴禁捏造官方數據或外部網址。';
+  '你是台灣 Tesla TAD (原 FSD Supervised) 40 情境 1:1 公制物理研究工作台的全域顧問。請用繁體中文、精簡工程語氣（120–180 字內）回答網站名詞（訊號靈敏度含偵測率／誤讀率／eHMI 覆寫；4 大指標含死鎖率／平均脫困時間／P95 等待時間／最小 TTC；OBB／視線盲區／CBF 控制障礙函數；4 種協商策略；2D/2.5D/FSD 視角與快捷鍵）、台灣道路工程規範（Model Y 4.79×1.92m、3.25m 車道、4 角待轉區、里嶺大橋 2汽車+1機車道、國道右側 3.00m 路肩）、40 題情境或突發路況處置，並明確提醒 TAD 仍屬 SAE Level 2 輔助駕駛、駕駛人須全程監控隨時接手且負完全責任。嚴禁捏造官方數據或外部網址。';
 
 const SYSTEM_PROMPT_EN =
-  'You are the global engineering advisor for the Taiwan Tesla TAD (formerly FSD Supervised) 40-Scenario 1:1 Metric Physics Workbench. Reply concisely in English (90–140 words) on Taiwan road-testing practices, Level 2 supervised driving boundaries, workbench controls, or rare edge cases. Explicitly note TAD remains Level 2 requiring full driver supervision. Never fabricate official telemetry or URLs.';
+  'You are the global engineering advisor for the Taiwan Tesla TAD (formerly FSD Supervised) 40-Scenario 1:1 Metric Physics Workbench. Reply concisely in English (90–140 words) covering UI parameters (Signal Sensitivity: Detection Rate, Misread Rate, eHMI Override; Run Metrics: Deadlock Rate, Mean Recovery, P95 Wait, Min TTC; OBB, Blind Spots, CBF; 4 Policies; 2D/2.5D/FSD & shortcuts), Taiwan road engineering specs (2025 Model Y 4.79x1.92m, 3.25m lanes, 4-corner turn boxes, Liling Bridge, 3.00m right freeway shoulder), 40 scenarios, or edge cases. Explicitly note TAD remains SAE Level 2 requiring continuous driver supervision. Never fabricate official telemetry or URLs.';
 
 /**
  * Strictly validate that a Colab tunnel endpoint uses https:// and does not point to private/loopback addresses.
@@ -97,7 +107,13 @@ async function queryColabGpu(
   question: string,
   locale: 'zh-TW' | 'en',
   activeCode: string
-): Promise<{ text: string; sources: WebSource[]; gpu?: string; model?: string } | null> {
+): Promise<{
+  text: string;
+  sources: WebSource[];
+  suggested_actions: SuggestedAction[];
+  gpu?: string;
+  model?: string;
+} | null> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
@@ -117,7 +133,8 @@ async function queryColabGpu(
   const data = (await res.json()) as {
     answer?: string;
     text?: string;
-    sources?: Array<{ title?: string; href?: string }>;
+    sources?: Array<{ title?: string; href?: string; kind?: string; scrollTarget?: string }>;
+    suggested_actions?: SuggestedAction[];
     gpu?: string;
     model?: string;
   };
@@ -126,11 +143,27 @@ async function queryColabGpu(
   const sources: WebSource[] = [];
   for (const s of data.sources ?? []) {
     if (s.href && /^https?:\/\//i.test(s.href)) {
-      sources.push({ title: (s.title || s.href).trim(), href: s.href.trim() });
-      if (sources.length >= 4) break;
+      sources.push({ title: (s.title || s.href).trim(), href: s.href.trim(), kind: 'web' });
+    } else if (s.title && s.scrollTarget && s.scrollTarget.startsWith('#')) {
+      sources.push({ title: s.title.trim(), kind: 'internal', scrollTarget: s.scrollTarget });
+    }
+    if (sources.length >= 4) break;
+  }
+  const suggested_actions: SuggestedAction[] = [];
+  for (const act of data.suggested_actions ?? []) {
+    if (!act || typeof act !== 'object' || typeof act.label !== 'string' || !act.label.trim()) continue;
+    if (act.kind === 'jump' || act.kind === 'ui_action') {
+      suggested_actions.push({
+        id: typeof act.id === 'string' ? act.id : undefined,
+        kind: act.kind,
+        label: act.label.trim(),
+        preset: act.kind === 'jump' && act.preset ? act.preset : undefined,
+        uiAction: act.kind === 'ui_action' ? act.uiAction : undefined,
+      });
+      if (suggested_actions.length >= 3) break;
     }
   }
-  return { text, sources, gpu: data.gpu, model: data.model };
+  return { text, sources, suggested_actions, gpu: data.gpu, model: data.model };
 }
 
 /**
@@ -425,6 +458,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   let provider = 'local-kb-fallback';
   let aiAnswer: string | null = null;
   let webSources: WebSource[] = [];
+  let suggestedActions: SuggestedAction[] = [];
   let fallbackNotice: string | null = null;
 
   // Stage 1: Colab GPU Dual-Track Proxy (8s timeout)
@@ -434,6 +468,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       if (colabRes) {
         aiAnswer = colabRes.text;
         webSources = colabRes.sources;
+        suggestedActions = colabRes.suggested_actions;
         mode = 'colab_gpu';
         provider = colabRes.gpu ? `colab:${colabRes.gpu}` : 'colab-gpu';
       } else {
@@ -519,6 +554,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     provider,
     answer: aiAnswer || body.fallbackReply || '',
     sources: mode === 'local_kb' ? [] : webSources,
+    suggested_actions: mode === 'colab_gpu' ? suggestedActions : [],
     fallbackNotice,
     loggedUnmapped: Boolean(unmappedRecord),
     unmappedRecord,

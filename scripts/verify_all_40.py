@@ -2011,6 +2011,76 @@ def evaluate_ledger_checks(
         reg043_errs,
     )
 
+    # REG-044 (Self-Learned): Full UI glossary KB with fuzzy Chinese matching, default-collapsed Colab settings,
+    # zero horizontal clipping guards, and valid 4-cell Colab GPU Server Notebook returning unified schema
+    reg044_errs: list[str] = []
+    kb_path = ROOT / "web" / "src" / "data" / "siteKnowledgeBase.ts"
+    nb_path = ROOT / "sim_colab" / "TAD_AI_Colab_GPU_Server.ipynb"
+    if not kb_path.exists():
+        reg044_errs.append("Missing web/src/data/siteKnowledgeBase.ts")
+    else:
+        kb_src = kb_path.read_text(encoding="utf-8")
+        for tok in (
+            "kb-signal-sensitivity",
+            "kb-kpi-metrics",
+            "kb-policies-4",
+            "kb-obb-blindspot-cbf",
+            "kb-camera-shortcuts",
+            "kb-layers-matrix-theme",
+            "kb-opendata-colab",
+            "kb-engineering-physics",
+            "kb-tad-regulation",
+            "normalizeQuery",
+            "cjkBigramHits",
+            "訊號靈敏度",
+            "偵測率",
+            "誤讀率",
+            "eHMI 覆寫",
+            "控制障礙函數",
+        ):
+            if tok not in kb_src:
+                reg044_errs.append(f"siteKnowledgeBase.ts missing {tok}")
+    if ai_widget_path.exists():
+        w_src_44 = ai_widget_path.read_text(encoding="utf-8")
+        for tok in (
+            "useState(false)",
+            "ai-colab-advanced-notice",
+            "overflow-x-hidden",
+            "[overflow-wrap:anywhere]",
+            "sanitizeBackendActions",
+            "suggested_actions",
+        ):
+            if tok not in w_src_44:
+                reg044_errs.append(f"TadAiWidget.tsx missing REG-044 guard {tok}")
+    if ai_api_path.exists():
+        a_src_44 = ai_api_path.read_text(encoding="utf-8")
+        if "suggested_actions" not in a_src_44 or "validateHttpsEndpoint" not in a_src_44:
+            reg044_errs.append("web/api/tad-ask.ts missing suggested_actions pass-through or HTTPS validator")
+    if not nb_path.exists():
+        reg044_errs.append("Missing sim_colab/TAD_AI_Colab_GPU_Server.ipynb")
+    else:
+        try:
+            nb_raw = nb_path.read_text(encoding="utf-8")
+            nb_obj = json.loads(nb_raw)
+            code_cells = [c for c in nb_obj.get("cells", []) if c.get("cell_type") == "code"]
+            if len(code_cells) < 4:
+                reg044_errs.append(f"TAD_AI_Colab_GPU_Server.ipynb expected >= 4 code cells, got {len(code_cells)}")
+            nb_joined = "\n".join("".join(c.get("source") or []) for c in code_cells)
+            for tok in ("COLAB_AI_TOKEN", "suggested_actions", "'mode': 'colab_gpu'", "cloudflared", "Qwen2.5"):
+                if tok not in nb_joined:
+                    reg044_errs.append(f"TAD_AI_Colab_GPU_Server.ipynb missing {tok}")
+            secret_pat = re.compile(r"(AIza[0-9A-Za-z_\-]{25,}|sk-[0-9A-Za-z]{20,}|hf_[0-9A-Za-z]{20,})")
+            if secret_pat.search(nb_raw):
+                reg044_errs.append("Hardcoded token/API key detected in TAD_AI_Colab_GPU_Server.ipynb")
+        except Exception as exc:
+            reg044_errs.append(f"Invalid JSON in TAD_AI_Colab_GPU_Server.ipynb: {exc}")
+    add(
+        "REG-044",
+        "PASS" if not reg044_errs else "FAIL",
+        "Full UI glossary KB with fuzzy matching, default-collapsed Colab settings, zero-clip drawer & Colab GPU Notebook",
+        reg044_errs,
+    )
+
     return checks
 
 

@@ -112,7 +112,26 @@ export function evaluateLocalTadQuery(
   const isEn = locale === 'en';
   const weatherOverride = detectWeatherOverride(q);
 
-  // --- 0. EXPLICIT SCENARIO CODE REFERENCE (e.g. "S20", "S15", "S40") ---
+  // --- 0a. EXPLICIT UI GLOSSARY OVERRIDE (even if user mentions an Sxx code like "S31裡的訊號靈敏度是什麼") ---
+  const isExplicitUiGlossaryAsk =
+    /訊號靈敏度|靈敏度|敏感度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|最小\s*ttc|\bttc\b|p95\s*等待|平均脫困|死鎖率|\bobb\b|\bcbf\b|控制障礙函數|四種策略|協商策略|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i.test(
+      q
+    );
+  if (isExplicitUiGlossaryAsk) {
+    const directKb = matchSiteKnowledge(q, locale);
+    if (directKb) {
+      return {
+        tier: 1,
+        domain: directKb.domain,
+        isUnmapped: false,
+        answer: directKb.answer,
+        sources: directKb.sources,
+        actions: directKb.actions,
+      };
+    }
+  }
+
+  // --- 0b. EXPLICIT SCENARIO CODE REFERENCE (e.g. "S20", "S15", "S40") ---
   const codeMatch = q.match(/\b(S(?:0[1-9]|[1-3][0-9]|40))\b/i);
   if (codeMatch) {
     const targetCode = codeMatch[1].toUpperCase();
