@@ -42,10 +42,10 @@ const THEME_BUILDING_STYLE: Record<
     edgeOpacity: 0.55,
   },
   light: {
-    fill: '#EAE7E0',
-    fillOpacity: 0.94,
-    edge: '#C7C2B7',
-    edgeOpacity: 0.52,
+    fill: '#E4E8EE',
+    fillOpacity: 0.95,
+    edge: '#B8C1CE',
+    edgeOpacity: 0.62,
   },
 };
 
@@ -195,8 +195,8 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
         float h = hash21(cell + vec2(bSeed * 1.37 + faceId * 7.13, bSeed * 2.11));
         float h2 = hash21(cell + vec2(7.1 + faceId, bSeed * 3.17));
 
-        // Architectural recessed glazing in daylight & night
-        vec3 darkGlass = mix(vec3(0.42, 0.46, 0.50), vec3(0.052, 0.064, 0.092), uIsDark);
+        // Architectural recessed glazing in daylight (#5D6673 dark gray frames) & night
+        vec3 darkGlass = mix(vec3(0.365, 0.400, 0.451), vec3(0.052, 0.064, 0.092), uIsDark);
         // Clean uniform warm-amber interior windows at night/dusk in Dark theme
         vec3 warmLit = vec3(0.76, 0.60, 0.36) * (0.82 + 0.18 * h2);
         float litProb = uNightWindows * uIsDark * 0.28;

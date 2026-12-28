@@ -27,21 +27,21 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="relative h-[100svh] max-h-[920px] min-h-[740px] flex flex-col justify-between pt-20 pb-8 overflow-hidden border-b border-[var(--border)]"
+      className="relative h-[100svh] max-h-[920px] min-h-[720px] flex flex-col justify-between pt-20 pb-12 md:pb-16 overflow-hidden border-b border-[var(--border)]"
     >
-      {/* Full-bleed WebGL Architectural LiDAR / Contours Shader */}
+      {/* Full-bleed WebGL Topographic Contours & Restrained Road Silhouette */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Subtle editorial contrast veil (no box, no neon glow) */}
+      {/* Soft left-side readability veil (contrast <= 0.12 under title/subtitle, zero box) */}
       <div
         className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 72% 62% at 28% 48%, rgba(11,10,16,0.72) 0%, rgba(11,10,16,0.34) 60%, rgba(11,10,16,0.18) 100%)'
-              : 'radial-gradient(ellipse 72% 62% at 28% 48%, rgba(247,246,242,0.78) 0%, rgba(247,246,242,0.38) 60%, rgba(247,246,242,0.16) 100%)',
+              ? 'radial-gradient(ellipse 74% 66% at 24% 48%, rgba(11,10,16,0.82) 0%, rgba(11,10,16,0.44) 58%, rgba(11,10,16,0.16) 100%)'
+              : 'radial-gradient(ellipse 74% 66% at 24% 48%, rgba(236,239,243,0.92) 0%, rgba(236,239,243,0.56) 58%, rgba(236,239,243,0.18) 100%)',
         }}
       />
 
@@ -76,14 +76,14 @@ export function HeroSection({
             <button
               type="button"
               onClick={onJumpStage}
-              className="text-[var(--text)] pb-1 border-b border-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
+              className="text-[var(--text)] font-medium pb-1 border-b border-[var(--text)] hover:opacity-75 transition-opacity duration-150 cursor-pointer"
             >
               {t('heroCtaStage')}
             </button>
             <button
               type="button"
               onClick={onJumpIndex}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-[var(--border)] hover:border-[var(--text)] transition-colors duration-150 cursor-pointer tabular-nums"
             >
               {t('heroCtaIndexPrefix')}
               {totalScenarios}
@@ -92,7 +92,7 @@ export function HeroSection({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-[var(--border)] hover:border-[var(--text)] transition-colors duration-150 cursor-pointer"
             >
               {t('heroCtaCmdk')}
             </button>
@@ -100,15 +100,15 @@ export function HeroSection({
         </motion.div>
       </div>
 
-      {/* Bottom 1:1 Metric Specification Strip + Scroll Cue */}
+      {/* Bottom 1:1 Metric Specification Strip + Scroll Cue (extra right gutter clear of circular AI FAB) */}
       <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 shrink-0">
-        <div className="pt-5 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div className="pt-5 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-end justify-between gap-5 lg:pr-14">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4 flex-1">
             <div>
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
                 {t('heroSpecScaleLabel')}
               </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
+              <div className="font-mono-tech tabular-nums text-[12px] text-[var(--text-data)] mt-1">
                 {t('heroSpecScaleValue')}
               </div>
             </div>
@@ -117,17 +117,17 @@ export function HeroSection({
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
                 {t('heroSpecGateLabel')}
               </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
+              <div className="font-mono-tech tabular-nums text-[12px] text-[var(--text-data)] mt-1">
                 {t('heroSpecGateValue')}
               </div>
             </div>
 
             <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
+              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase tabular-nums">
                 {t('heroSpecScopeLabelPrefix')}
                 {officialCount} + {researchCount}
               </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
+              <div className="font-mono-tech tabular-nums text-[12px] text-[var(--text-data)] mt-1">
                 {officialCount} {t('heroSpecScopeCore')} · {researchCount} {t('heroSpecScopeExt')}
               </div>
             </div>
@@ -136,7 +136,7 @@ export function HeroSection({
               <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
                 {t('heroSpecMatrixLabel')}
               </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
+              <div className="font-mono-tech tabular-nums text-[12px] text-[var(--text-data)] mt-1">
                 {totalScenarios}
                 {t('heroSpecMatrixValueSuffix')}
               </div>
@@ -146,7 +146,7 @@ export function HeroSection({
           <button
             type="button"
             onClick={onJumpIndex}
-            className="hidden lg:flex items-center gap-3 font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+            className="hidden lg:flex items-center gap-3 font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer shrink-0"
           >
             <span>{t('heroScrollCue')}</span>
             <span className="relative w-px h-7 bg-[var(--border-strong)] overflow-hidden">

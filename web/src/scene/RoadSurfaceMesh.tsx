@@ -911,7 +911,7 @@ export function RoadSurfaceMesh({
       const shape = buildShape(poly);
       if (!shape) continue;
       const geom = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.11,
+        depth: 0.12,
         bevelEnabled: true,
         bevelThickness: 0.015,
         bevelSize: 0.015,

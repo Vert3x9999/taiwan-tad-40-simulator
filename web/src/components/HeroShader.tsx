@@ -14,9 +14,8 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-// Refined ultra-low-contrast architectural LiDAR dot-matrix elevation contours,
-// subtle abstract Taiwan 66-degree offset axis + roundabout arc + micro-glyph matrix,
-// and whisper-quiet coral-red micro-pings on cursor LiDAR scan radius.
+// Refined ultra-low-contrast architectural topographic contours + restrained road corridor silhouette.
+// Strictly ZERO red/amber dots, ZERO concentric radar rings, and ZERO stray branching lines.
 const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
@@ -62,150 +61,55 @@ const FRAGMENT_SHADER = /* glsl */ `
     return v;
   }
 
-  // Distance to line segment
-  float sdSegment(vec2 p, vec2 a, vec2 b) {
-    vec2 pa = p - a;
-    vec2 ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-    return length(pa - ba * h);
-  }
-
-  // Procedural micro-glyph pattern inside a cell (ASCII / LiDAR drafting ticks: dot, +, :, -)
-  float microGlyph(vec2 localUv, float level) {
-    vec2 q = abs(localUv - 0.5);
-    if (level < 0.28) {
-      return smoothstep(0.11, 0.05, length(localUv - 0.5));
-    } else if (level < 0.54) {
-      float hBar = step(q.y, 0.055) * step(q.x, 0.22);
-      return hBar;
-    } else if (level < 0.78) {
-      float crossH = step(q.y, 0.05) * step(q.x, 0.24);
-      float crossV = step(q.x, 0.05) * step(q.y, 0.24);
-      return max(crossH, crossV);
-    } else {
-      float ring = abs(length(localUv - 0.5) - 0.22);
-      return smoothstep(0.06, 0.02, ring);
-    }
-  }
-
   void main() {
     vec2 res = max(uResolution, vec2(1.0));
     float aspect = res.x / res.y;
 
-    // Aspect-corrected coordinates centered slightly right so left editorial title breathes
-    vec2 p = (vUv - vec2(0.62, 0.50)) * vec2(aspect, 1.0);
-    vec2 mouseP = (uMouse - vec2(0.62, 0.50)) * vec2(aspect, 1.0);
+    // Aspect-corrected coordinates shifted right so left editorial headline breathes effortlessly
+    vec2 p = (vUv - vec2(0.68, 0.50)) * vec2(aspect, 1.0);
+    vec2 mouseP = (uMouse - vec2(0.68, 0.50)) * vec2(aspect, 1.0);
     float distMouse = length(p - mouseP);
 
-    // Subtle slow architectural drift
-    float t = uTime * 0.08;
+    // Slow calm topographic drift
+    float t = uTime * 0.06;
 
-    // 1. Elevation contour field (Taiwan urban topography / LiDAR scan rings)
-    float elev = fbm(p * 1.45 + vec2(t * 0.25, -t * 0.18));
-    float contourPhase = elev * 13.0;
+    // 1. Topographic elevation contours (primary & secondary isolines, zero dots/circles)
+    float elev = fbm(p * 1.35 + vec2(t * 0.22, -t * 0.14));
+    float contourPhase = elev * 12.0;
     float contourLine = abs(fract(contourPhase) - 0.5);
-    float contour = 1.0 - smoothstep(0.012, 0.048, contourLine);
+    float contourFine = 1.0 - smoothstep(0.012, 0.044, contourLine);
 
-    // 2. Quantized ASCII / LiDAR dot-matrix field
-    float cellDensity = 42.0;
-    vec2 gridCoord = p * cellDensity;
-    vec2 cellId = floor(gridCoord);
-    vec2 cellUv = fract(gridCoord);
-    vec2 cellCenterP = (cellId + 0.5) / cellDensity;
+    float majorPhase = elev * 4.0;
+    float majorLine = abs(fract(majorPhase) - 0.5);
+    float contourMajor = 1.0 - smoothstep(0.008, 0.032, majorLine);
 
-    float cellElev = fbm(cellCenterP * 1.45 + vec2(t * 0.25, -t * 0.18));
-    float glyph = microGlyph(cellUv, cellElev);
-
-    // Subtle radial scan sweep from cursor or default focal anchor
-    float scanDist = length(cellCenterP - mouseP);
-    float scanWave = exp(-pow((scanDist - fract(uTime * 0.14) * 1.25) * 9.0, 2.0));
-    float cursorHalo = exp(-distMouse * distMouse * 7.5) * uMouseActive;
-
-    // 3. Abstract Taiwan intersection blueprint geometry:
-    //    - Primary East-West arterial
-    //    - 66-degree offset axis (cos 66° = 0.4067, sin 66° = 0.9135) with horizontal offset
-    //    - Roundabout arc (r = 0.26)
-    float mainAxisA = abs(p.y - 0.045);
-    float mainAxisB = abs(p.y + 0.045);
-    float mainCenter = abs(p.y);
-
-    vec2 dir66 = vec2(0.4067, 0.9135);
-    vec2 nrm66 = vec2(-dir66.y, dir66.x);
-    // Offset north and south legs by 0.14 (representing 6.5m offset in abstract space)
-    float legNorth = p.y > 0.0 ? abs(dot(p - vec2(0.08, 0.0), nrm66)) : 10.0;
-    float legSouth = p.y < 0.0 ? abs(dot(p - vec2(-0.08, 0.0), nrm66)) : 10.0;
-    float skewEdgeA = p.y > 0.0 ? abs(dot(p - vec2(0.08, 0.0), nrm66) - 0.042) : 10.0;
-    float skewEdgeB = p.y < 0.0 ? abs(dot(p - vec2(-0.08, 0.0), nrm66) + 0.042) : 10.0;
-
-    // Roundabout ring off to upper-right quadrant
-    vec2 rbCenter = vec2(0.38, -0.14);
-    float rbDist = length(p - rbCenter);
-    float rbOuter = abs(rbDist - 0.235);
-    float rbInner = abs(rbDist - 0.145);
-
-    // Thin drafting strokes (anti-aliased in screen space)
+    // 2. Restrained architectural road-corridor silhouette (clean straight arterial + gentle right curve, no stray rays)
     float px = 1.35 / res.y;
-    float roadStrokes = 0.0;
-    roadStrokes = max(roadStrokes, 1.0 - smoothstep(px * 0.6, px * 2.2, mainAxisA));
-    roadStrokes = max(roadStrokes, 1.0 - smoothstep(px * 0.6, px * 2.2, mainAxisB));
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, mainCenter)) * step(0.5, fract(p.x * 16.0)) * 0.65);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, legNorth)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, legSouth)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, skewEdgeA)) * 0.5);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, skewEdgeB)) * 0.5);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, rbOuter)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, rbInner)) * 0.65);
+    float corridorCurve = 0.06 * sin(p.x * 1.65 - 0.35);
+    float dRoad = p.y - corridorCurve;
+    float roadFill = 1.0 - smoothstep(0.056, 0.062, abs(dRoad));
+    float roadEdgeA = 1.0 - smoothstep(px * 0.6, px * 2.1, abs(dRoad - 0.058));
+    float roadEdgeB = 1.0 - smoothstep(px * 0.6, px * 2.1, abs(dRoad + 0.058));
+    float centerDash = (1.0 - smoothstep(px * 0.5, px * 1.8, abs(dRoad))) * step(0.48, fract(p.x * 14.0)) * 0.55;
+    float roadSilhouette = max(max(roadEdgeA, roadEdgeB), centerDash);
 
-    // Subtle 66-degree angular witness arc near origin
-    float arcR = abs(length(p - vec2(0.08, 0.0)) - 0.16);
-    float ang = atan(p.y, p.x - 0.08);
-    float arcMask = step(0.0, ang) * step(ang, 1.152); // 0..66 deg
-    float witnessArc = (1.0 - smoothstep(px * 0.5, px * 1.9, arcR)) * arcMask * 0.7;
+    // Subtle soft cursor luminance breath (no circle ring)
+    float cursorBreath = exp(-distMouse * distMouse * 5.0) * uMouseActive * 0.18;
 
-    // 4. Whisper-quiet coral-red micro-pings at 4 key Taiwan conflict nodes
-    vec2 node0 = vec2(0.08, 0.0);
-    vec2 node1 = vec2(-0.08, 0.0);
-    vec2 node2 = rbCenter + vec2(-0.19, 0.06);
-    vec2 node3 = vec2(-0.34, 0.045);
+    // Strong left-side readability falloff: <= 0.12 contrast under the main title/subtitle zone
+    float leftFade = smoothstep(0.18, 0.68, vUv.x);
+    float edgeFade = smoothstep(1.08, 0.28, length((vUv - 0.5) * vec2(1.12, 1.22)));
+    float fieldMask = mix(0.10, 1.0, leftFade) * (0.48 + 0.52 * edgeFade);
 
-    float pingSum = 0.0;
-    float ehmiSum = 0.0;
-
-    // Compute per-node dot + gentle expanding hairline ring
-    for (int i = 0; i < 4; i++) {
-      vec2 nd = i == 0 ? node0 : (i == 1 ? node1 : (i == 2 ? node2 : node3));
-      float d = length(p - nd);
-      float mouseBoost = 0.32 + 0.68 * exp(-length(nd - mouseP) * 3.2) * uMouseActive;
-      float phase = fract(uTime * 0.24 + float(i) * 0.27);
-      float ringR = 0.008 + phase * 0.055;
-      float ring = (1.0 - smoothstep(px * 0.6, px * 2.2, abs(d - ringR))) * (1.0 - phase) * 0.75;
-      float core = 1.0 - smoothstep(0.0045, 0.0095, d);
-      if (i == 3) {
-        ehmiSum += (core + ring * 0.75) * mouseBoost;
-      } else {
-        pingSum += (core + ring * 0.8) * mouseBoost;
-      }
-    }
-
-    // Vignette & left-side readability falloff so hero typography stays ultra-clean
-    float leftFade = smoothstep(0.08, 0.56, vUv.x);
-    float edgeFade = smoothstep(1.05, 0.28, length((vUv - 0.5) * vec2(1.15, 1.25)));
-    float fieldMask = mix(0.26, 1.0, leftFade) * (0.45 + 0.55 * edgeFade);
-
-    // Subtle cursor LiDAR sweep ring
-    float cursorRing = (1.0 - smoothstep(px * 0.7, px * 2.4, abs(distMouse - 0.15))) * uMouseActive * 0.22;
-
-    // Compose ultra-low-contrast architectural palette
-    float glyphAlpha = (uIsLight > 0.5 ? 0.075 : 0.085) * glyph * fieldMask * (0.65 + 0.45 * scanWave + 0.55 * cursorHalo);
-    float contourAlpha = (uIsLight > 0.5 ? 0.06 : 0.055) * contour * fieldMask;
-    float roadAlpha = (uIsLight > 0.5 ? 0.16 : 0.15) * (roadStrokes + witnessArc) * (0.45 + 0.55 * leftFade);
+    // Compose calm low-contrast architectural palette
+    float contourAlpha = (uIsLight > 0.5 ? 0.10 : 0.075) * (contourFine * 0.62 + contourMajor * 0.72) * fieldMask * (1.0 + cursorBreath);
+    float roadFillAlpha = (uIsLight > 0.5 ? 0.035 : 0.032) * roadFill * leftFade * edgeFade;
+    float roadLineAlpha = (uIsLight > 0.5 ? 0.11 : 0.095) * roadSilhouette * leftFade * edgeFade;
 
     vec3 col = uBg;
-    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.25));
-    col = mix(col, uInk, clamp(glyphAlpha, 0.0, 0.22));
-    col = mix(col, uInk, clamp(roadAlpha + cursorRing, 0.0, 0.30));
-    col = mix(col, uEhmi, clamp(ehmiSum * (uIsLight > 0.5 ? 0.58 : 0.62), 0.0, 0.75));
-    col = mix(col, uAlert, clamp(pingSum * (uIsLight > 0.5 ? 0.68 : 0.72), 0.0, 0.82));
+    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.16));
+    col = mix(col, uInk, clamp(roadFillAlpha, 0.0, 0.05));
+    col = mix(col, uInk, clamp(roadLineAlpha, 0.0, 0.14));
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -221,9 +125,9 @@ const THEME_COLORS = {
     isLight: 0.0,
   },
   light: {
-    bg: new THREE.Color('#F7F6F2'),
-    ink: new THREE.Color('#141416'),
-    muted: new THREE.Color('#6D6B65'),
+    bg: new THREE.Color('#ECEFF3'),
+    ink: new THREE.Color('#111827'),
+    muted: new THREE.Color('#475569'),
     alert: new THREE.Color('#C84337'),
     ehmi: new THREE.Color('#B87A2B'),
     isLight: 1.0,

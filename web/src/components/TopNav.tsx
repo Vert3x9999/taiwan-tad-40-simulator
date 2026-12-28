@@ -48,12 +48,12 @@ export function TopNav({
           TAD // TW-40
         </button>
 
-        <nav className="flex items-center gap-2.5 sm:gap-6 font-mono-tech text-[10.5px] sm:text-[12px] whitespace-nowrap shrink-0">
+        <nav className="flex items-center gap-2.5 sm:gap-5 font-mono-tech text-[10.5px] sm:text-[12px] whitespace-nowrap shrink-0">
           <button
             type="button"
             onClick={onOpenCommandPalette}
             data-testid="open-cmdk"
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
             aria-label={t('navOpenCmdkAria')}
           >
             [ ⌘K ]
@@ -63,7 +63,7 @@ export function TopNav({
             type="button"
             onClick={onJumpOpenData}
             data-testid="nav-open-data"
-            className="hidden sm:inline-flex text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navOpenData')}
           </button>
@@ -74,7 +74,7 @@ export function TopNav({
             onClick={() => onToggleTheme(themeBtnRef.current)}
             data-testid="theme-toggle"
             aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
-            className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+            className="text-[var(--text)] font-medium hover:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
           </button>
@@ -84,7 +84,7 @@ export function TopNav({
             onClick={toggleLocale}
             data-testid="lang-toggle"
             aria-label={t('navLangAria')}
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navLangLabel')}
           </button>

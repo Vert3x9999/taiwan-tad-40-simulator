@@ -1634,12 +1634,12 @@ export function SimulationStage({
           <div className="min-w-0">
             <div className={kpiLabelClass}>{t('kpiDeadlockRate')}</div>
             <div
-              className={kpiValueClass}
+              className={`${kpiValueClass} tabular-nums`}
               style={{
                 color:
                   displayedKpis.deadlock_rate >= 20
                     ? 'var(--alert)'
-                    : 'var(--text)',
+                    : 'var(--text-data)',
               }}
             >
               {displayedKpis.deadlock_rate.toFixed(1)}%
@@ -1648,21 +1648,21 @@ export function SimulationStage({
 
           <div className="min-w-0">
             <div className={kpiLabelClass}>{t('kpiMeanRecovery')}</div>
-            <div className={`${kpiValueClass} text-[var(--text)]`}>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
               {displayedKpis.mean_recovery_sec.toFixed(2)}s
             </div>
           </div>
 
           <div className="min-w-0">
             <div className={kpiLabelClass}>{t('kpiP95Wait')}</div>
-            <div className={`${kpiValueClass} text-[var(--text)]`}>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
               {displayedKpis.p95_wait_sec.toFixed(2)}s
             </div>
           </div>
 
           <div className="min-w-0">
             <div className={kpiLabelClass}>{t('kpiMinTtc')}</div>
-            <div className={`${kpiValueClass} text-[var(--text)]`}>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
               {displayedKpis.min_ttc_sec.toFixed(2)}s
             </div>
           </div>
@@ -1676,7 +1676,7 @@ export function SimulationStage({
             </span>
             <span
               data-testid="rail-ego-speed"
-              className="text-[var(--text)] tabular-nums text-right min-w-0 break-words"
+              className="text-[var(--text-data)] tabular-nums text-right min-w-0 break-words"
             >
               {egoSpeedFormatted}
             </span>
@@ -2693,7 +2693,7 @@ export function SimulationStage({
               data-testid="telemetry-rail"
               className={`${
                 tier === 'wide' ? 'w-[328px]' : 'w-[288px]'
-              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--bg)] flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
+              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
             >
               {renderInspectorBody(true)}
             </aside>
@@ -2704,7 +2704,7 @@ export function SimulationStage({
             <aside
               data-lenis-prevent
               data-testid="telemetry-rail"
-              className="absolute top-0 right-0 bottom-0 z-30 w-[272px] max-w-[85vw] border-l border-[var(--border-strong)] bg-[var(--bg)]/95 backdrop-blur-md flex flex-col min-w-0 break-words overflow-y-auto overflow-x-hidden tad-scroll shadow-2xl"
+              className="absolute top-0 right-0 bottom-0 z-30 w-[272px] max-w-[85vw] border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col min-w-0 break-words overflow-y-auto overflow-x-hidden tad-scroll shadow-2xl"
             >
               {renderInspectorBody(true)}
             </aside>
@@ -2716,7 +2716,7 @@ export function SimulationStage({
               data-testid="mobile-bottom-sheet"
               data-sheet-state={sheetState}
               style={{ height: SHEET_HEIGHTS[sheetState] }}
-              className="absolute left-0 right-0 bottom-0 z-30 border-t border-[var(--border-strong)] bg-[var(--bg)]/96 backdrop-blur-md flex flex-col transition-[height] duration-200 ease-out overflow-hidden"
+              className="absolute left-0 right-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col transition-[height] duration-200 ease-out overflow-hidden"
             >
               {/* Drag / Peek Header (72px height, always shows EGO speed & touch state controls >= 40px) */}
               <div
