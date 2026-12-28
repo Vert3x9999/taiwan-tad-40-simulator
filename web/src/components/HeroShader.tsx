@@ -14,9 +14,10 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-// Refined ultra-low-contrast architectural LiDAR dot-matrix elevation contours,
-// subtle abstract Taiwan 66-degree offset axis + roundabout arc + micro-glyph matrix,
-// and whisper-quiet coral-red micro-pings on cursor LiDAR scan radius.
+// Linear / Vercel-grade restrained architectural backdrop:
+// 1) Ultra-low-contrast topographic isolines (<= 0.065)
+// 2) Subtle right-side TAD lane trajectory hairlines & clipped forward LiDAR scan arcs
+// Strictly ZERO red dots, ZERO full concentric radar circles, ZERO stray radial spokes, ZERO red cones.
 const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
@@ -24,13 +25,12 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   uniform float uTime;
   uniform vec2 uResolution;
-  uniform vec2 uMouse;      // normalized 0..1 screen coords
+  uniform vec2 uMouse;
   uniform float uMouseActive;
   uniform vec3 uBg;
   uniform vec3 uInk;
   uniform vec3 uMuted;
-  uniform vec3 uAlert;
-  uniform vec3 uEhmi;
+  uniform vec3 uAccent;
   uniform float uIsLight;
 
   float hash21(vec2 p) {
@@ -62,150 +62,74 @@ const FRAGMENT_SHADER = /* glsl */ `
     return v;
   }
 
-  // Distance to line segment
-  float sdSegment(vec2 p, vec2 a, vec2 b) {
-    vec2 pa = p - a;
-    vec2 ba = b - a;
-    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-    return length(pa - ba * h);
-  }
-
-  // Procedural micro-glyph pattern inside a cell (ASCII / LiDAR drafting ticks: dot, +, :, -)
-  float microGlyph(vec2 localUv, float level) {
-    vec2 q = abs(localUv - 0.5);
-    if (level < 0.28) {
-      return smoothstep(0.11, 0.05, length(localUv - 0.5));
-    } else if (level < 0.54) {
-      float hBar = step(q.y, 0.055) * step(q.x, 0.22);
-      return hBar;
-    } else if (level < 0.78) {
-      float crossH = step(q.y, 0.05) * step(q.x, 0.24);
-      float crossV = step(q.x, 0.05) * step(q.y, 0.24);
-      return max(crossH, crossV);
-    } else {
-      float ring = abs(length(localUv - 0.5) - 0.22);
-      return smoothstep(0.06, 0.02, ring);
-    }
-  }
-
   void main() {
     vec2 res = max(uResolution, vec2(1.0));
     float aspect = res.x / res.y;
 
-    // Aspect-corrected coordinates centered slightly right so left editorial title breathes
-    vec2 p = (vUv - vec2(0.62, 0.50)) * vec2(aspect, 1.0);
-    vec2 mouseP = (uMouse - vec2(0.62, 0.50)) * vec2(aspect, 1.0);
+    // Aspect-corrected space anchored right of center so left headline breathes completely cleanly
+    vec2 p = (vUv - vec2(0.70, 0.50)) * vec2(aspect, 1.0);
+    vec2 mouseP = (uMouse - vec2(0.70, 0.50)) * vec2(aspect, 1.0);
     float distMouse = length(p - mouseP);
 
-    // Subtle slow architectural drift
-    float t = uTime * 0.08;
+    float t = uTime * 0.05;
 
-    // 1. Elevation contour field (Taiwan urban topography / LiDAR scan rings)
-    float elev = fbm(p * 1.45 + vec2(t * 0.25, -t * 0.18));
-    float contourPhase = elev * 13.0;
-    float contourLine = abs(fract(contourPhase) - 0.5);
-    float contour = 1.0 - smoothstep(0.012, 0.048, contourLine);
+    // 1. Calm topographic contour hairlines (<= 0.065)
+    float elev = fbm(p * 1.25 + vec2(t * 0.18, -t * 0.10));
+    float contourFine = 1.0 - smoothstep(0.010, 0.034, abs(fract(elev * 10.5) - 0.5));
+    float contourMajor = 1.0 - smoothstep(0.007, 0.025, abs(fract(elev * 3.5) - 0.5));
 
-    // 2. Quantized ASCII / LiDAR dot-matrix field
-    float cellDensity = 42.0;
-    vec2 gridCoord = p * cellDensity;
-    vec2 cellId = floor(gridCoord);
-    vec2 cellUv = fract(gridCoord);
-    vec2 cellCenterP = (cellId + 0.5) / cellDensity;
+    float cursorBreath = exp(-distMouse * distMouse * 5.0) * uMouseActive * 0.14;
 
-    float cellElev = fbm(cellCenterP * 1.45 + vec2(t * 0.25, -t * 0.18));
-    float glyph = microGlyph(cellUv, cellElev);
+    // Strict left-zone readability mask so hero typography stays completely pure
+    float leftFade = smoothstep(0.28, 0.72, vUv.x);
+    float edgeFade = smoothstep(1.08, 0.24, length((vUv - 0.5) * vec2(1.12, 1.22)));
+    float fieldMask = mix(0.04, 1.0, leftFade) * (0.45 + 0.55 * edgeFade);
 
-    // Subtle radial scan sweep from cursor or default focal anchor
-    float scanDist = length(cellCenterP - mouseP);
-    float scanWave = exp(-pow((scanDist - fract(uTime * 0.14) * 1.25) * 9.0, 2.0));
-    float cursorHalo = exp(-distMouse * distMouse * 7.5) * uMouseActive;
+    float contourAlpha = (uIsLight > 0.5 ? 0.065 : 0.058)
+      * (contourFine * 0.50 + contourMajor * 0.75)
+      * fieldMask
+      * (1.0 + cursorBreath);
 
-    // 3. Abstract Taiwan intersection blueprint geometry:
-    //    - Primary East-West arterial
-    //    - 66-degree offset axis (cos 66° = 0.4067, sin 66° = 0.9135) with horizontal offset
-    //    - Roundabout arc (r = 0.26)
-    float mainAxisA = abs(p.y - 0.045);
-    float mainAxisB = abs(p.y + 0.045);
-    float mainCenter = abs(p.y);
+    // 2. Restrained TAD lane trajectory linework (smooth curving parallel lane guides on right side)
+    // Gentle S-curve lane centerline x = centerCurve(y)
+    float curveX = 0.08 * sin(p.y * 2.15 + 0.35) + 0.03 * cos(p.y * 1.1 - 0.2);
+    float dLaneCenter = abs(p.x - curveX);
+    float dLaneLeft = abs(p.x - (curveX - 0.145));
+    float dLaneRight = abs(p.x - (curveX + 0.145));
 
-    vec2 dir66 = vec2(0.4067, 0.9135);
-    vec2 nrm66 = vec2(-dir66.y, dir66.x);
-    // Offset north and south legs by 0.14 (representing 6.5m offset in abstract space)
-    float legNorth = p.y > 0.0 ? abs(dot(p - vec2(0.08, 0.0), nrm66)) : 10.0;
-    float legSouth = p.y < 0.0 ? abs(dot(p - vec2(-0.08, 0.0), nrm66)) : 10.0;
-    float skewEdgeA = p.y > 0.0 ? abs(dot(p - vec2(0.08, 0.0), nrm66) - 0.042) : 10.0;
-    float skewEdgeB = p.y < 0.0 ? abs(dot(p - vec2(-0.08, 0.0), nrm66) + 0.042) : 10.0;
+    float solidRails =
+      (1.0 - smoothstep(0.0014, 0.0042, dLaneLeft)) +
+      (1.0 - smoothstep(0.0014, 0.0042, dLaneRight));
 
-    // Roundabout ring off to upper-right quadrant
-    vec2 rbCenter = vec2(0.38, -0.14);
-    float rbDist = length(p - rbCenter);
-    float rbOuter = abs(rbDist - 0.235);
-    float rbInner = abs(rbDist - 0.145);
+    // Delicate flowing dashed center trajectory (subtle forward flow)
+    float dashPhase = fract((p.y - uTime * 0.09) * 6.5);
+    float dashMask = smoothstep(0.08, 0.16, dashPhase) * (1.0 - smoothstep(0.48, 0.56, dashPhase));
+    float centerDash = (1.0 - smoothstep(0.0015, 0.0045, dLaneCenter)) * dashMask;
 
-    // Thin drafting strokes (anti-aliased in screen space)
-    float px = 1.35 / res.y;
-    float roadStrokes = 0.0;
-    roadStrokes = max(roadStrokes, 1.0 - smoothstep(px * 0.6, px * 2.2, mainAxisA));
-    roadStrokes = max(roadStrokes, 1.0 - smoothstep(px * 0.6, px * 2.2, mainAxisB));
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, mainCenter)) * step(0.5, fract(p.x * 16.0)) * 0.65);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, legNorth)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, legSouth)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, skewEdgeA)) * 0.5);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.5, px * 1.8, skewEdgeB)) * 0.5);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, rbOuter)) * 0.85);
-    roadStrokes = max(roadStrokes, (1.0 - smoothstep(px * 0.6, px * 2.2, rbInner)) * 0.65);
+    float laneVertFade = smoothstep(0.58, 0.12, abs(p.y));
+    float laneMask = smoothstep(0.36, 0.68, vUv.x) * laneVertFade;
 
-    // Subtle 66-degree angular witness arc near origin
-    float arcR = abs(length(p - vec2(0.08, 0.0)) - 0.16);
-    float ang = atan(p.y, p.x - 0.08);
-    float arcMask = step(0.0, ang) * step(ang, 1.152); // 0..66 deg
-    float witnessArc = (1.0 - smoothstep(px * 0.5, px * 1.9, arcR)) * arcMask * 0.7;
+    float railAlpha = (uIsLight > 0.5 ? 0.095 : 0.085) * clamp(solidRails, 0.0, 1.0) * laneMask;
+    float dashAlpha = (uIsLight > 0.5 ? 0.135 : 0.125) * centerDash * laneMask;
 
-    // 4. Whisper-quiet coral-red micro-pings at 4 key Taiwan conflict nodes
-    vec2 node0 = vec2(0.08, 0.0);
-    vec2 node1 = vec2(-0.08, 0.0);
-    vec2 node2 = rbCenter + vec2(-0.19, 0.06);
-    vec2 node3 = vec2(-0.34, 0.045);
+    // 3. Understated forward-clipped LiDAR scan arcs (forward +-32 deg wedge ONLY, zero full circles/dots)
+    vec2 lidarOrigin = vec2(curveX, -0.34);
+    vec2 lp = p - lidarOrigin;
+    float rLidar = length(lp);
+    // Forward axis is +Y; cos(angle) = lp.y / rLidar
+    float fwdCos = lp.y / max(rLidar, 0.0001);
+    float arcAngleMask = smoothstep(0.80, 0.90, fwdCos); // strictly forward +-36 deg fan
 
-    float pingSum = 0.0;
-    float ehmiSum = 0.0;
-
-    // Compute per-node dot + gentle expanding hairline ring
-    for (int i = 0; i < 4; i++) {
-      vec2 nd = i == 0 ? node0 : (i == 1 ? node1 : (i == 2 ? node2 : node3));
-      float d = length(p - nd);
-      float mouseBoost = 0.32 + 0.68 * exp(-length(nd - mouseP) * 3.2) * uMouseActive;
-      float phase = fract(uTime * 0.24 + float(i) * 0.27);
-      float ringR = 0.008 + phase * 0.055;
-      float ring = (1.0 - smoothstep(px * 0.6, px * 2.2, abs(d - ringR))) * (1.0 - phase) * 0.75;
-      float core = 1.0 - smoothstep(0.0045, 0.0095, d);
-      if (i == 3) {
-        ehmiSum += (core + ring * 0.75) * mouseBoost;
-      } else {
-        pingSum += (core + ring * 0.8) * mouseBoost;
-      }
-    }
-
-    // Vignette & left-side readability falloff so hero typography stays ultra-clean
-    float leftFade = smoothstep(0.08, 0.56, vUv.x);
-    float edgeFade = smoothstep(1.05, 0.28, length((vUv - 0.5) * vec2(1.15, 1.25)));
-    float fieldMask = mix(0.26, 1.0, leftFade) * (0.45 + 0.55 * edgeFade);
-
-    // Subtle cursor LiDAR sweep ring
-    float cursorRing = (1.0 - smoothstep(px * 0.7, px * 2.4, abs(distMouse - 0.15))) * uMouseActive * 0.22;
-
-    // Compose ultra-low-contrast architectural palette
-    float glyphAlpha = (uIsLight > 0.5 ? 0.075 : 0.085) * glyph * fieldMask * (0.65 + 0.45 * scanWave + 0.55 * cursorHalo);
-    float contourAlpha = (uIsLight > 0.5 ? 0.06 : 0.055) * contour * fieldMask;
-    float roadAlpha = (uIsLight > 0.5 ? 0.16 : 0.15) * (roadStrokes + witnessArc) * (0.45 + 0.55 * leftFade);
+    float sweep1 = mod(uTime * 0.14, 0.72) + 0.14;
+    float sweep2 = mod(uTime * 0.14 + 0.36, 0.72) + 0.14;
+    float arc1 = (1.0 - smoothstep(0.0016, 0.0050, abs(rLidar - sweep1))) * (1.0 - smoothstep(0.55, 0.86, sweep1));
+    float arc2 = (1.0 - smoothstep(0.0016, 0.0050, abs(rLidar - sweep2))) * (1.0 - smoothstep(0.55, 0.86, sweep2));
+    float lidarArcAlpha = (uIsLight > 0.5 ? 0.09 : 0.085) * clamp(arc1 + arc2, 0.0, 1.0) * arcAngleMask * laneMask;
 
     vec3 col = uBg;
-    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.25));
-    col = mix(col, uInk, clamp(glyphAlpha, 0.0, 0.22));
-    col = mix(col, uInk, clamp(roadAlpha + cursorRing, 0.0, 0.30));
-    col = mix(col, uEhmi, clamp(ehmiSum * (uIsLight > 0.5 ? 0.58 : 0.62), 0.0, 0.75));
-    col = mix(col, uAlert, clamp(pingSum * (uIsLight > 0.5 ? 0.68 : 0.72), 0.0, 0.82));
+    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.07));
+    col = mix(col, uMuted, clamp(railAlpha, 0.0, 0.10));
+    col = mix(col, uAccent, clamp(dashAlpha + lidarArcAlpha, 0.0, 0.15));
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -213,19 +137,17 @@ const FRAGMENT_SHADER = /* glsl */ `
 
 const THEME_COLORS = {
   dark: {
-    bg: new THREE.Color('#0B0A10'),
-    ink: new THREE.Color('#EDEAF4'),
-    muted: new THREE.Color('#7C778E'),
-    alert: new THREE.Color('#E06C62'),
-    ehmi: new THREE.Color('#D99B52'),
+    bg: new THREE.Color('#0A0B0E'),
+    ink: new THREE.Color('#F4F4F5'),
+    muted: new THREE.Color('#A1A1AA'),
+    accent: new THREE.Color('#38BDF8'),
     isLight: 0.0,
   },
   light: {
-    bg: new THREE.Color('#F7F6F2'),
-    ink: new THREE.Color('#141416'),
-    muted: new THREE.Color('#6D6B65'),
-    alert: new THREE.Color('#C84337'),
-    ehmi: new THREE.Color('#B87A2B'),
+    bg: new THREE.Color('#F7F8FA'),
+    ink: new THREE.Color('#0F172A'),
+    muted: new THREE.Color('#475569'),
+    accent: new THREE.Color('#0369A1'),
     isLight: 1.0,
   },
 };
@@ -269,8 +191,7 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
       uBg: { value: initPalette.bg.clone() },
       uInk: { value: initPalette.ink.clone() },
       uMuted: { value: initPalette.muted.clone() },
-      uAlert: { value: initPalette.alert.clone() },
-      uEhmi: { value: initPalette.ehmi.clone() },
+      uAccent: { value: initPalette.accent.clone() },
       uIsLight: { value: initPalette.isLight },
     };
 
@@ -327,7 +248,6 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
 
       uniforms.uTime.value += dt;
 
-      // Smooth cursor & palette interpolation
       const mouseLerp = 1 - Math.exp(-dt * 6.0);
       uniforms.uMouse.value.lerp(targetMouse, mouseLerp);
       uniforms.uMouseActive.value = THREE.MathUtils.lerp(
@@ -341,8 +261,7 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
       uniforms.uBg.value.lerp(targetPalette.bg, themeLerp);
       uniforms.uInk.value.lerp(targetPalette.ink, themeLerp);
       uniforms.uMuted.value.lerp(targetPalette.muted, themeLerp);
-      uniforms.uAlert.value.lerp(targetPalette.alert, themeLerp);
-      uniforms.uEhmi.value.lerp(targetPalette.ehmi, themeLerp);
+      uniforms.uAccent.value.lerp(targetPalette.accent, themeLerp);
       uniforms.uIsLight.value = THREE.MathUtils.lerp(
         uniforms.uIsLight.value,
         targetPalette.isLight,
@@ -358,14 +277,12 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
       }
     };
 
-    // Snap colors immediately when theme toggles if hidden or on first frame after toggle
     triggerRenderRef.current = () => {
       const p = THEME_COLORS[themeRef.current];
       uniforms.uBg.value.copy(p.bg);
       uniforms.uInk.value.copy(p.ink);
       uniforms.uMuted.value.copy(p.muted);
-      uniforms.uAlert.value.copy(p.alert);
-      uniforms.uEhmi.value.copy(p.ehmi);
+      uniforms.uAccent.value.copy(p.accent);
       uniforms.uIsLight.value = p.isLight;
       renderer.render(scene, camera);
     };
@@ -384,7 +301,6 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
       }
     };
 
-    // IntersectionObserver pauses requestAnimationFrame completely off-screen (0% GPU)
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
@@ -399,7 +315,6 @@ export function HeroShader({ theme, className = '' }: HeroShaderProps) {
     );
     intersectionObserver.observe(container);
 
-    // Synchronous initial paint so headless screenshots never capture a blank frame
     renderer.render(scene, camera);
     startLoop();
 

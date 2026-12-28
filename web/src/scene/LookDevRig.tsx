@@ -5,6 +5,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom } from '@react-three/postprocessing';
 import type { ClimateProfile, ThemeMode } from '../types/tad';
 import { isSoftwareWebGLRenderer } from '../utils/device';
+import { useSimStore } from '../store/simStore';
 
 export interface LookDevRigProps {
   theme: ThemeMode;
@@ -116,18 +117,16 @@ function resolveStudioEnvRecipe(
  */
 function StudioPostFX({
   isSoftware,
-  lowPower,
+  isEco,
 }: {
   isSoftware: boolean;
-  lowPower: boolean;
+  isEco: boolean;
 }) {
   if (isSoftware) {
     return null;
   }
 
-  const useMsaa = !lowPower;
-
-  if (lowPower) {
+  if (isEco) {
     return (
       <EffectComposer multisampling={0}>
         <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.36} />
@@ -136,7 +135,7 @@ function StudioPostFX({
   }
 
   return (
-    <EffectComposer multisampling={useMsaa ? 4 : 0}>
+    <EffectComposer multisampling={4}>
       <N8AO halfRes aoRadius={0.55} intensity={1.3} />
       <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.42} />
     </EffectComposer>
@@ -148,7 +147,8 @@ function StudioPostFX({
  * 1. ACESFilmicToneMapping (exposure ~1.05) + SRGBColorSpace on WebGLRenderer
  * 2. Self-contained procedural 3-Lightformer <Environment resolution={256} frames={1}>
  *    (overhead softbox + cool side rim strip + warm-grey ground bounce; ZERO external presets!)
- * 3. Restrained N8AO + high-threshold Bloom post-processing with SwiftShader safety guard
+ * 3. Restrained N8AO + high-threshold Bloom post-processing driven by simStore.resolvedQuality
+ *    with SwiftShader safety guard
  */
 export function LookDevRig({
   theme,
@@ -156,10 +156,19 @@ export function LookDevRig({
   lowPower = false,
 }: LookDevRigProps) {
   const gl = useThree((s) => s.gl);
+  const qualityMode = useSimStore((s) => s.qualityMode);
+  const resolvedQuality = useSimStore((s) => s.resolvedQuality);
   const isSoftware = useMemo(
     () => isSoftwareWebGLRenderer(gl.getContext()),
     [gl]
   );
+
+  const isEco =
+    qualityMode === 'eco'
+      ? true
+      : qualityMode === 'high'
+        ? false
+        : resolvedQuality === 'eco' || lowPower;
 
   const recipe = useMemo(
     () => resolveStudioEnvRecipe(theme, climate),
@@ -172,42 +181,51 @@ export function LookDevRig({
     gl.outputColorSpace = THREE.SRGBColorSpace;
   }, [gl, recipe.exposure]);
 
-  // Single-frame procedural studio IBL bake (ZERO external HDR/preset fetches)
-  const envResolution = isSoftware ? 128 : 256;
+  // Single-frame procedural studio IBL bake (512px high-res urban sky reflections; ZERO external HDR fetches)
+  const envResolution = isSoftware || isEco ? 128 : 512;
 
   return (
     <group name="studio-lookdev-rig">
       <Environment resolution={envResolution} frames={1}>
-        {/* (a) Large overhead studio softbox for smooth clay-car roof & hood highlights */}
+        {/* (a) Large overhead urban sky softbox for crisp automotive roof & hood clearcoat streaks */}
         <Lightformer
           form="rect"
-          intensity={recipe.overheadIntensity}
+          intensity={recipe.overheadIntensity * 1.15}
           color={recipe.overheadColor}
-          position={[0, 14, 0]}
+          position={[0, 16, 0]}
           rotation={[Math.PI / 2, 0, 0]}
-          scale={[28, 20, 1]}
+          scale={[34, 24, 1]}
         />
-        {/* (b) Cool side rim strip accentuating curved fenders, pillars, and scooter fairings */}
+        {/* (b) Primary cool horizon sky-strip accentuating curved Model Y fenders & obsidian glazing */}
         <Lightformer
           form="rect"
-          intensity={recipe.rimIntensity}
+          intensity={recipe.rimIntensity * 1.25}
           color={recipe.rimColor}
-          position={[-15, 7.5, -11]}
+          position={[-16, 7.2, -12]}
           rotation={[0, Math.PI / 4, 0]}
-          scale={[20, 4.5, 1]}
+          scale={[24, 4.2, 1]}
         />
-        {/* (c) Subtle warm-grey ground bounce lifting wheel arches and lower rocker panels */}
+        {/* (c) Opposite warm-neutral urban specular strip for balanced 360-deg clearcoat wrap */}
+        <Lightformer
+          form="rect"
+          intensity={recipe.rimIntensity * 0.92}
+          color={theme === 'dark' ? '#DCE6F8' : '#FFF7EB'}
+          position={[18, 8.5, 11]}
+          rotation={[0, -Math.PI * 0.72, 0]}
+          scale={[22, 3.6, 1]}
+        />
+        {/* (d) Subtle ground bounce lifting lower rocker panels and gunmetal turbine rims */}
         <Lightformer
           form="rect"
           intensity={recipe.bounceIntensity}
           color={recipe.bounceColor}
           position={[0, -5, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={[34, 34, 1]}
+          scale={[38, 38, 1]}
         />
       </Environment>
 
-      <StudioPostFX isSoftware={isSoftware} lowPower={lowPower} />
+      <StudioPostFX isSoftware={isSoftware} isEco={isEco} />
     </group>
   );
 }

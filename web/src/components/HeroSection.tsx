@@ -1,162 +1,265 @@
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { HeroShader } from './HeroShader';
-import { useT } from '../i18n/dict';
-import type { ThemeMode } from '../types/tad';
+import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
+import { pickText, useT } from '../i18n/dict';
+import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface HeroSectionProps {
   theme: ThemeMode;
   totalScenarios: number;
-  officialCount: number;
-  researchCount: number;
+  scenarios: ScenarioMeta[];
+  roadGeometries: RoadGeometriesMap;
   onJumpIndex: () => void;
   onJumpStage: () => void;
-  onOpenCommandPalette: () => void;
+  onSelectScenario: (code: string) => void;
 }
+
+const FEATURED_TABS = [
+  {
+    code: 'S01',
+    shortZh: '十字路口待轉',
+    shortEn: '4-Way Turn Box',
+    fallbackTitleZh: '標準台灣多燈大十字路口',
+    fallbackTitleEn: 'Standard Taiwan 4-Way Junction',
+  },
+  {
+    code: 'S15',
+    shortZh: '國道出口回堵',
+    shortEn: 'Freeway Spillback',
+    fallbackTitleZh: '國道下交流道排隊回堵',
+    fallbackTitleEn: 'Freeway Exit Queue Spillback',
+  },
+  {
+    code: 'S31',
+    shortZh: '傳統市集混流',
+    shortEn: 'Market Mixed Flow',
+    fallbackTitleZh: '傳統早市／觀光夜市混流',
+    fallbackTitleEn: 'Morning / Night Market Flow',
+  },
+  {
+    code: 'S40',
+    shortZh: '極窄農路會車',
+    shortEn: '3.05m Farm Road',
+    fallbackTitleZh: '鄉間極窄農路對向會車',
+    fallbackTitleEn: '3.05m Rural Farm Road Yield',
+  },
+] as const;
 
 export function HeroSection({
   theme,
   totalScenarios,
-  officialCount,
-  researchCount,
+  scenarios,
+  roadGeometries,
   onJumpIndex,
   onJumpStage,
-  onOpenCommandPalette,
+  onSelectScenario,
 }: HeroSectionProps) {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const isEn = locale === 'en';
+  const isLight = theme === 'light';
+  const [previewCode, setPreviewCode] = useState<string>('S01');
+
+  const activeTab =
+    FEATURED_TABS.find((item) => item.code === previewCode) ?? FEATURED_TABS[0];
+
+  const activeScenario = useMemo(
+    () => scenarios.find((s) => s.code === previewCode) ?? null,
+    [scenarios, previewCode]
+  );
+
+  const activeGeometry = roadGeometries[previewCode] ?? null;
+
+  const activeTitle = activeScenario
+    ? pickText(locale, activeScenario.name_en, activeScenario.name, activeTab.fallbackTitleEn)
+    : isEn
+      ? activeTab.fallbackTitleEn
+      : activeTab.fallbackTitleZh;
+
+  const clearWidth = activeGeometry?.metadata?.clear_width_m;
 
   return (
     <section
       id="hero"
-      className="relative h-[100svh] max-h-[920px] min-h-[740px] flex flex-col justify-between pt-20 pb-8 overflow-hidden border-b border-[var(--border)]"
+      className="relative min-h-[680px] lg:min-h-[min(860px,100dvh)] flex items-center pt-20 pb-14 lg:pt-24 lg:pb-16 overflow-hidden border-b border-[var(--border)]"
     >
-      {/* Full-bleed WebGL Architectural LiDAR / Contours Shader */}
+      {/* Subtle topographic contour backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Subtle editorial contrast veil (no box, no neon glow) */}
+      {/* Calm readability wash behind the editorial headline */}
       <div
         className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 72% 62% at 28% 48%, rgba(11,10,16,0.72) 0%, rgba(11,10,16,0.34) 60%, rgba(11,10,16,0.18) 100%)'
-              : 'radial-gradient(ellipse 72% 62% at 28% 48%, rgba(247,246,242,0.78) 0%, rgba(247,246,242,0.38) 60%, rgba(247,246,242,0.16) 100%)',
+              ? 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(9,10,13,0.95) 0%, rgba(9,10,13,0.65) 56%, rgba(9,10,13,0.18) 100%)'
+              : 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(248,249,251,0.97) 0%, rgba(248,249,251,0.72) 56%, rgba(248,249,251,0.22) 100%)',
         }}
       />
 
-      {/* Editorial Centerpiece */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 flex-1 flex flex-col justify-center py-6 lg:py-10 pointer-events-none">
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-[980px] pointer-events-auto"
-        >
-          <div className="font-mono-tech text-[11px] tracking-[0.18em] uppercase text-[var(--text-muted)] mb-5 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{t('heroEyebrow1')}</span>
-            <span className="opacity-40">/</span>
-            <span>{t('heroEyebrow2')}</span>
-            <span className="opacity-40">/</span>
-            <span>{t('heroEyebrow3')}</span>
-          </div>
-
-          <h1 className="font-display text-[clamp(2.5rem,4.35vw,4.15rem)] text-[var(--text)] tracking-[-0.03em] leading-[1.08]">
-            {t('heroTitleLine1Prefix')}{' '}
-            <span className="whitespace-nowrap">{t('heroTitleLine1Span')}</span>
-            <br />
-            {t('heroTitleLine2')}
-          </h1>
-
-          <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-muted)] max-w-[58ch] leading-[1.7] font-light">
-            {t('heroBody')}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-6 font-mono-tech text-[12px]">
-            <button
-              type="button"
-              onClick={onJumpStage}
-              className="text-[var(--text)] pb-1 border-b border-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
-            >
-              {t('heroCtaStage')}
-            </button>
-            <button
-              type="button"
-              onClick={onJumpIndex}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-            >
-              {t('heroCtaIndexPrefix')}
-              {totalScenarios}
-              {t('heroCtaIndexSuffix')}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenCommandPalette}
-              className="text-[var(--text-muted)] hover:text-[var(--text)] pb-1 border-b border-transparent hover:border-[var(--border-strong)] transition-colors cursor-pointer"
-            >
-              {t('heroCtaCmdk')}
-            </button>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Bottom 1:1 Metric Specification Strip + Scroll Cue */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 shrink-0">
-        <div className="pt-5 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4 flex-1">
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecScaleLabel')}
-              </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {t('heroSpecScaleValue')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecGateLabel')}
-              </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {t('heroSpecGateValue')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecScopeLabelPrefix')}
-                {officialCount} + {researchCount}
-              </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {officialCount} {t('heroSpecScopeCore')} · {researchCount} {t('heroSpecScopeExt')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecMatrixLabel')}
-              </div>
-              <div className="font-mono-tech text-[12px] text-[var(--text)] mt-1">
-                {totalScenarios}
-                {t('heroSpecMatrixValueSuffix')}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onJumpIndex}
-            className="hidden lg:flex items-center gap-3 font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+      {/* Asymmetric 5 / 7 Editorial Split: Left Story + Right Live 1:1 Road Canvas */}
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left 5 Columns: Crisp Editorial Typography + Singular Primary CTA */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-5 min-w-0"
           >
-            <span>{t('heroScrollCue')}</span>
-            <span className="relative w-px h-7 bg-[var(--border-strong)] overflow-hidden">
-              <motion.span
-                className="absolute top-0 left-0 w-px h-3 bg-[var(--text)]"
-                animate={{ y: [-12, 28] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-              />
-            </span>
-          </button>
+            <p className="text-[12.5px] font-semibold tracking-[0.02em] text-[var(--accent)] mb-4">
+              {t('heroBadgeMinimal')}
+            </p>
+
+            <h1 className="font-display font-bold text-[clamp(2.2rem,3.8vw,3.45rem)] text-[var(--text)] tracking-[-0.03em] leading-[1.16]">
+              {t('heroTitleLine1Prefix')}
+              <br />
+              {t('heroTitleLine2')}
+            </h1>
+
+            <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-muted)] max-w-[38ch] leading-[1.75] font-normal">
+              {t('heroBodyConcise')}
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={onJumpStage}
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[var(--text)] text-[var(--bg)] text-[14px] font-semibold tracking-tight hover:opacity-90 active:translate-y-[1px] transition-all duration-150 cursor-pointer"
+              >
+                <span>{t('heroPrimaryCta')}</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onJumpIndex}
+                className="inline-flex items-center gap-1.5 h-11 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer tabular-nums"
+              >
+                <span>
+                  {t('heroSecondaryCtaPrefix')}
+                  {totalScenarios}
+                  {t('heroSecondaryCtaSuffix')}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+
+            <p className="mt-8 pt-6 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] leading-relaxed max-w-[40ch] tabular-nums">
+              {t('heroFootnoteClean')}
+            </p>
+          </motion.div>
+
+          {/* Right 7 Columns: Live 1:1 Interactive Road Geometry Viewport */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-7 min-w-0"
+          >
+            <div
+              data-testid="hero-architecture-card"
+              className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden ${
+                isLight
+                  ? 'shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)]'
+                  : 'shadow-[0_28px_70px_-20px_rgba(0,0,0,0.65)]'
+              }`}
+            >
+              {/* Slim Viewport Header */}
+              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent)] shrink-0">
+                    {previewCode}
+                  </span>
+                  <span className="text-[13px] font-medium text-[var(--text)] truncate">
+                    {activeTitle}
+                  </span>
+                  {typeof clearWidth === 'number' && (
+                    <span className="hidden sm:inline font-mono-tech text-[11.5px] text-[var(--text-muted)] shrink-0">
+                      · {clearWidth.toFixed(2)} m
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectScenario(previewCode)}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>{t('heroLiveLaunch')}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              </div>
+
+              {/* Real Live 1:1 Animated Shapely Road Geometry Canvas */}
+              <div
+                onClick={() => onSelectScenario(previewCode)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectScenario(previewCode);
+                  }
+                }}
+                aria-label={`${previewCode} ${activeTitle}`}
+                className="relative h-[280px] sm:h-[340px] lg:h-[380px] w-full cursor-pointer group"
+              >
+                <ScenarioPreviewCanvas
+                  theme={theme}
+                  scenario={activeScenario}
+                  roadGeometry={activeGeometry}
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+              </div>
+
+              {/* Interactive 4-Scenario Live Switcher Strip */}
+              <div
+                role="tablist"
+                aria-label={t('heroLiveTabsAria')}
+                className="grid grid-cols-2 sm:grid-cols-4 border-t border-[var(--border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]"
+              >
+                {FEATURED_TABS.map((tab) => {
+                  const selected = tab.code === previewCode;
+                  return (
+                    <button
+                      key={tab.code}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setPreviewCode(tab.code)}
+                      className={`px-3.5 py-3 text-left transition-colors duration-150 cursor-pointer min-w-0 ${
+                        selected
+                          ? 'bg-[var(--accent-soft)]'
+                          : 'hover:bg-[var(--border)]/60'
+                      }`}
+                    >
+                      <div
+                        className={`font-mono-tech text-[11px] font-semibold ${
+                          selected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {tab.code}
+                      </div>
+                      <div
+                        className={`text-[12.5px] mt-0.5 truncate ${
+                          selected
+                            ? 'text-[var(--text)] font-semibold'
+                            : 'text-[var(--text-muted)] font-medium'
+                        }`}
+                      >
+                        {isEn ? tab.shortEn : tab.shortZh}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
         </div>
       </div>
     </section>

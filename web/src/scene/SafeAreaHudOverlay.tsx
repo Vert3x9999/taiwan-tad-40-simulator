@@ -22,6 +22,7 @@ interface BoxLayout {
   h: number;
   visible: boolean;
   clamped: boolean;
+  edgeOpacity: number;
 }
 
 const DEFAULT_SAFE_INSET = 24;
@@ -29,11 +30,11 @@ const LABEL_GAP = 6;
 const DEFAULT_LABEL_HEIGHT = 22;
 
 function estimateLabelWidth(text: string, maxW: number): number {
-  let w = 14; // horizontal padding + left tick
+  let w = 22; // generous horizontal padding + left border + letter-spacing margin (prevents right-edge clipping before first measure!)
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    // CJK full-width vs ASCII monospace 11px
-    w += code > 0x2e80 ? 11.6 : 6.9;
+    // Conservative CJK full-width vs ASCII monospace 11px width
+    w += code > 0x2e80 ? 12.6 : 7.4;
   }
   return Math.min(Math.ceil(w), maxW);
 }
@@ -73,9 +74,10 @@ function solveHudLayout(
     return [];
   }
 
-  const maxLabelW = Math.max(64, containerW - safeInset * 2);
-  // Keep clear of the bottom playback dock on normal heights while always honoring >= safeInset
-  const bottomMargin = containerH >= 420 ? Math.max(safeInset, 72) : safeInset;
+  const safeRight = Math.max(safeInset, 28);
+  const maxLabelW = Math.max(64, containerW - safeInset - safeRight);
+  // Keep clear of the upgraded 2-row Telemetry Scrubber Dock while always honoring >= safeInset
+  const bottomMargin = containerH >= 420 ? Math.max(safeInset, 108) : safeInset;
   const maxBottomY = Math.max(safeInset + DEFAULT_LABEL_HEIGHT, containerH - bottomMargin);
 
   // Top-left HUD chips bounding area (code/policy chip + optional deadlock/eHMI chips)
@@ -97,26 +99,29 @@ function solveHudLayout(
     const sizeKey = `${ann.id}::${ann.text}`;
     const measured = measuredSizes.get(sizeKey);
     const w = Math.min(
-      measured ? Math.ceil(measured.w) : estimateLabelWidth(ann.text, maxLabelW),
+      measured ? Math.ceil(measured.w) + 2 : estimateLabelWidth(ann.text, maxLabelW),
       maxLabelW
     );
     const h = measured ? Math.ceil(measured.h) : DEFAULT_LABEL_HEIGHT;
 
     const minX = safeInset;
-    const maxX = Math.max(safeInset, containerW - safeInset - w);
+    const maxX = Math.max(safeInset, containerW - safeRight - w);
     const minY = safeInset;
     const maxY = Math.max(safeInset, maxBottomY - h);
 
-    // Base leader lift above anchor (clears 2.5D vehicle roofs)
-    let desiredX = ann.anchorX - w * 0.5;
-    let desiredY = ann.anchorY - h - 22;
+    // Honor EGO screen-AABB avoidance target (ann.x, ann.y) when OverlayLayers shifted it away from EGO
+    const hasEgoAvoidance =
+      Math.abs(ann.x - ann.anchorX) > 0.5 || Math.abs(ann.y - ann.anchorY) > 0.5;
 
-    // Nudge anchors inside the intersection core outward from viewport center
+    let desiredX = hasEgoAvoidance ? ann.x - w * 0.5 : ann.anchorX - w * 0.5;
+    let desiredY = hasEgoAvoidance ? ann.y - h * 0.5 : ann.anchorY - h - 22;
+
+    // Nudge non-avoided anchors inside the intersection core outward from viewport center
     // so labels step cleanly off central vehicle roofs (e.g. S11 center taxi)
     const dxCenter = ann.anchorX - vpCenterX;
     const dyCenter = ann.anchorY - vpCenterY;
     const distCenter = Math.hypot(dxCenter, dyCenter);
-    if (distCenter < coreRadius && containerW >= 520) {
+    if (!hasEgoAvoidance && distCenter < coreRadius && containerW >= 520) {
       const coreFactor = 1 - distCenter / coreRadius;
       const pushMag = 34 + coreFactor * 36;
       if (dyCenter >= -6) {
@@ -136,6 +141,15 @@ function solveHudLayout(
     const y = clamp(desiredY, minY, maxY);
     const clamped = Math.abs(x - desiredX) > 0.5 || Math.abs(y - desiredY) > 0.5;
 
+    // Smooth off-frustum fade when anchor approaches outer viewport boundary
+    const edgeDist = Math.min(
+      ann.anchorX,
+      containerW - ann.anchorX,
+      ann.anchorY,
+      containerH - ann.anchorY
+    );
+    const edgeOpacity = clamp((edgeDist - 4) / 20, 0.25, 1);
+
     items.push({
       id: ann.id,
       text: ann.text,
@@ -147,13 +161,14 @@ function solveHudLayout(
       h,
       visible: true,
       clamped,
+      edgeOpacity,
     });
   }
 
   if (items.length === 0) return [];
 
   const clampItem = (it: BoxLayout, allowFullBottom = false) => {
-    const maxX = Math.max(safeInset, containerW - safeInset - it.w);
+    const maxX = Math.max(safeInset, containerW - safeRight - it.w);
     const hardMaxY = Math.max(safeInset, containerH - safeInset - it.h);
     const softMaxY = Math.max(safeInset, maxBottomY - it.h);
     const maxY = allowFullBottom ? hardMaxY : softMaxY;
@@ -269,8 +284,8 @@ function solveHudLayout(
       tries++;
     }
 
-    // Final hard safe-area clamp (strictly >= safeInset from all 4 edges)
-    cur.x = Math.round(clamp(cur.x, safeInset, Math.max(safeInset, containerW - safeInset - cur.w)));
+    // Final hard safe-area clamp (strictly >= safeInset/safeRight from all 4 edges so right-edge rulers NEVER clip)
+    cur.x = Math.round(clamp(cur.x, safeInset, Math.max(safeInset, containerW - safeRight - cur.w)));
     cur.y = Math.round(clamp(cur.y, safeInset, Math.max(safeInset, containerH - safeInset - cur.h)));
 
     // Only keep if strictly non-overlapping with already placed labels
@@ -321,7 +336,16 @@ export function SafeAreaHudOverlay({
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Re-measure labels once webfonts settle (prevents CJK fallback -> Noto Sans TC width jump clipping)
+    const fontsApi = typeof document !== 'undefined' ? document.fonts : undefined;
+    let alive = true;
+    fontsApi?.ready.then(() => {
+      if (alive) setMeasureVersion((v) => v + 1);
+    });
+    return () => {
+      alive = false;
+      ro.disconnect();
+    };
   }, []);
 
   const layouts = useMemo(() => {
@@ -395,7 +419,7 @@ export function SafeAreaHudOverlay({
               const [tx, ty] = leaderTargetPoint(item);
               const dist = Math.hypot(tx - item.anchorX, ty - item.anchorY);
               return (
-                <g key={`leader-${item.id}`}>
+                <g key={`leader-${item.id}`} opacity={item.edgeOpacity}>
                   {dist > 3 && (
                     <line
                       x1={item.anchorX}
@@ -431,15 +455,16 @@ export function SafeAreaHudOverlay({
               }}
               style={{
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
-                maxWidth: Math.max(64, size.w - safeInset * 2),
-                color: 'var(--text)',
+                opacity: item.edgeOpacity,
+                maxWidth: Math.max(64, size.w - item.x - safeInset),
+                color: isLight ? '#111827' : '#EDEAF4',
                 backgroundColor: isLight
-                  ? 'rgba(247, 246, 242, 0.82)'
-                  : 'rgba(11, 10, 16, 0.72)',
+                  ? 'rgba(247, 246, 242, 0.86)'
+                  : 'rgba(11, 10, 16, 0.78)',
                 backdropFilter: 'blur(2px)',
                 borderLeft: `1px solid ${tickStroke}`,
               }}
-              className="absolute top-0 left-0 pl-1.5 pr-1.5 py-0.5 font-mono-tech text-[11px] leading-[16px] tracking-[0.03em] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums"
+              className="absolute top-0 left-0 pl-1.5 pr-1.5 py-0.5 font-mono-tech text-[11px] leading-[16px] tracking-[0.03em] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums transition-opacity duration-150"
             >
               {item.text}
             </div>

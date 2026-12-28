@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
 import { formatRoadClass, pickText, useT, type DictKey } from '../i18n/dict';
-import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
+import type { HighwaySubcategory, RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface ScenarioIndexProps {
   theme: ThemeMode;
@@ -14,17 +14,35 @@ interface ScenarioIndexProps {
 
 type CategoryFilterId =
   | 'all'
-  | 'weather'
-  | 'junction'
-  | 'highway'
-  | 'mixed'
-  | 'research';
+  | 'junction_turn'
+  | 'bridge_freeway'
+  | 'parking'
+  | 'markets'
+  | 'rural_alley'
+  | 'incident_weather';
 
 interface FilterDef {
   id: CategoryFilterId;
   labelKey: DictKey;
   match: (sc: ScenarioMeta) => boolean;
 }
+
+const bpOf = (sc: ScenarioMeta) =>
+  sc.road_blueprint?.blueprint_id ?? sc.template_id ?? '';
+
+const HIGHWAY_SUB_FILTERS: Array<{ id: HighwaySubcategory; labelKey: DictKey }> = [
+  { id: 'exit_queue_spillback', labelKey: 'hwSubExitQueue' },
+  { id: 'crash_lane_closure', labelKey: 'hwSubCrashClosure' },
+  { id: 'stop_and_go_wave', labelKey: 'hwSubStopAndGo' },
+  { id: 'ramp_metering_merge', labelKey: 'hwSubRampMeter' },
+];
+
+const HW_SUB_KEY_MAP: Record<HighwaySubcategory, DictKey> = {
+  exit_queue_spillback: 'hwSubExitQueue',
+  crash_lane_closure: 'hwSubCrashClosure',
+  stop_and_go_wave: 'hwSubStopAndGo',
+  ramp_metering_merge: 'hwSubRampMeter',
+};
 
 const FILTERS: FilterDef[] = [
   {
@@ -33,56 +51,112 @@ const FILTERS: FilterDef[] = [
     match: () => true,
   },
   {
-    id: 'weather',
-    labelKey: 'filterWeather',
-    match: (sc) =>
-      sc.category === 'weather_lighting' ||
-      sc.category_label.includes('天候') ||
-      (sc.category_label_en ?? '').toLowerCase().includes('weather'),
+    id: 'junction_turn',
+    labelKey: 'filterJunctionTurn',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return (
+        [
+          'tw_standard_4way_signal',
+          'skewed_offset_66deg',
+          'multi_leg_5way_urban',
+          'multi_leg_6way_plaza',
+          'asymmetric_roundabout_tw',
+          'asymmetric_flash_junction_tw',
+          't_junction_blind_alley',
+          'scooter_arterial_3lane',
+          'scooter_waiting_box_junction',
+          'dusk_twilight_crosswalk',
+          'commercial_zebra_plaza',
+          'school_zone_dropoff',
+        ].includes(bp) ||
+        Boolean(sc.tw_markings?.includes('two_stage_turn_box')) ||
+        Boolean(sc.tw_markings?.includes('scooter_stop_box'))
+      );
+    },
   },
   {
-    id: 'junction',
-    labelKey: 'filterJunction',
-    match: (sc) =>
-      [
-        'alley_4way_deadlock',
-        'skewed_offset_junction',
-        'multi_leg_5way_junction',
-        'roundabout_yield',
-      ].includes(sc.template_id) ||
-      sc.category === 'junctions' ||
-      (sc.category_label.includes('路口') &&
-        sc.template_id !== 'freeway_ramp_merge'),
+    id: 'bridge_freeway',
+    labelKey: 'filterBridgeFreeway',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'river_bridge_liling',
+        'freeway_tunnel_portal',
+        'expressway_short_ramp',
+        'freeway_interchange_weave',
+        'ramp_metering_workzone_merge',
+        'fengshan_exit_queue_spillback',
+        'freeway_stop_and_go_jam',
+        'freeway_crash_closure_diversion',
+      ].includes(bp);
+    },
   },
   {
-    id: 'highway',
-    labelKey: 'filterHighway',
-    match: (sc) =>
-      sc.template_id === 'freeway_ramp_merge' ||
-      sc.template_id === 'highway_ramp_merge' ||
-      sc.category === 'highway_ramps' ||
-      /國道|匝道|隧道|高架|快速道路/.test(`${sc.name} ${sc.description}`),
+    id: 'parking',
+    labelKey: 'filterParking',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'spiral_parking_ramp_3d',
+        'surface_parking_lot_250',
+        'underground_garage_ramp',
+      ].includes(bp);
+    },
   },
   {
-    id: 'mixed',
-    labelKey: 'filterMixed',
-    match: (sc) =>
-      [
-        'scooter_mixed_arterial',
-        'pedestrian_crosswalk_dart',
-        'peak_market_corridor',
-        'workzone_flagger_single_lane',
-        'emergency_corridor',
-        'market_crowd_occlusion',
-        'scooter_mixed_swarm',
-      ].includes(sc.template_id) ||
-      sc.category === 'mixed_traffic' ||
-      sc.category_label.includes('混流'),
+    id: 'markets',
+    labelKey: 'filterMarkets',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'peak_wet_market_420',
+        'night_market_barricade_dropoff',
+        'night_market_lantern_440',
+        'temple_procession_corridor',
+      ].includes(bp);
+    },
   },
   {
-    id: 'research',
-    labelKey: 'filterResearch',
-    match: (sc) => !sc.is_official_scope || sc.category_label.includes('研究延伸'),
+    id: 'rural_alley',
+    labelKey: 'filterRuralAlley',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      return [
+        'rural_ultra_narrow_farm_300',
+        'hillside_8pct_skew_junction',
+        'mountain_fog_blind_curve',
+        'narrow_alley_4way_270',
+        'narrow_alley_4way_290',
+        'asymmetric_alley_pole_310',
+        'alley_delivery_bottleneck',
+        'community_shared_lane',
+      ].includes(bp);
+    },
+  },
+  {
+    id: 'incident_weather',
+    labelKey: 'filterIncidentWeather',
+    match: (sc) => {
+      const bp = bpOf(sc);
+      const w = sc.climate_profile?.weather;
+      return (
+        [
+          'road_crash_incident_bypass',
+          'freeway_crash_closure_diversion',
+          'workzone_taper_flagger',
+          'double_parked_arterial',
+          'bus_stop_curb_pocket',
+          'emergency_boulevard_wide',
+          'hospital_er_dropoff',
+          'commuter_arterial_dawn',
+        ].includes(bp) ||
+        w === 'heavy_downpour' ||
+        w === 'dense_fog' ||
+        Boolean(sc.tw_hazards?.includes('dooring_event')) ||
+        Boolean(sc.tw_hazards?.includes('double_parking_bypass'))
+      );
+    },
   },
 ];
 
@@ -95,12 +169,17 @@ export function ScenarioIndex({
 }: ScenarioIndexProps) {
   const { t, locale } = useT();
   const [filter, setFilter] = useState<CategoryFilterId>('all');
+  const [hwSubFilter, setHwSubFilter] = useState<HighwaySubcategory | null>(null);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
   const filteredScenarios = useMemo(() => {
     const def = FILTERS.find((f) => f.id === filter) ?? FILTERS[0];
-    return scenarios.filter(def.match);
-  }, [scenarios, filter]);
+    return scenarios.filter((sc) => {
+      if (!def.match(sc)) return false;
+      if (hwSubFilter && sc.highway_subcategory !== hwSubFilter) return false;
+      return true;
+    });
+  }, [scenarios, filter, hwSubFilter]);
 
   const activePreview = useMemo<ScenarioMeta | null>(() => {
     if (hoveredCode) {
@@ -218,6 +297,9 @@ export function ScenarioIndex({
                   aria-selected={isActive}
                   onClick={() => {
                     setFilter(f.id);
+                    if (f.id !== 'bridge_freeway' && f.id !== 'all') {
+                      setHwSubFilter(null);
+                    }
                     setHoveredCode(null);
                   }}
                   className={`pb-1.5 border-b transition-colors cursor-pointer ${
@@ -234,11 +316,63 @@ export function ScenarioIndex({
           </div>
         </div>
 
+        {/* Highway Dynamic Sub-Category Filter Bar (出口排隊回堵 / 事故封道變道 / 走走停停波浪 / 匝道儀控匯流) */}
+        <div
+          data-testid="highway-subcategory-bar"
+          className="flex flex-wrap items-center gap-2 pt-3 pb-4 border-b border-[var(--border)] font-mono-tech text-[10.5px]"
+        >
+          <span className="text-[var(--text-muted)] tracking-[0.12em] uppercase mr-1 shrink-0">
+            {t('hwSubLabel')} //
+          </span>
+          <button
+            type="button"
+            data-testid="hw-sub-all"
+            aria-pressed={hwSubFilter === null}
+            onClick={() => {
+              setHwSubFilter(null);
+              setHoveredCode(null);
+            }}
+            className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              hwSubFilter === null
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
+            }`}
+          >
+            {t('hwSubAll')}
+          </button>
+          {HIGHWAY_SUB_FILTERS.map((sub) => {
+            const active = hwSubFilter === sub.id;
+            const subCount = scenarios.filter((s) => s.highway_subcategory === sub.id).length;
+            return (
+              <button
+                key={sub.id}
+                type="button"
+                data-testid={`hw-sub-${sub.id}`}
+                aria-pressed={active}
+                onClick={() => {
+                  const next = active ? null : sub.id;
+                  setHwSubFilter(next);
+                  if (next) setFilter('bridge_freeway');
+                  setHoveredCode(null);
+                }}
+                className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
+                }`}
+              >
+                <span>{t(sub.labelKey)}</span>
+                <span className="ml-1 opacity-60 tabular-nums">{subCount}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Two-Column Editorial Split */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start mt-6">
-          {/* Left Column: Borderless Numbered List with Sibling 0.25 Dimming */}
+          {/* Left Column: Borderless Numbered List with Sibling 0.25 Dimming (zero row overlap/clipping) */}
           <div
-            className="lg:col-span-7"
+            className="lg:col-span-7 min-w-0"
             onMouseLeave={() => setHoveredCode(null)}
             data-testid="scenario-index-list"
           >
@@ -248,6 +382,9 @@ export function ScenarioIndex({
               const isSelected = activeCode === sc.code;
               const numLabel = String(idx + 1).padStart(2, '0');
               const rowName = pickText(locale, sc.name_en, sc.name, sc.code);
+              const hwBadgeKey = sc.highway_subcategory
+                ? HW_SUB_KEY_MAP[sc.highway_subcategory]
+                : null;
 
               return (
                 <motion.button
@@ -259,7 +396,7 @@ export function ScenarioIndex({
                   onClick={() => onSelectScenario(sc.code)}
                   animate={{
                     opacity: isDimmed ? 0.25 : 1,
-                    x: isHovered ? 8 : 0,
+                    x: isHovered ? 4 : 0,
                   }}
                   transition={{
                     type: 'spring',
@@ -267,30 +404,39 @@ export function ScenarioIndex({
                     damping: 32,
                     mass: 0.7,
                   }}
-                  className="w-full py-3.5 border-b border-[var(--border)] flex items-baseline gap-4 text-left cursor-pointer group focus:outline-none"
+                  className="w-full min-w-0 py-3.5 pr-2 border-b border-[var(--border)] flex items-start sm:items-center gap-3 text-left cursor-pointer group focus:outline-none"
                 >
-                  <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-7 shrink-0 tabular-nums">
+                  <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-6 shrink-0 tabular-nums pt-0.5 sm:pt-0">
                     {numLabel}
                   </span>
 
                   <span
-                    className={`font-mono-tech text-[11px] w-10 shrink-0 tabular-nums ${
+                    className={`font-mono-tech text-[11px] w-9 shrink-0 tabular-nums pt-0.5 sm:pt-0 ${
                       isSelected ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {sc.code}
                   </span>
 
-                  <span className="text-[15px] lg:text-[16px] font-normal text-[var(--text)] flex-1 leading-snug pr-2">
+                  <span className="min-w-0 flex-1 text-[14.5px] lg:text-[15.5px] font-normal text-[var(--text)] leading-[1.45] break-words pr-1">
                     {rowName}
                   </span>
 
-                  <span className="hidden sm:inline font-mono-tech text-[10px] text-[var(--text-muted)] shrink-0">
+                  {hwBadgeKey && (
+                    <span
+                      data-testid="highway-sub-badge"
+                      className="hidden md:inline-block font-mono-tech text-[10px] px-1.5 py-0.5 border border-[var(--border-strong)] text-[var(--ehmi)] shrink-0 whitespace-nowrap"
+                    >
+                      {t(hwBadgeKey)}
+                    </span>
+                  )}
+
+                  <span className="hidden sm:inline font-mono-tech text-[10px] text-[var(--text-muted)] shrink-0 whitespace-nowrap">
                     {sc.is_official_scope ? t('scopeShortCore') : t('scopeShortExt')}
                   </span>
 
                   <span
-                    className={`font-mono-tech text-[13px] w-5 text-right shrink-0 transition-opacity duration-150 ${
+                    className={`font-mono-tech text-[13px] w-4 text-right shrink-0 transition-opacity duration-150 ${
                       isHovered || isSelected
                         ? 'opacity-100 text-[var(--text)]'
                         : 'opacity-0'
@@ -304,7 +450,7 @@ export function ScenarioIndex({
           </div>
 
           {/* Right Sticky Schematic Preview & Metric Spec Panel */}
-          <div className="lg:col-span-5 lg:sticky lg:top-20">
+          <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20">
             {activePreview ? (
               <div
                 className="border border-[var(--border)] bg-[var(--surface)]"
@@ -338,10 +484,10 @@ export function ScenarioIndex({
                 {/* Metric Specs & Citation */}
                 <div className="p-4 space-y-3">
                   <div>
-                    <h3 className="text-[16px] font-normal text-[var(--text)] leading-snug">
+                    <h3 className="text-[16px] font-semibold text-[var(--text)] leading-snug">
                       {previewTitle}
                     </h3>
-                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-light line-clamp-2">
+                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-normal line-clamp-2">
                       {previewDesc}
                     </p>
                   </div>

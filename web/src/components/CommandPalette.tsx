@@ -1,5 +1,6 @@
 import { Command } from 'cmdk';
 import { pickText, useT } from '../i18n/dict';
+import { useSimStore } from '../store/simStore';
 import type { CameraMode, OverlayFlags, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface CommandPaletteProps {
@@ -34,6 +35,8 @@ export function CommandPalette({
   onJumpOpenData,
 }: CommandPaletteProps) {
   const { t, locale, toggleLocale } = useT();
+  const qualityMode = useSimStore((s) => s.qualityMode);
+  const cycleQualityMode = useSimStore((s) => s.cycleQualityMode);
 
   const runAndClose = (fn: () => void) => {
     fn();
@@ -88,23 +91,39 @@ export function CommandPalette({
                 ? t('scopeFullCore')
                 : t('scopeFullExt');
 
+              const hwSubText =
+                sc.highway_subcategory === 'exit_queue_spillback'
+                  ? t('hwSubExitQueue')
+                  : sc.highway_subcategory === 'crash_lane_closure'
+                    ? t('hwSubCrashClosure')
+                    : sc.highway_subcategory === 'stop_and_go_wave'
+                      ? t('hwSubStopAndGo')
+                      : sc.highway_subcategory === 'ramp_metering_merge'
+                        ? t('hwSubRampMeter')
+                        : '';
+
               return (
                 <Command.Item
                   key={sc.code}
-                  value={`${sc.code} ${nameText} ${catText} ${sc.template_id} ${scopeText}`}
+                  value={`${sc.code} ${nameText} ${catText} ${hwSubText} ${sc.template_id} ${scopeText}`}
                   onSelect={() => runAndClose(() => onSelectScenario(sc.code))}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px]"
+                  className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] min-w-0"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-9 shrink-0">
                       {sc.code}
                     </span>
-                    <span className="truncate text-[var(--text)]">{nameText}</span>
+                    <span className="truncate text-[var(--text)] leading-snug">{nameText}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 font-mono-tech text-[10px] text-[var(--text-muted)]">
-                    <span className="hidden sm:inline">{catText}</span>
+                    {hwSubText && (
+                      <span className="hidden sm:inline px-1.5 py-0.5 border border-[var(--border-strong)] text-[var(--ehmi)] whitespace-nowrap">
+                        {hwSubText}
+                      </span>
+                    )}
+                    <span className="hidden md:inline whitespace-nowrap">{catText}</span>
                     {isCurrent && (
-                      <span className="text-[var(--ehmi)]">{t('cmdkActiveTag')}</span>
+                      <span className="text-[var(--ehmi)] whitespace-nowrap">{t('cmdkActiveTag')}</span>
                     )}
                   </div>
                 </Command.Item>
@@ -145,15 +164,19 @@ export function CommandPalette({
             <Command.Item
               value={
                 locale === 'en'
-                  ? 'Switch 2D CAD 2.5D Isometric Camera projection'
-                  : '切換 2D 平面 2.5D 等角 視角 相機 camera'
+                  ? 'Switch 2D CAD 2.5D Isometric FSD Chase Camera projection'
+                  : '切換 2D 平面 2.5D 等角 FSD 追尾 視角 相機 camera'
               }
               onSelect={() => runAndClose(onToggleCameraMode)}
               className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleCamera')}</span>
               <span className="text-[var(--text-muted)]">
-                {cameraMode === '2.5d' ? t('cmdkCam25To2') : t('cmdkCam2To25')}
+                {cameraMode === '2.5d'
+                  ? t('cmdkCam25To2')
+                  : cameraMode === 'fsd'
+                    ? t('cmdkCamFsdTo2')
+                    : t('cmdkCam2To25')}
               </span>
             </Command.Item>
 
@@ -214,6 +237,26 @@ export function CommandPalette({
               <span>{t('cmdkToggleMeters')}</span>
               <span className="text-[var(--text-muted)]">
                 {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
+              </span>
+            </Command.Item>
+
+            <Command.Item
+              data-testid="cmdk-quality-toggle"
+              value={
+                locale === 'en'
+                  ? 'Cycle Render Quality Auto High Eco performance fps'
+                  : '切換 渲染畫質 自動 高 輕量 效能 quality auto high eco'
+              }
+              onSelect={() => runAndClose(cycleQualityMode)}
+              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+            >
+              <span>{t('cmdkToggleQuality')}</span>
+              <span className="text-[var(--text-muted)]">
+                {qualityMode === 'auto'
+                  ? t('dockQualityAuto')
+                  : qualityMode === 'high'
+                    ? t('dockQualityHigh')
+                    : t('dockQualityEco')}
               </span>
             </Command.Item>
 

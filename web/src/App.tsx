@@ -6,6 +6,8 @@ import { ScenarioIndex } from './components/ScenarioIndex';
 import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
 import { CommandPalette } from './components/CommandPalette';
+import { TadAiWidget } from './components/TadAiWidget';
+import type { AiUiActionType } from './data/siteKnowledgeBase';
 import { useThemeTransition } from './hooks/useThemeTransition';
 import { useSimStore } from './store/simStore';
 import type {
@@ -16,6 +18,7 @@ import type {
   RoadGeometriesMap,
   SampleResultRow,
   SampleResultsFile,
+  ScenarioDeepLinkPreset,
   ScenariosCatalog,
 } from './types/tad';
 
@@ -228,8 +231,84 @@ export function App() {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
+  const handleApplyAiPreset = useCallback(
+    (preset: ScenarioDeepLinkPreset) => {
+      const store = useSimStore.getState();
+      store.requestScenarioPreset(preset);
+      setActiveCode(preset.code);
+      if (preset.policy) {
+        setPolicy(preset.policy);
+      }
+      if (preset.cameraMode) {
+        setCameraMode(preset.cameraMode);
+      }
+      if (
+        preset.obb !== undefined ||
+        preset.lanes !== undefined ||
+        preset.occlusion !== undefined ||
+        preset.meters !== undefined
+      ) {
+        setOverlays((prev) => ({
+          ...prev,
+          ...(preset.obb !== undefined ? { obb: preset.obb } : {}),
+          ...(preset.lanes !== undefined ? { lanes: preset.lanes } : {}),
+          ...(preset.occlusion !== undefined ? { occlusion: preset.occlusion } : {}),
+          ...(preset.meters !== undefined ? { meters: preset.meters } : {}),
+        }));
+      }
+      if (preset.autoSlowMo !== undefined) {
+        store.setAutoSlowMo(preset.autoSlowMo);
+      }
+      if (preset.loopMode) {
+        store.setLoopMode(preset.loopMode);
+      }
+      scrollToSelector('#stage');
+    },
+    [scrollToSelector]
+  );
+
+  const handleExecuteAiUiAction = useCallback(
+    (action: AiUiActionType) => {
+      switch (action) {
+        case 'camera_2d':
+          setCameraMode('2d');
+          scrollToSelector('#stage');
+          break;
+        case 'camera_25d':
+          setCameraMode('2.5d');
+          scrollToSelector('#stage');
+          break;
+        case 'camera_fsd':
+          setCameraMode('fsd');
+          scrollToSelector('#stage');
+          break;
+        case 'enable_slowmo':
+          useSimStore.getState().setAutoSlowMo(true);
+          scrollToSelector('#stage');
+          break;
+        case 'toggle_light':
+          if (theme !== 'light') toggleTheme();
+          break;
+        case 'toggle_dark':
+          if (theme !== 'dark') toggleTheme();
+          break;
+        case 'open_cmdk':
+          setCmdOpen(true);
+          break;
+        case 'toggle_obb':
+          setOverlays((prev) => ({ ...prev, obb: !prev.obb }));
+          scrollToSelector('#stage');
+          break;
+        case 'scroll_opendata':
+          scrollToSelector('#open-data');
+          break;
+      }
+    },
+    [scrollToSelector, theme, toggleTheme]
+  );
+
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopNav
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -242,11 +321,11 @@ export function App() {
         <HeroSection
           theme={theme}
           totalScenarios={catalog?.total_scenarios ?? 40}
-          officialCount={catalog?.official_scope_count ?? 30}
-          researchCount={catalog?.research_extension_count ?? 10}
+          scenarios={scenarios}
+          roadGeometries={roadGeometries}
           onJumpIndex={() => scrollToSelector('#index')}
           onJumpStage={() => scrollToSelector('#stage')}
-          onOpenCommandPalette={() => setCmdOpen(true)}
+          onSelectScenario={handleSelectScenario}
         />
 
         <ScenarioIndex
@@ -266,6 +345,7 @@ export function App() {
           policy={policy}
           cameraMode={cameraMode}
           overlays={overlays}
+          commandPaletteOpen={cmdOpen}
           onChangePolicy={setPolicy}
           onChangeCameraMode={setCameraMode}
           onToggleOverlay={handleToggleOverlay}
@@ -292,11 +372,19 @@ export function App() {
         onSelectScenario={handleSelectScenario}
         onToggleTheme={() => toggleTheme()}
         onToggleCameraMode={() =>
-          setCameraMode((m) => (m === '2.5d' ? '2d' : '2.5d'))
+          setCameraMode((m) => (m === '2.5d' ? 'fsd' : m === 'fsd' ? '2d' : '2.5d'))
         }
         onToggleOverlay={handleToggleOverlay}
         onJumpIndex={() => scrollToSelector('#index')}
         onJumpOpenData={() => scrollToSelector('#open-data')}
+      />
+
+      <TadAiWidget
+        scenarios={scenarios}
+        activeCode={activeCode}
+        onApplyPreset={handleApplyAiPreset}
+        onExecuteUiAction={handleExecuteAiUiAction}
+        onScrollToSection={(selector) => scrollToSelector(selector)}
       />
     </div>
   );

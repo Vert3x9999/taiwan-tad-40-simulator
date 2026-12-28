@@ -1,8 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { SceneCanvas } from './SceneCanvas';
 import {
   ENTITY_TYPE_LABELS,
+  formatEndState,
   formatEventKind,
+  formatTwFeatureTag,
   MOTION_STATE_LABELS,
   pickText,
   POLICY_LABELS,
@@ -13,10 +24,21 @@ import {
 import { useSimStore } from '../store/simStore';
 import type {
   CameraMode,
+  ClimateProfile,
+  CrashSeverityMode,
   DimensionsConfig,
+  EgoStatusKey,
+  EhmiMode,
   EhmiOverrideMode,
+  EndState,
+  EntityMotionState,
+  EntityType,
   HoveredEntity,
+  MarketPeriod,
+  OpponentMode,
   OverlayFlags,
+  ParkingDensityMode,
+  PlaybackSpeed,
   PolicyId,
   PolicyKpis,
   RoadGeometry,
@@ -24,7 +46,11 @@ import type {
   ScenarioTrajectoryFile,
   SimEntityState,
   SimFrame,
+  TelemetrySnapshot,
   ThemeMode,
+  TrajectoryActor,
+  WeatherOverrideMode,
+  WorkzoneScaleMode,
 } from '../types/tad';
 
 interface SimulationStageProps {
@@ -36,12 +62,16 @@ interface SimulationStageProps {
   policy: PolicyId;
   cameraMode: CameraMode;
   overlays: OverlayFlags;
+  commandPaletteOpen?: boolean;
   onChangePolicy: (policy: PolicyId) => void;
   onChangeCameraMode: (mode: CameraMode) => void;
   onToggleOverlay: (key: keyof OverlayFlags) => void;
   onSelectScenario: (code: string) => void;
   onOpenCommandPalette: () => void;
 }
+
+type ViewportTier = 'mobile' | 'tablet' | 'compact' | 'wide';
+type BottomSheetState = 'collapsed' | 'half' | 'full';
 
 const POLICY_IDS: PolicyId[] = [
   'fixed_priority',
@@ -50,12 +80,60 @@ const POLICY_IDS: PolicyId[] = [
   'ehmi_intent',
 ];
 
-const SPEEDS = [0.5, 1, 2] as const;
+const SPEEDS: readonly PlaybackSpeed[] = [0.5, 1, 1.5, 2];
+
+const COMPLETION_HOLD_SEC = 1.5;
+
+const VRU_TYPES = new Set<EntityType>([
+  'pedestrian',
+  'ped_stroller',
+  'ped_wheelchair',
+  'flagger',
+  'crossing_guard',
+]);
+
+const EMPTY_ACTORS: TrajectoryActor[] = [];
 
 const TRAJECTORY_BASE = `${import.meta.env.BASE_URL}data/trajectories/`;
 
 // Module-level trajectory cache so revisiting scenarios is instant
 const trajectoryCache = new Map<string, ScenarioTrajectoryFile>();
+
+// Memoize SceneCanvas so 20Hz TelemetrySnapshot React updates NEVER re-render the Three.js <Canvas>
+const MemoSceneCanvas = memo(SceneCanvas);
+
+function getViewportTier(width: number): ViewportTier {
+  if (width < 768) return 'mobile';
+  if (width < 1280) return 'tablet';
+  if (width < 1440) return 'compact';
+  return 'wide';
+}
+
+function useViewportTier(): ViewportTier {
+  const [tier, setTier] = useState<ViewportTier>(() =>
+    typeof window !== 'undefined' ? getViewportTier(window.innerWidth) : 'wide'
+  );
+
+  useEffect(() => {
+    const update = () => {
+      const next = getViewportTier(window.innerWidth);
+      setTier((prev) => (prev === next ? prev : next));
+    };
+    update();
+    window.addEventListener('resize', update, { passive: true });
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  return tier;
+}
+
+function formatSpeedReadout(speedMps: number, speedKmh = speedMps * 3.6): string {
+  const rawMps = Number.isFinite(speedMps) ? speedMps : 0;
+  const safeMps = Math.abs(rawMps) < 0.005 ? 0 : rawMps;
+  const rawKmh = Number.isFinite(speedKmh) ? speedKmh : safeMps * 3.6;
+  const safeKmh = Math.abs(rawKmh) < 0.05 ? 0 : rawKmh;
+  return `${safeMps.toFixed(2)} m/s (${safeKmh.toFixed(1)} km/h)`;
+}
 
 function lerpAngle(a: number, b: number, t: number): number {
   let diff = ((b - a + Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -94,17 +172,32 @@ function interpolateFrame(
     const ehmi =
       isEgo && ehmiOverride !== 'auto' ? ehmiOverride === 'on' : baseEhmi;
 
+    const hasZ = typeof e0.z === 'number' || typeof e1.z === 'number';
+    const hasPitch = typeof e0.pitch === 'number' || typeof e1.pitch === 'number';
+    const v0 = typeof e0.v === 'number' ? e0.v : 1.0;
+    const v1 = typeof e1.v === 'number' ? e1.v : 1.0;
+    const interpVis = v0 + (v1 - v0) * alpha;
+    const activeTurn = alpha < 0.5 ? (e0.turn ?? e0.turn_signal) : (e1.turn ?? e1.turn_signal);
+
     return {
       id: e0.id,
       x: e0.x + (e1.x - e0.x) * alpha,
       y: e0.y + (e1.y - e0.y) * alpha,
+      ...(hasZ ? { z: (e0.z ?? 0) + ((e1.z ?? 0) - (e0.z ?? 0)) * alpha } : {}),
       heading: lerpAngle(e0.heading, e1.heading, alpha),
+      ...(hasPitch
+        ? { pitch: (e0.pitch ?? 0) + ((e1.pitch ?? 0) - (e0.pitch ?? 0)) * alpha }
+        : {}),
       speed: e0.speed + (e1.speed - e0.speed) * alpha,
       steer: e0.steer + (e1.steer - e0.steer) * alpha,
       state: alpha < 0.5 ? e0.state : e1.state,
+      v: interpVis,
+      brake: alpha < 0.5 ? e0.brake : e1.brake,
+      reverse: alpha < 0.5 ? e0.reverse : e1.reverse,
+      turn: activeTurn,
       ehmi,
       siren: alpha < 0.5 ? e0.siren : e1.siren,
-      turn_signal: alpha < 0.5 ? e0.turn_signal : e1.turn_signal,
+      turn_signal: activeTurn,
       phase: e0.phase + (e1.phase - e0.phase) * alpha,
     };
   });
@@ -118,6 +211,151 @@ function interpolateFrame(
   };
 }
 
+function resolveEgoStatusKey(
+  ego: SimEntityState | null,
+  hasEgoDeadlock: boolean
+): EgoStatusKey {
+  if (!ego) return 'hold';
+  if (hasEgoDeadlock || ego.state === 'deadlock') return 'deadlock';
+  if (ego.state === 'yielding' || ego.state === 'reversing') return 'yield';
+  if (ego.state === 'stopped' || ego.speed < 0.12) return 'hold';
+  if (Math.abs(ego.steer) > 0.14) return 'avoid';
+  return 'cruise';
+}
+
+function resolveEhmiMode(ehmiActive: boolean, statusKey: EgoStatusKey): EhmiMode {
+  if (!ehmiActive) return 'off';
+  if (statusKey === 'deadlock') return 'blocked_coral';
+  if (statusKey === 'yield' || statusKey === 'hold') return 'yield_amber';
+  return 'caution_pulse';
+}
+
+/**
+ * Single Source of Truth telemetry snapshot builder.
+ * Consumed identically by both the Hover Tooltip and the Telemetry Rail/Bottom Sheet
+ * so speed/state readouts always have delta === 0.00.
+ */
+function buildTelemetrySnapshot(
+  frame: SimFrame | null,
+  frames: SimFrame[],
+  actors: TrajectoryActor[],
+  dt: number
+): TelemetrySnapshot | null {
+  if (!frame) return null;
+
+  const safeDt = dt > 1e-4 ? dt : 0.1;
+  const frameIndex = Math.max(
+    0,
+    Math.min(Math.max(0, frames.length - 1), Math.round(frame.t / safeDt))
+  );
+  const ego = frame.entities.find((e) => e.id === 'EGO') ?? null;
+
+  // Estimate longitudinal acceleration from adjacent policy frame
+  let accelMps2 = 0;
+  if (ego && frames.length > 1) {
+    const prevIdx = Math.max(0, frameIndex - 1);
+    const nextIdx = Math.min(frames.length - 1, frameIndex + 1);
+    const fPrev = frames[prevIdx];
+    const fNext = frames[nextIdx];
+    const ePrev = fPrev?.entities.find((e) => e.id === 'EGO');
+    const eNext = fNext?.entities.find((e) => e.id === 'EGO');
+    const span = (fNext?.t ?? 0) - (fPrev?.t ?? 0);
+    if (ePrev && eNext && span > 1e-4) {
+      accelMps2 = Math.max(-10, Math.min(10, (eNext.speed - ePrev.speed) / span));
+    }
+  }
+
+  const hasEgoDeadlock = Boolean(
+    frame.wait_edges?.some(([a, b]) => a === 'EGO' || b === 'EGO')
+  );
+  const egoSpeedMps = ego?.speed ?? 0;
+  const egoSpeedKmh = egoSpeedMps * 3.6;
+  const egoStatusKey = resolveEgoStatusKey(ego, hasEgoDeadlock);
+  const ehmiActive = Boolean(ego?.ehmi);
+  const ehmiMode = resolveEhmiMode(ehmiActive, egoStatusKey);
+
+  const actorMap = new Map<string, TrajectoryActor>();
+  for (const a of actors) actorMap.set(a.id, a);
+
+  const actorsById: TelemetrySnapshot['actorsById'] = {};
+  let minVehicleClearanceM = Infinity;
+  let minVruClearanceM = Infinity;
+  let minTtcS: number | null = null;
+
+  const egoActor = actorMap.get('EGO');
+  const egoRadius = egoActor
+    ? Math.hypot(egoActor.length * 0.5, egoActor.width * 0.5) * 0.72
+    : 2.0;
+  const egoVx = ego ? Math.cos(ego.heading) * egoSpeedMps : 0;
+  const egoVy = ego ? Math.sin(ego.heading) * egoSpeedMps : 0;
+
+  for (const ent of frame.entities) {
+    const mps = ent.speed;
+    actorsById[ent.id] = {
+      speedMps: mps,
+      speedKmh: mps * 3.6,
+      statusKey: ent.state,
+    };
+
+    if (!ego || ent.id === 'EGO') continue;
+    const actorMeta = actorMap.get(ent.id);
+    const otherRadius = actorMeta
+      ? Math.hypot(actorMeta.length * 0.5, actorMeta.width * 0.5) * 0.72
+      : 1.5;
+    const dx = ent.x - ego.x;
+    const dy = ent.y - ego.y;
+    const dist = Math.hypot(dx, dy);
+    const clearance = Math.max(0, dist - egoRadius - otherRadius);
+
+    const isVru = actorMeta ? VRU_TYPES.has(actorMeta.type) : false;
+    if (isVru) {
+      if (clearance < minVruClearanceM) minVruClearanceM = clearance;
+    } else if (clearance < minVehicleClearanceM) {
+      minVehicleClearanceM = clearance;
+    }
+
+    if (dist > 0.1) {
+      const ovx = Math.cos(ent.heading) * mps;
+      const ovy = Math.sin(ent.heading) * mps;
+      const closing = -((dx * (ovx - egoVx) + dy * (ovy - egoVy)) / dist);
+      if (closing > 0.25) {
+        const ttc = Math.max(0, clearance / closing);
+        if (ttc < 30 && (minTtcS === null || ttc < minTtcS)) {
+          minTtcS = ttc;
+        }
+      }
+    }
+  }
+
+  return {
+    simTimeS: frame.t,
+    frameIndex,
+    ego: {
+      speedMps: egoSpeedMps,
+      speedKmh: egoSpeedKmh,
+      accelMps2,
+      headingRad: ego?.heading ?? 0,
+      statusKey: egoStatusKey,
+      ehmiActive,
+      ehmiMode,
+    },
+    actorsById,
+    minVehicleClearanceM: Number.isFinite(minVehicleClearanceM)
+      ? minVehicleClearanceM
+      : 99.9,
+    minVruClearanceM: Number.isFinite(minVruClearanceM)
+      ? minVruClearanceM
+      : 99.9,
+    minTtcS,
+  };
+}
+
+const SHEET_HEIGHTS: Record<BottomSheetState, string> = {
+  collapsed: '72px',
+  half: '45vh',
+  full: '82vh',
+};
+
 export function SimulationStage({
   theme,
   scenario,
@@ -127,6 +365,7 @@ export function SimulationStage({
   policy,
   cameraMode,
   overlays,
+  commandPaletteOpen = false,
   onChangePolicy,
   onChangeCameraMode,
   onToggleOverlay,
@@ -134,45 +373,225 @@ export function SimulationStage({
   onOpenCommandPalette,
 }: SimulationStageProps) {
   const { t, locale } = useT();
+  const tier = useViewportTier();
+
+  const telemetrySnapshot = useSimStore((s) => s.telemetrySnapshot);
+  const qualityMode = useSimStore((s) => s.qualityMode);
+  const resolvedQuality = useSimStore((s) => s.resolvedQuality);
+  const cycleQualityMode = useSimStore((s) => s.cycleQualityMode);
+  const autoSlowMo = useSimStore((s) => s.autoSlowMo);
+  const toggleAutoSlowMo = useSimStore((s) => s.toggleAutoSlowMo);
+  const loopMode = useSimStore((s) => s.loopMode);
+  const cycleLoopMode = useSimStore((s) => s.cycleLoopMode);
 
   const [trajectory, setTrajectory] = useState<ScenarioTrajectoryFile | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [playing, setPlaying] = useState(true);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+  const [speed, setSpeed] = useState<PlaybackSpeed>(1);
   const [playheadSec, setPlayheadSec] = useState(2.8);
   const [uiFrame, setUiFrame] = useState<SimFrame | null>(null);
+  const [completionHold, setCompletionHold] = useState(false);
   const [railOpen, setRailOpen] = useState(true);
+  const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
+  const [sheetState, setSheetState] = useState<BottomSheetState>('collapsed');
   const [hoveredEntity, setHoveredEntity] = useState<HoveredEntity | null>(null);
+  const [tooltipAnchor, setTooltipAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [timelineHover, setTimelineHover] = useState<{
+    sec: number;
+    pct: number;
+    label: string;
+  } | null>(null);
 
   // Interactive telemetry signal controls
   const [detectRate, setDetectRate] = useState(0.85);
   const [misreadRate, setMisreadRate] = useState(0.08);
   const [ehmiOverride, setEhmiOverride] = useState<EhmiOverrideMode>('auto');
+  const [opponentMode, setOpponentMode] = useState<OpponentMode>('yielding');
+  const [marketPeriod, setMarketPeriod] = useState<MarketPeriod>('morning');
+  const [parkingDensity, setParkingDensity] = useState<ParkingDensityMode>('low');
+  const [crashSeverity, setCrashSeverity] = useState<CrashSeverityMode>('moderate');
+  const [weatherOverride, setWeatherOverride] = useState<WeatherOverrideMode>('default');
+  const [workzoneScale, setWorkzoneScale] = useState<WorkzoneScaleMode>('single_side');
+  const pendingPreset = useSimStore((s) => s.pendingPreset);
+  const clearPendingPreset = useSimStore((s) => s.clearPendingPreset);
 
   const code = scenario?.code ?? 'S31';
   const playheadRef = useRef<number>(2.8);
   const lastUiSyncRef = useRef<number>(0);
+  const endHoldRemainingRef = useRef<number>(0);
+  const sheetDragStartYRef = useRef<number | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const layersMenuRef = useRef<HTMLDivElement | null>(null);
+  const pointerClientRef = useRef<{ x: number; y: number } | null>(null);
+  const hoveredEntityRef = useRef<HoveredEntity | null>(null);
 
   const handleHoverEntity = useCallback((info: HoveredEntity | null) => {
+    hoveredEntityRef.current = info;
     setHoveredEntity(info);
     useSimStore.getState().setHoveredEntity(info);
+    if (info && pointerClientRef.current) {
+      setTooltipAnchor(pointerClientRef.current);
+    } else if (!info) {
+      setTooltipAnchor(null);
+    }
   }, []);
 
-  // Push scenario climate to shared simStore for 3D WeatherClimateRig & Occlusion
-  useEffect(() => {
-    useSimStore.getState().setActiveClimate(scenario?.climate_profile ?? null);
-  }, [scenario]);
+  const handleCanvasPointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const next = { x: e.clientX, y: e.clientY };
+      pointerClientRef.current = next;
+      if (hoveredEntityRef.current) {
+        setTooltipAnchor(next);
+      }
+    },
+    []
+  );
 
-  // Reset signal sliders when scenario defaults change
+  // Close Layers popover on outside click or Escape key
+  useEffect(() => {
+    if (!layersOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        layersMenuRef.current &&
+        !layersMenuRef.current.contains(e.target as Node)
+      ) {
+        setLayersOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLayersOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [layersOpen]);
+
+  const effectiveClimate = useMemo<ClimateProfile | null>(() => {
+    const base = scenario?.climate_profile ?? null;
+    if (!base) return null;
+    let next: ClimateProfile = { ...base };
+    if (
+      (code === 'S31' || code === 'S32' || code === 'S37' || Boolean(scenario?.market_periods?.length)) &&
+      marketPeriod === 'night'
+    ) {
+      next = { ...next, time_of_day: 'night_urban' };
+    } else if (
+      (code === 'S31' || code === 'S32' || code === 'S37') &&
+      marketPeriod === 'morning' &&
+      base.time_of_day === 'night_urban'
+    ) {
+      next = { ...next, time_of_day: 'dawn_low_sun' };
+    }
+    if (weatherOverride === 'clear_dry') {
+      next = {
+        ...next,
+        weather: 'clear_dry',
+        rain_intensity: 0,
+        fog_density: 0,
+        friction_mu: 0.88,
+        visibility_m: 120,
+        misread_delta: 0,
+      };
+    } else if (weatherOverride === 'heavy_downpour') {
+      next = {
+        ...next,
+        weather: 'heavy_downpour',
+        rain_intensity: 0.92,
+        fog_density: 0.0085,
+        friction_mu: 0.56,
+        visibility_m: 16,
+        misread_delta: Math.max(next.misread_delta, 0.14),
+      };
+    } else if (weatherOverride === 'dense_fog') {
+      next = {
+        ...next,
+        weather: 'dense_fog',
+        rain_intensity: 0,
+        fog_density: 0.017,
+        friction_mu: 0.72,
+        visibility_m: 12,
+        misread_delta: Math.max(next.misread_delta, 0.16),
+      };
+    }
+    return next;
+  }, [scenario, code, marketPeriod, weatherOverride]);
+
+  // Push scenario climate (including market period & weather overrides) to shared simStore
+  useEffect(() => {
+    useSimStore.getState().setActiveClimate(effectiveClimate);
+  }, [effectiveClimate]);
+
+  // Keep signal controls synchronized with useSimStore
+  useEffect(() => {
+    const store = useSimStore.getState();
+    store.setDetectRate(detectRate);
+    store.setMisreadRate(misreadRate);
+    store.setEhmiOverride(ehmiOverride);
+  }, [detectRate, misreadRate, ehmiOverride]);
+
+  // Reset signal sliders & scenario-specific toggles when scenario changes (honoring atomic AI deep-link preset!)
   useEffect(() => {
     const dp = scenario?.default_params;
-    setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
-    setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
-    setEhmiOverride('auto');
+    const preset = useSimStore.getState().pendingPreset;
+    const matchPreset = preset && preset.code === code ? preset : null;
+
+    setDetectRate(
+      matchPreset?.detectRate ??
+        (typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85)
+    );
+    setMisreadRate(
+      matchPreset?.misreadRate ??
+        (typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08)
+    );
+    setEhmiOverride(matchPreset?.ehmiOverride ?? 'auto');
+    setOpponentMode(matchPreset?.opponentMode ?? scenario?.opponent_mode ?? 'yielding');
+    setMarketPeriod(matchPreset?.marketPeriod ?? 'morning');
+    setParkingDensity(
+      matchPreset?.parkingDensity ??
+        scenario?.default_density ??
+        (code === 'S39' ? 'low' : 'high')
+    );
+    setCrashSeverity(matchPreset?.crashSeverity ?? scenario?.default_crash_severity ?? 'moderate');
+    setWeatherOverride(matchPreset?.weatherOverride ?? 'default');
+    setWorkzoneScale(matchPreset?.workzoneScale ?? scenario?.default_workzone_scale ?? 'single_side');
+    if (matchPreset?.pauseForFrameStep) {
+      setPlaying(false);
+    }
+    if (matchPreset) {
+      clearPendingPreset();
+    }
     handleHoverEntity(null);
-  }, [code, scenario, handleHoverEntity]);
+  }, [code, scenario, handleHoverEntity, clearPendingPreset]);
+
+  // Apply AI deep-link preset when targeting the already-active scenario
+  useEffect(() => {
+    if (!pendingPreset || pendingPreset.code !== code) return;
+    if (pendingPreset.detectRate !== undefined) setDetectRate(pendingPreset.detectRate);
+    if (pendingPreset.misreadRate !== undefined) setMisreadRate(pendingPreset.misreadRate);
+    if (pendingPreset.ehmiOverride) setEhmiOverride(pendingPreset.ehmiOverride);
+    if (pendingPreset.opponentMode) setOpponentMode(pendingPreset.opponentMode);
+    if (pendingPreset.marketPeriod) setMarketPeriod(pendingPreset.marketPeriod);
+    if (pendingPreset.parkingDensity) setParkingDensity(pendingPreset.parkingDensity);
+    if (pendingPreset.crashSeverity) setCrashSeverity(pendingPreset.crashSeverity);
+    if (pendingPreset.weatherOverride) setWeatherOverride(pendingPreset.weatherOverride);
+    if (pendingPreset.workzoneScale) setWorkzoneScale(pendingPreset.workzoneScale);
+    if (pendingPreset.pauseForFrameStep) setPlaying(false);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+    clearPendingPreset();
+  }, [pendingPreset, code, clearPendingPreset]);
 
   // Fetch trajectories/{code}.json on demand with in-memory cache
   useEffect(() => {
@@ -220,62 +639,359 @@ export function SimulationStage({
     };
   }, [code]);
 
-  const policyData = trajectory?.policies?.[policy] ?? null;
-  const duration = trajectory?.duration ?? 12.0;
+  const effectiveRoadGeometry = useMemo<RoadGeometry | null>(() => {
+    if (!roadGeometry) return null;
+    let next: RoadGeometry = roadGeometry;
+
+    // 1. Pre-baked density props (e.g., S39 surface parking lot 25% vs 75% bays)
+    if (roadGeometry.density_props?.[parkingDensity]) {
+      next = {
+        ...next,
+        static_props: roadGeometry.density_props[parkingDensity],
+      };
+    } else if (
+      code === 'S31' &&
+      parkingDensity === 'low' &&
+      roadGeometry.static_props?.length
+    ) {
+      // Off-peak wet market thinning: show ~45% fewer stalls/umbrellas so 3D street clearly opens up
+      let stallIdx = 0;
+      let umbIdx = 0;
+      next = {
+        ...next,
+        static_props: next.static_props.filter((p) => {
+          if (p.type === 'stall' || p.type === 'night_stall') {
+            stallIdx += 1;
+            return stallIdx % 2 === 1;
+          }
+          if (p.type === 'umbrella') {
+            umbIdx += 1;
+            return umbIdx % 2 === 1;
+          }
+          return true;
+        }),
+      };
+    }
+
+    // 2. Pre-baked 3-level crash severity variants (S25 & S34)
+    if (roadGeometry.severity_variants?.[crashSeverity]) {
+      const sv = roadGeometry.severity_variants[crashSeverity];
+      next = {
+        ...next,
+        static_props: sv.static_props,
+        forbidden_zones: sv.forbidden_zones,
+      };
+    }
+
+    // 3. Pre-baked workzone scale variants (S24 & S36) or safe curbside warning cones on obstacle scenarios
+    if (roadGeometry.workzone_variants?.[workzoneScale]) {
+      const wv = roadGeometry.workzone_variants[workzoneScale];
+      next = {
+        ...next,
+        static_props: wv.static_props,
+        forbidden_zones: wv.forbidden_zones,
+      };
+    } else if (
+      workzoneScale === 'severe_block' &&
+      ['S26', 'S27', 'S28', 'S32', 'S38'].includes(code)
+    ) {
+      const anchorProp =
+        next.static_props.find((p) =>
+          ['bus', 'work_truck', 'sedan', 'suv', 'barricade'].includes(p.type)
+        ) ?? null;
+      if (anchorProp) {
+        const extraCones: RoadGeometry['static_props'] = [
+          {
+            id: `WZ_EXTRA_CONE_1_${code}`,
+            type: 'cone',
+            x: Math.round((anchorProp.x - 3.6) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0,
+            color_variant: 'safety_orange',
+          },
+          {
+            id: `WZ_EXTRA_CONE_2_${code}`,
+            type: 'cone',
+            x: Math.round((anchorProp.x + 3.6) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0,
+            color_variant: 'safety_orange',
+          },
+          {
+            id: `WZ_EXTRA_BAR_${code}`,
+            type: 'barricade',
+            x: Math.round((anchorProp.x - 5.2) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0.15,
+            color_variant: 'striped',
+          },
+        ];
+        next = {
+          ...next,
+          static_props: [...next.static_props, ...extraCones],
+        };
+      }
+    }
+
+    return next;
+  }, [roadGeometry, code, parkingDensity, crashSeverity, workzoneScale]);
+
+  const activeVariant = useMemo(() => {
+    if (trajectory?.severity_modes?.[crashSeverity]) {
+      return trajectory.severity_modes[crashSeverity];
+    }
+    if (trajectory?.workzone_modes?.[workzoneScale]) {
+      return trajectory.workzone_modes[workzoneScale];
+    }
+    if (trajectory?.density_modes?.[parkingDensity]) {
+      return trajectory.density_modes[parkingDensity];
+    }
+    return null;
+  }, [trajectory, parkingDensity, crashSeverity, workzoneScale]);
+
+  const hasNativeDensityMode = Boolean(trajectory?.density_modes?.[parkingDensity]);
+  const hasNativeSeverityMode = Boolean(trajectory?.severity_modes?.[crashSeverity]);
+  const hasNativeWorkzoneMode = Boolean(trajectory?.workzone_modes?.[workzoneScale]);
+  const hasNativeOpponentMode = Boolean(trajectory?.opponent_modes?.[opponentMode]);
+
+  const activePoliciesMap =
+    activeVariant?.policies ??
+    trajectory?.opponent_modes?.[opponentMode] ??
+    trajectory?.policies;
+  const policyData = activePoliciesMap?.[policy] ?? null;
+  const duration = policyData?.duration ?? trajectory?.duration ?? 18.0;
   const dt = trajectory?.dt ?? 0.1;
 
-  // Immediate sync helper when trajectory/policy/ehmiOverride/scrub changes
+  // Deterministic variant key for clean 3D actor/prop/path reset with ZERO ghost opacity caches
+  const sceneVariantKey = `${code}|${crashSeverity}|${parkingDensity}|${opponentMode}|${workzoneScale}|${marketPeriod}|${weatherOverride}`;
+
+  // Derived conflict window for Auto Slow-Mo (0.5x) & Conflict-Only Loop
+  const conflictWindow = useMemo(() => {
+    const ms = policyData?.timeline_milestones ?? scenario?.timeline_milestones;
+    const rawStart =
+      typeof ms?.conflict_start_s === 'number' && Number.isFinite(ms.conflict_start_s)
+        ? ms.conflict_start_s
+        : Math.min(2.0, duration * 0.2);
+    const rawEnd =
+      typeof ms?.cleared_s === 'number' && Number.isFinite(ms.cleared_s)
+        ? ms.cleared_s
+        : Math.min(duration, Math.max(rawStart + 4.0, duration * 0.78));
+    const start = Math.max(0, Math.min(duration, rawStart));
+    const end = Math.max(Math.min(duration, start + 0.5), Math.min(duration, rawEnd));
+    const loopStart = Math.max(0, start - 1.0);
+    const loopEnd = Math.min(duration, end + 1.0);
+    const startPct =
+      duration > 0 ? Math.max(0, Math.min(100, (start / duration) * 100)) : 0;
+    const endPct =
+      duration > 0 ? Math.max(startPct, Math.min(100, (end / duration) * 100)) : 0;
+    return { start, end, loopStart, loopEnd, startPct, endPct };
+  }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration]);
+
+  const conflictWindowRef = useRef(conflictWindow);
+  conflictWindowRef.current = conflictWindow;
+
+  const inConflictNow =
+    playheadSec >= conflictWindow.start && playheadSec <= conflictWindow.end;
+
+  // Keep simStore duration & speed synced when policy horizon or speed changes
+  useEffect(() => {
+    useSimStore.getState().setDuration(duration);
+  }, [duration]);
+
+  useEffect(() => {
+    useSimStore.getState().setSpeed(speed);
+  }, [speed]);
+  const rawActors = useMemo(
+    () => activeVariant?.actors ?? trajectory?.actors ?? EMPTY_ACTORS,
+    [activeVariant, trajectory]
+  );
+
+  // For density-toggle scenarios without pre-baked density_modes (e.g. S14/S15/S19/S21/S31/S33/S35),
+  // switching to 'low' (off-peak) visibly thins non-essential background traffic in 3D while preserving EGO & key partners.
+  const thinTrafficToLow =
+    !hasNativeDensityMode &&
+    parkingDensity === 'low' &&
+    ['S14', 'S15', 'S19', 'S21', 'S31', 'S33', 'S35'].includes(code);
+
+  const stableActors = useMemo(() => {
+    if (!thinTrafficToLow) return rawActors;
+    let nonEssentialIdx = 0;
+    return rawActors.filter((a) => {
+      if (
+        a.id === 'EGO' ||
+        a.type === 'ambulance' ||
+        a.type === 'fire_truck' ||
+        a.type === 'flagger' ||
+        a.type === 'crossing_guard'
+      ) {
+        return true;
+      }
+      nonEssentialIdx += 1;
+      // Keep ~40% of background traffic so off-peak vs peak density change is immediately visible in 3D
+      return nonEssentialIdx === 1 || nonEssentialIdx % 3 === 0;
+    });
+  }, [rawActors, thinTrafficToLow]);
+
+  const allowedActorIds = useMemo(
+    () => (thinTrafficToLow ? new Set(stableActors.map((a) => a.id)) : null),
+    [thinTrafficToLow, stableActors]
+  );
+
+  const initialCanvasFrame = useMemo(() => {
+    const f0 = policyData?.frames?.[0] ?? null;
+    if (!f0 || !allowedActorIds) return f0;
+    return {
+      ...f0,
+      entities: f0.entities.filter((e) => allowedActorIds.has(e.id)),
+    };
+  }, [policyData, allowedActorIds]);
+
+  // Immediate sync helper for pause / scrub / step / reset / policy / scenario / ehmiOverride changes
   const pushSnapshot = useCallback(
     (sec: number, syncReact: boolean) => {
-      const actors = trajectory?.actors ?? [];
-      if (!policyData?.frames?.length) {
-        useSimStore.getState().setLiveSnapshot(null, actors);
-        if (syncReact) setUiFrame(null);
+      const store = useSimStore.getState();
+      const actors = stableActors;
+      const frames = policyData?.frames ?? [];
+      if (!frames.length) {
+        store.setLiveSnapshot(null, actors, [], dt);
+        if (syncReact) {
+          store.setTelemetrySnapshot(null);
+          setUiFrame(null);
+        }
         return;
       }
-      const frame = interpolateFrame(policyData.frames, sec, dt, ehmiOverride);
-      useSimStore.getState().setLiveSnapshot(frame, actors);
+      const rawFrame = interpolateFrame(frames, sec, dt, ehmiOverride);
+      const frame =
+        rawFrame && allowedActorIds
+          ? {
+              ...rawFrame,
+              entities: rawFrame.entities.filter((e) => allowedActorIds.has(e.id)),
+            }
+          : rawFrame;
+      store.setLiveSnapshot(frame, actors, frames, dt);
       if (syncReact) {
+        const snap = buildTelemetrySnapshot(frame, frames, actors, dt);
+        store.setTelemetrySnapshot(snap);
         setPlayheadSec(sec);
         setUiFrame(frame);
       }
     },
-    [policyData, trajectory, dt, ehmiOverride]
+    [policyData, stableActors, allowedActorIds, dt, ehmiOverride]
   );
 
   // Sync immediately when policy, trajectory, or ehmiOverride updates
   useEffect(() => {
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
     const clamped = Math.max(0, Math.min(playheadRef.current, duration));
     playheadRef.current = clamped;
+    lastUiSyncRef.current = performance.now();
     pushSnapshot(clamped, true);
   }, [pushSnapshot, duration]);
 
   // High-frequency rAF playback loop: pushes 60fps frames into useSimStore.getState()
-  // with zero per-frame React state updates; UI scrubber/telemetry syncs at ~12 Hz.
+  // with zero per-frame React state updates; TelemetrySnapshot + UI scrubber sync at 20Hz (50ms).
+  // Supports Auto Slow-Mo (0.5x inside conflict window), 3-state Loop (all / conflict / once),
+  // and 1.8s gentle completion freeze on final frame.
   const lastRafRef = useRef<number | null>(null);
   useEffect(() => {
+    useSimStore.getState().setPlaying(playing);
     if (!playing || !policyData?.frames?.length) {
       lastRafRef.current = null;
       return;
     }
 
     let rafId = 0;
-    const actors = trajectory?.actors ?? [];
+    const actors = stableActors;
+    const frames = policyData.frames;
 
     const tick = (now: number) => {
       if (lastRafRef.current !== null) {
         const deltaSec = Math.min(0.1, (now - lastRafRef.current) / 1000);
-        let next = playheadRef.current + deltaSec * speed;
-        if (next >= duration) next -= duration;
-        playheadRef.current = next;
+        const store = useSimStore.getState();
+        const isSlowMo = store.autoSlowMo;
+        const currentLoop = store.loopMode;
+        const cw = conflictWindowRef.current;
 
-        const frame = interpolateFrame(policyData.frames, next, dt, ehmiOverride);
-        useSimStore.getState().setLiveSnapshot(frame, actors);
+        if (endHoldRemainingRef.current > 0) {
+          endHoldRemainingRef.current -= deltaSec;
+          if (endHoldRemainingRef.current <= 0) {
+            endHoldRemainingRef.current = 0;
+            if (currentLoop === 'once') {
+              // Stop cleanly on final frame keeping completion badge visible
+              setPlaying(false);
+              lastRafRef.current = null;
+              return;
+            }
+            setCompletionHold(false);
+            const restartSec = currentLoop === 'conflict' ? cw.loopStart : 0;
+            playheadRef.current = restartSec;
+            const rawReset = interpolateFrame(frames, restartSec, dt, ehmiOverride);
+            const resetFrame =
+              rawReset && allowedActorIds
+                ? { ...rawReset, entities: rawReset.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawReset;
+            store.setLiveSnapshot(resetFrame, actors, frames, dt);
+            lastUiSyncRef.current = now;
+            store.setTelemetrySnapshot(
+              buildTelemetrySnapshot(resetFrame, frames, actors, dt)
+            );
+            setPlayheadSec(restartSec);
+            setUiFrame(resetFrame);
+          }
+        } else {
+          const inConflict =
+            playheadRef.current >= cw.start && playheadRef.current <= cw.end;
+          const effRate = speed * (isSlowMo && inConflict ? 0.5 : 1.0);
+          const next = playheadRef.current + deltaSec * effRate;
 
-        if (now - lastUiSyncRef.current >= 80) {
-          lastUiSyncRef.current = now;
-          setPlayheadSec(next);
-          setUiFrame(frame);
+          if (currentLoop === 'conflict' && next >= cw.loopEnd) {
+            playheadRef.current = cw.loopStart;
+            const rawLoop = interpolateFrame(frames, cw.loopStart, dt, ehmiOverride);
+            const loopFrame =
+              rawLoop && allowedActorIds
+                ? { ...rawLoop, entities: rawLoop.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawLoop;
+            store.setLiveSnapshot(loopFrame, actors, frames, dt);
+            lastUiSyncRef.current = now;
+            store.setTelemetrySnapshot(
+              buildTelemetrySnapshot(loopFrame, frames, actors, dt)
+            );
+            setPlayheadSec(cw.loopStart);
+            setUiFrame(loopFrame);
+          } else if (next >= duration) {
+            playheadRef.current = duration;
+            endHoldRemainingRef.current = COMPLETION_HOLD_SEC;
+            const rawFinal = interpolateFrame(frames, duration, dt, ehmiOverride);
+            const finalFrame =
+              rawFinal && allowedActorIds
+                ? { ...rawFinal, entities: rawFinal.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawFinal;
+            store.setLiveSnapshot(finalFrame, actors, frames, dt);
+            lastUiSyncRef.current = now;
+            store.setTelemetrySnapshot(
+              buildTelemetrySnapshot(finalFrame, frames, actors, dt)
+            );
+            setPlayheadSec(duration);
+            setUiFrame(finalFrame);
+            setCompletionHold(true);
+          } else {
+            playheadRef.current = next;
+            const rawFrame = interpolateFrame(frames, next, dt, ehmiOverride);
+            const frame =
+              rawFrame && allowedActorIds
+                ? { ...rawFrame, entities: rawFrame.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawFrame;
+            store.setLiveSnapshot(frame, actors, frames, dt);
+
+            if (now - lastUiSyncRef.current >= 50) {
+              lastUiSyncRef.current = now;
+              const snap = buildTelemetrySnapshot(frame, frames, actors, dt);
+              store.setTelemetrySnapshot(snap);
+              setPlayheadSec(next);
+              setUiFrame(frame);
+            }
+          }
         }
       }
       lastRafRef.current = now;
@@ -287,30 +1003,172 @@ export function SimulationStage({
       cancelAnimationFrame(rafId);
       lastRafRef.current = null;
     };
-  }, [playing, speed, duration, dt, policyData, trajectory, ehmiOverride]);
+  }, [playing, speed, duration, dt, policyData, stableActors, allowedActorIds, ehmiOverride]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (endHoldRemainingRef.current > 0 || completionHold) {
+      endHoldRemainingRef.current = 0;
+      setCompletionHold(false);
+      const target =
+        useSimStore.getState().loopMode === 'conflict'
+          ? conflictWindowRef.current.loopStart
+          : 0;
+      playheadRef.current = target;
+      lastUiSyncRef.current = performance.now();
+      pushSnapshot(target, true);
+      setPlaying(true);
+      return;
+    }
+    setPlaying((prev) => {
+      const next = !prev;
+      if (!next) {
+        lastUiSyncRef.current = performance.now();
+        pushSnapshot(playheadRef.current, true);
+      } else if (playheadRef.current >= duration - 0.05) {
+        const target =
+          useSimStore.getState().loopMode === 'conflict'
+            ? conflictWindowRef.current.loopStart
+            : 0;
+        playheadRef.current = target;
+        lastUiSyncRef.current = performance.now();
+        pushSnapshot(target, true);
+      }
+      return next;
+    });
+  }, [completionHold, pushSnapshot, duration]);
+
+  const handleStepFrame = useCallback(
+    (deltaFrames: -1 | 1) => {
+      endHoldRemainingRef.current = 0;
+      setPlaying(false);
+      const stepSec = dt > 0 ? dt : 0.1;
+      const next = Math.max(
+        0,
+        Math.min(
+          duration,
+          Math.round((playheadRef.current + deltaFrames * stepSec) * 100) / 100
+        )
+      );
+      setCompletionHold(next >= duration - 0.01);
+      playheadRef.current = next;
+      lastUiSyncRef.current = performance.now();
+      pushSnapshot(next, true);
+    },
+    [dt, duration, pushSnapshot]
+  );
+
+  const handleReplay = useCallback(() => {
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    const target =
+      useSimStore.getState().loopMode === 'conflict'
+        ? conflictWindowRef.current.loopStart
+        : 0;
+    playheadRef.current = target;
+    lastUiSyncRef.current = performance.now();
+    pushSnapshot(target, true);
+    setPlaying(true);
+  }, [pushSnapshot]);
+
+  const handleCycleLoopMode = useCallback(() => {
+    const prev = useSimStore.getState().loopMode;
+    cycleLoopMode();
+    if (prev === 'all') {
+      // Transitioning into 'conflict' loop: jump into window if outside
+      const cw = conflictWindowRef.current;
+      if (playheadRef.current < cw.loopStart || playheadRef.current > cw.loopEnd) {
+        endHoldRemainingRef.current = 0;
+        setCompletionHold(false);
+        playheadRef.current = cw.loopStart;
+        lastUiSyncRef.current = performance.now();
+        pushSnapshot(cw.loopStart, true);
+      }
+    }
+  }, [cycleLoopMode, pushSnapshot]);
 
   const handleScrub = useCallback(
     (nextSec: number) => {
+      endHoldRemainingRef.current = 0;
+      const clamped = Math.max(0, Math.min(duration, nextSec));
+      setCompletionHold(clamped >= duration - 0.01);
       setPlaying(false);
-      playheadRef.current = nextSec;
+      playheadRef.current = clamped;
       lastUiSyncRef.current = performance.now();
-      pushSnapshot(nextSec, true);
+      pushSnapshot(clamped, true);
     },
-    [pushSnapshot]
+    [duration, pushSnapshot]
   );
 
-  const egoEntity = useMemo(
-    () => uiFrame?.entities.find((e) => e.id === 'EGO') ?? null,
-    [uiFrame]
-  );
+  // Keyboard shortcuts (auto-disabled when Command Palette or form inputs are active)
+  useEffect(() => {
+    if (commandPaletteOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleStepFrame(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleStepFrame(1);
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        handleReplay();
+      } else if (e.key === '1') {
+        e.preventDefault();
+        onChangeCameraMode('2d');
+      } else if (e.key === '2') {
+        e.preventDefault();
+        onChangeCameraMode('2.5d');
+      } else if (e.key === '3') {
+        e.preventDefault();
+        onChangeCameraMode('fsd');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    commandPaletteOpen,
+    handleTogglePlay,
+    handleStepFrame,
+    handleReplay,
+    onChangeCameraMode,
+  ]);
 
-  // Compute signal-adjusted KPIs transparently when user adjusts sensitivity sliders
+  // Compute signal & parameter-matrix adjusted KPIs transparently (only applying multipliers when scenario lacks native pre-baked trajectory variant)
   const baselineDetect = scenario?.default_params?.signal_detect_rate ?? 0.85;
   const baselineMisread = scenario?.default_params?.signal_misread_rate ?? 0.08;
+  const isCrashSeverityScenario = Boolean(
+    code === 'S25' ||
+      code === 'S34' ||
+      scenario?.crash_severities?.length ||
+      trajectory?.severity_modes
+  );
+  const matrixAdjusted =
+    weatherOverride !== 'default' ||
+    (!hasNativeWorkzoneMode && workzoneScale === 'severe_block') ||
+    (!hasNativeOpponentMode && opponentMode === 'non_yielding') ||
+    (!hasNativeDensityMode && parkingDensity === 'low' && thinTrafficToLow) ||
+    (!hasNativeSeverityMode && isCrashSeverityScenario && crashSeverity !== 'moderate');
   const isAdjusted =
     Math.abs(detectRate - baselineDetect) > 0.015 ||
     Math.abs(misreadRate - baselineMisread) > 0.015 ||
-    ehmiOverride !== 'auto';
+    ehmiOverride !== 'auto' ||
+    matrixAdjusted;
 
   const displayedKpis = useMemo<PolicyKpis>(() => {
     const base = policyData?.kpis ?? {
@@ -325,10 +1183,38 @@ export function SimulationStage({
     const misreadDelta = misreadRate - baselineMisread;
     const ehmiFactor =
       ehmiOverride === 'on' ? 0.58 : ehmiOverride === 'off' ? 1.38 : 1.0;
+    const weatherFactor =
+      weatherOverride === 'heavy_downpour'
+        ? 1.24
+        : weatherOverride === 'dense_fog'
+          ? 1.3
+          : weatherOverride === 'clear_dry'
+            ? 0.88
+            : 1.0;
+    const densityFactor =
+      !hasNativeDensityMode && thinTrafficToLow ? 0.74 : 1.0;
+    const opponentFactor =
+      !hasNativeOpponentMode && opponentMode === 'non_yielding' ? 1.42 : 1.0;
+    const workzoneFactor =
+      !hasNativeWorkzoneMode && workzoneScale === 'severe_block' ? 1.32 : 1.0;
+    const crashFactor =
+      !hasNativeSeverityMode && isCrashSeverityScenario
+        ? crashSeverity === 'severe'
+          ? 1.35
+          : crashSeverity === 'minor'
+            ? 0.78
+            : 1.0
+        : 1.0;
 
     const riskMult = Math.max(
       0.35,
-      (1 + detectDelta * 0.65 + misreadDelta * 0.95) * ehmiFactor
+      (1 + detectDelta * 0.65 + misreadDelta * 0.95) *
+        ehmiFactor *
+        weatherFactor *
+        densityFactor *
+        opponentFactor *
+        workzoneFactor *
+        crashFactor
     );
 
     return {
@@ -345,6 +1231,17 @@ export function SimulationStage({
     detectRate,
     misreadRate,
     ehmiOverride,
+    weatherOverride,
+    parkingDensity,
+    opponentMode,
+    workzoneScale,
+    crashSeverity,
+    hasNativeDensityMode,
+    hasNativeOpponentMode,
+    hasNativeWorkzoneMode,
+    hasNativeSeverityMode,
+    isCrashSeverityScenario,
+    thinTrafficToLow,
   ]);
 
   const currentIndex = useMemo(
@@ -358,19 +1255,842 @@ export function SimulationStage({
     onSelectScenario(scenarios[nextIdx].code);
   };
 
+  // Single Source of Truth readouts from telemetrySnapshot
+  const egoSpeedFormatted = telemetrySnapshot
+    ? formatSpeedReadout(
+        telemetrySnapshot.ego.speedMps,
+        telemetrySnapshot.ego.speedKmh
+      )
+    : formatSpeedReadout(0, 0);
+
+  const hoveredLiveInfo = useMemo(() => {
+    if (!hoveredEntity) return null;
+    const isEgo = hoveredEntity.id === 'EGO';
+    const liveEnt = uiFrame?.entities.find((e) => e.id === hoveredEntity.id) ?? null;
+
+    if (isEgo && telemetrySnapshot) {
+      const liveState: EntityMotionState = liveEnt?.state ?? hoveredEntity.state;
+      return {
+        isEgo: true,
+        speedText: formatSpeedReadout(
+          telemetrySnapshot.ego.speedMps,
+          telemetrySnapshot.ego.speedKmh
+        ),
+        state: liveState,
+        ehmi: telemetrySnapshot.ego.ehmiActive,
+      };
+    }
+
+    const snapActor = telemetrySnapshot?.actorsById[hoveredEntity.id];
+    const speedText = snapActor
+      ? formatSpeedReadout(snapActor.speedMps, snapActor.speedKmh)
+      : formatSpeedReadout(hoveredEntity.speed, hoveredEntity.speed * 3.6);
+    const liveState: EntityMotionState =
+      (liveEnt?.state ??
+        (snapActor?.statusKey as EntityMotionState | undefined) ??
+        hoveredEntity.state);
+    const liveEhmi = liveEnt ? liveEnt.ehmi : hoveredEntity.ehmi;
+
+    return {
+      isEgo,
+      speedText,
+      state: liveState,
+      ehmi: liveEhmi,
+    };
+  }, [hoveredEntity, telemetrySnapshot, uiFrame]);
+
   const hasDeadlock = (uiFrame?.wait_edges?.length ?? 0) > 0;
+  const egoEhmiActive = Boolean(telemetrySnapshot?.ego.ehmiActive);
+  const resolvedEndState: EndState =
+    policyData?.end_state ??
+    scenario?.end_state ??
+    (hasDeadlock ? 'deadlock_timeout' : 'cleared');
+  const finalMinClearanceM = useMemo(() => {
+    if (!telemetrySnapshot) return null;
+    const minVal = Math.min(
+      telemetrySnapshot.minVehicleClearanceM,
+      telemetrySnapshot.minVruClearanceM
+    );
+    return Number.isFinite(minVal) && minVal < 90 ? minVal : null;
+  }, [telemetrySnapshot]);
+
+  const milestoneTicks = useMemo(() => {
+    const ms = policyData?.timeline_milestones ?? scenario?.timeline_milestones;
+    if (!ms || duration <= 0) return [];
+    const items: Array<{
+      kind: 'conflict' | 'yield' | 'special' | 'cleared' | 'exit_fade';
+      t: number;
+      pct: number;
+      label: string;
+      color: string;
+    }> = [];
+    const pushTick = (
+      kind: 'conflict' | 'yield' | 'special' | 'cleared' | 'exit_fade',
+      tVal: number | null | undefined,
+      label: string,
+      color: string
+    ) => {
+      if (typeof tVal !== 'number' || !Number.isFinite(tVal)) return;
+      if (tVal < 0 || tVal > duration) return;
+      items.push({
+        kind,
+        t: tVal,
+        pct: Math.max(0.5, Math.min(99.5, (tVal / duration) * 100)),
+        label,
+        color,
+      });
+    };
+    pushTick('conflict', ms.conflict_start_s, t('milestoneConflict'), 'var(--text)');
+    pushTick('yield', ms.yield_trigger_s, t('milestoneYield'), 'var(--ehmi)');
+    if (typeof ms.special_event_s === 'number') {
+      const spLabel = ms.special_event_key
+        ? formatTwFeatureTag(locale, ms.special_event_key)
+        : t('milestoneSpecial');
+      pushTick('special', ms.special_event_s, spLabel, 'var(--alert)');
+    }
+    pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#58C48A');
+    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#52B8FF');
+    return items;
+  }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration, t, locale]);
+
+  const twFeatureTags = useMemo(() => {
+    const raw =
+      scenario?.tw_feature_tags && scenario.tw_feature_tags.length > 0
+        ? scenario.tw_feature_tags
+        : [
+            ...(scenario?.tw_markings ?? []),
+            ...(scenario?.tw_signals ?? []),
+            ...(scenario?.tw_hazards ?? []),
+          ];
+    const seenKeys = new Set<string>();
+    const seenLabels = new Set<string>();
+    const out: Array<{ key: string; label: string }> = [];
+    for (const tag of raw) {
+      const norm = tag.trim().toLowerCase();
+      if (!norm || seenKeys.has(norm)) continue;
+      seenKeys.add(norm);
+      const label = formatTwFeatureTag(locale, norm);
+      if (seenLabels.has(label)) continue;
+      seenLabels.add(label);
+      out.push({ key: norm, label });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [scenario, locale]);
   const scenarioTitle = scenario
     ? pickText(locale, scenario.name_en, scenario.name, code)
     : code;
-  const climate = scenario?.climate_profile ?? null;
+  const climate = effectiveClimate;
   const weatherText = climate
     ? `${WEATHER_LABELS[locale][climate.weather]} · ${TIME_OF_DAY_LABELS[locale][climate.time_of_day]}`
     : null;
   const clearWidthM =
+    roadGeometry?.road_width_spec?.clear_width_m ??
+    scenario?.road_width_spec?.clear_width_m ??
     roadGeometry?.metadata?.clear_width_m ??
     scenario?.road_blueprint?.clear_width_m ??
     scenario?.road_spec?.clear_width_m;
   const activePolicyShort = POLICY_LABELS[locale][policy].short;
+  const hasOpponentModeToggle = Boolean(
+    code === 'S40' || scenario?.opponent_modes?.length || trajectory?.opponent_modes
+  );
+  const hasMarketPeriodToggle = Boolean(
+    code === 'S31' || scenario?.market_periods?.length
+  );
+  // 5-Axis Parameter Matrix applicability across matching scenario categories
+  const showMarketMatrix = Boolean(
+    hasMarketPeriodToggle || code === 'S32' || code === 'S37'
+  );
+  const hasParkingDensityToggle = Boolean(
+    code === 'S39' ||
+      scenario?.density_modes?.length ||
+      trajectory?.density_modes ||
+      ['S14', 'S15', 'S19', 'S20', 'S21', 'S31', 'S33', 'S34', 'S35'].includes(code)
+  );
+  const hasCrashSeverityToggle = Boolean(
+    code === 'S25' ||
+      code === 'S34' ||
+      scenario?.crash_severities?.length ||
+      trajectory?.severity_modes
+  );
+  const showOpponentMatrix = Boolean(
+    hasOpponentModeToggle ||
+      ['S05', 'S06', 'S09', 'S14', 'S15', 'S18', 'S20', 'S29', 'S36'].includes(code)
+  );
+  const showWorkzoneMatrix = Boolean(
+    ['S24', 'S26', 'S27', 'S28', 'S32', 'S34', 'S36', 'S38'].includes(code)
+  );
+
+  const handleSelectOpponentMode = useCallback(
+    (nextMode: OpponentMode) => {
+      setOpponentMode(nextMode);
+      endHoldRemainingRef.current = 0;
+      setCompletionHold(false);
+      playheadRef.current = 0.0;
+      setPlayheadSec(0.0);
+    },
+    []
+  );
+
+  const handleSelectParkingDensity = useCallback((nextMode: ParkingDensityMode) => {
+    setParkingDensity(nextMode);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
+
+  const handleSelectCrashSeverity = useCallback((nextMode: CrashSeverityMode) => {
+    setCrashSeverity(nextMode);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
+
+  const handleSelectWorkzoneScale = useCallback((nextScale: WorkzoneScaleMode) => {
+    setWorkzoneScale(nextScale);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
+
+  const handleScrubberPointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (duration <= 0) return;
+      const rect = e.currentTarget.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const sec = Math.round(ratio * duration * 10) / 10;
+
+      let label = '';
+      let bestDist = 0.85;
+      for (const tick of milestoneTicks) {
+        const d = Math.abs(tick.t - sec);
+        if (d < bestDist) {
+          bestDist = d;
+          label = tick.label;
+        }
+      }
+      if (!label && policyData?.events?.length) {
+        let bestEvDist = 1.05;
+        for (const ev of policyData.events) {
+          const d = Math.abs(ev.t - sec);
+          if (d < bestEvDist) {
+            bestEvDist = d;
+            label = `${ev.actor_id} · ${formatEventKind(locale, ev.kind)}`;
+          }
+        }
+      }
+      if (!label) {
+        label =
+          sec >= conflictWindow.start && sec <= conflictWindow.end
+            ? t('dockHoverConflict')
+            : t('dockHoverClear');
+      }
+      setTimelineHover({ sec, pct: ratio * 100, label });
+    },
+    [duration, milestoneTicks, policyData, locale, conflictWindow, t]
+  );
+
+  const loopLabel =
+    loopMode === 'all'
+      ? t('dockLoopAll')
+      : loopMode === 'conflict'
+        ? t('dockLoopConflict')
+        : t('dockLoopOnce');
+
+  const qualityLabel =
+    qualityMode === 'auto'
+      ? t('dockQualityAuto')
+      : qualityMode === 'high'
+        ? t('dockQualityHigh')
+        : t('dockQualityEco');
+
+  // Mobile Bottom Sheet drag gesture handlers
+  const handleSheetPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    sheetDragStartYRef.current = e.clientY;
+  };
+
+  const handleSheetPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (sheetDragStartYRef.current === null) return;
+    const dy = e.clientY - sheetDragStartYRef.current;
+    sheetDragStartYRef.current = null;
+    if (Math.abs(dy) < 28) return;
+    if (dy < 0) {
+      // Swiped up -> expand one notch
+      setSheetState((prev) =>
+        prev === 'collapsed' ? 'half' : prev === 'half' ? 'full' : 'full'
+      );
+    } else {
+      // Swiped down -> collapse one notch
+      setSheetState((prev) =>
+        prev === 'full' ? 'half' : prev === 'half' ? 'collapsed' : 'collapsed'
+      );
+    }
+  };
+
+  const isCompact = tier === 'compact' || tier === 'tablet';
+  const isMobile = tier === 'mobile';
+  const isTablet = tier === 'tablet';
+  const isDesktopRail = tier === 'wide' || tier === 'compact';
+
+  const kpiGridClass =
+    tier === 'wide'
+      ? 'grid grid-cols-2 gap-2.5 min-w-0'
+      : 'grid grid-cols-2 gap-x-2 gap-y-2 min-w-0';
+  const kpiValueClass =
+    tier === 'wide'
+      ? 'font-mono-tech text-[16px] font-semibold tabular-nums mt-0.5'
+      : isCompact
+        ? 'font-mono-tech text-[14px] font-semibold tabular-nums mt-0.5'
+        : 'font-mono-tech text-[15px] font-semibold tabular-nums mt-0.5';
+  const kpiLabelClass = isCompact
+    ? 'text-[10.5px] font-medium text-[var(--text-muted)] break-words'
+    : 'text-[11px] font-medium text-[var(--text-muted)] break-words';
+
+  // Shared Inspector Body (used in wide rail, compact rail, tablet floating drawer, and mobile bottom sheet)
+  const renderInspectorBody = (includeEgoSpeedRow: boolean) => (
+    <div className="flex flex-col min-w-0 max-w-full break-words box-border">
+      {/* Scenario Summary */}
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-medium text-[var(--text-muted)] min-w-0">
+          <span className="font-mono-tech break-words min-w-0">
+            {t('railTelemetryPrefix')}
+            {code}
+          </span>
+          <span className="shrink-0 font-mono-tech text-[10.5px] text-[var(--ok)]">{t('railZeroCollisions')}</span>
+        </div>
+        <div className="mt-1 text-[13.5px] font-semibold text-[var(--text)] leading-snug break-words min-w-0">
+          {scenarioTitle}
+        </div>
+        <div className="mt-1 text-[11.5px] text-[var(--text-muted)] break-words min-w-0 tabular-nums">
+          {locale === 'en'
+            ? scenario?.road_blueprint?.blueprint_id ?? scenario?.template_id ?? code
+            : pickText(locale, scenario?.category_label_en, scenario?.category_label, code)}
+          {typeof clearWidthM === 'number'
+            ? ` · ${clearWidthM.toFixed(2)}${t('railClearWidthSuffix')}`
+            : ''}
+        </div>
+        {twFeatureTags.length > 0 && (
+          <div
+            data-testid="tw-feature-tags"
+            className="mt-2 flex flex-wrap items-center gap-1 min-w-0"
+          >
+            {twFeatureTags.map((tag) => (
+                <span
+                  key={tag.key}
+                  data-testid="tw-feature-tag"
+                  className="px-2 py-0.5 rounded-md bg-[var(--bg)] text-[10.5px] font-medium leading-tight text-[var(--text-muted)] break-words"
+                >
+                  {tag.label}
+                </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 5-Axis Expandable Parameter Matrix (Weather/Market, Crash Severity, Density, Opponent Attitude, Workzone Scale) */}
+      <div
+        data-testid="param-matrix-section"
+        className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full space-y-3"
+      >
+        {/* Axis 1a: Real-time Weather Override (晴朗 / 暴雨 / 濃霧) */}
+        <div data-testid="weather-override-toggle" className="min-w-0">
+          <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+            {t('weatherOverrideLabel')}
+          </div>
+          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
+            {(
+              [
+                ['default', t('weatherPresetDefault')],
+                ['clear_dry', t('weatherPresetClear')],
+                ['heavy_downpour', t('weatherPresetRain')],
+                ['dense_fog', t('weatherPresetFog')],
+              ] as const
+            ).map(([wk, label]) => {
+              const active = weatherOverride === wk;
+              return (
+                <button
+                  key={wk}
+                  type="button"
+                  data-testid={`weather-${wk}`}
+                  aria-pressed={active}
+                  onClick={() => setWeatherOverride(wk)}
+                  className={`px-1 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                    active
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Axis 1b: Market Time-of-Day Period (清晨早市 / 黃昏夜市) */}
+        {showMarketMatrix && (
+          <div data-testid="rail-market-period-toggle" className="min-w-0">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+              {t('marketPeriodLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
+              <button
+                type="button"
+                data-testid="rail-market-morning"
+                aria-pressed={marketPeriod === 'morning'}
+                onClick={() => setMarketPeriod('morning')}
+                className={`px-2 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  marketPeriod === 'morning'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('marketPeriodMorning')}
+              </button>
+              <button
+                type="button"
+                data-testid="rail-market-night"
+                aria-pressed={marketPeriod === 'night'}
+                onClick={() => setMarketPeriod('night')}
+                className={`px-2 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  marketPeriod === 'night'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('marketPeriodNight')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 2: Crash Severity (輕微 / 中度 / 重大) */}
+        {hasCrashSeverityToggle && (
+          <div data-testid="s25-severity-toggle" className="min-w-0">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+              {t('crashSeverityLabel')}
+            </div>
+            <div className="flex flex-col gap-1 text-[11.5px] min-w-0">
+              {(
+                [
+                  ['minor', t('crashMinor'), 'var(--accent)'],
+                  ['moderate', t('crashModerate'), 'var(--ehmi)'],
+                  ['severe', t('crashSevere'), 'var(--alert)'],
+                ] as const
+              ).map(([sevKey, label, accent]) => {
+                const active = crashSeverity === sevKey;
+                return (
+                  <button
+                    key={sevKey}
+                    type="button"
+                    data-testid={`severity-${sevKey}`}
+                    aria-pressed={active}
+                    onClick={() => handleSelectCrashSeverity(sevKey)}
+                    style={active ? { color: accent } : undefined}
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-left leading-snug cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                      active
+                        ? 'bg-[var(--bg)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]/60'
+                    }`}
+                  >
+                    {active ? '● ' : '○ '}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Axis 3: Traffic & Parking Density (離峰車很少 / 尖峰車很多) */}
+        {hasParkingDensityToggle && (
+          <div data-testid="s39-density-toggle" className="min-w-0">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+              {t('densityModeLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
+              <button
+                type="button"
+                data-testid="density-low"
+                aria-pressed={parkingDensity === 'low'}
+                onClick={() => handleSelectParkingDensity('low')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  parkingDensity === 'low'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('densityLow')}
+              </button>
+              <button
+                type="button"
+                data-testid="density-high"
+                aria-pressed={parkingDensity === 'high'}
+                onClick={() => handleSelectParkingDensity('high')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  parkingDensity === 'high'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('densityHigh')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 4: Opponent Attitude (對方配合 / 對方拒讓) */}
+        {showOpponentMatrix && (
+          <div data-testid="rail-opponent-toggle" className="min-w-0">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+              {t('opponentModeLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
+              <button
+                type="button"
+                data-testid="rail-opponent-yielding"
+                aria-pressed={opponentMode === 'yielding'}
+                onClick={() => handleSelectOpponentMode('yielding')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  opponentMode === 'yielding'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('opponentYieldingFull')}
+              </button>
+              <button
+                type="button"
+                data-testid="rail-opponent-non_yielding"
+                aria-pressed={opponentMode === 'non_yielding'}
+                onClick={() => handleSelectOpponentMode('non_yielding')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  opponentMode === 'non_yielding'
+                    ? 'bg-[var(--ehmi)]/15 text-[var(--ehmi)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('opponentNonYieldingFull')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 5: Workzone & Obstacle Scale (單側縮減 / 佔道嚴重) */}
+        {showWorkzoneMatrix && (
+          <div data-testid="workzone-scale-toggle" className="min-w-0">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+              {t('workzoneScaleLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
+              <button
+                type="button"
+                data-testid="workzone-single_side"
+                aria-pressed={workzoneScale === 'single_side'}
+                onClick={() => handleSelectWorkzoneScale('single_side')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  workzoneScale === 'single_side'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('workzoneSingleSide')}
+              </button>
+              <button
+                type="button"
+                data-testid="workzone-severe_block"
+                aria-pressed={workzoneScale === 'severe_block'}
+                onClick={() => handleSelectWorkzoneScale('severe_block')}
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
+                  workzoneScale === 'severe_block'
+                    ? 'bg-[var(--alert)]/15 text-[var(--alert)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('workzoneSevereBlock')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Tabular-Nums KPIs */}
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[var(--text-muted)] mb-2 min-w-0">
+          <span className="min-w-0 break-words">{t('railMetricsHeading')}</span>
+          {isAdjusted && (
+            <span className="text-[var(--ehmi)] shrink-0">{t('railMetricsAdjusted')}</span>
+          )}
+        </div>
+
+        <div className={kpiGridClass}>
+          <div className="min-w-0">
+            <div className={kpiLabelClass}>{t('kpiDeadlockRate')}</div>
+            <div
+              className={`${kpiValueClass} tabular-nums`}
+              style={{
+                color:
+                  displayedKpis.deadlock_rate >= 20
+                    ? 'var(--alert)'
+                    : 'var(--text-data)',
+              }}
+            >
+              {displayedKpis.deadlock_rate.toFixed(1)}%
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className={kpiLabelClass}>{t('kpiMeanRecovery')}</div>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
+              {displayedKpis.mean_recovery_sec.toFixed(2)}s
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className={kpiLabelClass}>{t('kpiP95Wait')}</div>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
+              {displayedKpis.p95_wait_sec.toFixed(2)}s
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <div className={kpiLabelClass}>{t('kpiMinTtc')}</div>
+            <div className={`${kpiValueClass} tabular-nums text-[var(--text-data)]`}>
+              {displayedKpis.min_ttc_sec.toFixed(2)}s
+            </div>
+          </div>
+        </div>
+
+        {/* Live EGO Speed Readout — Single Source of Truth from telemetrySnapshot */}
+        {includeEgoSpeedRow && (
+          <div className="mt-2.5 pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] min-w-0 max-w-full">
+            <span className="text-[var(--text-muted)] font-medium shrink-0">
+              {t('kpiLiveEgoSpeed')}
+            </span>
+            <span
+              data-testid="rail-ego-speed"
+              className="font-mono-tech text-[11.5px] text-[var(--text-data)] tabular-nums text-right min-w-0 break-words"
+            >
+              {egoSpeedFormatted}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* 4-Policy Selector */}
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+          {t('railPolicyHeading')}
+        </div>
+        <div className="space-y-1">
+          {POLICY_IDS.map((pid) => {
+            const active = policy === pid;
+            const pLabel = POLICY_LABELS[locale][pid];
+            return (
+              <button
+                key={pid}
+                type="button"
+                data-testid={`policy-${pid}`}
+                title={pid}
+                onClick={() => onChangePolicy(pid)}
+                className={`w-full ${
+                  isMobile ? 'min-h-[40px] py-2' : 'py-1.5'
+                } px-2.5 rounded-lg flex items-center justify-between text-left text-[12px] leading-snug transition-colors duration-150 cursor-pointer min-w-0 ${
+                  active
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]/70'
+                }`}
+              >
+                <span className="break-words">
+                  {active ? '● ' : '○ '}
+                  {pLabel.full}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Signal Sensitivity & eHMI Override Controls */}
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] space-y-2 min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+          {t('railSignalHeading')}
+        </div>
+
+        <div>
+          <div className="flex justify-between text-[11.5px]">
+            <span className="text-[var(--text-muted)]">
+              {t('signalDetectRate')}
+            </span>
+            <span className="font-mono-tech text-[var(--text)] tabular-nums">
+              {detectRate.toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            data-testid="rail-detect-slider"
+            min={0.1}
+            max={1.0}
+            step={0.05}
+            value={detectRate}
+            aria-label={t('signalDetectAria')}
+            onChange={(e) => setDetectRate(parseFloat(e.target.value))}
+            className="tad-slider"
+          />
+        </div>
+
+        <div>
+          <div className="flex justify-between text-[11.5px]">
+            <span className="text-[var(--text-muted)]">
+              {t('signalMisreadRate')}
+            </span>
+            <span className="font-mono-tech text-[var(--text)] tabular-nums">
+              {misreadRate.toFixed(2)}
+            </span>
+          </div>
+          <input
+            type="range"
+            data-testid="rail-misread-slider"
+            min={0.0}
+            max={0.5}
+            step={0.02}
+            value={misreadRate}
+            aria-label={t('signalMisreadAria')}
+            onChange={(e) => setMisreadRate(parseFloat(e.target.value))}
+            className="tad-slider"
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-[11.5px] pt-0.5 gap-2">
+          <span className="text-[var(--text-muted)]">
+            {t('signalEhmiOverride')}
+          </span>
+          <div className="flex items-center gap-1.5">
+            {(['auto', 'on', 'off'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                data-testid={`ehmi-override-${m}`}
+                aria-pressed={ehmiOverride === m}
+                onClick={() => setEhmiOverride(m)}
+                className={`cursor-pointer ${
+                  isMobile ? 'min-h-[40px] px-2.5 inline-flex items-center' : 'px-1.5 py-0.5 rounded'
+                } ${
+                  ehmiOverride === m
+                    ? 'bg-[var(--ehmi)]/15 text-[var(--ehmi)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {m === 'auto'
+                  ? t('overrideAuto')
+                  : m === 'on'
+                    ? t('overrideOn')
+                    : t('overrideOff')}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Structured Event Log */}
+      <div className="px-3.5 pr-4 py-3 flex-1 min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
+          {t('railEventLogPrefix')}
+          {policyData?.events?.length ?? 0}
+          {t('railEventLogSuffix')}
+        </div>
+        <div className="space-y-1 text-[11.5px]">
+          {(policyData?.events ?? []).length === 0 ? (
+            <div className="text-[var(--text-muted)] text-[11.5px]">
+              {t('railNoEvents')}
+            </div>
+          ) : (
+            policyData!.events.map((ev, i) => {
+              const isPast = ev.t <= playheadSec + 0.05;
+              const color =
+                ev.severity === 'alert'
+                  ? 'var(--alert)'
+                  : ev.severity === 'yield'
+                    ? 'var(--ehmi)'
+                    : 'var(--text-muted)';
+              const evMsg = pickText(
+                locale,
+                ev.message_en,
+                ev.message,
+                `${ev.actor_id} · ${formatEventKind(locale, ev.kind)}`
+              );
+              return (
+                <button
+                  key={`${ev.t}-${ev.actor_id}-${i}`}
+                  type="button"
+                  onClick={() => handleScrub(ev.t)}
+                  className={`w-full text-left ${
+                    isMobile ? 'min-h-[40px] py-2' : 'py-1.5'
+                  } border-b border-[var(--border)] transition-opacity cursor-pointer min-w-0 ${
+                    isPast ? 'opacity-100' : 'opacity-45 hover:opacity-85'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono-tech text-[11px] tabular-nums text-[var(--text)]">
+                      {ev.t.toFixed(1).padStart(4, '0')}s
+                    </span>
+                    <span className="opacity-35">·</span>
+                    <span className="font-mono-tech text-[11px] text-[var(--text)]">{ev.actor_id}</span>
+                    <span className="opacity-35">·</span>
+                    <span className="font-medium text-[11px]" style={{ color }}>
+                      {formatEventKind(locale, ev.kind)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 break-words">
+                    {evMsg}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  // Edge-Flipping Floating Tooltip positioning inside stage-canvas-wrap (16px safe padding)
+  const tooltipPosStyle = useMemo<CSSProperties>(() => {
+    const wrap = canvasWrapRef.current;
+    if (!tooltipAnchor || !wrap) {
+      return { top: '16px', right: '16px' };
+    }
+    const rect = wrap.getBoundingClientRect();
+    const tipW = tooltipRef.current?.offsetWidth || 228;
+    const tipH = tooltipRef.current?.offsetHeight || 118;
+    const relX = tooltipAnchor.x - rect.left;
+    const relY = tooltipAnchor.y - rect.top;
+
+    // Flip to cursor LEFT whenever cursorX + tooltipW + 16 > canvasRect.right
+    let left =
+      tooltipAnchor.x + tipW + 16 > rect.right
+        ? relX - tipW - 16
+        : relX + 16;
+    left = Math.max(16, Math.min(Math.max(16, rect.width - tipW - 16), left));
+
+    // Flip above cursor if near bottom edge, then safe-clamp vertically with 16px margin
+    let top =
+      relY + tipH + 16 > rect.height - 16 ? relY - tipH - 16 : relY + 16;
+    top = Math.max(16, Math.min(Math.max(16, rect.height - tipH - 16), top));
+
+    return { left: `${Math.round(left)}px`, top: `${Math.round(top)}px` };
+  }, [tooltipAnchor, hoveredEntity]);
+
+  const dockIconBtnClass = isMobile
+    ? 'min-h-[34px] min-w-[30px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors'
+    : 'h-7 min-w-[26px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors';
+
+  const dockPillBtnClass = isMobile
+    ? 'min-h-[34px] px-1.5 inline-flex items-center justify-center cursor-pointer transition-colors'
+    : 'h-7 px-2 inline-flex items-center justify-center cursor-pointer transition-colors';
 
   return (
     <section
@@ -378,12 +2098,15 @@ export function SimulationStage({
       data-testid="stage-section"
       data-scenario-code={code}
       data-camera-mode={cameraMode}
-      className="py-24 lg:py-28 border-b border-[var(--border)]"
+      className="w-full max-w-full overflow-x-hidden scroll-mt-16 pt-8 pb-12 md:pt-10 md:pb-20 lg:pt-12 lg:pb-24 border-b border-[var(--border)]"
     >
       {/* Stage Top Header */}
-      <div className="max-w-[1440px] mx-auto px-6 lg:px-10 mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase flex items-center gap-3">
+      <div
+        data-testid="stage-header"
+        className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mb-3.5 md:mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5"
+      >
+        <div className="min-w-0 flex-1 basis-[280px] pr-1">
+          <div className="font-mono-tech text-[11px] tracking-[0.14em] text-[var(--text-muted)] uppercase flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{t('stageEyebrow')}</span>
             <span className="opacity-40">/</span>
             <span className="text-[var(--text)]">{code}</span>
@@ -395,31 +2118,57 @@ export function SimulationStage({
                 </span>
               </>
             )}
+            {scenario?.highway_subcategory && (
+              <>
+                <span className="opacity-40">/</span>
+                <span
+                  data-testid="stage-highway-sub-badge"
+                  className="rounded-md bg-[var(--accent-soft)] text-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold"
+                >
+                  {scenario.highway_subcategory === 'exit_queue_spillback'
+                    ? t('hwSubExitQueue')
+                    : scenario.highway_subcategory === 'crash_lane_closure'
+                      ? t('hwSubCrashClosure')
+                      : scenario.highway_subcategory === 'stop_and_go_wave'
+                        ? t('hwSubStopAndGo')
+                        : t('hwSubRampMeter')}
+                </span>
+              </>
+            )}
           </div>
-          <h2 className="font-display text-[clamp(1.6rem,2.8vw,2.4rem)] text-[var(--text)] mt-2">
+          <h2
+            title={scenarioTitle}
+            className="font-display text-[clamp(1.2rem,2.3vw,2.1rem)] leading-[1.28] text-[var(--text)] mt-1.5 md:mt-2 break-words"
+          >
             {scenarioTitle}
           </h2>
         </div>
 
-        <div className="flex items-center gap-4 font-mono-tech text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 font-mono-tech text-[11px] shrink-0">
           <button
             type="button"
             onClick={() => handleStepScenario(-1)}
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className={`${
+              isMobile ? 'min-h-[40px] px-2 inline-flex items-center' : ''
+            } text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer`}
           >
             {t('stagePrev')}
           </button>
           <button
             type="button"
             onClick={() => handleStepScenario(1)}
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+            className={`${
+              isMobile ? 'min-h-[40px] px-2 inline-flex items-center' : ''
+            } text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer`}
           >
             {t('stageNext')}
           </button>
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer"
+            className={`${
+              isMobile ? 'min-h-[40px] px-2 inline-flex items-center' : ''
+            } text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer`}
           >
             {t('stageSwitch')}
           </button>
@@ -427,29 +2176,49 @@ export function SimulationStage({
       </div>
 
       {/* Full-Bleed Architectural Stage Frame */}
-      <div className="max-w-[1440px] mx-auto px-4 lg:px-8">
-        <div className="relative flex flex-col lg:flex-row border border-[var(--border)] bg-[var(--surface)] min-h-[76vh] lg:h-[78vh] lg:max-h-[860px] overflow-hidden">
-          {/* WebGL 1:1 Metric Canvas Viewport (>=72% stage width) */}
+      <div
+        className={
+          isMobile
+            ? 'w-full px-0'
+            : 'max-w-[1440px] mx-auto px-4 lg:px-8'
+        }
+      >
+        <div
+          className={`relative flex ${
+            isDesktopRail ? 'flex-row' : 'flex-col'
+          } rounded-none md:rounded-2xl border-y md:border border-[var(--border)] bg-[var(--surface)] ${
+            isMobile
+              ? 'h-[calc(100svh-196px)] min-h-[530px] max-h-[720px]'
+              : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
+          } overflow-hidden shadow-sm`}
+        >
+          {/* WebGL 1:1 Metric Canvas Viewport (decoupled unified low-fatigue dark slate canvas regardless of UI light/dark shell) */}
           <div
+            ref={canvasWrapRef}
+            data-testid="stage-canvas-wrap"
+            data-canvas-theme="unified-dark"
             data-lenis-prevent
-            className="relative flex-1 min-w-0 h-[62vh] lg:h-full bg-[var(--bg)]"
+            onPointerMove={handleCanvasPointerMove}
+            className="relative flex-1 min-w-0 h-full overflow-hidden bg-[#0E1118]"
           >
-            <SceneCanvas
-              theme={theme}
+            <MemoSceneCanvas
+              theme="dark"
               cameraMode={cameraMode}
               overlays={overlays}
               scenario={scenario}
-              roadGeometry={roadGeometry}
-              actors={trajectory?.actors ?? []}
-              frame={uiFrame}
+              roadGeometry={effectiveRoadGeometry}
+              actors={stableActors}
+              frame={initialCanvasFrame}
               dimensions={dimensions}
+              climate={effectiveClimate}
+              sceneVariantKey={sceneVariantKey}
               onHoverEntity={handleHoverEntity}
             />
 
-            {/* Top-Left Minimal Monospace HUD (no stacked road pills) */}
-            <div className="pointer-events-none absolute top-4 left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px]">
-              <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text)] inline-flex items-center gap-2.5 w-fit">
-                <span>{code}</span>
+            {/* Top-Left Minimal Monospace HUD (clean frosted pills, zero double boxes) */}
+            <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[calc(100%-24px)]">
+              <div className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] text-[var(--text)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full shadow-sm">
+                <span className="font-semibold">{code}</span>
                 <span className="opacity-35">|</span>
                 <span>{cameraMode.toUpperCase()}</span>
                 <span className="opacity-35">|</span>
@@ -457,16 +2226,92 @@ export function SimulationStage({
               </div>
 
               {weatherText && (
-                <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text-muted)] inline-flex items-center gap-2 w-fit text-[10.5px]">
-                  <span>{t('railWeatherLabel')}</span>
+                <div className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] text-[var(--text-muted)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px] shadow-sm">
+                  <span className="shrink-0">{t('railWeatherLabel')}</span>
                   <span className="opacity-35">|</span>
                   <span className="text-[var(--text)]">{weatherText}</span>
                 </div>
               )}
 
+              {/* S40 Interactive Opponent Mode Toggle: [ 對方配合 | 對方拒讓 ] (REG-018) */}
+              {hasOpponentModeToggle && (
+                <div
+                  data-testid="s40-opponent-mode-toggle"
+                  className="pointer-events-auto inline-flex items-center gap-1 p-0.5 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] w-fit text-[10px] shadow-sm"
+                >
+                  <span className="px-1.5 text-[var(--text-muted)] uppercase">
+                    {t('opponentModeLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="opponent-mode-yielding"
+                    aria-pressed={opponentMode === 'yielding'}
+                    onClick={() => handleSelectOpponentMode('yielding')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors duration-150 ${
+                      opponentMode === 'yielding'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('opponentModeYielding')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="opponent-mode-non_yielding"
+                    aria-pressed={opponentMode === 'non_yielding'}
+                    onClick={() => handleSelectOpponentMode('non_yielding')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors duration-150 ${
+                      opponentMode === 'non_yielding'
+                        ? 'bg-[var(--ehmi)]/15 text-[var(--ehmi)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('opponentModeNonYielding')}
+                  </button>
+                </div>
+              )}
+
+              {/* S31 Consolidated Market Period Toggle: [ 清晨早市 | 黃昏夜市 ] (REG-025) */}
+              {hasMarketPeriodToggle && (
+                <div
+                  data-testid="s31-market-period-toggle"
+                  className="pointer-events-auto inline-flex items-center gap-1 p-0.5 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] w-fit text-[10px] shadow-sm"
+                >
+                  <span className="px-1.5 text-[var(--text-muted)] uppercase">
+                    {t('marketPeriodLabel')}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="market-period-morning"
+                    aria-pressed={marketPeriod === 'morning'}
+                    onClick={() => setMarketPeriod('morning')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors duration-150 ${
+                      marketPeriod === 'morning'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('marketPeriodMorning')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="market-period-night"
+                    aria-pressed={marketPeriod === 'night'}
+                    onClick={() => setMarketPeriod('night')}
+                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors duration-150 ${
+                      marketPeriod === 'night'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {t('marketPeriodNight')}
+                  </button>
+                </div>
+              )}
+
               {hasDeadlock && (
                 <div
-                  className="px-2.5 py-1 bg-[var(--surface-elevated)] border border-[var(--border)] w-fit"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] w-fit shadow-sm"
                   style={{ color: 'var(--alert)' }}
                 >
                   {t('hudDeadlockPrefix')}
@@ -475,9 +2320,9 @@ export function SimulationStage({
                 </div>
               )}
 
-              {egoEntity?.ehmi && (
+              {egoEhmiActive && (
                 <div
-                  className="px-2.5 py-1 bg-[var(--surface-elevated)] border border-[var(--border)] w-fit"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] w-fit shadow-sm"
                   style={{ color: 'var(--ehmi)' }}
                 >
                   {t('hudEhmiActive')}
@@ -485,14 +2330,52 @@ export function SimulationStage({
               )}
             </div>
 
-            {/* Clean Corner Hover Tooltip (replaces cluttered on-road pills) */}
-            {hoveredEntity && (
+            {/* Canvas Legend Panel (toggled from [ 圖層 ▾ ] popover; hidden while Hover Tooltip is active) */}
+            {legendOpen && !hoveredEntity && (
               <div
-                data-testid="entity-hover-tooltip"
-                className="pointer-events-none absolute top-4 right-4 z-20 min-w-[210px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3.5 py-3 font-mono-tech text-[11px]"
+                data-testid="canvas-legend-panel"
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-[212px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3 py-2.5 space-y-1.5 font-mono-tech text-[10px]"
               >
-                <div className="flex items-center justify-between gap-4 pb-2 border-b border-[var(--border)]">
-                  <span className="text-[var(--text)] font-medium">
+                <div className="text-[9.5px] tracking-[0.14em] text-[var(--text-muted)] uppercase pb-1 border-b border-[var(--border)]">
+                  {t('legendTitle')}
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text)]">
+                  <span className="w-3 h-2 shrink-0 border border-[var(--border-strong)] bg-[#EDF1F6]" />
+                  <span>{t('legendHero')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-2 shrink-0 border border-[var(--border)] bg-[#8E97A6]" />
+                  <span>{t('legendFleet')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-2 shrink-0 border border-[#8E4A4D]/70 bg-[#8E4A4D]/35" />
+                  <span>{t('legendBlindSpots')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#52B8FF]" />
+                  <span>{t('legendPathProceed')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#F2A33C]" />
+                  <span>{t('legendPathYield')}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--text-muted)]">
+                  <span className="w-3 h-[2.5px] shrink-0 bg-[#E06C62]" />
+                  <span>{t('legendPathHold')}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Edge-Flipping Floating Hover Tooltip — reads identical TelemetrySnapshot as right rail */}
+            {hoveredEntity && hoveredLiveInfo && (
+              <div
+                ref={tooltipRef}
+                data-testid="entity-hover-tooltip"
+                style={tooltipPosStyle}
+                className="pointer-events-none absolute z-30 w-[228px] max-w-[calc(100%-32px)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3.5 py-2.5 font-mono-tech text-[11px] shadow-lg"
+              >
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+                  <span className="text-[var(--text)] font-medium break-words">
                     {pickText(
                       locale,
                       hoveredEntity.label_en,
@@ -500,41 +2383,46 @@ export function SimulationStage({
                       hoveredEntity.id
                     )}
                   </span>
-                  <span className="text-[10px] uppercase text-[var(--text-muted)]">
+                  <span className="text-[10px] uppercase text-[var(--text-muted)] shrink-0">
                     {ENTITY_TYPE_LABELS[locale][hoveredEntity.type] ?? hoveredEntity.type}
                   </span>
                 </div>
                 <div className="mt-2 space-y-1 text-[11px]">
-                  <div className="flex justify-between gap-4">
-                    <span className="text-[var(--text-muted)]">{t('hoverSpeed')}</span>
-                    <span className="text-[var(--text)] tabular-nums">
-                      {hoveredEntity.speed.toFixed(2)} m/s
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[var(--text-muted)] shrink-0">{t('hoverSpeed')}</span>
+                    <span
+                      data-testid={
+                        hoveredLiveInfo.isEgo ? 'hover-ego-speed' : 'hover-entity-speed'
+                      }
+                      className="text-[var(--text)] tabular-nums text-right"
+                    >
+                      {hoveredLiveInfo.speedText}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-4">
+                  <div className="flex justify-between gap-3">
                     <span className="text-[var(--text-muted)]">{t('hoverState')}</span>
                     <span
                       style={{
                         color:
-                          hoveredEntity.state === 'deadlock'
+                          hoveredLiveInfo.state === 'deadlock'
                             ? 'var(--alert)'
-                            : hoveredEntity.state === 'yielding'
-                            ? 'var(--ehmi)'
-                            : 'var(--text)',
+                            : hoveredLiveInfo.state === 'yielding'
+                              ? 'var(--ehmi)'
+                              : 'var(--text)',
                       }}
                     >
-                      {MOTION_STATE_LABELS[locale][hoveredEntity.state] ??
-                        hoveredEntity.state}
+                      {MOTION_STATE_LABELS[locale][hoveredLiveInfo.state] ??
+                        hoveredLiveInfo.state}
                     </span>
                   </div>
-                  <div className="flex justify-between gap-4">
+                  <div className="flex justify-between gap-3">
                     <span className="text-[var(--text-muted)]">{t('hoverEhmi')}</span>
                     <span
                       style={{
-                        color: hoveredEntity.ehmi ? 'var(--ehmi)' : 'var(--text-muted)',
+                        color: hoveredLiveInfo.ehmi ? 'var(--ehmi)' : 'var(--text-muted)',
                       }}
                     >
-                      {hoveredEntity.ehmi ? t('hoverEhmiOn') : t('hoverEhmiOff')}
+                      {hoveredLiveInfo.ehmi ? t('hoverEhmiOn') : t('hoverEhmiOff')}
                     </span>
                   </div>
                 </div>
@@ -552,38 +2440,102 @@ export function SimulationStage({
               </div>
             )}
 
-            {/* Bottom Minimal Translucent Monospace Dock */}
-            <div className="absolute bottom-4 left-4 right-4 z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 font-mono-tech text-[11px]">
-              {/* Left Playback Controls + Timeline Scrubber */}
-              <div className="flex items-center gap-3 flex-1 min-w-[260px]">
-                <button
-                  type="button"
-                  data-testid="play-pause"
-                  aria-pressed={playing}
-                  onClick={() => setPlaying((p) => !p)}
-                  className="text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer shrink-0"
+            {/* Tablet (768–1279px) Edge Toggle Button for Collapsible Floating Drawer */}
+            {isTablet && (
+              <button
+                type="button"
+                data-testid="tablet-panel-toggle"
+                aria-expanded={tabletDrawerOpen}
+                onClick={() => setTabletDrawerOpen((open) => !open)}
+                style={{ right: tabletDrawerOpen ? '272px' : '0px' }}
+                className="absolute top-1/2 -translate-y-1/2 z-30 min-h-[40px] px-2.5 py-2 border border-r-0 border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] text-[var(--text)] hover:opacity-85 transition-[right,opacity] duration-200 cursor-pointer"
+              >
+                {t('dockPanelToggle')}
+              </button>
+            )}
+
+            {/* Two-Tier Floating Telemetry Playback Dock (Linear frosted glass, rounded-xl, single hairline border) */}
+            <div
+              data-testid="telemetry-scrubber-dock"
+              className={`absolute ${
+                isMobile
+                  ? 'bottom-[78px] w-[calc(100%-16px)] px-2.5 py-1.5'
+                  : 'bottom-3 w-[calc(100%-24px)] px-4 py-2'
+              } left-1/2 -translate-x-1/2 max-w-[820px] z-20 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl flex flex-col gap-1.5 font-mono-tech text-[11px] shadow-lg`}
+            >
+              {/* Completion Status Pill floating directly above timeline (1.5s soft hold, REG-022 >= 14px gap) */}
+              {completionHold && (
+                <div
+                  data-testid="sim-complete-badge"
+                  data-end-state={resolvedEndState}
+                  className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-4 z-30 px-3 py-1 rounded-full border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md font-mono-tech text-[11px] flex items-center gap-2 whitespace-nowrap max-w-[calc(100vw-24px)] shadow-md"
                 >
-                  {playing ? t('dockPause') : t('dockPlay')}
-                </button>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  {SPEEDS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSpeed(s)}
-                      className={`px-1 transition-colors cursor-pointer ${
-                        speed === s
-                          ? 'text-[var(--text)] underline underline-offset-4'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                      }`}
-                    >
-                      {s}x
-                    </button>
-                  ))}
+                  <span
+                    style={{
+                      color:
+                        resolvedEndState === 'deadlock_timeout'
+                          ? 'var(--alert)'
+                          : resolvedEndState === 'parked_complete'
+                            ? 'var(--ehmi)'
+                            : 'var(--ok)',
+                    }}
+                  >
+                    ● {formatEndState(locale, resolvedEndState)} ({duration.toFixed(1)}s)
+                  </span>
+                  {finalMinClearanceM !== null && (
+                    <span className="text-[var(--text-muted)] tabular-nums hidden sm:inline">
+                      · {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)}m
+                    </span>
+                  )}
                 </div>
+              )}
 
-                <div className="flex-1 flex items-center gap-2.5 min-w-[110px]">
+              {/* Tier 1: Full-Width Interactive Timeline (Current Sec | Scrubber + Milestones | Total Duration) */}
+              <div className="flex items-center gap-2.5 w-full min-w-0">
+                <span
+                  data-testid="playhead-current"
+                  className="text-[var(--text)] tabular-nums shrink-0 text-[10.5px] min-w-[38px]"
+                >
+                  {playheadSec.toFixed(1).padStart(4, '0')}s
+                </span>
+
+                <div
+                  onPointerMove={handleScrubberPointerMove}
+                  onPointerLeave={() => setTimelineHover(null)}
+                  className="relative flex-1 min-w-[60px] flex items-center py-2"
+                >
+                  {/* Subtle Conflict Window Highlight Band */}
+                  {conflictWindow.endPct > conflictWindow.startPct && (
+                    <div
+                      aria-hidden="true"
+                      data-testid="timeline-conflict-band"
+                      style={{
+                        left: `${conflictWindow.startPct}%`,
+                        width: `${Math.max(1, conflictWindow.endPct - conflictWindow.startPct)}%`,
+                      }}
+                      className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2 bg-[var(--ehmi)]/20 border-x border-[var(--ehmi)]/45"
+                    />
+                  )}
+
+                  {/* Floating Hover Timestamp + Nearest Event Preview */}
+                  {timelineHover && (
+                    <div
+                      data-testid="timeline-hover-preview"
+                      style={{
+                        left: `${Math.max(12, Math.min(88, timelineHover.pct))}%`,
+                      }}
+                      className="pointer-events-none absolute -top-8 -translate-x-1/2 z-30 px-2 py-0.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)] text-[10px] whitespace-nowrap flex items-center gap-1.5"
+                    >
+                      <span className="tabular-nums">
+                        {timelineHover.sec.toFixed(1)}s
+                      </span>
+                      <span className="opacity-35">·</span>
+                      <span className="text-[var(--text-muted)]">
+                        {timelineHover.label}
+                      </span>
+                    </div>
+                  )}
+
                   <input
                     type="range"
                     min={0}
@@ -592,377 +2544,444 @@ export function SimulationStage({
                     value={playheadSec}
                     aria-label={t('dockScrubberAria')}
                     onChange={(e) => handleScrub(parseFloat(e.target.value))}
-                    className="tad-slider"
+                    className="tad-slider relative z-10"
                   />
-                  <span className="text-[var(--text)] tabular-nums shrink-0 text-[11px]">
-                    {playheadSec.toFixed(1).padStart(4, '0')}s / {duration.toFixed(1)}s
-                  </span>
+
+                  {/* Clickable Milestone Dot Markers (incl. exit_fade_start_s) */}
+                  {milestoneTicks.length > 0 && (
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 z-20">
+                      {milestoneTicks.map((tick) => (
+                        <button
+                          key={`${tick.kind}-${tick.t.toFixed(2)}`}
+                          type="button"
+                          tabIndex={-1}
+                          data-testid="timeline-milestone-tick"
+                          data-milestone-kind={tick.kind}
+                          data-milestone-sec={tick.t.toFixed(1)}
+                          title={`${tick.label} · ${tick.t.toFixed(1)}s`}
+                          onClick={() => handleScrub(tick.t)}
+                          style={{ left: `${tick.pct}%` }}
+                          className="pointer-events-auto absolute top-0 -translate-x-1/2 w-3.5 h-4 flex items-start justify-center cursor-pointer group"
+                        >
+                          <span
+                            style={{ backgroundColor: tick.color }}
+                            className="block w-1.5 h-1.5 rounded-full ring-1 ring-[var(--bg)] opacity-90 group-hover:scale-125 group-hover:opacity-100 transition-transform"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
+                <span
+                  data-testid="playhead-duration"
+                  className="text-[var(--text-muted)] tabular-nums shrink-0 text-[10.5px] text-right min-w-[38px]"
+                >
+                  {duration.toFixed(1)}s
+                </span>
               </div>
 
-              {/* Right Camera & Overlay Toggles */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <div className="flex items-center gap-1.5">
+              {/* Tier 2: Left (Playback) | Center (Pacing) | Right (Camera + Layers Popover) */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1.5 border-t border-[var(--border)] text-[10.5px]">
+                {/* Left Group: Compact Playback Controls */}
+                <div
+                  className="flex items-center gap-0.5 shrink-0"
+                  title={t('dockShortcutsHint')}
+                >
                   <button
                     type="button"
-                    data-testid="camera-2d"
-                    aria-pressed={cameraMode === '2d'}
-                    onClick={() => onChangeCameraMode('2d')}
-                    className={`cursor-pointer transition-colors ${
-                      cameraMode === '2d'
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
+                    data-testid="step-prev"
+                    title={t('dockPrevFrameTitle')}
+                    aria-label={t('dockPrevFrameTitle')}
+                    onClick={() => handleStepFrame(-1)}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
                   >
-                    {t('dockCam2d')}
+                    {t('dockPrevFrame')}
                   </button>
+
                   <button
                     type="button"
-                    data-testid="camera-25d"
-                    aria-pressed={cameraMode === '2.5d'}
-                    onClick={() => onChangeCameraMode('2.5d')}
-                    className={`cursor-pointer transition-colors ${
-                      cameraMode === '2.5d'
-                        ? 'text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                    data-testid="play-pause"
+                    aria-pressed={playing && !completionHold}
+                    title={t('dockPlayTitle')}
+                    aria-label={t('dockPlayTitle')}
+                    onClick={handleTogglePlay}
+                    className={`${dockIconBtnClass} rounded-lg transition-colors duration-150 ${
+                      playing && !completionHold
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'bg-[var(--bg)] text-[var(--text)] hover:bg-[var(--border)]'
                     }`}
                   >
-                    {t('dockCam25d')}
+                    {playing && !completionHold ? t('dockPause') : t('dockPlay')}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="step-next"
+                    title={t('dockNextFrameTitle')}
+                    aria-label={t('dockNextFrameTitle')}
+                    onClick={() => handleStepFrame(1)}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
+                  >
+                    {t('dockNextFrame')}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="replay-btn"
+                    title={t('dockReplayTitle')}
+                    aria-label={t('dockReplayTitle')}
+                    onClick={handleReplay}
+                    className={`${dockIconBtnClass} text-[var(--text-muted)] hover:text-[var(--text)]`}
+                  >
+                    {t('dockReplay')}
                   </button>
                 </div>
 
-                <span className="opacity-25 hidden sm:inline">|</span>
+                {/* Center Group: Speed + Slow-Mo Pill + 3-State Loop */}
+                <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 shrink-0">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)]">
+                    {SPEEDS.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        data-testid={`speed-${s}`}
+                        aria-pressed={speed === s}
+                        onClick={() => setSpeed(s)}
+                        className={`${
+                          isMobile ? 'min-h-[30px] px-1.5' : 'h-6 px-1.5'
+                        } rounded-md inline-flex items-center justify-center transition-colors duration-150 cursor-pointer tabular-nums ${
+                          speed === s
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                        }`}
+                      >
+                        {s}x
+                      </button>
+                    ))}
+                  </div>
 
-                <button
-                  type="button"
-                  data-testid="toggle-obb"
-                  aria-pressed={overlays.obb}
-                  onClick={() => onToggleOverlay('obb')}
-                  className={`cursor-pointer transition-colors ${
-                    overlays.obb
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {overlays.obb ? t('dockObbOn') : t('dockObbOff')}
-                </button>
+                  <button
+                    type="button"
+                    data-testid="toggle-auto-slowmo"
+                    aria-pressed={autoSlowMo}
+                    onClick={toggleAutoSlowMo}
+                    className={`${dockPillBtnClass} rounded-lg shrink-0 transition-colors duration-150 ${
+                      autoSlowMo
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {autoSlowMo && inConflictNow
+                      ? t('dockSlowMoActive')
+                      : t('dockSlowMo')}
+                  </button>
 
-                <button
-                  type="button"
-                  data-testid="toggle-lanes"
-                  aria-pressed={overlays.lanes}
-                  onClick={() => onToggleOverlay('lanes')}
-                  className={`cursor-pointer transition-colors ${
-                    overlays.lanes
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}
-                </button>
+                  <button
+                    type="button"
+                    data-testid="loop-mode-toggle"
+                    data-loop-mode={loopMode}
+                    onClick={handleCycleLoopMode}
+                    className={`${dockPillBtnClass} rounded-lg shrink-0 transition-colors duration-150 ${
+                      loopMode === 'conflict'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : loopMode === 'once'
+                          ? 'bg-[var(--bg)] text-[var(--text)] font-medium'
+                          : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {loopLabel}
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  data-testid="toggle-occlusion"
-                  aria-pressed={overlays.occlusion}
-                  onClick={() => onToggleOverlay('occlusion')}
-                  className={`cursor-pointer transition-colors ${
-                    overlays.occlusion
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff')}
-                </button>
+                {/* Right Group: Compact 3-Segment Camera Switch + [ Layers ▾ ] Upward Popover */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)]">
+                    <button
+                      type="button"
+                      data-testid="camera-2d"
+                      aria-pressed={cameraMode === '2d'}
+                      title="2D (1)"
+                      onClick={() => onChangeCameraMode('2d')}
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
+                        cameraMode === '2d'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {t('dockCam2d')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="camera-25d"
+                      aria-pressed={cameraMode === '2.5d'}
+                      title="2.5D (2)"
+                      onClick={() => onChangeCameraMode('2.5d')}
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
+                        cameraMode === '2.5d'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {t('dockCam25d')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="camera-fsd"
+                      aria-pressed={cameraMode === 'fsd'}
+                      title="FSD (3)"
+                      onClick={() => onChangeCameraMode('fsd')}
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
+                        cameraMode === 'fsd'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {t('dockCamFsd')}
+                    </button>
+                  </div>
 
-                <button
-                  type="button"
-                  data-testid="toggle-meters"
-                  aria-pressed={overlays.meters}
-                  onClick={() => onToggleOverlay('meters')}
-                  className={`cursor-pointer transition-colors ${
-                    overlays.meters
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
-                </button>
+                  {/* Consolidated [ 圖層 ▾ ] Upward Popover Menu */}
+                  <div ref={layersMenuRef} className="relative shrink-0">
+                    <button
+                      type="button"
+                      data-testid="layers-toggle"
+                      aria-expanded={layersOpen}
+                      aria-haspopup="menu"
+                      onClick={() => setLayersOpen((open) => !open)}
+                      className={`${dockPillBtnClass} rounded-lg transition-colors duration-150 ${
+                        layersOpen
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {t('dockLayers')}
+                    </button>
 
-                <button
-                  type="button"
-                  data-testid="toggle-rail"
-                  aria-pressed={railOpen}
-                  onClick={() => setRailOpen((r) => !r)}
-                  className={`cursor-pointer transition-colors ${
-                    railOpen
-                      ? 'text-[var(--text)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                  }`}
-                >
-                  {t('dockRail')}
-                </button>
+                    {layersOpen && (
+                      <div
+                        data-testid="layers-popover"
+                        role="menu"
+                        className="absolute bottom-full right-0 mb-2 z-40 w-[204px] rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl p-1.5 space-y-0.5 shadow-xl font-mono-tech text-[10.5px]"
+                      >
+                        <div className="px-2 py-1 mb-0.5 border-b border-[var(--border)] text-[9.5px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+                          {t('dockLayersTitle')}
+                        </div>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-obb"
+                          aria-pressed={overlays.obb}
+                          onClick={() => onToggleOverlay('obb')}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                            overlays.obb
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                          }`}
+                        >
+                          <span>{overlays.obb ? t('dockObbOn') : t('dockObbOff')}</span>
+                          <span className="text-[9px]">{overlays.obb ? '●' : '○'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-lanes"
+                          aria-pressed={overlays.lanes}
+                          onClick={() => onToggleOverlay('lanes')}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                            overlays.lanes
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                          }`}
+                        >
+                          <span>{overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}</span>
+                          <span className="text-[9px]">{overlays.lanes ? '●' : '○'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-occlusion"
+                          aria-pressed={overlays.occlusion}
+                          onClick={() => onToggleOverlay('occlusion')}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                            overlays.occlusion
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                          }`}
+                        >
+                          <span>
+                            {overlays.occlusion
+                              ? t('dockOcclusionOn')
+                              : t('dockOcclusionOff')}
+                          </span>
+                          <span className="text-[9px]">
+                            {overlays.occlusion ? '●' : '○'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-meters"
+                          aria-pressed={overlays.meters}
+                          onClick={() => onToggleOverlay('meters')}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                            overlays.meters
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                          }`}
+                        >
+                          <span>
+                            {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
+                          </span>
+                          <span className="text-[9px]">{overlays.meters ? '●' : '○'}</span>
+                        </button>
+
+                        <div className="my-1 border-t border-[var(--border)]" />
+
+                        <button
+                          type="button"
+                          data-testid="quality-toggle"
+                          data-quality-mode={qualityMode}
+                          data-resolved-quality={resolvedQuality}
+                          onClick={cycleQualityMode}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left hover:bg-[var(--bg)] transition-colors duration-150 cursor-pointer ${
+                            qualityMode === 'eco' || resolvedQuality === 'eco'
+                              ? 'text-[var(--ehmi)] font-semibold'
+                              : 'text-[var(--text)]'
+                          }`}
+                        >
+                          <span>{qualityLabel}</span>
+                          <span className="text-[9px] opacity-60">↻</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="toggle-legend"
+                          aria-pressed={legendOpen}
+                          onClick={() => setLegendOpen((open) => !open)}
+                          className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                            legendOpen
+                              ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                          }`}
+                        >
+                          <span>{legendOpen ? t('dockLegendOn') : t('dockLegendOff')}</span>
+                          <span className="text-[9px]">{legendOpen ? '●' : '○'}</span>
+                        </button>
+
+                        {isDesktopRail && (
+                          <button
+                            type="button"
+                            data-testid="toggle-rail"
+                            aria-pressed={railOpen}
+                            onClick={() => setRailOpen((r) => !r)}
+                            className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
+                              railOpen
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                                : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]'
+                            }`}
+                          >
+                            <span>{railOpen ? t('dockRail') : t('dockRailOff')}</span>
+                            <span className="text-[9px]">{railOpen ? '●' : '○'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Slender Collapsible 280px Right Telemetry Rail */}
-          {railOpen && (
+          {/* Breakpoints >=1440px (328px wide) & 1280–1439px (288px compact) Docked Right Telemetry Rail */}
+          {isDesktopRail && railOpen && (
             <aside
               data-lenis-prevent
               data-testid="telemetry-rail"
-              className="w-full lg:w-[280px] shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--border)] bg-[var(--bg)] flex flex-col overflow-y-auto tad-scroll"
+              className={`${
+                tier === 'wide' ? 'w-[328px]' : 'w-[288px]'
+              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
             >
-              {/* Scenario Summary */}
-              <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
-                <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                  <span>
-                    {t('railTelemetryPrefix')}
-                    {code}
-                  </span>
-                  <span>{t('railZeroCollisions')}</span>
-                </div>
-                <div className="mt-1 text-[12.5px] text-[var(--text)] leading-snug truncate">
-                  {scenarioTitle}
-                </div>
-                <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] truncate">
-                  {locale === 'en'
-                    ? scenario?.road_blueprint?.blueprint_id ?? scenario?.template_id ?? code
-                    : pickText(locale, scenario?.category_label_en, scenario?.category_label, code)}
-                  {typeof clearWidthM === 'number'
-                    ? ` · ${clearWidthM.toFixed(2)}${t('railClearWidthSuffix')}`
-                    : ''}
-                </div>
-              </div>
+              {renderInspectorBody(true)}
+            </aside>
+          )}
 
-              {/* Tabular-Nums KPIs */}
-              <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
-                <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-2">
-                  <span>{t('railMetricsHeading')}</span>
-                  {isAdjusted && (
-                    <span className="text-[var(--ehmi)]">{t('railMetricsAdjusted')}</span>
-                  )}
-                </div>
+          {/* Breakpoint 768–1279px: Collapsible Floating Drawer (272px) */}
+          {isTablet && tabletDrawerOpen && (
+            <aside
+              data-lenis-prevent
+              data-testid="telemetry-rail"
+              className="absolute top-0 right-0 bottom-0 z-30 w-[272px] max-w-[85vw] border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col min-w-0 break-words overflow-y-auto overflow-x-hidden tad-scroll shadow-2xl"
+            >
+              {renderInspectorBody(true)}
+            </aside>
+          )}
 
-                <div className="grid grid-cols-2 gap-x-3 gap-y-2 font-mono-tech">
-                  <div>
-                    <div className="text-[9.5px] text-[var(--text-muted)]">
-                      {t('kpiDeadlockRate')}
-                    </div>
-                    <div
-                      className="text-[14px] tabular-nums"
-                      style={{
-                        color:
-                          displayedKpis.deadlock_rate >= 20
-                            ? 'var(--alert)'
-                            : 'var(--text)',
-                      }}
+          {/* Breakpoint <768px: 3-State Mobile Bottom Sheet (collapsed: 72px / half: 45vh / full: 82vh) */}
+          {isMobile && (
+            <div
+              data-testid="mobile-bottom-sheet"
+              data-sheet-state={sheetState}
+              style={{ height: SHEET_HEIGHTS[sheetState] }}
+              className="absolute left-0 right-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col transition-[height] duration-200 ease-out overflow-hidden"
+            >
+              {/* Drag / Peek Header (72px height, always shows EGO speed & touch state controls >= 40px) */}
+              <div
+                onPointerDown={handleSheetPointerDown}
+                onPointerUp={handleSheetPointerUp}
+                className="h-[72px] shrink-0 px-3 py-1.5 border-b border-[var(--border)] flex flex-col justify-between select-none touch-none"
+              >
+                <div className="flex justify-center">
+                  <span className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
+                </div>
+                <div className="flex items-center justify-between gap-2 min-w-0 font-mono-tech text-[10px]">
+                  <div className="min-w-0 flex flex-col">
+                    <span className="text-[9.5px] text-[var(--text-muted)] uppercase">
+                      {code} · {t('kpiLiveEgoSpeed')}
+                    </span>
+                    <span
+                      data-testid="rail-ego-speed"
+                      className="text-[10.5px] text-[var(--text)] tabular-nums"
                     >
-                      {displayedKpis.deadlock_rate.toFixed(1)}%
-                    </div>
+                      {egoSpeedFormatted}
+                    </span>
                   </div>
 
-                  <div>
-                    <div className="text-[9.5px] text-[var(--text-muted)]">
-                      {t('kpiMeanRecovery')}
-                    </div>
-                    <div className="text-[14px] text-[var(--text)] tabular-nums">
-                      {displayedKpis.mean_recovery_sec.toFixed(2)}s
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[9.5px] text-[var(--text-muted)]">
-                      {t('kpiP95Wait')}
-                    </div>
-                    <div className="text-[14px] text-[var(--text)] tabular-nums">
-                      {displayedKpis.p95_wait_sec.toFixed(2)}s
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-[9.5px] text-[var(--text-muted)]">
-                      {t('kpiMinTtc')}
-                    </div>
-                    <div className="text-[14px] text-[var(--text)] tabular-nums">
-                      {displayedKpis.min_ttc_sec.toFixed(2)}s
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live EGO Speed Readout */}
-                <div className="mt-2 pt-2 border-t border-[var(--border)] flex items-center justify-between font-mono-tech text-[10.5px]">
-                  <span className="text-[var(--text-muted)]">{t('kpiLiveEgoSpeed')}</span>
-                  <span className="text-[var(--text)] tabular-nums">
-                    {egoEntity ? `${egoEntity.speed.toFixed(2)} m/s` : '0.00 m/s'}
-                  </span>
-                </div>
-              </div>
-
-              {/* 4-Policy Selector */}
-              <div className="px-3.5 py-2.5 border-b border-[var(--border)]">
-                <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-                  {t('railPolicyHeading')}
-                </div>
-                <div className="space-y-0.5">
-                  {POLICY_IDS.map((pid) => {
-                    const active = policy === pid;
-                    const pLabel = POLICY_LABELS[locale][pid];
-                    return (
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(
+                      [
+                        ['collapsed', t('sheetCollapse')],
+                        ['half', t('sheetHalf')],
+                        ['full', t('sheetExpand')],
+                      ] as const
+                    ).map(([stateKey, label]) => (
                       <button
-                        key={pid}
+                        key={stateKey}
                         type="button"
-                        data-testid={`policy-${pid}`}
-                        title={pid}
-                        onClick={() => onChangePolicy(pid)}
-                        className={`w-full py-1 px-2 flex items-center justify-between text-left font-mono-tech text-[10.5px] border transition-colors cursor-pointer ${
-                          active
-                            ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                            : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {active ? '● ' : '○ '}
-                          {pLabel.full}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Signal Sensitivity & eHMI Override Controls */}
-              <div className="px-3.5 py-2.5 border-b border-[var(--border)] space-y-1.5">
-                <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
-                  {t('railSignalHeading')}
-                </div>
-
-                <div>
-                  <div className="flex justify-between font-mono-tech text-[10.5px]">
-                    <span className="text-[var(--text-muted)]">
-                      {t('signalDetectRate')}
-                    </span>
-                    <span className="text-[var(--text)] tabular-nums">
-                      {detectRate.toFixed(2)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.1}
-                    max={1.0}
-                    step={0.05}
-                    value={detectRate}
-                    aria-label={t('signalDetectAria')}
-                    onChange={(e) => setDetectRate(parseFloat(e.target.value))}
-                    className="tad-slider"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between font-mono-tech text-[10.5px]">
-                    <span className="text-[var(--text-muted)]">
-                      {t('signalMisreadRate')}
-                    </span>
-                    <span className="text-[var(--text)] tabular-nums">
-                      {misreadRate.toFixed(2)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.0}
-                    max={0.5}
-                    step={0.02}
-                    value={misreadRate}
-                    aria-label={t('signalMisreadAria')}
-                    onChange={(e) => setMisreadRate(parseFloat(e.target.value))}
-                    className="tad-slider"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between font-mono-tech text-[10.5px] pt-0.5">
-                  <span className="text-[var(--text-muted)]">
-                    {t('signalEhmiOverride')}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {(['auto', 'on', 'off'] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setEhmiOverride(m)}
-                        className={`cursor-pointer ${
-                          ehmiOverride === m
-                            ? 'text-[var(--ehmi)] underline underline-offset-4'
+                        data-testid={`sheet-state-${stateKey}`}
+                        aria-pressed={sheetState === stateKey}
+                        onClick={() => setSheetState(stateKey)}
+                        className={`min-h-[40px] px-2 rounded-md text-[10px] font-mono-tech cursor-pointer transition-colors duration-150 ${
+                          sheetState === stateKey
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                             : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
-                        {m === 'auto'
-                          ? t('overrideAuto')
-                          : m === 'on'
-                          ? t('overrideOn')
-                          : t('overrideOff')}
+                        {label}
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              {/* Structured Event Log */}
-              <div className="px-3.5 py-2.5 flex-1">
-                <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-                  {t('railEventLogPrefix')}
-                  {policyData?.events?.length ?? 0}
-                  {t('railEventLogSuffix')}
-                </div>
-                <div className="space-y-1 font-mono-tech text-[10.5px]">
-                  {(policyData?.events ?? []).length === 0 ? (
-                    <div className="text-[var(--text-muted)] text-[10.5px]">
-                      {t('railNoEvents')}
-                    </div>
-                  ) : (
-                    policyData!.events.map((ev, i) => {
-                      const isPast = ev.t <= playheadSec + 0.05;
-                      const color =
-                        ev.severity === 'alert'
-                          ? 'var(--alert)'
-                          : ev.severity === 'yield'
-                          ? 'var(--ehmi)'
-                          : 'var(--text-muted)';
-                      const evMsg = pickText(
-                        locale,
-                        ev.message_en,
-                        ev.message,
-                        `${ev.actor_id} · ${formatEventKind(locale, ev.kind)}`
-                      );
-                      return (
-                        <button
-                          key={`${ev.t}-${ev.actor_id}-${i}`}
-                          type="button"
-                          onClick={() => handleScrub(ev.t)}
-                          className={`w-full text-left py-1 border-b border-[var(--border)] transition-opacity cursor-pointer ${
-                            isPast ? 'opacity-100' : 'opacity-45 hover:opacity-85'
-                          }`}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="tabular-nums text-[var(--text)]">
-                              {ev.t.toFixed(1).padStart(4, '0')}s
-                            </span>
-                            <span className="opacity-35">·</span>
-                            <span className="text-[var(--text)]">{ev.actor_id}</span>
-                            <span className="opacity-35">·</span>
-                            <span style={{ color }}>
-                              {formatEventKind(locale, ev.kind)}
-                            </span>
-                          </div>
-                          <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 break-words">
-                            {evMsg}
-                          </div>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+              {/* Independent Scroll Body */}
+              <div
+                data-lenis-prevent
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain tad-scroll"
+              >
+                {renderInspectorBody(false)}
               </div>
-            </aside>
+            </div>
           )}
         </div>
       </div>

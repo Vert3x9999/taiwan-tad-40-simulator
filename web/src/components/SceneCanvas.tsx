@@ -18,14 +18,25 @@ import type {
   TrajectoryActor,
 } from '../types/tad';
 import { physToThree } from '../scene/coords';
-import { SCENE_PALETTES } from '../scene/themePalette';
+import { SCENE_PALETTES, getMetricDim } from '../scene/themePalette';
 import {
   resolveClimateProfile,
   WeatherClimateRig,
 } from '../scene/WeatherClimateRig';
 import { LookDevRig } from '../scene/LookDevRig';
+import { PerfGovernor } from '../scene/PerfGovernor';
+import { OcclusionLayer } from '../scene/OcclusionLayer';
+import { BuildingMassing } from '../scene/BuildingMassing';
+import { PathRibbon } from '../scene/PathRibbon';
 import { preloadModelsForScenario } from '../scene/ModelLoader';
 import { RoadSurfaceMesh } from '../scene/RoadSurfaceMesh';
+import { RoadNoiseLayer } from '../scene/RoadNoiseLayer';
+import { TaiwanMarkingsLayer } from '../scene/TaiwanMarkingsLayer';
+import { TaiwanSignalsRig } from '../scene/TaiwanSignalsRig';
+import {
+  TaiwanStructuresRig,
+  TaiwanStructuresShowcase,
+} from '../scene/TaiwanStructuresRig';
 import { VehicleModels } from '../scene/models/VehicleModels';
 import { VruModels } from '../scene/models/VruModels';
 import { StreetPropsInstanced } from '../scene/models/StreetPropsInstanced';
@@ -46,6 +57,7 @@ export interface SceneCanvasProps {
   dimensions: DimensionsConfig | null;
   onHoverEntity: (info: HoveredEntity | null) => void;
   climate?: ClimateProfile | null;
+  sceneVariantKey?: string;
 }
 
 const DEFAULT_BOUNDS: RoadBounds = {
@@ -86,22 +98,86 @@ function computeTopDownPlanFit(
   return { position, target, fov: fovDeg };
 }
 
+type CameraPresetKey =
+  | 'default'
+  | 'parking_spiral'
+  | 'bridge'
+  | 'tunnel'
+  | 'highway'
+  | 'narrow_farm';
+
+interface CameraPresetConfig {
+  elevDeg: number;
+  azimDeg: number;
+  targetY: number;
+  pad: number;
+  zShift: number;
+}
+
+const CAMERA_PRESETS: Record<CameraPresetKey, CameraPresetConfig> = {
+  default: { elevDeg: 41, azimDeg: -20, targetY: 0.35, pad: 0.96, zShift: 0.04 },
+  parking_spiral: { elevDeg: 37, azimDeg: -26, targetY: 1.75, pad: 0.86, zShift: 0.01 },
+  bridge: { elevDeg: 25, azimDeg: -44, targetY: 0.55, pad: 0.80, zShift: 0.0 },
+  tunnel: { elevDeg: 27, azimDeg: 32, targetY: 1.25, pad: 0.78, zShift: 0.01 },
+  highway: { elevDeg: 28, azimDeg: -34, targetY: 1.0, pad: 0.82, zShift: 0.02 },
+  narrow_farm: { elevDeg: 21, azimDeg: -50, targetY: 0.5, pad: 0.78, zShift: 0.0 },
+};
+
+function resolveCameraPresetKey(
+  scenario?: ScenarioMeta | null,
+  roadGeometry?: RoadGeometry | null
+): CameraPresetKey {
+  const code = scenario?.code ?? '';
+  const bp = String(roadGeometry?.metadata?.blueprint_id ?? '').toLowerCase();
+  const rc = (
+    scenario?.road_blueprint?.road_class ??
+    scenario?.road_spec?.road_class ??
+    ''
+  ).toLowerCase();
+
+  if (code === 'S33' || bp.includes('spiral_parking') || rc.includes('spiral_parking')) {
+    return 'parking_spiral';
+  }
+  if (code === 'S02' || bp.includes('river_bridge') || rc.includes('river_bridge')) {
+    return 'bridge';
+  }
+  if (code === 'S07' || bp.includes('tunnel_portal')) {
+    return 'tunnel';
+  }
+  if (
+    code === 'S14' ||
+    code === 'S15' ||
+    code === 'S20' ||
+    bp.includes('freeway') ||
+    bp.includes('expressway') ||
+    rc.includes('freeway') ||
+    rc.includes('expressway')
+  ) {
+    return 'highway';
+  }
+  if (code === 'S40' || bp.includes('rural_ultra_narrow_farm') || rc.includes('rural_ultra_narrow_farm')) {
+    return 'narrow_farm';
+  }
+  return 'default';
+}
+
 function computePerspectiveFit(
   bounds: RoadBounds,
   width: number,
   height: number,
-  fovDeg: number
+  fovDeg: number,
+  presetKey: CameraPresetKey = 'default'
 ) {
+  const preset = CAMERA_PRESETS[presetKey] ?? CAMERA_PRESETS.default;
   const cx = (bounds.minX + bounds.maxX) * 0.5;
   const cy = (bounds.minY + bounds.maxY) * 0.5;
   const spanY = Math.max(bounds.maxY - bounds.minY, 12);
   const [tx, , rawTz] = physToThree(cx, cy, 0);
   // Subtle +Z target shift so bottom playback dock never crowds the foreground road edge
-  const tz = rawTz + spanY * 0.04;
+  const tz = rawTz + spanY * preset.zShift;
 
-  // Heroic Tesla/Waymo architectural isometric angle: 41° elevation, -20° azimuth from South
-  const elev = THREE.MathUtils.degToRad(41);
-  const azim = THREE.MathUtils.degToRad(-20);
+  const elev = THREE.MathUtils.degToRad(preset.elevDeg);
+  const azim = THREE.MathUtils.degToRad(preset.azimDeg);
   const dir = new THREE.Vector3(
     Math.cos(elev) * Math.sin(azim),
     Math.sin(elev),
@@ -117,10 +193,10 @@ function computePerspectiveFit(
   const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg * 0.5));
   const tanH = tanV * aspect;
 
-  const pad = 0.96;
-  const targetY = 0.35;
+  const pad = preset.pad;
+  const targetY = preset.targetY;
   const xs = [bounds.minX, bounds.maxX];
-  const ys = [0, 3.2];
+  const ys = [0, presetKey === 'parking_spiral' ? 5.2 : 3.2];
   const zs = [-bounds.maxY, -bounds.minY];
 
   let reqDist = 14;
@@ -148,14 +224,15 @@ function computePerspectiveFit(
 interface SmoothCameraRigProps {
   cameraMode: CameraMode;
   scenarioCode: string;
+  presetKey: CameraPresetKey;
   bounds: RoadBounds;
 }
 
 /**
  * Smooth 2D-plan <-> 2.5D-isometric camera transition powered by maath/easing damp
- * (zero camera-swap popping; auto-frames cleanly to road bounds).
+ * (zero camera-swap popping; auto-frames cleanly to road bounds and special scenario presets).
  */
-function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigProps) {
+function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: SmoothCameraRigProps) {
   const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const initializedRef = useRef(false);
@@ -167,14 +244,34 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   );
 
   const fit25d = useMemo(
-    () => computePerspectiveFit(bounds, size.width, size.height, FOV_25D),
-    [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height]
+    () => computePerspectiveFit(bounds, size.width, size.height, FOV_25D, presetKey),
+    [bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, size.width, size.height, presetKey]
   );
 
   const goal = cameraMode === '2d' ? fit2d : fit25d;
+  const fsdPosTarget = useMemo(() => new THREE.Vector3(), []);
+  const fsdLookTarget = useMemo(() => new THREE.Vector3(), []);
+  const fsdLookCurrentRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const fsdSnappedRef = useRef(false);
+  const prevCameraModeRef = useRef<CameraMode>(cameraMode);
 
   useEffect(() => {
     const controls = controlsRef.current;
+    const prevMode = prevCameraModeRef.current;
+    prevCameraModeRef.current = cameraMode;
+
+    if (cameraMode === 'fsd') {
+      fsdSnappedRef.current = false;
+      transitioningRef.current = false;
+      return;
+    }
+
+    if (prevMode === 'fsd' && controls) {
+      // Seed OrbitControls target from FSD look target for a smooth exit glide
+      controls.target.copy(fsdLookCurrentRef.current);
+      controls.update();
+    }
+
     if (!initializedRef.current) {
       initializedRef.current = true;
       camera.up.set(0, 1, 0);
@@ -196,9 +293,51 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   }, [camera, cameraMode, scenarioCode, goal]);
 
   useFrame((_, delta) => {
-    if (!transitioningRef.current) return;
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.16);
     const controls = controlsRef.current;
+
+    // Tesla FSD Chase Camera: pulled back 9.5m behind Model Y center (height 3.65m, looking 8.4m ahead at -0.85m)
+    // so full rear bumper, rear wheels, and ground contact shadow sit cleanly >=110px above the two-tier floating dock.
+    if (cameraMode === 'fsd') {
+      const liveFrame = useSimStore.getState().liveFrame;
+      const ego = liveFrame?.entities.find((e) => e.id === 'EGO') ?? null;
+      if (ego) {
+        const fwdX = Math.cos(ego.heading);
+        const fwdY = Math.sin(ego.heading);
+        const camPhysX = ego.x - fwdX * 9.5;
+        const camPhysY = ego.y - fwdY * 9.5;
+        const lookPhysX = ego.x + fwdX * 8.4;
+        const lookPhysY = ego.y + fwdY * 8.4;
+
+        const [cx, cy, cz] = physToThree(camPhysX, camPhysY, 3.65);
+        const [lx, ly, lz] = physToThree(lookPhysX, lookPhysY, -0.85);
+        fsdPosTarget.set(cx, cy, cz);
+        fsdLookTarget.set(lx, ly, lz);
+
+        camera.up.set(0, 1, 0);
+        if (!fsdSnappedRef.current) {
+          camera.position.copy(fsdPosTarget);
+          fsdLookCurrentRef.current.copy(fsdLookTarget);
+          if (camera instanceof THREE.PerspectiveCamera) {
+            camera.fov = 44;
+            camera.updateProjectionMatrix();
+          }
+          camera.lookAt(fsdLookCurrentRef.current);
+          fsdSnappedRef.current = true;
+        } else {
+          damp3(camera.position, fsdPosTarget, 0.18, dt);
+          damp3(fsdLookCurrentRef.current, fsdLookTarget, 0.18, dt);
+          camera.lookAt(fsdLookCurrentRef.current);
+          if (camera instanceof THREE.PerspectiveCamera) {
+            damp(camera, 'fov', 44, 0.18, dt);
+            camera.updateProjectionMatrix();
+          }
+        }
+      }
+      return;
+    }
+
+    if (!transitioningRef.current) return;
 
     damp3(camera.position, goal.position, 0.2, dt);
 
@@ -251,6 +390,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
       <OrbitControls
         ref={controlsRef}
         makeDefault
+        enabled={cameraMode !== 'fsd'}
         enableDamping
         dampingFactor={0.08}
         enableRotate={cameraMode === '2.5d'}
@@ -265,6 +405,108 @@ function SmoothCameraRig({ cameraMode, scenarioCode, bounds }: SmoothCameraRigPr
   );
 }
 
+/** Read-only Three.js scene-tree audit bridge for Playwright verification of zero forbidden traffic signals & fog cleanliness. */
+function SceneAuditBridge({
+  scenarioCode,
+  presetKey,
+}: {
+  scenarioCode: string;
+  presetKey: CameraPresetKey;
+}) {
+  const { scene, camera, gl } = useThree();
+  useEffect(() => {
+    const win = window as unknown as Record<string, unknown>;
+    win.__TAD_SCENE_AUDIT__ = () => {
+      const signalNodes: string[] = [];
+      const structureNodes: string[] = [];
+      let fogVeilCount = 0;
+      scene.traverse((obj) => {
+        const n = obj.name || '';
+        if (
+          n.startsWith('tw-cantilever-signal-') ||
+          n === 'tw-signals-rig' ||
+          n.startsWith('signal-')
+        ) {
+          signalNodes.push(n);
+        }
+        if (n.startsWith('tw-')) {
+          structureNodes.push(n);
+        }
+        if (n === 'fog-veil-layers') {
+          fogVeilCount += 1;
+        }
+      });
+      return {
+        scenarioCode,
+        presetKey,
+        signalCount: signalNodes.length,
+        signalNodes,
+        structureNodes,
+        fogVeilCount,
+        hasFogExp2: scene.fog instanceof THREE.FogExp2,
+      };
+    };
+    win.__TAD_PROJECT_ENTITIES__ = () => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const liveFrame = useSimStore.getState().liveFrame;
+      const entities: Array<{
+        id: string;
+        visible: boolean;
+        px: number;
+        py: number;
+        rearPx: number;
+        rearPy: number;
+      }> = [];
+      const vec = new THREE.Vector3();
+      const rearVec = new THREE.Vector3();
+      camera.updateMatrixWorld();
+
+      for (const ent of liveFrame?.entities ?? []) {
+        const vis = (ent.v ?? 1) > 0.05;
+        const elev = ent.z ?? 0;
+        const [wx, wy, wz] = physToThree(ent.x, ent.y, elev + 0.72);
+        vec.set(wx, wy, wz).project(camera);
+        const px = rect.left + (vec.x * 0.5 + 0.5) * rect.width;
+        const py = rect.top + (-vec.y * 0.5 + 0.5) * rect.height;
+
+        const halfLen = ent.id === 'EGO' ? 2.45 : 2.1;
+        const rxPhys = ent.x - Math.cos(ent.heading) * halfLen;
+        const ryPhys = ent.y - Math.sin(ent.heading) * halfLen;
+        const [rwx, rwy, rwz] = physToThree(rxPhys, ryPhys, elev + 0.05);
+        rearVec.set(rwx, rwy, rwz).project(camera);
+        const rearPx = rect.left + (rearVec.x * 0.5 + 0.5) * rect.width;
+        const rearPy = rect.top + (-rearVec.y * 0.5 + 0.5) * rect.height;
+
+        const inFrustum = vec.z >= -1 && vec.z <= 1;
+        entities.push({
+          id: ent.id,
+          visible: vis && inFrustum,
+          px,
+          py,
+          rearPx,
+          rearPy,
+        });
+      }
+      return {
+        canvasRect: {
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        },
+        entities,
+      };
+    };
+    return () => {
+      delete win.__TAD_SCENE_AUDIT__;
+      delete win.__TAD_PROJECT_ENTITIES__;
+    };
+  }, [scene, camera, gl, scenarioCode, presetKey]);
+  return null;
+}
+
 export function SceneCanvas({
   theme,
   cameraMode,
@@ -276,19 +518,56 @@ export function SceneCanvas({
   dimensions,
   onHoverEntity,
   climate,
+  sceneVariantKey = '',
 }: SceneCanvasProps) {
   const palette = SCENE_PALETTES[theme];
-  const bounds = roadGeometry?.bounds ?? DEFAULT_BOUNDS;
-  const scenarioCode = scenario?.code ?? 'NONE';
+  const isStructureShowcase = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('showcase') === 'tw-structures';
+  }, []);
+  const bounds = isStructureShowcase
+    ? { minX: -28, maxX: 28, minY: -24, maxY: 24 }
+    : roadGeometry?.bounds ?? DEFAULT_BOUNDS;
+  const scenarioCode = isStructureShowcase ? 'SHOWCASE' : scenario?.code ?? 'NONE';
+  const cameraPresetKey = useMemo<CameraPresetKey>(
+    () =>
+      isStructureShowcase
+        ? 'default'
+        : resolveCameraPresetKey(scenario, roadGeometry),
+    [isStructureShowcase, scenario, roadGeometry]
+  );
 
   const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
   const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
   const [remountKey, setRemountKey] = useState(0);
+  const resolvedQuality = useSimStore((s) => s.resolvedQuality);
+  const effectiveLowPower = lowPower || resolvedQuality === 'eco';
 
-  const activeClimate = useMemo(
-    () => resolveClimateProfile(scenario, climate),
-    [scenario, climate]
+  const egoDim = useMemo(
+    () =>
+      getMetricDim(dimensions, 'ego', {
+        length: 4.79,
+        width: 1.92,
+        height: 1.62,
+      }),
+    [dimensions]
   );
+
+  const activeClimate = useMemo(() => {
+    if (isStructureShowcase) {
+      return {
+        time_of_day: 'noon_harsh' as const,
+        weather: 'clear_dry' as const,
+        friction_mu: 0.85,
+        misread_delta: 0,
+        visibility_m: 26,
+        rain_intensity: 0,
+        fog_density: 0,
+        wind_mps: 1,
+      };
+    }
+    return resolveClimateProfile(scenario, climate);
+  }, [isStructureShowcase, scenario, climate]);
 
   // Sync active climate into zustand store for OverlayLayers & HUD consumers
   useEffect(() => {
@@ -359,79 +638,168 @@ export function SceneCanvas({
         <Canvas
           key={remountKey}
           shadows="percentage"
-          dpr={softwareRenderer ? 1 : [1, 1.5]}
+          dpr={
+            softwareRenderer
+              ? 1
+              : resolvedQuality === 'eco'
+                ? [1, 1.25]
+                : [1, 2]
+          }
           gl={glConfig}
           onCreated={handleCreated}
           onPointerMissed={() => onHoverEntity(null)}
         >
+          <PerfGovernor />
+
           <WeatherClimateRig
             bounds={bounds}
             roadGeometry={roadGeometry}
             climate={activeClimate}
             palette={palette}
             theme={theme}
-            lowPower={lowPower}
+            lowPower={effectiveLowPower}
           />
 
           {/* Studio Look-Dev Rig: ACESFilmic + SRGB + 3-Lightformer IBL + N8AO/Bloom */}
           <LookDevRig
             theme={theme}
             climate={activeClimate}
-            lowPower={lowPower}
+            lowPower={effectiveLowPower}
           />
 
           <SmoothCameraRig
             cameraMode={cameraMode}
             scenarioCode={scenarioCode}
+            presetKey={cameraPresetKey}
             bounds={bounds}
           />
 
-          {roadGeometry && (
-            <>
-              <RoadSurfaceMesh
-                roadGeometry={roadGeometry}
-                palette={palette}
-                climate={activeClimate}
-                theme={theme}
-                lowPower={lowPower}
-              />
+          <SceneAuditBridge
+            scenarioCode={scenarioCode}
+            presetKey={cameraPresetKey}
+          />
 
-              {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
-              <Suspense fallback={null}>
-                <StreetPropsInstanced
-                  props={roadGeometry.static_props ?? []}
-                  dimensions={dimensions}
+          {isStructureShowcase ? (
+            <TaiwanStructuresShowcase theme={theme} />
+          ) : (
+            roadGeometry && (
+              <>
+                <RoadSurfaceMesh
+                  roadGeometry={roadGeometry}
                   palette={palette}
                   climate={activeClimate}
+                  theme={theme}
+                  lowPower={effectiveLowPower}
                 />
-                <VehicleModels
-                  actors={actors}
-                  frame={frame}
-                  dimensions={dimensions}
-                  palette={palette}
-                  climate={activeClimate}
-                  onHoverEntity={onHoverEntity}
-                />
-                <VruModels
-                  actors={actors}
-                  frame={frame}
-                  dimensions={dimensions}
-                  palette={palette}
-                  climate={activeClimate}
-                  onHoverEntity={onHoverEntity}
-                />
-              </Suspense>
 
-              <OverlayLayers
-                overlays={overlays}
-                roadGeometry={roadGeometry}
-                actors={actors}
-                dimensions={dimensions}
-                climate={activeClimate}
-                theme={theme}
-                frame={frame}
-              />
-            </>
+                {/* Environmental perception noise (y = 0.004m): patches, grates, ghost reflections, bridge shadows */}
+                <RoadNoiseLayer
+                  roadGeometry={roadGeometry}
+                  climate={activeClimate}
+                  theme={theme}
+                />
+
+                {/* Taiwan-specific road markings (y = 0.009m), refuge islands, rail tracks, dooring & off-tracking */}
+                <TaiwanMarkingsLayer
+                  roadGeometry={roadGeometry}
+                  theme={theme}
+                  overlays={overlays}
+                />
+
+                {/* Dynamic Taiwan 3–5 aspect horizontal cantilever signals, flashing beacons, LGM & rail gates */}
+                <TaiwanSignalsRig
+                  roadGeometry={roadGeometry}
+                  scenario={scenario}
+                  theme={theme}
+                />
+
+                {/* Real Taiwan civil structures: >=58m long tunnel, open freeway interchange, underground garage */}
+                {scenario && (
+                  <TaiwanStructuresRig
+                    roadGeometry={roadGeometry}
+                    scenario={scenario}
+                    theme={theme}
+                  />
+                )}
+
+                {/* Solid modern urban digital twin buildings (Rule 3 25m road-end exit corridors + lit night windows) */}
+                {scenario && (
+                  <BuildingMassing
+                    roadGeometry={roadGeometry}
+                    scenario={scenario}
+                    theme={theme}
+                    climate={activeClimate}
+                  />
+                )}
+
+                {/* Anti-clipping EGO Planned Path Ribbon along actual future trajectory */}
+                <PathRibbon
+                  key={`ribbon-${sceneVariantKey}`}
+                  egoLength={egoDim.length}
+                  egoWidth={egoDim.width}
+                  roadGeometry={roadGeometry}
+                  actors={actors}
+                  dimensions={dimensions}
+                  theme={theme}
+                />
+
+                {/* Clipped GLSL blind-spot occlusion wedges */}
+                <OcclusionLayer
+                  visible={overlays.occlusion}
+                  roadGeometry={roadGeometry}
+                  actors={actors}
+                  dimensions={dimensions}
+                  climate={activeClimate}
+                  theme={theme}
+                  frame={frame}
+                />
+
+                {/* 100% GLB-backed dynamic fleet, VRUs, and street props wrapped in Suspense */}
+                <Suspense fallback={null}>
+                  <StreetPropsInstanced
+                    props={roadGeometry.static_props ?? []}
+                    roadGeometry={roadGeometry}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                    variantKey={sceneVariantKey}
+                  />
+                  <VehicleModels
+                    actors={actors}
+                    frame={frame}
+                    roadGeometry={roadGeometry}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                    variantKey={sceneVariantKey}
+                    onHoverEntity={onHoverEntity}
+                  />
+                  <VruModels
+                    actors={actors}
+                    frame={frame}
+                    roadGeometry={roadGeometry}
+                    dimensions={dimensions}
+                    palette={palette}
+                    climate={activeClimate}
+                    theme={theme}
+                    variantKey={sceneVariantKey}
+                    onHoverEntity={onHoverEntity}
+                  />
+                </Suspense>
+
+                <OverlayLayers
+                  overlays={overlays}
+                  roadGeometry={roadGeometry}
+                  actors={actors}
+                  dimensions={dimensions}
+                  climate={activeClimate}
+                  theme={theme}
+                  frame={frame}
+                />
+              </>
+            )
           )}
         </Canvas>
       </WebGLErrorBoundary>

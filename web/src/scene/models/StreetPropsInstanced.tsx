@@ -4,9 +4,11 @@ import { useFrame } from '@react-three/fiber';
 import type {
   ClimateProfile,
   DimensionsConfig,
+  RoadGeometry,
   StaticProp,
+  ThemeMode,
 } from '../../types/tad';
-import { physToThree } from '../coords';
+import { getRoadElevationPhys, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
@@ -17,26 +19,68 @@ import {
 
 export interface StreetPropsInstancedProps {
   props: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
+  variantKey?: string;
 }
 
-/** Compose an instanced transform at physics (x,y) + heading + local offset + scale */
+/** Low-saturation produce crate variation palette for Taiwan wet market stalls. */
+const STALL_CRATE_TONES = ['#6F8578', '#B8AE9E', '#9B7F6E'] as const;
+
+/** Base canopy underside height (m) of market_umbrella.glb at unit scale. */
+const UMBRELLA_BASE_UNDERSIDE_M = 1.8835;
+const UMBRELLA_MIN_CLEAR_UNDERSIDE_M = 2.05;
+
+/** Deterministic [0, 1) hash from prop id, coordinates, and salt channel. */
+function hashPropUnit(prop: StaticProp, index: number, salt: number): number {
+  let h = (2166136261 ^ salt ^ (index * 2654435761)) >>> 0;
+  const key = `${prop.id}:${prop.x.toFixed(2)}:${prop.y.toFixed(2)}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 2246822519) >>> 0;
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+
+function inferThemeFromPalette(palette: ScenePalette, explicit?: ThemeMode): ThemeMode {
+  if (explicit === 'dark' || explicit === 'light') return explicit;
+  const c = new THREE.Color(palette.bg);
+  const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return lum > 0.45 ? 'light' : 'dark';
+}
+
+function isMarketProduceCratePart(
+  modelKey: ModelAssetKey,
+  material: THREE.Material | THREE.Material[]
+): boolean {
+  if (modelKey !== 'market_stall') return false;
+  if (Array.isArray(material)) return false;
+  return (material.name || '').toUpperCase().includes('MAT_CLAY_ACCENT_GREEN');
+}
+
+/** Compose an instanced transform at physics (x,y) + slope elevation + heading + local offset + scale */
 function composePropMatrix(
   target: THREE.Matrix4,
   prop: StaticProp,
   localPos: [number, number, number],
   scale: [number, number, number],
-  localRotEuler?: [number, number, number]
+  localRotEuler?: [number, number, number],
+  roadGeometry?: RoadGeometry | null
 ) {
-  const [wx, , wz] = physToThree(prop.x, prop.y, 0);
+  const slopeY = getRoadElevationPhys(prop.x, prop.y, roadGeometry);
+  const [wx, wy, wz] = physToThree(prop.x, prop.y, slopeY);
   const cos = Math.cos(prop.heading);
   const sin = Math.sin(prop.heading);
   const rx = localPos[0] * cos + localPos[2] * sin;
   const rz = -localPos[0] * sin + localPos[2] * cos;
 
-  const pos = new THREE.Vector3(wx + rx, localPos[1], wz + rz);
+  const pos = new THREE.Vector3(wx + rx, wy + localPos[1], wz + rz);
   const qParent = new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(0, 1, 0),
     prop.heading
@@ -58,26 +102,98 @@ function composePropMatrix(
 function GlbPropInstancedGroup({
   modelKey,
   items,
+  roadGeometry,
   dimensions,
+  theme = 'dark',
   lit = false,
   scaleMode = 'uniform_unit',
   dimKey,
 }: {
   modelKey: ModelAssetKey;
   items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
+  theme?: ThemeMode;
   lit?: boolean;
   scaleMode?: 'uniform_unit' | 'uniform_radius' | 'prop_fit';
   dimKey?: string;
 }) {
   const count = items.length;
-  const parts = useInstancedGlbParts(modelKey);
+  const rawParts = useInstancedGlbParts(modelKey, theme);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
 
-  // Clone lantern emissive materials only when present so night_stall lanterns react to climate cleanly
+  // Split multi-material market_stall meshes by geometry.groups so ONLY produce crates
+  // (MAT_CLAY_ACCENT_GREEN) receive per-instance setColorAt variation without tinting tables.
+  const expandedBundle = useMemo(() => {
+    const ownedGeoms: THREE.BufferGeometry[] = [];
+    const expanded: typeof rawParts = [];
+
+    for (const part of rawParts) {
+      if (
+        modelKey === 'market_stall' &&
+        Array.isArray(part.material) &&
+        part.geometry.groups.length > 0
+      ) {
+        const srcIndex = part.geometry.getIndex();
+        for (let gi = 0; gi < part.geometry.groups.length; gi++) {
+          const grp = part.geometry.groups[gi];
+          const matIdx = grp.materialIndex ?? 0;
+          const singleMat = part.material[matIdx] ?? part.material[0];
+          if (!singleMat || grp.count <= 0) continue;
+
+          const subGeom = new THREE.BufferGeometry();
+          for (const attrName of Object.keys(part.geometry.attributes)) {
+            subGeom.setAttribute(attrName, part.geometry.attributes[attrName]);
+          }
+          if (srcIndex) {
+            const sliced = srcIndex.array.slice(grp.start, grp.start + grp.count);
+            subGeom.setIndex(new THREE.BufferAttribute(sliced, 1));
+          } else {
+            subGeom.setDrawRange(grp.start, grp.count);
+          }
+          ownedGeoms.push(subGeom);
+          expanded.push({
+            ...part,
+            name: `${part.name}_g${gi}`,
+            geometry: subGeom,
+            material: singleMat,
+          });
+        }
+      } else {
+        expanded.push(part);
+      }
+    }
+
+    return { parts: expanded, ownedGeoms };
+  }, [rawParts, modelKey]);
+
+  const parts = expandedBundle.parts;
+
+  useEffect(
+    () => () => {
+      for (const g of expandedBundle.ownedGeoms) g.dispose();
+    },
+    [expandedBundle]
+  );
+
+  // Clone lantern emissives and market produce crate materials (white base, vertexColors=false for clean instanceColor)
   const resolvedMaterials = useMemo(() => {
     const owned: THREE.Material[] = [];
+    const cratePartFlags: boolean[] = [];
     const mats: (THREE.Material | THREE.Material[])[] = parts.map((part) => {
+      const isCratePart = isMarketProduceCratePart(modelKey, part.material);
+      cratePartFlags.push(isCratePart);
+
+      if (isCratePart && part.material instanceof THREE.MeshStandardMaterial) {
+        const cloned = part.material.clone();
+        // Set neutral white base + non-vertexColor so setColorAt applies exact low-sat crate tones
+        cloned.color.set('#FFFFFF');
+        cloned.vertexColors = false;
+        cloned.needsUpdate = true;
+        owned.push(cloned);
+        return cloned;
+      }
+
       if (
         part.emissiveSlot === 'lantern' &&
         part.material instanceof THREE.MeshStandardMaterial
@@ -91,8 +207,8 @@ function GlbPropInstancedGroup({
       }
       return part.material;
     });
-    return { mats, owned };
-  }, [parts, lit]);
+    return { mats, owned, cratePartFlags };
+  }, [parts, lit, modelKey]);
 
   useEffect(
     () => () => {
@@ -110,6 +226,7 @@ function GlbPropInstancedGroup({
     const quat = new THREE.Quaternion();
     const scl = new THREE.Vector3(1, 1, 1);
     const yAxis = new THREE.Vector3(0, 1, 0);
+    const tmpColor = new THREE.Color();
 
     const def = dimKey
       ? getMetricDim(dimensions, dimKey, {
@@ -120,19 +237,55 @@ function GlbPropInstancedGroup({
         })
       : null;
 
+    const isMarketStall = modelKey === 'market_stall';
+    const isUmbrella = modelKey === 'market_umbrella';
+    let lastToneIdx = -1;
+
     for (let i = 0; i < count; i++) {
       const p = items[i];
-      const [wx, , wz] = physToThree(p.x, p.y, 0);
-      pos.set(wx, 0, wz);
-      quat.setFromAxisAngle(yAxis, p.heading);
+      let px = p.x;
+      let py = p.y;
+      let yaw = p.heading;
+
+      if (isMarketStall) {
+        // Subtle deterministic ±5° yaw & ±0.03m XY jitter to break clone uniformity
+        const yawJitter = (hashPropUnit(p, i, 101) * 2 - 1) * ((5 * Math.PI) / 180);
+        const xJitter = (hashPropUnit(p, i, 211) * 2 - 1) * 0.03;
+        const yJitter = (hashPropUnit(p, i, 307) * 2 - 1) * 0.03;
+        yaw += yawJitter;
+        px += xJitter;
+        py += yJitter;
+      } else if (isUmbrella) {
+        // Deterministic ±12° yaw stagger for market umbrellas
+        const yawJitter = (hashPropUnit(p, i, 401) * 2 - 1) * ((12 * Math.PI) / 180);
+        yaw += yawJitter;
+      }
+
+      const slopeY = getRoadElevationPhys(px, py, roadGeometry);
+      const [wx, wy, wz] = physToThree(px, py, slopeY);
+      pos.set(wx, wy, wz);
+      quat.setFromAxisAngle(yAxis, yaw);
 
       if (scaleMode === 'uniform_radius' && def) {
         const rScale = p.radius
           ? THREE.MathUtils.clamp(p.radius / Math.max(def.radius, 0.1), 0.75, 1.35)
           : 1.0;
-        const hScale = p.height
+        let hScale = p.height
           ? THREE.MathUtils.clamp(p.height / Math.max(def.height, 0.1), 0.8, 1.25)
           : rScale;
+
+        if (isUmbrella) {
+          // ±0.08m deterministic vertical stagger while strictly maintaining >= 2.05m clear underside height
+          const staggerM = (hashPropUnit(p, i, 509) * 2 - 1) * 0.08;
+          const targetUndersideM = Math.max(
+            UMBRELLA_MIN_CLEAR_UNDERSIDE_M,
+            UMBRELLA_MIN_CLEAR_UNDERSIDE_M + 0.08 + staggerM
+          );
+          const minRequiredHScale = targetUndersideM / UMBRELLA_BASE_UNDERSIDE_M;
+          const staggeredHScale = hScale + staggerM / Math.max(def.height, 0.1);
+          hScale = Math.max(staggeredHScale, minRequiredHScale);
+        }
+
         scl.set(rScale, hScale, rScale);
       } else if (scaleMode === 'prop_fit' && def) {
         const sx = p.length
@@ -152,19 +305,35 @@ function GlbPropInstancedGroup({
 
       parentMat.compose(pos, quat, scl);
 
+      let toneIdx = Math.floor(hashPropUnit(p, i, 617) * STALL_CRATE_TONES.length);
+      if (isMarketStall && toneIdx === lastToneIdx) {
+        toneIdx = (toneIdx + 1) % STALL_CRATE_TONES.length;
+      }
+      lastToneIdx = toneIdx;
+      if (isMarketStall) {
+        tmpColor.set(STALL_CRATE_TONES[toneIdx]);
+      }
+
       for (let pi = 0; pi < parts.length; pi++) {
         const instMesh = meshRefs.current[pi];
         if (!instMesh) continue;
         finalMat.multiplyMatrices(parentMat, parts[pi].localMatrix);
         instMesh.setMatrixAt(i, finalMat);
+        if (resolvedMaterials.cratePartFlags[pi]) {
+          instMesh.setColorAt(i, tmpColor);
+        }
       }
     }
 
     for (let pi = 0; pi < parts.length; pi++) {
       const instMesh = meshRefs.current[pi];
-      if (instMesh) instMesh.instanceMatrix.needsUpdate = true;
+      if (!instMesh) continue;
+      instMesh.instanceMatrix.needsUpdate = true;
+      if (resolvedMaterials.cratePartFlags[pi] && instMesh.instanceColor) {
+        instMesh.instanceColor.needsUpdate = true;
+      }
     }
-  }, [items, count, parts, dimensions, scaleMode, dimKey]);
+  }, [items, count, parts, dimensions, scaleMode, dimKey, modelKey, resolvedMaterials]);
 
   if (count === 0) return null;
 
@@ -253,6 +422,7 @@ function JerseyBarriersInstanced({
   return (
     <group name="jersey-barriers-instanced">
       <instancedMesh
+        key={`jb-body-${count}`}
         ref={bodyRef}
         args={[geom, undefined, count]}
         castShadow
@@ -260,13 +430,154 @@ function JerseyBarriersInstanced({
       >
         <meshStandardMaterial color={palette.barrierConcrete} roughness={0.86} />
       </instancedMesh>
-      <instancedMesh ref={markerRef} args={[undefined, undefined, count]}>
+      <instancedMesh key={`jb-marker-${count}`} ref={markerRef} args={[undefined, undefined, count]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial
           color={palette.ehmi}
           emissive={palette.ehmi}
           emissiveIntensity={0.45}
         />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/** Pulsing double-amber hazard beacons on crashed vehicles (color_variant === 'crash_hazard'), zero material.clone() in useFrame */
+function CrashHazardLightsInstanced({
+  items,
+  roadGeometry,
+  dimensions,
+}: {
+  items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
+  dimensions: DimensionsConfig | null;
+}) {
+  const count = items.length;
+  const beaconRef = useRef<THREE.InstancedMesh>(null);
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  useLayoutEffect(() => {
+    if (count === 0 || !beaconRef.current) return;
+    const m = new THREE.Matrix4();
+    items.forEach((p, i) => {
+      const def = getMetricDim(dimensions, p.type, {
+        length: 4.55,
+        width: 1.85,
+        height: 1.5,
+      });
+      const L = p.length ?? def.length;
+      const W = p.width ?? def.width;
+      const H = p.height ?? def.height;
+      const yLamp = Math.min(0.88, H * 0.44);
+      const corners: [number, number, number][] = [
+        [L * 0.48, yLamp, -W * 0.41],
+        [L * 0.48, yLamp, W * 0.41],
+        [-L * 0.48, yLamp, -W * 0.41],
+        [-L * 0.48, yLamp, W * 0.41],
+      ];
+      corners.forEach((cPos, ci) => {
+        composePropMatrix(m, p, cPos, [0.12, 0.08, 0.14], undefined, roadGeometry);
+        beaconRef.current?.setMatrixAt(i * 4 + ci, m);
+      });
+    });
+    beaconRef.current.instanceMatrix.needsUpdate = true;
+  }, [items, count, roadGeometry, dimensions]);
+
+  useFrame((state) => {
+    if (!matRef.current || count === 0) return;
+    const on = Math.sin(state.clock.elapsedTime * Math.PI * 3.0) > 0;
+    matRef.current.emissiveIntensity = on ? 2.6 : 0.18;
+  });
+
+  if (count === 0) return null;
+  return (
+    <instancedMesh
+      key={`crash-hazard-lights-${count}`}
+      ref={beaconRef}
+      args={[undefined, undefined, count * 4]}
+    >
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial
+        ref={matRef}
+        color="#FFAA2B"
+        emissive="#FF9618"
+        emissiveIntensity={2.4}
+        toneMapped={false}
+      />
+    </instancedMesh>
+  );
+}
+
+/** Authentic Taiwan roadside red reflective warning triangles (color_variant === 'warning_triangle') */
+function WarningTrianglesInstanced({
+  items,
+  roadGeometry,
+}: {
+  items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
+}) {
+  const count = items.length;
+  const frameRef = useRef<THREE.InstancedMesh>(null);
+  const baseRef = useRef<THREE.InstancedMesh>(null);
+
+  const triGeom = useMemo(() => {
+    const outer = new THREE.Shape();
+    outer.moveTo(0, 0.46);
+    outer.lineTo(-0.26, 0.02);
+    outer.lineTo(0.26, 0.02);
+    outer.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(0, 0.34);
+    hole.lineTo(-0.15, 0.09);
+    hole.lineTo(0.15, 0.09);
+    hole.closePath();
+    outer.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(outer, { depth: 0.035, bevelEnabled: false });
+    g.translate(0, 0, -0.0175);
+    g.rotateY(Math.PI / 2); // face along -X toward oncoming traffic
+    g.computeVertexNormals();
+    return g;
+  }, []);
+
+  useEffect(() => () => triGeom.dispose(), [triGeom]);
+
+  useLayoutEffect(() => {
+    if (count === 0) return;
+    const m = new THREE.Matrix4();
+    items.forEach((p, i) => {
+      composePropMatrix(m, p, [0, 0.02, 0], [1, 1, 1], undefined, roadGeometry);
+      frameRef.current?.setMatrixAt(i, m);
+      composePropMatrix(m, p, [0, 0.018, 0], [0.16, 0.035, 0.56], undefined, roadGeometry);
+      baseRef.current?.setMatrixAt(i, m);
+    });
+    if (frameRef.current) frameRef.current.instanceMatrix.needsUpdate = true;
+    if (baseRef.current) baseRef.current.instanceMatrix.needsUpdate = true;
+  }, [items, count, roadGeometry]);
+
+  if (count === 0) return null;
+  return (
+    <group name="warning-triangles-instanced">
+      <instancedMesh
+        key={`warn-tri-frame-${count}`}
+        ref={frameRef}
+        args={[triGeom, undefined, count]}
+        castShadow
+      >
+        <meshStandardMaterial
+          color="#E63B2E"
+          emissive="#D92D20"
+          emissiveIntensity={1.25}
+          roughness={0.35}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <instancedMesh
+        key={`warn-tri-base-${count}`}
+        ref={baseRef}
+        args={[undefined, undefined, count]}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#2A2D34" roughness={0.82} />
       </instancedMesh>
     </group>
   );
@@ -284,6 +595,7 @@ function ArchitecturalStructuresInstanced({
   arrowBoards,
   convexMirrors,
   trees,
+  roadGeometry,
   dimensions,
   palette,
   lit,
@@ -298,6 +610,7 @@ function ArchitecturalStructuresInstanced({
   arrowBoards: StaticProp[];
   convexMirrors: StaticProp[];
   trees: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   lit: boolean;
@@ -323,7 +636,9 @@ function ArchitecturalStructuresInstanced({
   const mirrorHoodRef = useRef<THREE.InstancedMesh>(null);
   const mirrorGlassRef = useRef<THREE.InstancedMesh>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh>(null);
+  const treeBranchRef = useRef<THREE.InstancedMesh>(null);
   const treeCanopyRef = useRef<THREE.InstancedMesh>(null);
+  const treeCanopyLightRef = useRef<THREE.InstancedMesh>(null);
   const treeShadowRef = useRef<THREE.InstancedMesh>(null);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
 
@@ -430,11 +745,11 @@ function ArchitecturalStructuresInstanced({
       guardrails.forEach((p, i) => {
         const L = p.length ?? def.length;
         const H = p.height ?? def.height;
-        composePropMatrix(m, p, [0, H * 0.72, 0], [L, 0.28, 0.12]);
+        composePropMatrix(m, p, [0, H * 0.72, 0], [L, 0.28, 0.12], undefined, roadGeometry);
         railBeamRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [-L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1]);
+        composePropMatrix(m, p, [-L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1], undefined, roadGeometry);
         railPostRef.current?.setMatrixAt(i * 2, m);
-        composePropMatrix(m, p, [L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1]);
+        composePropMatrix(m, p, [L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1], undefined, roadGeometry);
         railPostRef.current?.setMatrixAt(i * 2 + 1, m);
       });
       if (railBeamRef.current) railBeamRef.current.instanceMatrix.needsUpdate = true;
@@ -518,11 +833,11 @@ function ArchitecturalStructuresInstanced({
       convexMirrors.forEach((p, i) => {
         const R = p.radius ?? def.radius;
         const H = p.height ?? def.height;
-        composePropMatrix(m, p, [0, H * 0.5, 0], [0.05, H, 0.05]);
+        composePropMatrix(m, p, [0, H * 0.5, 0], [0.05, H, 0.05], undefined, roadGeometry);
         mirrorPoleRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0.08, H - 0.12, 0], [0.14, R * 2.1, R * 2.1]);
+        composePropMatrix(m, p, [0.08, H - 0.12, 0], [0.14, R * 2.1, R * 2.1], undefined, roadGeometry);
         mirrorHoodRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0.14, H - 0.12, 0], [0.08, R * 1.85, R * 1.85]);
+        composePropMatrix(m, p, [0.14, H - 0.12, 0], [0.08, R * 1.85, R * 1.85], undefined, roadGeometry);
         mirrorGlassRef.current?.setMatrixAt(i, m);
       });
       [mirrorPoleRef, mirrorHoodRef, mirrorGlassRef].forEach((r) => {
@@ -541,25 +856,100 @@ function ArchitecturalStructuresInstanced({
       trees.forEach((p, i) => {
         const R = p.radius ?? def.radius;
         const H = p.height ?? def.height;
+        const yawBase = hashPropUnit(p, i, 701) * Math.PI * 2;
+        const pYaw: StaticProp = { ...p, heading: yawBase };
+
+        // Tapered main trunk
         composePropMatrix(
           m,
-          p,
-          [0, H * 0.28, 0],
-          [def.pole_radius, H * 0.56, def.pole_radius]
+          pYaw,
+          [0, H * 0.25, 0],
+          [def.pole_radius * 0.92, H * 0.50, def.pole_radius * 0.92],
+          undefined,
+          roadGeometry
         );
         treeTrunkRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0, H * 0.68, 0], [R, H * 0.42, R]);
-        treeCanopyRef.current?.setMatrixAt(i, m);
+
+        // Two angled secondary branches splitting out toward upper crown
         composePropMatrix(
           m,
-          p,
+          pYaw,
+          [R * 0.22, H * 0.48, R * 0.08],
+          [def.pole_radius * 0.46, H * 0.28, def.pole_radius * 0.46],
+          [0.14, 0, -0.52],
+          roadGeometry
+        );
+        treeBranchRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.20, H * 0.45, -R * 0.14],
+          [def.pole_radius * 0.42, H * 0.25, def.pole_radius * 0.42],
+          [-0.22, 0.3, 0.48],
+          roadGeometry
+        );
+        treeBranchRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        // Lower / core 2 dark-olive foliage clusters (staggered asymmetrical crown)
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.26, H * 0.62, R * 0.18],
+          [R * 0.72, H * 0.27, R * 0.68],
+          [0.12, 0.6, -0.08],
+          roadGeometry
+        );
+        treeCanopyRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [R * 0.30, H * 0.59, -R * 0.20],
+          [R * 0.68, H * 0.24, R * 0.64],
+          [-0.1, 1.4, 0.14],
+          roadGeometry
+        );
+        treeCanopyRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        // Upper 2 sun-kissed slightly lighter foliage clusters
+        composePropMatrix(
+          m,
+          pYaw,
+          [R * 0.06, H * 0.78, R * 0.04],
+          [R * 0.66, H * 0.26, R * 0.64],
+          [0.08, 2.1, 0.06],
+          roadGeometry
+        );
+        treeCanopyLightRef.current?.setMatrixAt(i * 2, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
+          [-R * 0.16, H * 0.70, -R * 0.24],
+          [R * 0.54, H * 0.22, R * 0.52],
+          [-0.14, 0.9, -0.1],
+          roadGeometry
+        );
+        treeCanopyLightRef.current?.setMatrixAt(i * 2 + 1, m);
+
+        composePropMatrix(
+          m,
+          pYaw,
           [0, 0.008, 0],
-          [R * 2.2, R * 2.2, 1],
-          [-Math.PI / 2, 0, 0]
+          [R * 2.35, R * 2.35, 1],
+          [-Math.PI / 2, 0, 0],
+          roadGeometry
         );
         treeShadowRef.current?.setMatrixAt(i, m);
       });
-      [treeTrunkRef, treeCanopyRef, treeShadowRef].forEach((r) => {
+      [
+        treeTrunkRef,
+        treeBranchRef,
+        treeCanopyRef,
+        treeCanopyLightRef,
+        treeShadowRef,
+      ].forEach((r) => {
         if (r.current) r.current.instanceMatrix.needsUpdate = true;
       });
     }
@@ -574,6 +964,7 @@ function ArchitecturalStructuresInstanced({
     arrowBoards,
     convexMirrors,
     trees,
+    roadGeometry,
     dimensions,
   ]);
 
@@ -582,6 +973,7 @@ function ArchitecturalStructuresInstanced({
       {soundWalls.length > 0 && (
         <>
           <instancedMesh
+            key={`sw-panel-${soundWalls.length}`}
             ref={swPanelRef}
             args={[undefined, undefined, soundWalls.length]}
             castShadow
@@ -595,6 +987,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`sw-baffle-${soundWalls.length}`}
             ref={swBaffleRef}
             args={[undefined, undefined, soundWalls.length]}
           >
@@ -613,6 +1006,7 @@ function ArchitecturalStructuresInstanced({
       {gantries.length > 0 && (
         <>
           <instancedMesh
+            key={`gantry-pillar-${gantries.length}`}
             ref={gantryPillarRef}
             args={[undefined, undefined, gantries.length * 2]}
             castShadow
@@ -625,6 +1019,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`gantry-beam-${gantries.length}`}
             ref={gantryBeamRef}
             args={[undefined, undefined, gantries.length]}
             castShadow
@@ -637,6 +1032,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`gantry-sign-${gantries.length}`}
             ref={gantrySignRef}
             args={[undefined, undefined, gantries.length]}
             castShadow
@@ -653,6 +1049,7 @@ function ArchitecturalStructuresInstanced({
 
       {arcadePillars.length > 0 && (
         <instancedMesh
+          key={`arcade-${arcadePillars.length}`}
           ref={arcadeRef}
           args={[undefined, undefined, arcadePillars.length]}
           castShadow
@@ -666,6 +1063,7 @@ function ArchitecturalStructuresInstanced({
       {garagePillars.length > 0 && (
         <>
           <instancedMesh
+            key={`garage-${garagePillars.length}`}
             ref={garageRef}
             args={[undefined, undefined, garagePillars.length]}
             castShadow
@@ -675,6 +1073,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.garagePillar} roughness={0.86} />
           </instancedMesh>
           <instancedMesh
+            key={`garage-hazard-${garagePillars.length}`}
             ref={garageHazardRef}
             args={[undefined, undefined, garagePillars.length]}
           >
@@ -690,6 +1089,7 @@ function ArchitecturalStructuresInstanced({
       {guardrails.length > 0 && (
         <>
           <instancedMesh
+            key={`rail-beam-${guardrails.length}`}
             ref={railBeamRef}
             args={[undefined, undefined, guardrails.length]}
             castShadow
@@ -703,6 +1103,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`rail-post-${guardrails.length}`}
             ref={railPostRef}
             args={[undefined, undefined, guardrails.length * 2]}
             castShadow
@@ -720,6 +1121,7 @@ function ArchitecturalStructuresInstanced({
       {busShelters.length > 0 && (
         <>
           <instancedMesh
+            key={`shelter-frame-${busShelters.length}`}
             ref={shelterFrameRef}
             args={[undefined, undefined, busShelters.length * 2]}
             castShadow
@@ -733,6 +1135,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`shelter-glass-${busShelters.length}`}
             ref={shelterGlassRef}
             args={[undefined, undefined, busShelters.length]}
           >
@@ -751,6 +1154,7 @@ function ArchitecturalStructuresInstanced({
       {barricades.length > 0 && (
         <>
           <instancedMesh
+            key={`bar-board-${barricades.length}`}
             ref={barBoardRef}
             args={[undefined, undefined, barricades.length]}
             castShadow
@@ -759,6 +1163,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.barricadeYellow} roughness={0.6} />
           </instancedMesh>
           <instancedMesh
+            key={`bar-leg-${barricades.length}`}
             ref={barLegRef}
             args={[undefined, undefined, barricades.length * 2]}
             castShadow
@@ -772,6 +1177,7 @@ function ArchitecturalStructuresInstanced({
       {arrowBoards.length > 0 && (
         <>
           <instancedMesh
+            key={`arrow-frame-${arrowBoards.length}`}
             ref={arrowFrameRef}
             args={[undefined, undefined, arrowBoards.length * 2]}
             castShadow
@@ -784,6 +1190,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`arrow-led-${arrowBoards.length}`}
             ref={arrowLedRef}
             args={[undefined, undefined, arrowBoards.length]}
           >
@@ -802,6 +1209,7 @@ function ArchitecturalStructuresInstanced({
       {convexMirrors.length > 0 && (
         <>
           <instancedMesh
+            key={`mirror-pole-${convexMirrors.length}`}
             ref={mirrorPoleRef}
             args={[undefined, undefined, convexMirrors.length]}
             castShadow
@@ -814,6 +1222,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`mirror-hood-${convexMirrors.length}`}
             ref={mirrorHoodRef}
             args={[undefined, undefined, convexMirrors.length]}
             castShadow
@@ -822,6 +1231,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.mirrorHood} roughness={0.55} />
           </instancedMesh>
           <instancedMesh
+            key={`mirror-glass-${convexMirrors.length}`}
             ref={mirrorGlassRef}
             args={[undefined, undefined, convexMirrors.length]}
           >
@@ -838,6 +1248,7 @@ function ArchitecturalStructuresInstanced({
       {trees.length > 0 && (
         <>
           <instancedMesh
+            key={`tree-shadow-${trees.length}`}
             ref={treeShadowRef}
             args={[undefined, undefined, trees.length]}
           >
@@ -851,24 +1262,52 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`tree-trunk-${trees.length}`}
             ref={treeTrunkRef}
             args={[undefined, undefined, trees.length]}
             castShadow
             receiveShadow
           >
-            <cylinderGeometry args={[0.85, 1.1, 1, 10]} />
-            <meshStandardMaterial color={palette.treeTrunk} roughness={0.9} />
+            <cylinderGeometry args={[0.72, 1.12, 1, 10]} />
+            <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
           </instancedMesh>
           <instancedMesh
-            ref={treeCanopyRef}
-            args={[undefined, undefined, trees.length]}
+            key={`tree-branch-${trees.length}`}
+            ref={treeBranchRef}
+            args={[undefined, undefined, trees.length * 2]}
             castShadow
             receiveShadow
           >
-            <dodecahedronGeometry args={[1, 1]} />
+            <cylinderGeometry args={[0.55, 0.92, 1, 8]} />
+            <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
+          </instancedMesh>
+          <instancedMesh
+            key={`tree-canopy-${trees.length}`}
+            ref={treeCanopyRef}
+            args={[undefined, undefined, trees.length * 2]}
+            castShadow
+            receiveShadow
+          >
+            <icosahedronGeometry args={[1, 1]} />
             <meshStandardMaterial
               color={palette.treeFoliage}
-              roughness={0.86}
+              roughness={0.88}
+              flatShading
+            />
+          </instancedMesh>
+          <instancedMesh
+            key={`tree-canopy-light-${trees.length}`}
+            ref={treeCanopyLightRef}
+            args={[undefined, undefined, trees.length * 2]}
+            castShadow
+            receiveShadow
+          >
+            <icosahedronGeometry args={[1, 1]} />
+            <meshStandardMaterial
+              color={palette.treeFoliage}
+              emissive="#18261A"
+              emissiveIntensity={0.22}
+              roughness={0.84}
               flatShading
             />
           </instancedMesh>
@@ -926,10 +1365,17 @@ function IslandProp({ prop, palette }: { prop: StaticProp; palette: ScenePalette
 
 export function StreetPropsInstanced({
   props,
+  roadGeometry,
   dimensions,
   palette,
   climate,
+  theme,
+  variantKey = '',
 }: StreetPropsInstancedProps) {
+  const resolvedTheme = useMemo(
+    () => inferThemeFromPalette(palette, theme),
+    [palette, theme]
+  );
   const grouped = useMemo(() => {
     const g = {
       // GLB-driven repeated Taiwan props
@@ -937,6 +1383,7 @@ export function StreetPropsInstanced({
       night_stall: [] as StaticProp[],
       umbrella: [] as StaticProp[],
       cone: [] as StaticProp[],
+      warning_triangle: [] as StaticProp[],
       utility_pole_box: [] as StaticProp[],
       // GLB-driven parked vehicles (separated by exact GLB asset)
       parked_sedan: [] as StaticProp[],
@@ -944,7 +1391,9 @@ export function StreetPropsInstanced({
       parked_taxi: [] as StaticProp[],
       parked_bus: [] as StaticProp[],
       parked_work_truck: [] as StaticProp[],
+      parked_heavy_truck: [] as StaticProp[],
       parked_garbage_truck: [] as StaticProp[],
+      crash_hazard_vehicles: [] as StaticProp[],
       // Architectural structures
       jersey_barrier: [] as StaticProp[],
       sound_wall: [] as StaticProp[],
@@ -962,6 +1411,9 @@ export function StreetPropsInstanced({
 
     for (const prop of props) {
       const t = prop.type as string;
+      if (prop.color_variant === 'crash_hazard') {
+        g.crash_hazard_vehicles.push(prop);
+      }
       switch (t) {
         case 'stall':
           g.stall.push(prop);
@@ -973,7 +1425,11 @@ export function StreetPropsInstanced({
           g.umbrella.push(prop);
           break;
         case 'cone':
-          g.cone.push(prop);
+          if (prop.color_variant === 'warning_triangle') {
+            g.warning_triangle.push(prop);
+          } else {
+            g.cone.push(prop);
+          }
           break;
         case 'utility_pole_box':
           g.utility_pole_box.push(prop);
@@ -992,6 +1448,9 @@ export function StreetPropsInstanced({
           break;
         case 'work_truck':
           g.parked_work_truck.push(prop);
+          break;
+        case 'heavy_truck':
+          g.parked_heavy_truck.push(prop);
           break;
         case 'garbage_truck':
           g.parked_garbage_truck.push(prop);
@@ -1042,13 +1501,15 @@ export function StreetPropsInstanced({
   const lit = isHeadlightsOn(climate.time_of_day, climate.weather);
 
   return (
-    <group name="street-props-instanced-root">
+    <group key={`props-root-${variantKey}`} name="street-props-instanced-root">
       {/* 100% GLB-backed InstancedMesh Taiwan signature street props */}
       {grouped.stall.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="market_stall"
           items={grouped.stall}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="prop_fit"
           dimKey="stall"
         />
@@ -1057,7 +1518,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="night_stall"
           items={grouped.night_stall}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           lit={lit}
           scaleMode="prop_fit"
           dimKey="night_stall"
@@ -1067,7 +1530,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="market_umbrella"
           items={grouped.umbrella}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_radius"
           dimKey="umbrella"
         />
@@ -1076,15 +1541,25 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="traffic_cone"
           items={grouped.cone}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+      {grouped.warning_triangle.length > 0 && (
+        <WarningTrianglesInstanced
+          items={grouped.warning_triangle}
+          roadGeometry={roadGeometry}
         />
       )}
       {grouped.utility_pole_box.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="utility_pole_box"
           items={grouped.utility_pole_box}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1094,7 +1569,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="sedan"
           items={grouped.parked_sedan}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1102,7 +1579,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="suv"
           items={grouped.parked_suv}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1110,7 +1589,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="taxi_tw"
           items={grouped.parked_taxi}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1118,7 +1599,9 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="bus_city"
           items={grouped.parked_bus}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
         />
       )}
@@ -1126,16 +1609,40 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="work_truck"
           items={grouped.parked_work_truck}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+      {grouped.parked_heavy_truck.length > 0 && (
+        <GlbPropInstancedGroup
+          modelKey="work_truck"
+          items={grouped.parked_heavy_truck}
+          roadGeometry={roadGeometry}
+          dimensions={dimensions}
+          theme={resolvedTheme}
+          scaleMode="prop_fit"
+          dimKey="heavy_truck"
         />
       )}
       {grouped.parked_garbage_truck.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="garbage_truck"
           items={grouped.parked_garbage_truck}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+
+      {/* Pulsing double-amber hazard beacons on crashed vehicles */}
+      {grouped.crash_hazard_vehicles.length > 0 && (
+        <CrashHazardLightsInstanced
+          items={grouped.crash_hazard_vehicles}
+          roadGeometry={roadGeometry}
+          dimensions={dimensions}
         />
       )}
 
@@ -1156,6 +1663,7 @@ export function StreetPropsInstanced({
         arrowBoards={grouped.arrow_board}
         convexMirrors={grouped.convex_mirror}
         trees={grouped.tree}
+        roadGeometry={roadGeometry}
         dimensions={dimensions}
         palette={palette}
         lit={lit}

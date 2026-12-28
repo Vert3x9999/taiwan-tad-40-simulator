@@ -2,7 +2,7 @@ export type ThemeMode = 'dark' | 'light';
 
 export type Locale = 'zh-TW' | 'en';
 
-export type CameraMode = '2d' | '2.5d';
+export type CameraMode = '2d' | '2.5d' | 'fsd';
 
 export type PolicyId =
   | 'fixed_priority'
@@ -11,6 +11,36 @@ export type PolicyId =
   | 'ehmi_intent';
 
 export type EhmiOverrideMode = 'auto' | 'on' | 'off';
+
+export type PlaybackSpeed = 0.25 | 0.5 | 1 | 1.5 | 2;
+
+export type LoopMode = 'all' | 'conflict' | 'once';
+
+export type QualityMode = 'auto' | 'high' | 'eco';
+
+export type ResolvedQuality = 'high' | 'eco';
+
+export type EgoStatusKey = 'cruise' | 'yield' | 'hold' | 'avoid' | 'deadlock';
+
+export type EhmiMode = 'off' | 'yield_amber' | 'caution_pulse' | 'blocked_coral';
+
+export interface TelemetrySnapshot {
+  simTimeS: number;
+  frameIndex: number;
+  ego: {
+    speedMps: number;
+    speedKmh: number;
+    accelMps2: number;
+    headingRad: number;
+    statusKey: EgoStatusKey;
+    ehmiActive: boolean;
+    ehmiMode: EhmiMode;
+  };
+  actorsById: Record<string, { speedMps: number; speedKmh: number; statusKey: string }>;
+  minVehicleClearanceM: number;
+  minVruClearanceM: number;
+  minTtcS: number | null;
+}
 
 export interface OverlayFlags {
   obb: boolean;
@@ -59,12 +89,129 @@ export type EntityType =
   | 'heavy_truck'
   | 'semi_truck'
   | 'scooter'
+  | 'micro_ebike'
   | 'bicycle'
   | 'pedestrian'
   | 'ped_stroller'
   | 'ped_wheelchair'
   | 'flagger'
   | 'crossing_guard';
+
+export type EndState = 'cleared' | 'deadlock_timeout' | 'parked_complete';
+
+export interface TimelineMilestones {
+  conflict_start_s: number;
+  yield_trigger_s: number;
+  cleared_s: number | null;
+  exit_fade_start_s?: number | null;
+  special_event_s?: number;
+  special_event_key?: string;
+}
+
+export interface TwMarkingItem {
+  id?: string;
+  kind:
+    | 'two_stage_turn_box'
+    | 'no_motorcycle_lane'
+    | 'scooter_stop_box'
+    | 'slow_vehicle_lane'
+    | 'yellow_box_junction'
+    | 'green_crosswalk_refuge'
+    | 'offset_left_turn'
+    | 'optical_speed_bars'
+    | 'reversible_lane'
+    | 'divider_gap'
+    | 'rail_tracks';
+  x: number;
+  y: number;
+  heading: number;
+  width?: number;
+  length?: number;
+  points?: Point2D[];
+  polygon?: Point2D[];
+  label?: string;
+  overflow?: boolean;
+  sign_pos?: Point2D;
+  refuge_island?: {
+    x: number;
+    y: number;
+    heading: number;
+    width: number;
+    length: number;
+  };
+  gap_center?: Point2D;
+  gap_length?: number;
+  [key: string]: unknown;
+}
+
+export interface TwSignalItem {
+  id?: string;
+  kind:
+    | 'flashing_yellow_red'
+    | 'flashing_ped_signal'
+    | 'exclusive_ped_phase'
+    | 'leading_ped_interval'
+    | 'rail_crossing'
+    | 'reversible_gantry';
+  x: number;
+  y: number;
+  heading: number;
+  cycle_s?: number;
+  phase_offset_s?: number;
+  gate_close_s?: number;
+  gate_open_s?: number;
+  flashing_start_s?: number;
+  gantry_lanes?: Array<{
+    offset_m: number;
+    state: 'green_arrow' | 'red_x';
+    switch_s?: number;
+  }>;
+  signal_role?: 'yellow' | 'red' | 'ped' | 'rail' | 'gantry';
+  [key: string]: unknown;
+}
+
+export interface TwHazardSpec {
+  id?: string;
+  kind:
+    | 'double_parking_bypass'
+    | 'micro_ebike'
+    | 'dooring_event'
+    | 'divider_gap_cutin'
+    | 'off_tracking_blindspot'
+    | 'creep_and_peek';
+  trigger_s?: number;
+  duration_s?: number;
+  target_prop_id?: string;
+  actor_id?: string;
+  x?: number;
+  y?: number;
+  heading?: number;
+  side?: 'left' | 'right';
+  sweep_radius_m?: number;
+  sweep_arc_rad?: number;
+  [key: string]: unknown;
+}
+
+export interface VisualNoiseItem {
+  id?: string;
+  kind:
+    | 'asphalt_patch'
+    | 'drain_manhole'
+    | 'wet_ghost_reflection'
+    | 'blacked_out_markings'
+    | 'branch_occluded_sign'
+    | 'elevated_bridge_stripes';
+  x: number;
+  y: number;
+  heading: number;
+  length?: number;
+  width?: number;
+  spacing_m?: number;
+  count?: number;
+  shape?: 'rect' | 'circle' | 'grate';
+  sign_kind?: 'stop' | 'yield';
+  [key: string]: unknown;
+}
 
 export type StaticPropType =
   | 'stall'
@@ -182,6 +329,57 @@ export interface ScenarioDefaultParams {
   [key: string]: unknown;
 }
 
+export type OpponentMode = 'yielding' | 'non_yielding';
+export type MarketPeriod = 'morning' | 'night';
+export type ParkingDensityMode = 'low' | 'high';
+export type CrashSeverityMode = 'minor' | 'moderate' | 'severe';
+export type WeatherOverrideMode = 'default' | 'clear_dry' | 'heavy_downpour' | 'dense_fog';
+export type WorkzoneScaleMode = 'single_side' | 'severe_block';
+export type HighwaySubcategory =
+  | 'exit_queue_spillback'
+  | 'crash_lane_closure'
+  | 'stop_and_go_wave'
+  | 'ramp_metering_merge';
+
+export interface ScenarioDeepLinkPreset {
+  code: string;
+  policy?: PolicyId;
+  weatherOverride?: WeatherOverrideMode;
+  marketPeriod?: MarketPeriod;
+  crashSeverity?: CrashSeverityMode;
+  parkingDensity?: ParkingDensityMode;
+  opponentMode?: OpponentMode;
+  workzoneScale?: WorkzoneScaleMode;
+  detectRate?: number;
+  misreadRate?: number;
+  ehmiOverride?: EhmiOverrideMode;
+  cameraMode?: CameraMode;
+  obb?: boolean;
+  lanes?: boolean;
+  occlusion?: boolean;
+  meters?: boolean;
+  autoSlowMo?: boolean;
+  pauseForFrameStep?: boolean;
+  loopMode?: LoopMode;
+  nonce?: number;
+}
+
+export interface RoadWidthSpec {
+  total_width_m: number;
+  clear_width_m: number;
+  lane_width_m: number;
+  lane_count: number;
+}
+
+export interface LaneArrowSpec {
+  lane_id: string;
+  x: number;
+  y: number;
+  heading: number;
+  is_mixed_lane: boolean;
+  arrow: 'straight' | 'straight_left' | 'straight_right' | 'straight_left_right' | 'left_only' | 'right_only' | 'none';
+}
+
 export interface ScenarioMeta {
   id: string;
   code: string;
@@ -189,7 +387,7 @@ export interface ScenarioMeta {
   category_label: string;
   category_label_en?: string;
   is_official_scope: boolean;
-  scope_tag: string;
+  scope_tag?: string;
   scope_tag_en?: string;
   name: string;
   name_en?: string;
@@ -207,12 +405,31 @@ export interface ScenarioMeta {
   default_ehmi?: boolean;
   default_params?: ScenarioDefaultParams;
   road_spec?: ScenarioRoadSpec;
+  road_width_spec?: RoadWidthSpec;
+  opponent_modes?: OpponentMode[];
+  opponent_mode?: OpponentMode;
+  market_periods?: MarketPeriod[];
+  default_market_period?: MarketPeriod;
+  density_modes?: ParkingDensityMode[];
+  default_density?: ParkingDensityMode;
+  crash_severities?: CrashSeverityMode[];
+  default_crash_severity?: CrashSeverityMode;
+  workzone_scales?: WorkzoneScaleMode[];
+  default_workzone_scale?: WorkzoneScaleMode;
+  highway_subcategory?: HighwaySubcategory;
   source_id?: string;
   source_title: string;
   source_title_en?: string;
   source_url: string;
   risk_focus?: string;
   taiwan_context?: string;
+  tw_markings?: string[];
+  tw_signals?: string[];
+  tw_hazards?: string[];
+  visual_noise?: string[];
+  tw_feature_tags?: string[];
+  end_state?: EndState;
+  timeline_milestones?: TimelineMilestones;
 }
 
 export interface SourceRegistryItem {
@@ -270,6 +487,7 @@ export interface CrosswalkSpec {
 
 export type MarkingKind =
   | 'solid'
+  | 'double_yellow'
   | 'dashed'
   | 'stop_line'
   | 'curb'
@@ -304,6 +522,7 @@ export interface MeterAnnotation {
 export interface RoadGeometry {
   bounds: RoadBounds;
   drivable_polygon: Point2D[];
+  road_buffered_polygon?: Point2D[];
   drivable_holes?: Point2D[][];
   pedestrian_walkable?: Point2D[][];
   forbidden_zones: ForbiddenZone[];
@@ -311,7 +530,22 @@ export interface RoadGeometry {
   crosswalks: CrosswalkSpec[];
   markings: RoadMarking[];
   static_props: StaticProp[];
+  density_props?: Record<ParkingDensityMode, StaticProp[]>;
+  severity_variants?: Record<
+    CrashSeverityMode,
+    { static_props: StaticProp[]; forbidden_zones: ForbiddenZone[] }
+  >;
+  workzone_variants?: Record<
+    WorkzoneScaleMode,
+    { static_props: StaticProp[]; forbidden_zones: ForbiddenZone[] }
+  >;
   meter_annotations: MeterAnnotation[];
+  tw_markings?: TwMarkingItem[];
+  tw_signals?: TwSignalItem[];
+  tw_hazards?: TwHazardSpec[];
+  visual_noise?: VisualNoiseItem[];
+  road_width_spec?: RoadWidthSpec;
+  lane_arrows?: LaneArrowSpec[];
   metadata?: {
     angle_deg?: number;
     offset_m?: number;
@@ -346,10 +580,16 @@ export interface SimEntityState {
   id: string;
   x: number;
   y: number;
+  z?: number;
+  pitch?: number;
   heading: number;
   speed: number;
   steer: number;
   state: EntityMotionState;
+  v?: number;
+  brake?: boolean;
+  reverse?: boolean;
+  turn?: -1 | 0 | 1;
   ehmi: boolean;
   siren: boolean;
   turn_signal: -1 | 0 | 1;
@@ -385,9 +625,17 @@ export interface SimEvent {
 }
 
 export interface PolicyTrajectoryData {
+  duration?: number;
+  end_state?: EndState;
+  timeline_milestones?: TimelineMilestones;
   kpis: PolicyKpis;
   events: SimEvent[];
   frames: SimFrame[];
+}
+
+export interface ScenarioTrajectoryVariant {
+  actors: TrajectoryActor[];
+  policies: Record<PolicyId, PolicyTrajectoryData>;
 }
 
 export interface ScenarioTrajectoryFile {
@@ -396,6 +644,14 @@ export interface ScenarioTrajectoryFile {
   duration: number;
   actors: TrajectoryActor[];
   policies: Record<PolicyId, PolicyTrajectoryData>;
+  opponent_mode?: OpponentMode;
+  opponent_modes?: Record<OpponentMode, Record<PolicyId, PolicyTrajectoryData>>;
+  density_mode?: ParkingDensityMode;
+  density_modes?: Record<ParkingDensityMode, ScenarioTrajectoryVariant>;
+  crash_severity?: CrashSeverityMode;
+  severity_modes?: Record<CrashSeverityMode, ScenarioTrajectoryVariant>;
+  workzone_scale?: WorkzoneScaleMode;
+  workzone_modes?: Record<WorkzoneScaleMode, ScenarioTrajectoryVariant>;
 }
 
 export interface SampleResultRow {

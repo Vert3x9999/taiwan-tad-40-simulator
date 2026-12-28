@@ -5,11 +5,13 @@ import type {
   ClimateProfile,
   DimensionsConfig,
   HoveredEntity,
+  RoadGeometry,
   SimEntityState,
   SimFrame,
+  ThemeMode,
   TrajectoryActor,
 } from '../../types/tad';
-import { physToThree } from '../coords';
+import { getRoadElevationPhys, hasRoadSlopeGrade, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
@@ -23,9 +25,12 @@ import {
 export interface VruModelsProps {
   actors: TrajectoryActor[];
   frame: SimFrame | null;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
+  theme?: ThemeMode;
+  variantKey?: string;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
@@ -38,17 +43,21 @@ const COLOR_BATON_RED = new THREE.Color('#FF3B30');
  */
 function PedestrianCrowdGlbInstanced({
   pedestrians,
+  roadGeometry,
   dimensions,
+  theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
   pedestrians: TrajectoryActor[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
+  theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
   const count = pedestrians.length;
-  const parts = useInstancedGlbParts('pedestrian');
+  const parts = useInstancedGlbParts('pedestrian', theme);
   const meshRefs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const shadowRef = useRef<THREE.InstancedMesh>(null);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
@@ -115,7 +124,12 @@ function PedestrianCrowdGlbInstanced({
         0.85,
         1.15
       );
-      const [px, py, pz] = physToThree(ent.x, ent.y, 0);
+      const zElev = hasRoadSlopeGrade(roadGeometry)
+        ? getRoadElevationPhys(ent.x, ent.y, roadGeometry)
+        : typeof ent.z === 'number' && Number.isFinite(ent.z)
+          ? ent.z
+          : 0;
+      const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
       const speed = Math.max(0, ent.speed);
       const walkAmp = Math.min(1.0, speed * 0.72);
       const stridePhase = t * 6.2 + ent.phase;
@@ -238,14 +252,18 @@ function PedestrianCrowdGlbInstanced({
  */
 function SpecialVruGlbActor({
   actor,
+  roadGeometry,
   dimensions,
   climate,
+  theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
   actor: TrajectoryActor;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   climate: ClimateProfile;
+  theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }) {
@@ -270,7 +288,7 @@ function SpecialVruGlbActor({
   );
 
   const modelKey = getEntityModelKey(actor.type);
-  const model = useClonedGlbModel(modelKey);
+  const model = useClonedGlbModel(modelKey, theme);
   const shadowTex = useMemo(() => getSoftShadowTexture(), []);
 
   const dim = getMetricDim(dimensions, actor.type, {
@@ -297,7 +315,12 @@ function SpecialVruGlbActor({
     }
 
     root.visible = true;
-    const [px, py, pz] = physToThree(ent.x, ent.y, 0);
+    const zElev = hasRoadSlopeGrade(roadGeometry)
+      ? getRoadElevationPhys(ent.x, ent.y, roadGeometry)
+      : typeof ent.z === 'number' && Number.isFinite(ent.z)
+        ? ent.z
+        : 0;
+    const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
     root.position.set(px, py, pz);
     root.rotation.set(0, ent.heading, 0);
 
@@ -441,9 +464,12 @@ function SpecialVruGlbActor({
 export function VruModels({
   actors,
   frame,
+  roadGeometry,
   dimensions,
   palette: _palette,
   climate,
+  theme = 'dark',
+  variantKey = '',
   onHoverEntity,
 }: VruModelsProps) {
   const fallbackFrameRef = useRef<SimFrame | null>(frame);
@@ -469,18 +495,23 @@ export function VruModels({
     <group name="vru-models-root">
       {pedestrians.length > 0 && (
         <PedestrianCrowdGlbInstanced
+          key={`ped-crowd-${variantKey}-${pedestrians.length}`}
           pedestrians={pedestrians}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
+          theme={theme}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}
         />
       )}
       {specialVrus.map((actor) => (
         <SpecialVruGlbActor
-          key={actor.id}
+          key={`${variantKey}:${actor.id}`}
           actor={actor}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           climate={climate}
+          theme={theme}
           fallbackFrameRef={fallbackFrameRef}
           onHoverEntity={onHoverEntity}
         />

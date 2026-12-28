@@ -566,18 +566,32 @@ export function OpenDataSection({
               {t('dataCardHeading')}
             </div>
 
-            <div className="border-t border-[var(--border)] pt-4 space-y-3 text-[13px] text-[var(--text-muted)] leading-relaxed font-light">
+            <div className="border-t border-[var(--border)] pt-4 space-y-3 text-[13px] text-[var(--text-muted)] leading-relaxed font-normal">
               <p>
-                <strong className="font-normal text-[var(--text)]">
+                <strong className="font-semibold text-[var(--text)]">
                   {t('dataCardEngineTitle')}
                 </strong>{' '}
                 {t('dataCardEngineBody')}
               </p>
               <p>
-                <strong className="font-normal text-[var(--text)]">
+                <strong className="font-semibold text-[var(--text)]">
                   {t('dataCardDisclaimerTitle')}
                 </strong>{' '}
                 {resolvedDisclaimer}
+              </p>
+              <p>
+                <strong className="font-semibold text-[var(--text)]">
+                  {t('dataCardAttributionTitle')}
+                </strong>{' '}
+                {t('dataCardAttributionBody')}{' '}
+                <a
+                  href={`${import.meta.env.BASE_URL}models/LICENSES.md`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono-tech text-[11px] text-[var(--text)] underline underline-offset-4 hover:opacity-75 transition-opacity"
+                >
+                  {t('dataCardAttributionLink')}
+                </a>
               </p>
             </div>
 

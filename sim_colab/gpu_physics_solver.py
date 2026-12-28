@@ -86,8 +86,8 @@ POLICIES: Tuple[str, ...] = (
 )
 
 MIN_CBF_MARGIN_M = 0.08
-DEADLOCK_HOLD_SEC = 2.4
-MAX_EPISODE_SEC = 12.0
+DEADLOCK_HOLD_SEC = 6.0
+MAX_EPISODE_SEC = 45.0
 
 # ---------------------------------------------------------------------------
 # 1. Hardware Detection Hierarchy: H100 > A100 > L4 > V100 > T4 > CPU

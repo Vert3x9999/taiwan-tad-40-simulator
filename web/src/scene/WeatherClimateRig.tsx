@@ -207,61 +207,61 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
 
   const base: Record<TimeOfDay, LightingPreset> = {
     dawn_low_sun: {
-      sunOffset: [48, 12, 18],
-      sunColor: '#FFC996',
-      sunIntensityMult: 1.12,
-      ambientColor: '#DFD8F0',
-      ambientMult: 1.08,
-      hemiSky: '#F2DFD0',
-      hemiGround: isDark ? '#242136' : '#CFC6BD',
-      hemiMult: 1.1,
-      fillColor: '#A6C0E8',
-      fillMult: 1.12,
-      bgTint: isDark ? '#141220' : '#F6EFE6',
-      bgTintWeight: 0.45,
-      lightformerTop: '#F0DFD0',
-      lightformerKey: '#FFD0A0',
-      lightformerRim: '#9AB2DC',
-      lightformerIntensity: isDark ? 1.55 : 1.15,
-      exposure: 1.06,
+      sunOffset: [48, 14, 18],
+      sunColor: '#FFD19E',
+      sunIntensityMult: 1.32,
+      ambientColor: '#EAE2F2',
+      ambientMult: 1.24,
+      hemiSky: '#F7E5D4',
+      hemiGround: isDark ? '#3D3B4D' : '#CFC6BD',
+      hemiMult: 1.24,
+      fillColor: '#B8CEF0',
+      fillMult: 1.18,
+      bgTint: isDark ? '#3A4258' : '#F6EFE6',
+      bgTintWeight: isDark ? 0.9 : 0.45,
+      lightformerTop: '#F5E4D4',
+      lightformerKey: '#FFD4A4',
+      lightformerRim: '#A8BFE6',
+      lightformerIntensity: isDark ? 1.7 : 1.18,
+      exposure: 1.1,
     },
     noon_harsh: {
       sunOffset: [16, 54, 14],
-      sunColor: '#FFFBF2',
-      sunIntensityMult: 1.15,
-      ambientColor: '#E8E6F2',
-      ambientMult: 1.0,
+      sunColor: '#FFFDF7',
+      sunIntensityMult: 1.48,
+      ambientColor: '#F2F4FA',
+      ambientMult: 1.36,
       hemiSky: '#FFFFFF',
-      hemiGround: isDark ? '#201E2C' : '#D6D2C7',
-      hemiMult: 1.0,
-      fillColor: '#BDD0EA',
-      fillMult: 0.9,
-      bgTint: isDark ? '#0B0A10' : '#F7F6F2',
-      bgTintWeight: 0.0,
+      hemiGround: isDark ? '#495264' : '#D6D2C7',
+      hemiMult: 1.34,
+      fillColor: '#D6E4F8',
+      fillMult: 1.15,
+      bgTint: isDark ? '#4A5C75' : '#F7F6F2',
+      bgTintWeight: isDark ? 0.94 : 0.0,
       lightformerTop: '#FFFFFF',
-      lightformerKey: '#FFF8EB',
-      lightformerRim: '#BFD0EB',
-      lightformerIntensity: isDark ? 1.5 : 1.2,
-      exposure: 1.02,
+      lightformerKey: '#FFFBF0',
+      lightformerRim: '#CEDEF4',
+      lightformerIntensity: isDark ? 1.85 : 1.24,
+      exposure: 1.12,
     },
     dusk_rush: {
       sunOffset: [-42, 14, 24],
-      sunColor: '#FFA970',
-      sunIntensityMult: 0.92,
-      ambientColor: '#B8AED4',
-      ambientMult: 0.85,
-      hemiSky: '#D6A89E',
-      hemiGround: isDark ? '#191626' : '#C2B7BC',
-      hemiMult: 0.88,
-      fillColor: '#8B9FD4',
-      fillMult: 1.1,
-      bgTint: isDark ? '#131020' : '#EAE4E2',
-      bgTintWeight: 0.55,
-      lightformerTop: '#D4B6C4',
-      lightformerKey: '#FFB07A',
-      lightformerRim: '#7D96CF',
-      lightformerIntensity: isDark ? 1.25 : 1.0,
-      exposure: 1.0,
+      sunColor: '#FFAC72',
+      sunIntensityMult: 1.12,
+      ambientColor: '#CCC0DE',
+      ambientMult: 1.02,
+      hemiSky: '#E0B2A4',
+      hemiGround: isDark ? '#2A2538' : '#C2B7BC',
+      hemiMult: 1.04,
+      fillColor: '#98ACE0',
+      fillMult: 1.12,
+      bgTint: isDark ? '#282236' : '#EAE4E2',
+      bgTintWeight: isDark ? 0.85 : 0.55,
+      lightformerTop: '#DEC0CC',
+      lightformerKey: '#FFB580',
+      lightformerRim: '#8BA2D8',
+      lightformerIntensity: isDark ? 1.4 : 1.04,
+      exposure: 1.04,
     },
     night_urban: {
       sunOffset: [-22, 34, -20],
@@ -272,14 +272,14 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
       hemiSky: '#8DA4D9',
       hemiGround: isDark ? '#1E1F30' : '#9DA1AE',
       hemiMult: isDark ? 0.92 : 0.82,
-      fillColor: '#FFD6A0',
-      fillMult: 1.08,
+      fillColor: '#D6D3CE',
+      fillMult: 0.78,
       bgTint: isDark ? '#0B0D18' : '#D5D8E2',
       bgTintWeight: isDark ? 0.72 : 0.65,
       lightformerTop: '#8FA4D6',
-      lightformerKey: '#FFD194',
+      lightformerKey: '#E2DFD9',
       lightformerRim: '#7D92C7',
-      lightformerIntensity: isDark ? 1.25 : 0.92,
+      lightformerIntensity: isDark ? 1.15 : 0.88,
       exposure: 1.02,
     },
     night_glare: {
@@ -291,12 +291,12 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
       hemiSky: '#7E94CC',
       hemiGround: isDark ? '#1A1B2B' : '#9498A8',
       hemiMult: isDark ? 0.82 : 0.78,
-      fillColor: '#FFDFB5',
-      fillMult: 1.05,
+      fillColor: '#D4D4D6',
+      fillMult: 0.76,
       bgTint: isDark ? '#090B15' : '#CDD2DF',
       bgTintWeight: isDark ? 0.8 : 0.72,
       lightformerTop: '#8096CC',
-      lightformerKey: '#FFF2DC',
+      lightformerKey: '#E6E6EA',
       lightformerRim: '#7C90C4',
       lightformerIntensity: isDark ? 1.12 : 0.85,
       exposure: 0.98,
@@ -353,9 +353,26 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
   return preset;
 }
 
-/** InstancedMesh rain / heavy downpour / windy gust streaks + splash ripples */
+/** Fast 2D point-in-polygon helper so bridge/road rain splash ripples NEVER float outside road decks */
+function pointInRoadRing(x: number, y: number, ring?: [number, number][]): boolean {
+  if (!ring || ring.length < 3) return true;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const intersect =
+      yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/** InstancedMesh rain / heavy downpour / windy gust streaks + deck-clipped splash ripples */
 function WeatherPrecipitation({
   bounds,
+  roadGeometry,
   weather,
   windMps,
   rainIntensity,
@@ -363,19 +380,24 @@ function WeatherPrecipitation({
   theme,
 }: {
   bounds: RoadBounds;
+  roadGeometry?: RoadGeometry | null;
   weather: WeatherKind;
   windMps: number;
   rainIntensity: number;
   palette: ScenePalette;
   theme: ThemeMode;
 }) {
-  const isRain = weather === 'light_rain' || weather === 'heavy_downpour' || weather === 'windy_gust';
   const isDownpour = weather === 'heavy_downpour';
   const isWindy = weather === 'windy_gust';
+  const hasRainStreaks =
+    weather === 'light_rain' ||
+    weather === 'heavy_downpour' ||
+    (weather === 'windy_gust' && rainIntensity > 0.08);
+  const isRain = hasRainStreaks || isWindy;
 
-  const count = isDownpour ? 1200 : isWindy ? 620 : weather === 'light_rain' ? 460 : 0;
-  const splashCount = isDownpour ? 90 : weather === 'light_rain' ? 35 : 0;
-  const debrisCount = isWindy ? 52 : 0;
+  const count = isDownpour ? 920 : hasRainStreaks && isWindy ? 360 : weather === 'light_rain' ? 380 : 0;
+  const splashCount = isDownpour ? 80 : weather === 'light_rain' ? 32 : 0;
+  const debrisCount = isWindy ? 48 : 0;
 
   const rainMeshRef = useRef<THREE.InstancedMesh>(null);
   const splashMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -412,20 +434,36 @@ function WeatherPrecipitation({
 
   const splashes = useMemo(() => {
     const arr: { x: number; z: number; phase: number; speed: number }[] = [];
-    for (let i = 0; i < splashCount; i++) {
-      const s1 = Math.sin(i * 41.17 + 2.1) * 43758.5453;
-      const s2 = Math.sin(i * 93.71 + 5.3) * 43758.5453;
+    const ring = roadGeometry?.drivable_polygon;
+    const roadSpanX = Math.max(bounds.maxX - bounds.minX, 8);
+    const roadSpanY = Math.max(bounds.maxY - bounds.minY, 4);
+    const maxAttempts = Math.max(splashCount * 14, 120);
+    for (let k = 0; k < maxAttempts && arr.length < splashCount; k++) {
+      const s1 = Math.sin(k * 41.17 + 2.1) * 43758.5453;
+      const s2 = Math.sin(k * 93.71 + 5.3) * 43758.5453;
       const r1 = s1 - Math.floor(s1);
       const r2 = s2 - Math.floor(s2);
+      const physX = bounds.minX + r1 * roadSpanX;
+      const physY = bounds.minY + r2 * roadSpanY;
+      // Clip rain splash ripples strictly inside road / bridge deck with 0.45m curb margin
+      if (ring && ring.length >= 3) {
+        if (
+          !pointInRoadRing(physX, physY, ring) ||
+          !pointInRoadRing(physX, physY + 0.45, ring) ||
+          !pointInRoadRing(physX, physY - 0.45, ring)
+        ) {
+          continue;
+        }
+      }
       arr.push({
-        x: cx + (r1 - 0.5) * (spanX * 0.78),
-        z: -cy + (r2 - 0.5) * (spanZ * 0.78),
-        phase: (i / Math.max(1, splashCount)) * Math.PI * 2,
+        x: physX,
+        z: -physY,
+        phase: (arr.length / Math.max(1, splashCount)) * Math.PI * 2,
         speed: 2.2 + r1 * 1.4,
       });
     }
     return arr;
-  }, [splashCount, cx, cy, spanX, spanZ]);
+  }, [splashCount, bounds.minX, bounds.maxX, bounds.minY, bounds.maxY, roadGeometry?.drivable_polygon]);
 
   const debris = useMemo(() => {
     const arr: { x: number; y: number; z: number; phase: number; speed: number }[] = [];
@@ -452,12 +490,12 @@ function WeatherPrecipitation({
       : Math.min(0.18, Math.max(0.06, windMps * 0.015));
 
   const rainOpacity = isDownpour
-    ? theme === 'dark' ? 0.52 : 0.58
+    ? theme === 'dark' ? 0.21 : 0.23
     : isWindy
-      ? theme === 'dark' ? 0.42 : 0.46
-      : theme === 'dark' ? 0.34 : 0.4;
+      ? theme === 'dark' ? 0.17 : 0.19
+      : theme === 'dark' ? 0.14 : 0.16;
 
-  const rainRadius = isDownpour ? 0.022 : 0.015;
+  const rainRadius = isDownpour ? 0.01 : 0.007;
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -492,7 +530,7 @@ function WeatherPrecipitation({
       for (let i = 0; i < splashes.length; i++) {
         const sp = splashes[i];
         const cycle = (t * sp.speed + sp.phase) % 1.0;
-        const sc = 0.12 + cycle * 0.42;
+        const sc = 0.08 + cycle * 0.24;
         dummy.position.set(sp.x, 0.018, sp.z);
         dummy.rotation.set(-Math.PI / 2, 0, 0);
         dummy.scale.set(sc, sc, 1);
@@ -524,7 +562,12 @@ function WeatherPrecipitation({
   return (
     <group name="weather-precipitation">
       {count > 0 && (
-        <instancedMesh ref={rainMeshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+        <instancedMesh
+          key={`rain-${count}`}
+          ref={rainMeshRef}
+          args={[undefined, undefined, count]}
+          frustumCulled={false}
+        >
           <cylinderGeometry args={[rainRadius * 0.6, rainRadius, 1.0, 4, 1, true]} />
           <meshBasicMaterial
             color={palette.rainColor}
@@ -535,13 +578,18 @@ function WeatherPrecipitation({
         </instancedMesh>
       )}
 
-      {splashCount > 0 && (
-        <instancedMesh ref={splashMeshRef} args={[undefined, undefined, splashCount]} frustumCulled={false}>
-          <ringGeometry args={[0.72, 1.0, 12]} />
+      {splashes.length > 0 && (
+        <instancedMesh
+          key={`splash-${splashes.length}`}
+          ref={splashMeshRef}
+          args={[undefined, undefined, splashes.length]}
+          frustumCulled={false}
+        >
+          <ringGeometry args={[0.76, 1.0, 12]} />
           <meshBasicMaterial
             color={palette.rainColor}
             transparent
-            opacity={isDownpour ? 0.34 : 0.22}
+            opacity={isDownpour ? 0.17 : 0.12}
             depthWrite={false}
             side={THREE.DoubleSide}
           />
@@ -549,7 +597,12 @@ function WeatherPrecipitation({
       )}
 
       {debrisCount > 0 && (
-        <instancedMesh ref={debrisMeshRef} args={[undefined, undefined, debrisCount]} frustumCulled={false}>
+        <instancedMesh
+          key={`debris-${debrisCount}`}
+          ref={debrisMeshRef}
+          args={[undefined, undefined, debrisCount]}
+          frustumCulled={false}
+        >
           <planeGeometry args={[1, 1]} />
           <meshStandardMaterial
             color={theme === 'dark' ? '#9C9482' : '#7A7262'}
@@ -564,97 +617,14 @@ function WeatherPrecipitation({
   );
 }
 
-/** Layered low-altitude atmospheric fog veil so dense_fog & humid_haze are unmistakable in 2.5D/2D */
-function FogVeilLayers({
-  bounds,
-  weather,
-  theme,
-}: {
-  bounds: RoadBounds;
-  weather: WeatherKind;
-  theme: ThemeMode;
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (bounds.minY + bounds.maxY) * 0.5;
-  const spanX = Math.max(bounds.maxX - bounds.minX + 44, 68);
-  const spanZ = Math.max(bounds.maxY - bounds.minY + 44, 60);
-
-  const fogTex = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(0, 0, 256, 256);
-    const blobs = [
-      [58, 66, 108, 0.55],
-      [182, 88, 118, 0.52],
-      [120, 174, 124, 0.58],
-      [208, 198, 96, 0.48],
-      [44, 192, 102, 0.5],
-      [128, 128, 95, 0.44],
-    ];
-    for (const [bx, by, br, alpha] of blobs) {
-      const grad = ctx.createRadialGradient(bx, by, 6, bx, by, br);
-      grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
-      grad.addColorStop(0.58, `rgba(255,255,255,${alpha * 0.5})`);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 256);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2.2, 2.2);
-    return tex;
-  }, []);
-
-  useEffect(() => () => fogTex?.dispose(), [fogTex]);
-
-  useFrame((state, delta) => {
-    if (!fogTex) return;
-    const speed = weather === 'dense_fog' ? 0.018 : 0.01;
-    fogTex.offset.x = (fogTex.offset.x + delta * speed) % 1;
-    fogTex.offset.y = (fogTex.offset.y + Math.sin(state.clock.elapsedTime * 0.2) * delta * 0.005) % 1;
-  });
-
-  if (weather !== 'dense_fog' && weather !== 'humid_haze') return null;
-
-  const isDense = weather === 'dense_fog';
-  const mistColor = theme === 'dark' ? '#C6D4E2' : '#F1F5F9';
-  const layers = isDense
-    ? [
-        { y: 0.65, opacity: 0.24, rot: 0 },
-        { y: 1.5, opacity: 0.3, rot: 0.35 },
-        { y: 2.35, opacity: 0.28, rot: -0.25 },
-        { y: 3.25, opacity: 0.22, rot: 0.15 },
-      ]
-    : [{ y: 2.6, opacity: 0.1, rot: 0 }];
-
-  return (
-    <group ref={groupRef} name="fog-veil-layers">
-      {layers.map((layer, idx) => (
-        <mesh
-          key={idx}
-          rotation={[-Math.PI / 2, 0, layer.rot]}
-          position={[cx, layer.y, -cy]}
-          renderOrder={3}
-        >
-          <planeGeometry args={[spanX, spanZ]} />
-          <meshBasicMaterial
-            color={mistColor}
-            map={fogTex ?? undefined}
-            transparent
-            opacity={layer.opacity}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
+/**
+ * Pure smooth FogExp2 policy (P2 Item 5):
+ * Legacy rotated FogVeilLayers horizontal planes created hard-edged translucent diagonal
+ * white triangles cutting across S40 dense_fog. Removed cleanly so dense_fog & humid_haze
+ * rely 100% on seamless volumetric THREE.FogExp2 with zero plane-edge seams.
+ */
+function FogVeilLayers() {
+  return null;
 }
 
 /** Street lamp poles + warm ground light pools for dusk_rush / night_urban / night_glare */
@@ -756,73 +726,11 @@ function StreetLampPools({
   );
 }
 
-/** Tunnel portal arch + overhead linear strip lights for tunnel_transition */
-function TunnelPortalRig({
-  bounds,
-  timeOfDay,
-  palette,
-}: {
-  bounds: RoadBounds;
-  timeOfDay: TimeOfDay;
-  palette: ScenePalette;
-}) {
-  if (timeOfDay !== 'tunnel_transition') return null;
-  const cx = (bounds.minX + bounds.maxX) * 0.5;
-  const cy = (bounds.minY + bounds.maxY) * 0.5;
-  const portalX = bounds.minX + (bounds.maxX - bounds.minX) * 0.36;
-  const roadSpanY = Math.min(Math.max(bounds.maxY - bounds.minY, 8), 18);
-  const tunnelLen = Math.max((bounds.maxX - bounds.minX) * 0.34, 12);
-  const clearH = 5.2;
-  const [px, , pz] = physToThree(portalX, cy, 0);
-
-  return (
-    <group name="tunnel-portal-rig" position={[px, 0, pz]}>
-      {/* Portal left & right concrete retaining piers */}
-      <mesh position={[0, clearH * 0.5, -(roadSpanY * 0.5 + 0.55)]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen, clearH, 0.9]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.85} />
-      </mesh>
-      <mesh position={[0, clearH * 0.5, roadSpanY * 0.5 + 0.55]} castShadow receiveShadow>
-        <boxGeometry args={[tunnelLen, clearH, 0.9]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.85} />
-      </mesh>
-      {/* Portal header beam (semi-translucent roof canopy so 2.5D camera can still see traffic inside!) */}
-      <mesh position={[tunnelLen * 0.45, clearH + 0.35, 0]} castShadow>
-        <boxGeometry args={[1.1, 0.75, roadSpanY + 2.0]} />
-        <meshStandardMaterial color={palette.barrierConcrete} roughness={0.82} />
-      </mesh>
-      <mesh position={[0, clearH + 0.15, 0]}>
-        <boxGeometry args={[tunnelLen, 0.18, roadSpanY + 1.4]} />
-        <meshStandardMaterial
-          color={palette.soundWallPanel}
-          transparent
-          opacity={0.32}
-          roughness={0.85}
-          depthWrite={false}
-        />
-      </mesh>
-      {/* Linear overhead tunnel ceiling light strips (>1.15 catches restrained bloom) */}
-      {[-roadSpanY * 0.24, roadSpanY * 0.24].map((zOff, idx) => (
-        <mesh key={idx} position={[0, clearH - 0.08, zOff]}>
-          <boxGeometry args={[tunnelLen * 0.9, 0.08, 0.22]} />
-          <meshStandardMaterial
-            color="#FFF4DF"
-            emissive="#FFE4B5"
-            emissiveIntensity={1.55}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
-      {/* Subtle shaded floor threshold patch at tunnel interior */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]}>
-        <planeGeometry args={[tunnelLen, roadSpanY]} />
-        <meshBasicMaterial color="#05060C" transparent opacity={0.28} depthWrite={false} />
-      </mesh>
-      {/* Subtle interior overhead point fill light */}
-      <pointLight position={[cx - portalX > 0 ? 1.5 : -1.5, clearH - 0.5, 0]} color="#FFE6C2" intensity={16} distance={22} decay={2} />
-    </group>
-  );
-}
+/**
+ * Rule 6: Legacy <45m toy TunnelPortalRig permanently removed.
+ * True >= 55m long tunnel tubes, open highway interchanges, and underground garage structures
+ * are rendered exclusively by `TaiwanStructuresRig.tsx` at real 1:1 metric proportions.
+ */
 
 /** High-beam oncoming glare cone for night_glare scenarios */
 function NightGlareCones({
@@ -933,12 +841,16 @@ export interface WeatherClimateRigProps {
 
 export function WeatherClimateRig({
   bounds,
+  roadGeometry,
   climate,
   palette,
   theme,
   lowPower = false,
 }: WeatherClimateRigProps) {
-  const { gl } = useThree();
+  const { gl, scene } = useThree();
+  const cameraMode = useSimStore((s) => s.cameraMode);
+  const isRiverBridge =
+    String(roadGeometry?.metadata?.blueprint_id ?? '').toLowerCase() === 'river_bridge_liling';
   const cx = (bounds.minX + bounds.maxX) * 0.5;
   const cy = (bounds.minY + bounds.maxY) * 0.5;
   const cz = -cy;
@@ -976,22 +888,37 @@ export function WeatherClimateRig({
 
   const fogDensity = useMemo(() => {
     if (climate.weather === 'dense_fog') {
-      return Math.max(0.032, Math.min(0.038, climate.fog_density || 0.035));
+      return theme === 'dark' ? 0.017 : 0.016;
     }
     if (climate.weather === 'heavy_downpour') {
-      return Math.max(0.0085, Math.min(0.015, climate.fog_density || 0.01));
+      return Math.max(0.0065, Math.min(0.011, climate.fog_density || 0.008));
     }
     if (climate.weather === 'humid_haze') {
-      return Math.max(0.0065, Math.min(0.012, climate.fog_density || 0.008));
+      return Math.max(0.005, Math.min(0.009, climate.fog_density || 0.006));
     }
     if (climate.weather === 'light_rain' || climate.weather === 'windy_gust') {
-      return 0.0045;
-    }
-    if (climate.time_of_day === 'night_urban' || climate.time_of_day === 'night_glare') {
       return 0.004;
     }
+    if (climate.time_of_day === 'night_urban' || climate.time_of_day === 'night_glare') {
+      return 0.0038;
+    }
     return 0;
-  }, [climate.weather, climate.fog_density, climate.time_of_day]);
+  }, [climate.weather, climate.fog_density, climate.time_of_day, theme]);
+
+  // Attach background & smooth THREE.FogExp2 directly onto root Three.js scene (never onto a child <group>!)
+  // Gently damp fog density in high-altitude 2D CAD plan view so pavement markings stay legible without removing FogExp2.
+  const effectiveFogDensity = cameraMode === '2d' ? fogDensity * 0.22 : fogDensity;
+  useEffect(() => {
+    scene.background = new THREE.Color(effectiveBg);
+    if (effectiveFogDensity > 0) {
+      scene.fog = new THREE.FogExp2(fogColor, effectiveFogDensity);
+    } else {
+      scene.fog = null;
+    }
+    return () => {
+      scene.fog = null;
+    };
+  }, [scene, effectiveBg, fogColor, effectiveFogDensity]);
 
   const isSoftware = useMemo(() => isSoftwareWebGLRenderer(gl.getContext()), [gl]);
   const shadowMapSize = isSoftware ? 1024 : lowPower ? 1024 : 2048;
@@ -999,11 +926,12 @@ export function WeatherClimateRig({
 
   return (
     <group name="weather-climate-rig">
-      <color attach="background" args={[effectiveBg]} />
-      {fogDensity > 0 && <fogExp2 attach="fog" args={[fogColor, fogDensity]} />}
-
-      {/* Studio IBL Environment with 3 procedural Lightformers (ZERO external HDR fetch) */}
-      <Environment resolution={envResolution} frames={1}>
+      {/* Studio IBL Environment with 3 procedural Lightformers (ZERO external HDR fetch); keyed so live weather/period overrides refresh IBL */}
+      <Environment
+        key={`env-${climate.time_of_day}-${climate.weather}-${theme}`}
+        resolution={envResolution}
+        frames={1}
+      >
         <Lightformer
           form="rect"
           intensity={preset.lightformerIntensity}
@@ -1068,21 +996,23 @@ export function WeatherClimateRig({
         intensity={palette.fillIntensity * preset.fillMult}
       />
 
-      {/* Time-of-day atmospheric architectural fixtures */}
-      <StreetLampPools bounds={bounds} timeOfDay={climate.time_of_day} palette={palette} />
-      <TunnelPortalRig bounds={bounds} timeOfDay={climate.time_of_day} palette={palette} />
+      {/* Time-of-day atmospheric architectural fixtures (skip duplicate StreetLampPools on Liling Bridge which mounts its own median light masts) */}
+      {!isRiverBridge && (
+        <StreetLampPools bounds={bounds} timeOfDay={climate.time_of_day} palette={palette} />
+      )}
       <NightGlareCones bounds={bounds} timeOfDay={climate.time_of_day} />
 
       {/* Weather precipitation & fog layers */}
       <WeatherPrecipitation
         bounds={bounds}
+        roadGeometry={roadGeometry}
         weather={climate.weather}
         windMps={climate.wind_mps}
         rainIntensity={climate.rain_intensity}
         palette={palette}
         theme={theme}
       />
-      <FogVeilLayers bounds={bounds} weather={climate.weather} theme={theme} />
+      <FogVeilLayers />
     </group>
   );
 }
