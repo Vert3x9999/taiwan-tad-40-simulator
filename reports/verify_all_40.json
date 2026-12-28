@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T03:00:13.343633+00:00",
+  "generated_at": "2026-12-28T04:35:25.075037+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "ca1d88b",
+  "commit": "9c876f8",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 40,
-    "pass": 40,
+    "total": 41,
+    "pass": 41,
     "warn": 0,
     "fail": 0
   },
@@ -251,6 +251,12 @@
       "status": "PASS",
       "summary": "5-axis live scenario parameter matrix maintaining 40 core scenarios",
       "details": []
+    },
+    {
+      "id": "REG-043",
+      "status": "PASS",
+      "summary": "Real 3D param-driven variants (S34/S20/S24/S36/alleys/S40), InstancedMesh buffer keys & center=0 road symmetry",
+      "details": []
     }
   ],
   "summary_metrics": {
@@ -286,10 +292,10 @@
     "tw_rule_behavior_violation_count": 0,
     "unique_fingerprints": 40,
     "unique_blueprints": 40,
-    "unique_geom_hashes": 36,
+    "unique_geom_hashes": 34,
     "unique_actor_vectors": 38,
     "unique_climate_combinations": 19,
-    "scenarios_index_bytes": 79876,
+    "scenarios_index_bytes": 80421,
     "s31_trajectory_gzip_bytes": 352207,
     "en_cjk_violations": 0
   },
@@ -574,7 +580,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.73,
+      "min_veh_veh_m": 0.6999999999999992,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -604,7 +610,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.73,
+      "min_veh_veh_m": 0.6999999999999992,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -694,7 +700,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6949609102827132,
+      "min_veh_veh_m": 0.71,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -709,8 +715,8 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.73,
-      "min_veh_vru_m": 1.4326391453771727,
+      "min_veh_veh_m": 0.7099999999999999,
+      "min_veh_vru_m": 1.197054716440253,
       "tight_exception": false,
       "failures": []
     },
@@ -739,7 +745,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.7093066151645212,
+      "min_veh_veh_m": 0.7034609084844456,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -800,7 +806,7 @@
       "occl_err": 0,
       "clr_err": 0,
       "min_veh_veh_m": 0.6900978065185016,
-      "min_veh_vru_m": null,
+      "min_veh_vru_m": 7.933463126432095,
       "tight_exception": false,
       "failures": []
     },
@@ -859,8 +865,8 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.7075466198578508,
-      "min_veh_vru_m": 2.782850806851044,
+      "min_veh_veh_m": 0.7078193307742556,
+      "min_veh_vru_m": 2.956447244424824,
       "tight_exception": false,
       "failures": []
     },

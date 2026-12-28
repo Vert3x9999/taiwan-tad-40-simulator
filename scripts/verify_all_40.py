@@ -1180,8 +1180,8 @@ def verify_scenario(
                             wrong_way_intrusions += 1
                             if len(failures) < 16:
                                 failures.append(f"({code}, {pol}, f={f_idx}, {id_a}, wrong_way_NS) xmax={b_a[2]:.2f}>0")
-            elif code in ("S04", "S08", "S17", "S22", "S23", "S26", "S19", "S21", "S30", "S38"):
-                center_y = {"S19": 6.05, "S21": 6.05, "S30": 5.125, "S38": 5.65}.get(code, 0.0)
+            elif code in ("S04", "S08", "S17", "S22", "S23", "S26", "S19", "S21", "S27", "S28", "S30", "S38"):
+                center_y = 0.0
                 for id_a, atype_a, poly_a, b_a, _ in dyn_polys:
                     if atype_a in VRU_TYPES:
                         continue
@@ -1991,6 +1991,26 @@ def evaluate_ledger_checks(
             reg040_errs.append(f"SimulationStage.tsx missing {tok}")
     add("REG-040", "PASS" if not reg040_errs else "FAIL", "5-axis live scenario parameter matrix maintaining 40 core scenarios", reg040_errs)
 
+    # REG-043 (Self-Learned): Genuine 3D parameter-driven scene/trajectory updates (S34/S20/S24/S36/alleys/S40),
+    # InstancedMesh count keys & IBL refresh, and strict center=0 symmetric two-way arterial widths (< 0.02m error)
+    reg043_errs: list[str] = list(metrics.get("reg043_errors") or [])
+    sp_props_path = ROOT / "web" / "src" / "scene" / "models" / "StreetPropsInstanced.tsx"
+    if sp_props_path.exists():
+        sp_props_src = sp_props_path.read_text(encoding="utf-8")
+        for tok in ('key={`jb-body-${count}`}', 'key={`bar-board-${barricades.length}`}', 'CrashHazardLightsInstanced', 'WarningTrianglesInstanced'):
+            if tok not in sp_props_src:
+                reg043_errs.append(f"StreetPropsInstanced.tsx missing {tok}")
+    if 'key={`env-${climate.time_of_day}-${climate.weather}-${theme}`}' not in wc_src:
+        reg043_errs.append("WeatherClimateRig.tsx <Environment> missing dynamic climate key")
+    if 'sceneVariantKey' not in stage_src:
+        reg043_errs.append("SimulationStage.tsx missing sceneVariantKey clean-reset binding")
+    add(
+        "REG-043",
+        "PASS" if not reg043_errs else "FAIL",
+        "Real 3D param-driven variants (S34/S20/S24/S36/alleys/S40), InstancedMesh buffer keys & center=0 road symmetry",
+        reg043_errs,
+    )
+
     return checks
 
 
@@ -2349,6 +2369,7 @@ def main() -> int:
     reg034_errors: list[str] = []
     reg035_errors: list[str] = []
     reg038_errors: list[str] = []
+    reg043_errors: list[str] = []
     highway_gore_is_white = False
     tunnel_pillar_road_clipping_count = 0
     overhaul_errors: list[str] = []
@@ -2724,6 +2745,107 @@ def main() -> int:
         if brake_frames < 5:
             reg038_errors.append(f"{hw_code} lacks cascading brake-light dynamics (brake_frames={brake_frames} < 5)")
 
+    # REG-043: Verify genuine 3D param variants (S34 severity, S20 density, S24/S36 workzone, S05/S06/S09/S40 opponent)
+    # AND strict center=0 symmetry (< 0.02m error) on two-way arterial roads
+    s34_g = road_geoms.get("S34") or {}
+    s34_tp = TRAJ_DIR / "S34.json"
+    if s34_g and s34_tp.exists():
+        s34_t = load_json(s34_tp)
+        s34_vars = s34_g.get("severity_variants") or {}
+        s34_modes = s34_t.get("severity_modes") or {}
+        for sk in ("minor", "moderate", "severe"):
+            if sk not in s34_vars or sk not in s34_modes:
+                reg043_errors.append(f"S34 missing severity mode '{sk}'")
+                continue
+            sm = s34_modes[sk]
+            sv = s34_vars[sk]
+            if sk == "severe":
+                atypes = {str(a.get("type", "")) for a in (sm.get("actors") or [])}
+                if "ambulance" not in atypes or "fire_truck" not in atypes:
+                    reg043_errors.append(f"S34 severe missing ambulance/fire_truck: {sorted(atypes)}")
+            verify_variant_zero_collision(
+                f"S34[{sk}]", s34_g, sv, sm.get("actors") or [], sm.get("policies") or {}, reg043_errors
+            )
+    else:
+        reg043_errors.append("S34 geometry or trajectory missing")
+
+    s20_g = road_geoms.get("S20") or {}
+    s20_tp = TRAJ_DIR / "S20.json"
+    if s20_g and s20_tp.exists():
+        s20_t = load_json(s20_tp)
+        d20_modes = s20_t.get("density_modes") or {}
+        if "low" not in d20_modes or "high" not in d20_modes:
+            reg043_errors.append("S20 missing low/high density_modes")
+        else:
+            n_lo = len(d20_modes["low"].get("actors") or [])
+            n_hi = len(d20_modes["high"].get("actors") or [])
+            if not (n_lo <= 4 and n_hi >= 6 and n_hi > n_lo):
+                reg043_errors.append(f"S20 density actor counts not distinct (low={n_lo}, high={n_hi})")
+            verify_variant_zero_collision(
+                "S20[low]", s20_g, {}, d20_modes["low"].get("actors") or [], d20_modes["low"].get("policies") or {}, reg043_errors
+            )
+
+    for wz_code in ("S24", "S36"):
+        wz_g = road_geoms.get(wz_code) or {}
+        wz_tp = TRAJ_DIR / f"{wz_code}.json"
+        if not wz_g or not wz_tp.exists():
+            reg043_errors.append(f"{wz_code} missing geometry/trajectory")
+            continue
+        wz_t = load_json(wz_tp)
+        w_vars = wz_g.get("workzone_variants") or {}
+        w_modes = wz_t.get("workzone_modes") or {}
+        if "single_side" not in w_vars or "severe_block" not in w_vars or "severe_block" not in w_modes:
+            reg043_errors.append(f"{wz_code} missing workzone_variants/workzone_modes")
+        else:
+            n_single = len(w_vars["single_side"].get("static_props") or [])
+            n_severe = len(w_vars["severe_block"].get("static_props") or [])
+            if n_severe <= n_single:
+                reg043_errors.append(f"{wz_code} severe_block prop count ({n_severe}) <= single_side ({n_single})")
+            verify_variant_zero_collision(
+                f"{wz_code}[severe_block]",
+                wz_g,
+                w_vars["severe_block"],
+                w_modes["severe_block"].get("actors") or [],
+                w_modes["severe_block"].get("policies") or {},
+                reg043_errors,
+            )
+
+    # Verify S40 non_yielding: fixed_priority triggers deadlock while ehmi_intent triggers EGO active reverse!
+    s40_tp = TRAJ_DIR / "S40.json"
+    if s40_tp.exists():
+        s40_ny = (load_json(s40_tp).get("opponent_modes") or {}).get("non_yielding") or {}
+        fp_ny = s40_ny.get("fixed_priority") or {}
+        ehmi_ny = s40_ny.get("ehmi_intent") or {}
+        fp_has_dl = fp_ny.get("end_state") == "deadlock_timeout" or any(
+            len(fr.get("wait_edges") or []) > 0 for fr in (fp_ny.get("frames") or [])
+        )
+        ehmi_has_rev = any(
+            e.get("id") == "EGO" and (e.get("reverse") or float(e.get("speed", 0.0)) < -0.1)
+            for fr in (ehmi_ny.get("frames") or [])
+            for e in (fr.get("entities") or [])
+        )
+        if not fp_has_dl:
+            reg043_errors.append("S40 non_yielding fixed_priority did not trigger deadlock")
+        if not ehmi_has_rev:
+            reg043_errors.append("S40 non_yielding ehmi_intent did not trigger EGO reverse breakout")
+
+    for alley_code in ("S05", "S06", "S09"):
+        a_tp = TRAJ_DIR / f"{alley_code}.json"
+        if a_tp.exists():
+            a_om = load_json(a_tp).get("opponent_modes") or {}
+            if "non_yielding" not in a_om:
+                reg043_errors.append(f"{alley_code} missing opponent_modes.non_yielding")
+
+    # Verify strict center=0 symmetric bounds (|minY + maxY| < 0.02m) on all symmetric two-way arterials
+    for sym_code in ("S04", "S08", "S19", "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S30", "S36", "S38"):
+        sg = road_geoms.get(sym_code) or {}
+        d_poly = ensure_valid_polygon(sg.get("drivable_polygon", []), sg.get("drivable_holes") or [])
+        if not d_poly.is_empty:
+            _, min_y, _, max_y = d_poly.bounds
+            asym = abs(min_y + max_y)
+            if asym >= 0.02:
+                reg043_errors.append(f"{sym_code} two-way road asymmetric about center=0: minY={min_y:.3f}, maxY={max_y:.3f} (diff={asym:.3f}m)")
+
     # Static source-code verification of frontend prohibition, white highway gore & zero-clipping guards
     if SIGNALS_RIG_PATH.exists():
         sig_src = SIGNALS_RIG_PATH.read_text(encoding="utf-8")
@@ -2900,6 +3022,7 @@ def main() -> int:
         and s39_density_modes_ok
         and s25_severity_modes_ok
         and len(reg038_errors) == 0
+        and len(reg043_errors) == 0
         and highway_merge_from_right_side
         and highway_gore_is_white
         and unfinished_mid_road_ego_count == 0
@@ -2949,6 +3072,7 @@ def main() -> int:
         "reg034_errors": reg034_errors,
         "reg035_errors": reg035_errors,
         "reg038_errors": reg038_errors,
+        "reg043_errors": reg043_errors,
         "highway_gore_is_white": highway_gore_is_white,
         "double_roundabout_count": double_roundabout_count,
         "spiral_parking_elevation_delta_m": spiral_parking_elevation_delta_m,

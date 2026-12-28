@@ -26,6 +26,7 @@ export interface VehicleModelsProps {
   palette: ScenePalette;
   climate: ClimateProfile;
   theme?: ThemeMode;
+  variantKey?: string;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
@@ -658,6 +659,7 @@ export function VehicleModels({
   palette,
   climate,
   theme = 'dark',
+  variantKey = '',
   onHoverEntity,
 }: VehicleModelsProps) {
   const fallbackFrameRef = useRef<SimFrame | null>(frame);
@@ -672,7 +674,7 @@ export function VehicleModels({
     <group name="vehicle-models-root">
       {vehicleActors.map((actor) => (
         <DynamicGlbVehicleActor
-          key={actor.id}
+          key={`${variantKey}:${actor.id}`}
           actor={actor}
           roadGeometry={roadGeometry}
           dimensions={dimensions}

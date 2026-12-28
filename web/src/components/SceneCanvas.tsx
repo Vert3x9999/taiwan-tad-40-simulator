@@ -57,6 +57,7 @@ export interface SceneCanvasProps {
   dimensions: DimensionsConfig | null;
   onHoverEntity: (info: HoveredEntity | null) => void;
   climate?: ClimateProfile | null;
+  sceneVariantKey?: string;
 }
 
 const DEFAULT_BOUNDS: RoadBounds = {
@@ -517,6 +518,7 @@ export function SceneCanvas({
   dimensions,
   onHoverEntity,
   climate,
+  sceneVariantKey = '',
 }: SceneCanvasProps) {
   const palette = SCENE_PALETTES[theme];
   const isStructureShowcase = useMemo(() => {
@@ -732,6 +734,7 @@ export function SceneCanvas({
 
                 {/* Anti-clipping EGO Planned Path Ribbon along actual future trajectory */}
                 <PathRibbon
+                  key={`ribbon-${sceneVariantKey}`}
                   egoLength={egoDim.length}
                   egoWidth={egoDim.width}
                   roadGeometry={roadGeometry}
@@ -760,6 +763,7 @@ export function SceneCanvas({
                     palette={palette}
                     climate={activeClimate}
                     theme={theme}
+                    variantKey={sceneVariantKey}
                   />
                   <VehicleModels
                     actors={actors}
@@ -769,6 +773,7 @@ export function SceneCanvas({
                     palette={palette}
                     climate={activeClimate}
                     theme={theme}
+                    variantKey={sceneVariantKey}
                     onHoverEntity={onHoverEntity}
                   />
                   <VruModels
@@ -779,6 +784,7 @@ export function SceneCanvas({
                     palette={palette}
                     climate={activeClimate}
                     theme={theme}
+                    variantKey={sceneVariantKey}
                     onHoverEntity={onHoverEntity}
                   />
                 </Suspense>

@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-28T10:25:42+08:00",
+  "updated_at": "2026-12-28T12:30:53+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -740,7 +740,12 @@
         "clear_width_m": 2.9,
         "lane_width_m": 2.9,
         "lane_count": 2
-      }
+      },
+      "opponent_modes": [
+        "yielding",
+        "non_yielding"
+      ],
+      "opponent_mode": "yielding"
     },
     {
       "id": "S06_rain_night_tint",
@@ -872,7 +877,12 @@
         "clear_width_m": 3.1,
         "lane_width_m": 3.15,
         "lane_count": 2
-      }
+      },
+      "opponent_modes": [
+        "yielding",
+        "non_yielding"
+      ],
+      "opponent_mode": "yielding"
     },
     {
       "id": "S07_tunnel_luminance",
@@ -1242,7 +1252,12 @@
         "clear_width_m": 2.7,
         "lane_width_m": 2.7,
         "lane_count": 2
-      }
+      },
+      "opponent_modes": [
+        "yielding",
+        "non_yielding"
+      ],
+      "opponent_mode": "yielding"
     },
     {
       "id": "S10_multi_leg_junction",
@@ -2440,7 +2455,7 @@
       "source_title": "交通部道安總動員：機車與高齡族群交通事故統計分析",
       "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
       "template_id": "scooter_arterial_3lane",
-      "template_label": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+      "template_label": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
       "weather_tint": "dusk",
       "default_policy": "cost_backoff",
       "default_ehmi": false,
@@ -2478,10 +2493,10 @@
       ],
       "road_spec": {
         "road_class": "urban_mixed",
-        "clear_width_m": 8.9,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
-        "summary_en": "Urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes) with 0.72 m filtering scooters"
+        "summary": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+        "summary_en": "Symmetric 6-lane urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way) with 0.72 m filtering scooters"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -2501,9 +2516,9 @@
       "road_blueprint": {
         "blueprint_id": "scooter_arterial_3lane",
         "road_class": "urban_mixed",
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -2518,7 +2533,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "daf974a189f88ca2",
+      "fingerprint": "61fc28f6940535e5",
       "tw_markings": [
         "two_stage_turn_box",
         "no_motorcycle_lane",
@@ -2542,16 +2557,16 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 3.2,
-        "cleared_s": 7.5,
-        "exit_fade_start_s": 11.2,
+        "cleared_s": 7.7,
+        "exit_fade_start_s": 11.3,
         "special_event_s": 3.5,
         "special_event_key": "micro_ebike"
       },
       "road_width_spec": {
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {
@@ -2676,7 +2691,12 @@
         "lane_width_m": 3.65,
         "lane_count": 3
       },
-      "highway_subcategory": "stop_and_go_wave"
+      "highway_subcategory": "stop_and_go_wave",
+      "density_modes": [
+        "low",
+        "high"
+      ],
+      "default_density": "high"
     },
     {
       "id": "S21_two_stage_left_overflow",
@@ -2701,7 +2721,7 @@
       "source_title": "U-CAR：高雄及台北市區汽機車混流與機車密集區測試項目",
       "source_url": "https://www.u-car.com.tw/headline.asp?headlineid=72887",
       "template_id": "scooter_waiting_box_junction",
-      "template_label": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+      "template_label": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
       "weather_tint": "rain",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -2739,10 +2759,10 @@
       ],
       "road_spec": {
         "road_class": "urban_mixed",
-        "clear_width_m": 8.9,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
-        "summary_en": "Urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes) with 0.72 m filtering scooters"
+        "summary": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+        "summary_en": "Symmetric 6-lane urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way) with 0.72 m filtering scooters"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -2762,9 +2782,9 @@
       "road_blueprint": {
         "blueprint_id": "scooter_waiting_box_junction",
         "road_class": "urban_mixed",
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -2777,7 +2797,7 @@
         "sedan": 1,
         "suv": 1
       },
-      "fingerprint": "7dda67c40de798e9",
+      "fingerprint": "9d9a73cb710fc3e2",
       "tw_markings": [
         "two_stage_turn_box",
         "no_motorcycle_lane",
@@ -2794,17 +2814,17 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 4.8,
+        "yield_trigger_s": 5.3,
         "cleared_s": 11.8,
         "exit_fade_start_s": 15.4,
         "special_event_s": 5.8,
         "special_event_key": "two_stage_turn_box"
       },
       "road_width_spec": {
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {
@@ -3209,7 +3229,12 @@
         "clear_width_m": 3.75,
         "lane_width_m": 3.75,
         "lane_count": 1
-      }
+      },
+      "workzone_scales": [
+        "single_side",
+        "severe_block"
+      ],
+      "default_workzone_scale": "single_side"
     },
     {
       "id": "S25_workzone_flagger",
@@ -3497,7 +3522,7 @@
       "source_title": "新北市政府警察局：路邊違規臨停壓縮車道與人車混流風險分析",
       "source_url": "https://www.police.ntpc.gov.tw/dl-34080-0ced281d-2035-4c29-a594-17fc2b6f8f42.html",
       "template_id": "double_parked_arterial",
-      "template_label": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+      "template_label": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
       "weather_tint": "glare",
       "default_policy": "cost_backoff",
       "default_ehmi": false,
@@ -3535,10 +3560,10 @@
       ],
       "road_spec": {
         "road_class": "urban_mixed",
-        "clear_width_m": 8.9,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
-        "summary_en": "Urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes) with 0.72 m filtering scooters"
+        "summary": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+        "summary_en": "Symmetric 6-lane urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way) with 0.72 m filtering scooters"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -3558,9 +3583,9 @@
       "road_blueprint": {
         "blueprint_id": "double_parked_arterial",
         "road_class": "urban_mixed",
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -3577,7 +3602,7 @@
         "sedan": 1,
         "taxi": 1
       },
-      "fingerprint": "d572553c6d53bd34",
+      "fingerprint": "e24e25dddb731454",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
@@ -3604,10 +3629,10 @@
         "special_event_key": "dooring_event"
       },
       "road_width_spec": {
-        "total_width_m": 13.4,
-        "clear_width_m": 8.9,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {
@@ -3633,7 +3658,7 @@
       "source_title": "交通部道安總動員：機車事故肇因與混流熱點統計",
       "source_url": "https://roadsafety.tw/AccOrder?Order=Age&type=%E6%A9%9F%E8%BB%8A",
       "template_id": "arcade_counterflow_curb_28",
-      "template_label": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+      "template_label": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
       "weather_tint": "rain_night",
       "default_policy": "fixed_priority",
       "default_ehmi": false,
@@ -3671,10 +3696,10 @@
       ],
       "road_spec": {
         "road_class": "urban_mixed",
-        "clear_width_m": 8.9,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區汽機車混流幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
-        "summary_en": "Urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes) with 0.72 m filtering scooters"
+        "summary": "對稱雙向六線市區混流幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），0.72m 機車鑽行切入",
+        "summary_en": "Symmetric 6-lane urban mixed arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way) with 0.72 m filtering scooters"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -3694,9 +3719,9 @@
       "road_blueprint": {
         "blueprint_id": "arcade_counterflow_curb_28",
         "road_class": "urban_mixed",
-        "total_width_m": 13.8,
-        "clear_width_m": 8.9,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -3711,7 +3736,7 @@
         "sedan": 1,
         "work_truck": 1
       },
-      "fingerprint": "472f5bcff968a53d",
+      "fingerprint": "1d72f2f28cf148e5",
       "tw_markings": [
         "two_stage_turn_box",
         "scooter_stop_box",
@@ -3742,10 +3767,10 @@
         "special_event_key": "double_parking_bypass"
       },
       "road_width_spec": {
-        "total_width_m": 13.8,
-        "clear_width_m": 8.9,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {
@@ -3909,7 +3934,7 @@
       "source_title": "今周刊：TAD 在台路測安全監理、Level 2 責任與突發事件通報規範",
       "source_url": "https://www.businesstoday.com.tw/article/category/183027/post/202612240045/",
       "template_id": "emergency_boulevard_wide",
-      "template_label": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
+      "template_label": "對稱雙向六線市區幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
       "weather_tint": "dusk",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -3947,10 +3972,10 @@
       ],
       "road_spec": {
         "road_class": "urban_arterial",
-        "clear_width_m": 13.1,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
-        "summary_en": "Urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes), emergency rescue corridor"
+        "summary": "對稱雙向六線市區幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
+        "summary_en": "Symmetric 6-lane urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way), emergency rescue corridor"
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
@@ -3970,9 +3995,9 @@
       "road_blueprint": {
         "blueprint_id": "emergency_boulevard_wide",
         "road_class": "urban_arterial",
-        "total_width_m": 13.1,
-        "clear_width_m": 13.1,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -3990,7 +4015,7 @@
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "21790b619b7869c2",
+      "fingerprint": "37df2cd1c13944bd",
       "tw_markings": [
         "yellow_box_junction"
       ],
@@ -4008,10 +4033,10 @@
         "exit_fade_start_s": 9.0
       },
       "road_width_spec": {
-        "total_width_m": 13.1,
-        "clear_width_m": 13.1,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {
@@ -4411,7 +4436,7 @@
       "source_title": "交通部運輸研究所（運研所）：夜間人車互動與車外人機介面（eHMI）研究",
       "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
       "template_id": "freeway_crash_closure_diversion",
-      "template_label": "國道三線外側事故雙車占用與防撞箭頭車封道，含 3.00m 最右側路肩與上游強制向左分流波浪",
+      "template_label": "國道三線事故占用與封道改道（支援輕微路肩故障／中度外線封閉／重大雙線連環＋救護消防進駐三級切換）",
       "weather_tint": "dusk",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -4451,8 +4476,8 @@
         "road_class": "freeway",
         "clear_width_m": 10.95,
         "lane_width_m": 3.65,
-        "summary": "國道三線外側事故雙車占用與防撞箭頭車封道，含 3.00m 最右側路肩與上游強制向左分流波浪",
-        "summary_en": "3-lane freeway outer-lane crash closure with arrow truck, 3.00 m rightmost shoulder & forced upstream left diversion"
+        "summary": "國道三線事故占用與封道改道（支援輕微路肩故障／中度外線封閉／重大雙線連環＋救護消防進駐三級切換）",
+        "summary_en": "3-lane freeway crash closure (3-level severity: minor shoulder breakdown, moderate 1-lane block, severe 2-lane pileup + rescue units)"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
@@ -4488,12 +4513,13 @@
       },
       "actor_manifest": {
         "ego": 1,
+        "flagger": 1,
         "heavy_truck": 1,
         "sedan": 2,
         "suv": 1,
         "taxi": 1
       },
-      "fingerprint": "e44627ccb92d33f1",
+      "fingerprint": "c152e80e84e8227c",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
@@ -4520,7 +4546,13 @@
         "lane_width_m": 3.65,
         "lane_count": 3
       },
-      "highway_subcategory": "crash_lane_closure"
+      "highway_subcategory": "crash_lane_closure",
+      "crash_severities": [
+        "minor",
+        "moderate",
+        "severe"
+      ],
+      "default_crash_severity": "moderate"
     },
     {
       "id": "S35_underground_ramp_meet",
@@ -4767,7 +4799,12 @@
         "clear_width_m": 3.3,
         "lane_width_m": 3.3,
         "lane_count": 1
-      }
+      },
+      "workzone_scales": [
+        "single_side",
+        "severe_block"
+      ],
+      "default_workzone_scale": "single_side"
     },
     {
       "id": "S37_temple_procession",
@@ -4915,7 +4952,7 @@
       "source_title": "交通部道安總動員：高齡與弱勢用路人保護統計快覽",
       "source_url": "https://roadsafety.tw/Dashboard/Custom?type=%E7%B5%B1%E8%A8%88%E5%BF%AB%E8%A6%BD",
       "template_id": "hospital_er_dropoff",
-      "template_label": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
+      "template_label": "對稱雙向六線市區幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
       "weather_tint": "rain_night",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -4953,10 +4990,10 @@
       ],
       "road_spec": {
         "road_class": "urban_arterial",
-        "clear_width_m": 14.5,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "summary": "市區幹道（3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
-        "summary_en": "Urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter lanes), emergency rescue corridor"
+        "summary": "對稱雙向六線市區幹道（雙向各 3.25m 快車 + 3.75m 混合 + 1.90m 機車道），救護車緊急避讓通道",
+        "summary_en": "Symmetric 6-lane urban arterial (3.25 m fast + 3.75 m mixed + 1.90 m scooter each way), emergency rescue corridor"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
@@ -4976,9 +5013,9 @@
       "road_blueprint": {
         "blueprint_id": "hospital_er_dropoff",
         "road_class": "urban_arterial",
-        "total_width_m": 14.5,
-        "clear_width_m": 14.5,
-        "lane_count": 4,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
+        "lane_count": 6,
         "has_forbidden_zone": false
       },
       "prop_manifest": {
@@ -4995,7 +5032,7 @@
         "sedan": 1,
         "taxi": 2
       },
-      "fingerprint": "a36c4ad164d8a869",
+      "fingerprint": "7406e2de85bad91b",
       "tw_markings": [
         "yellow_box_junction",
         "green_crosswalk_refuge"
@@ -5015,10 +5052,10 @@
         "exit_fade_start_s": 9.8
       },
       "road_width_spec": {
-        "total_width_m": 14.5,
-        "clear_width_m": 14.5,
+        "total_width_m": 17.8,
+        "clear_width_m": 17.8,
         "lane_width_m": 3.75,
-        "lane_count": 4
+        "lane_count": 6
       }
     },
     {

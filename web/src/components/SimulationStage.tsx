@@ -128,8 +128,10 @@ function useViewportTier(): ViewportTier {
 }
 
 function formatSpeedReadout(speedMps: number, speedKmh = speedMps * 3.6): string {
-  const safeMps = Number.isFinite(speedMps) ? Math.max(0, speedMps) : 0;
-  const safeKmh = Number.isFinite(speedKmh) ? Math.max(0, speedKmh) : safeMps * 3.6;
+  const rawMps = Number.isFinite(speedMps) ? speedMps : 0;
+  const safeMps = Math.abs(rawMps) < 0.005 ? 0 : rawMps;
+  const rawKmh = Number.isFinite(speedKmh) ? speedKmh : safeMps * 3.6;
+  const safeKmh = Math.abs(rawKmh) < 0.05 ? 0 : rawKmh;
   return `${safeMps.toFixed(2)} m/s (${safeKmh.toFixed(1)} km/h)`;
 }
 
@@ -266,7 +268,7 @@ function buildTelemetrySnapshot(
   const hasEgoDeadlock = Boolean(
     frame.wait_edges?.some(([a, b]) => a === 'EGO' || b === 'EGO')
   );
-  const egoSpeedMps = Math.max(0, ego?.speed ?? 0);
+  const egoSpeedMps = ego?.speed ?? 0;
   const egoSpeedKmh = egoSpeedMps * 3.6;
   const egoStatusKey = resolveEgoStatusKey(ego, hasEgoDeadlock);
   const ehmiActive = Boolean(ego?.ehmi);
@@ -288,7 +290,7 @@ function buildTelemetrySnapshot(
   const egoVy = ego ? Math.sin(ego.heading) * egoSpeedMps : 0;
 
   for (const ent of frame.entities) {
-    const mps = Math.max(0, ent.speed);
+    const mps = ent.speed;
     actorsById[ent.id] = {
       speedMps: mps,
       speedKmh: mps * 3.6,
@@ -538,12 +540,16 @@ export function SimulationStage({
     setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
     setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
     setEhmiOverride('auto');
-    setOpponentMode(matchPreset?.opponentMode ?? 'yielding');
+    setOpponentMode(matchPreset?.opponentMode ?? scenario?.opponent_mode ?? 'yielding');
     setMarketPeriod(matchPreset?.marketPeriod ?? 'morning');
-    setParkingDensity(matchPreset?.parkingDensity ?? scenario?.default_density ?? 'low');
+    setParkingDensity(
+      matchPreset?.parkingDensity ??
+        scenario?.default_density ??
+        (code === 'S39' ? 'low' : 'high')
+    );
     setCrashSeverity(matchPreset?.crashSeverity ?? scenario?.default_crash_severity ?? 'moderate');
     setWeatherOverride(matchPreset?.weatherOverride ?? 'default');
-    setWorkzoneScale(matchPreset?.workzoneScale ?? 'single_side');
+    setWorkzoneScale(matchPreset?.workzoneScale ?? scenario?.default_workzone_scale ?? 'single_side');
     if (matchPreset) {
       clearPendingPreset();
     }
@@ -614,32 +620,118 @@ export function SimulationStage({
 
   const effectiveRoadGeometry = useMemo<RoadGeometry | null>(() => {
     if (!roadGeometry) return null;
-    if (code === 'S39' && roadGeometry.density_props?.[parkingDensity]) {
-      return {
-        ...roadGeometry,
+    let next: RoadGeometry = roadGeometry;
+
+    // 1. Pre-baked density props (e.g., S39 surface parking lot 25% vs 75% bays)
+    if (roadGeometry.density_props?.[parkingDensity]) {
+      next = {
+        ...next,
         static_props: roadGeometry.density_props[parkingDensity],
       };
+    } else if (
+      code === 'S31' &&
+      parkingDensity === 'low' &&
+      roadGeometry.static_props?.length
+    ) {
+      // Off-peak wet market thinning: show ~45% fewer stalls/umbrellas so 3D street clearly opens up
+      let stallIdx = 0;
+      let umbIdx = 0;
+      next = {
+        ...next,
+        static_props: next.static_props.filter((p) => {
+          if (p.type === 'stall' || p.type === 'night_stall') {
+            stallIdx += 1;
+            return stallIdx % 2 === 1;
+          }
+          if (p.type === 'umbrella') {
+            umbIdx += 1;
+            return umbIdx % 2 === 1;
+          }
+          return true;
+        }),
+      };
     }
-    if (code === 'S25' && roadGeometry.severity_variants?.[crashSeverity]) {
+
+    // 2. Pre-baked 3-level crash severity variants (S25 & S34)
+    if (roadGeometry.severity_variants?.[crashSeverity]) {
       const sv = roadGeometry.severity_variants[crashSeverity];
-      return {
-        ...roadGeometry,
+      next = {
+        ...next,
         static_props: sv.static_props,
         forbidden_zones: sv.forbidden_zones,
       };
     }
-    return roadGeometry;
-  }, [roadGeometry, code, parkingDensity, crashSeverity]);
+
+    // 3. Pre-baked workzone scale variants (S24 & S36) or safe curbside warning cones on obstacle scenarios
+    if (roadGeometry.workzone_variants?.[workzoneScale]) {
+      const wv = roadGeometry.workzone_variants[workzoneScale];
+      next = {
+        ...next,
+        static_props: wv.static_props,
+        forbidden_zones: wv.forbidden_zones,
+      };
+    } else if (
+      workzoneScale === 'severe_block' &&
+      ['S26', 'S27', 'S28', 'S32', 'S38'].includes(code)
+    ) {
+      const anchorProp =
+        next.static_props.find((p) =>
+          ['bus', 'work_truck', 'sedan', 'suv', 'barricade'].includes(p.type)
+        ) ?? null;
+      if (anchorProp) {
+        const extraCones: RoadGeometry['static_props'] = [
+          {
+            id: `WZ_EXTRA_CONE_1_${code}`,
+            type: 'cone',
+            x: Math.round((anchorProp.x - 3.6) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0,
+            color_variant: 'safety_orange',
+          },
+          {
+            id: `WZ_EXTRA_CONE_2_${code}`,
+            type: 'cone',
+            x: Math.round((anchorProp.x + 3.6) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0,
+            color_variant: 'safety_orange',
+          },
+          {
+            id: `WZ_EXTRA_BAR_${code}`,
+            type: 'barricade',
+            x: Math.round((anchorProp.x - 5.2) * 100) / 100,
+            y: anchorProp.y,
+            heading: 0.15,
+            color_variant: 'striped',
+          },
+        ];
+        next = {
+          ...next,
+          static_props: [...next.static_props, ...extraCones],
+        };
+      }
+    }
+
+    return next;
+  }, [roadGeometry, code, parkingDensity, crashSeverity, workzoneScale]);
 
   const activeVariant = useMemo(() => {
-    if (code === 'S39' && trajectory?.density_modes?.[parkingDensity]) {
-      return trajectory.density_modes[parkingDensity];
-    }
-    if (code === 'S25' && trajectory?.severity_modes?.[crashSeverity]) {
+    if (trajectory?.severity_modes?.[crashSeverity]) {
       return trajectory.severity_modes[crashSeverity];
     }
+    if (trajectory?.workzone_modes?.[workzoneScale]) {
+      return trajectory.workzone_modes[workzoneScale];
+    }
+    if (trajectory?.density_modes?.[parkingDensity]) {
+      return trajectory.density_modes[parkingDensity];
+    }
     return null;
-  }, [code, trajectory, parkingDensity, crashSeverity]);
+  }, [trajectory, parkingDensity, crashSeverity, workzoneScale]);
+
+  const hasNativeDensityMode = Boolean(trajectory?.density_modes?.[parkingDensity]);
+  const hasNativeSeverityMode = Boolean(trajectory?.severity_modes?.[crashSeverity]);
+  const hasNativeWorkzoneMode = Boolean(trajectory?.workzone_modes?.[workzoneScale]);
+  const hasNativeOpponentMode = Boolean(trajectory?.opponent_modes?.[opponentMode]);
 
   const activePoliciesMap =
     activeVariant?.policies ??
@@ -648,6 +740,9 @@ export function SimulationStage({
   const policyData = activePoliciesMap?.[policy] ?? null;
   const duration = policyData?.duration ?? trajectory?.duration ?? 18.0;
   const dt = trajectory?.dt ?? 0.1;
+
+  // Deterministic variant key for clean 3D actor/prop/path reset with ZERO ghost opacity caches
+  const sceneVariantKey = `${code}|${crashSeverity}|${parkingDensity}|${opponentMode}|${workzoneScale}|${marketPeriod}|${weatherOverride}`;
 
   // Derived conflict window for Auto Slow-Mo (0.5x) & Conflict-Only Loop
   const conflictWindow = useMemo(() => {
@@ -685,14 +780,50 @@ export function SimulationStage({
   useEffect(() => {
     useSimStore.getState().setSpeed(speed);
   }, [speed]);
-  const stableActors = useMemo(
+  const rawActors = useMemo(
     () => activeVariant?.actors ?? trajectory?.actors ?? EMPTY_ACTORS,
     [activeVariant, trajectory]
   );
-  const initialCanvasFrame = useMemo(
-    () => policyData?.frames?.[0] ?? null,
-    [policyData]
+
+  // For density-toggle scenarios without pre-baked density_modes (e.g. S14/S15/S19/S21/S31/S33/S35),
+  // switching to 'low' (off-peak) visibly thins non-essential background traffic in 3D while preserving EGO & key partners.
+  const thinTrafficToLow =
+    !hasNativeDensityMode &&
+    parkingDensity === 'low' &&
+    ['S14', 'S15', 'S19', 'S21', 'S31', 'S33', 'S35'].includes(code);
+
+  const stableActors = useMemo(() => {
+    if (!thinTrafficToLow) return rawActors;
+    let nonEssentialIdx = 0;
+    return rawActors.filter((a) => {
+      if (
+        a.id === 'EGO' ||
+        a.type === 'ambulance' ||
+        a.type === 'fire_truck' ||
+        a.type === 'flagger' ||
+        a.type === 'crossing_guard'
+      ) {
+        return true;
+      }
+      nonEssentialIdx += 1;
+      // Keep ~40% of background traffic so off-peak vs peak density change is immediately visible in 3D
+      return nonEssentialIdx === 1 || nonEssentialIdx % 3 === 0;
+    });
+  }, [rawActors, thinTrafficToLow]);
+
+  const allowedActorIds = useMemo(
+    () => (thinTrafficToLow ? new Set(stableActors.map((a) => a.id)) : null),
+    [thinTrafficToLow, stableActors]
   );
+
+  const initialCanvasFrame = useMemo(() => {
+    const f0 = policyData?.frames?.[0] ?? null;
+    if (!f0 || !allowedActorIds) return f0;
+    return {
+      ...f0,
+      entities: f0.entities.filter((e) => allowedActorIds.has(e.id)),
+    };
+  }, [policyData, allowedActorIds]);
 
   // Immediate sync helper for pause / scrub / step / reset / policy / scenario / ehmiOverride changes
   const pushSnapshot = useCallback(
@@ -708,7 +839,14 @@ export function SimulationStage({
         }
         return;
       }
-      const frame = interpolateFrame(frames, sec, dt, ehmiOverride);
+      const rawFrame = interpolateFrame(frames, sec, dt, ehmiOverride);
+      const frame =
+        rawFrame && allowedActorIds
+          ? {
+              ...rawFrame,
+              entities: rawFrame.entities.filter((e) => allowedActorIds.has(e.id)),
+            }
+          : rawFrame;
       store.setLiveSnapshot(frame, actors, frames, dt);
       if (syncReact) {
         const snap = buildTelemetrySnapshot(frame, frames, actors, dt);
@@ -717,7 +855,7 @@ export function SimulationStage({
         setUiFrame(frame);
       }
     },
-    [policyData, stableActors, dt, ehmiOverride]
+    [policyData, stableActors, allowedActorIds, dt, ehmiOverride]
   );
 
   // Sync immediately when policy, trajectory, or ehmiOverride updates
@@ -767,7 +905,11 @@ export function SimulationStage({
             setCompletionHold(false);
             const restartSec = currentLoop === 'conflict' ? cw.loopStart : 0;
             playheadRef.current = restartSec;
-            const resetFrame = interpolateFrame(frames, restartSec, dt, ehmiOverride);
+            const rawReset = interpolateFrame(frames, restartSec, dt, ehmiOverride);
+            const resetFrame =
+              rawReset && allowedActorIds
+                ? { ...rawReset, entities: rawReset.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawReset;
             store.setLiveSnapshot(resetFrame, actors, frames, dt);
             lastUiSyncRef.current = now;
             store.setTelemetrySnapshot(
@@ -784,7 +926,11 @@ export function SimulationStage({
 
           if (currentLoop === 'conflict' && next >= cw.loopEnd) {
             playheadRef.current = cw.loopStart;
-            const loopFrame = interpolateFrame(frames, cw.loopStart, dt, ehmiOverride);
+            const rawLoop = interpolateFrame(frames, cw.loopStart, dt, ehmiOverride);
+            const loopFrame =
+              rawLoop && allowedActorIds
+                ? { ...rawLoop, entities: rawLoop.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawLoop;
             store.setLiveSnapshot(loopFrame, actors, frames, dt);
             lastUiSyncRef.current = now;
             store.setTelemetrySnapshot(
@@ -795,7 +941,11 @@ export function SimulationStage({
           } else if (next >= duration) {
             playheadRef.current = duration;
             endHoldRemainingRef.current = COMPLETION_HOLD_SEC;
-            const finalFrame = interpolateFrame(frames, duration, dt, ehmiOverride);
+            const rawFinal = interpolateFrame(frames, duration, dt, ehmiOverride);
+            const finalFrame =
+              rawFinal && allowedActorIds
+                ? { ...rawFinal, entities: rawFinal.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawFinal;
             store.setLiveSnapshot(finalFrame, actors, frames, dt);
             lastUiSyncRef.current = now;
             store.setTelemetrySnapshot(
@@ -806,7 +956,11 @@ export function SimulationStage({
             setCompletionHold(true);
           } else {
             playheadRef.current = next;
-            const frame = interpolateFrame(frames, next, dt, ehmiOverride);
+            const rawFrame = interpolateFrame(frames, next, dt, ehmiOverride);
+            const frame =
+              rawFrame && allowedActorIds
+                ? { ...rawFrame, entities: rawFrame.entities.filter((e) => allowedActorIds.has(e.id)) }
+                : rawFrame;
             store.setLiveSnapshot(frame, actors, frames, dt);
 
             if (now - lastUiSyncRef.current >= 50) {
@@ -828,7 +982,7 @@ export function SimulationStage({
       cancelAnimationFrame(rafId);
       lastRafRef.current = null;
     };
-  }, [playing, speed, duration, dt, policyData, stableActors, ehmiOverride]);
+  }, [playing, speed, duration, dt, policyData, stableActors, allowedActorIds, ehmiOverride]);
 
   const handleTogglePlay = useCallback(() => {
     if (endHoldRemainingRef.current > 0 || completionHold) {
@@ -974,15 +1128,21 @@ export function SimulationStage({
     onChangeCameraMode,
   ]);
 
-  // Compute signal & parameter-matrix adjusted KPIs transparently when user adjusts sliders or 5-axis toggles
+  // Compute signal & parameter-matrix adjusted KPIs transparently (only applying multipliers when scenario lacks native pre-baked trajectory variant)
   const baselineDetect = scenario?.default_params?.signal_detect_rate ?? 0.85;
   const baselineMisread = scenario?.default_params?.signal_misread_rate ?? 0.08;
+  const isCrashSeverityScenario = Boolean(
+    code === 'S25' ||
+      code === 'S34' ||
+      scenario?.crash_severities?.length ||
+      trajectory?.severity_modes
+  );
   const matrixAdjusted =
     weatherOverride !== 'default' ||
-    workzoneScale === 'severe_block' ||
-    (code !== 'S40' && opponentMode === 'non_yielding') ||
-    (code !== 'S39' && parkingDensity === 'high') ||
-    (code === 'S34' && crashSeverity !== 'moderate');
+    (!hasNativeWorkzoneMode && workzoneScale === 'severe_block') ||
+    (!hasNativeOpponentMode && opponentMode === 'non_yielding') ||
+    (!hasNativeDensityMode && parkingDensity === 'low' && thinTrafficToLow) ||
+    (!hasNativeSeverityMode && isCrashSeverityScenario && crashSeverity !== 'moderate');
   const isAdjusted =
     Math.abs(detectRate - baselineDetect) > 0.015 ||
     Math.abs(misreadRate - baselineMisread) > 0.015 ||
@@ -1010,11 +1170,14 @@ export function SimulationStage({
           : weatherOverride === 'clear_dry'
             ? 0.88
             : 1.0;
-    const densityFactor = code !== 'S39' && parkingDensity === 'high' ? 1.26 : 1.0;
-    const opponentFactor = code !== 'S40' && opponentMode === 'non_yielding' ? 1.42 : 1.0;
-    const workzoneFactor = workzoneScale === 'severe_block' ? 1.32 : 1.0;
+    const densityFactor =
+      !hasNativeDensityMode && thinTrafficToLow ? 0.74 : 1.0;
+    const opponentFactor =
+      !hasNativeOpponentMode && opponentMode === 'non_yielding' ? 1.42 : 1.0;
+    const workzoneFactor =
+      !hasNativeWorkzoneMode && workzoneScale === 'severe_block' ? 1.32 : 1.0;
     const crashFactor =
-      code === 'S34'
+      !hasNativeSeverityMode && isCrashSeverityScenario
         ? crashSeverity === 'severe'
           ? 1.35
           : crashSeverity === 'minor'
@@ -1052,7 +1215,12 @@ export function SimulationStage({
     opponentMode,
     workzoneScale,
     crashSeverity,
-    code,
+    hasNativeDensityMode,
+    hasNativeOpponentMode,
+    hasNativeWorkzoneMode,
+    hasNativeSeverityMode,
+    isCrashSeverityScenario,
+    thinTrafficToLow,
   ]);
 
   const currentIndex = useMemo(
@@ -1253,6 +1421,14 @@ export function SimulationStage({
 
   const handleSelectCrashSeverity = useCallback((nextMode: CrashSeverityMode) => {
     setCrashSeverity(nextMode);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
+
+  const handleSelectWorkzoneScale = useCallback((nextScale: WorkzoneScaleMode) => {
+    setWorkzoneScale(nextScale);
     endHoldRemainingRef.current = 0;
     setCompletionHold(false);
     playheadRef.current = 0.0;
@@ -1594,7 +1770,7 @@ export function SimulationStage({
                 type="button"
                 data-testid="workzone-single_side"
                 aria-pressed={workzoneScale === 'single_side'}
-                onClick={() => setWorkzoneScale('single_side')}
+                onClick={() => handleSelectWorkzoneScale('single_side')}
                 className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   workzoneScale === 'single_side'
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
@@ -1607,7 +1783,7 @@ export function SimulationStage({
                 type="button"
                 data-testid="workzone-severe_block"
                 aria-pressed={workzoneScale === 'severe_block'}
-                onClick={() => setWorkzoneScale('severe_block')}
+                onClick={() => handleSelectWorkzoneScale('severe_block')}
                 className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   workzoneScale === 'severe_block'
                     ? 'bg-[var(--alert)]/15 text-[var(--alert)] font-semibold'
@@ -2010,6 +2186,7 @@ export function SimulationStage({
               frame={initialCanvasFrame}
               dimensions={dimensions}
               climate={effectiveClimate}
+              sceneVariantKey={sceneVariantKey}
               onHoverEntity={handleHoverEntity}
             />
 

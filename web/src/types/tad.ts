@@ -403,6 +403,8 @@ export interface ScenarioMeta {
   default_density?: ParkingDensityMode;
   crash_severities?: CrashSeverityMode[];
   default_crash_severity?: CrashSeverityMode;
+  workzone_scales?: WorkzoneScaleMode[];
+  default_workzone_scale?: WorkzoneScaleMode;
   highway_subcategory?: HighwaySubcategory;
   source_id?: string;
   source_title: string;
@@ -522,6 +524,10 @@ export interface RoadGeometry {
     CrashSeverityMode,
     { static_props: StaticProp[]; forbidden_zones: ForbiddenZone[] }
   >;
+  workzone_variants?: Record<
+    WorkzoneScaleMode,
+    { static_props: StaticProp[]; forbidden_zones: ForbiddenZone[] }
+  >;
   meter_annotations: MeterAnnotation[];
   tw_markings?: TwMarkingItem[];
   tw_signals?: TwSignalItem[];
@@ -633,6 +639,8 @@ export interface ScenarioTrajectoryFile {
   density_modes?: Record<ParkingDensityMode, ScenarioTrajectoryVariant>;
   crash_severity?: CrashSeverityMode;
   severity_modes?: Record<CrashSeverityMode, ScenarioTrajectoryVariant>;
+  workzone_scale?: WorkzoneScaleMode;
+  workzone_modes?: Record<WorkzoneScaleMode, ScenarioTrajectoryVariant>;
 }
 
 export interface SampleResultRow {

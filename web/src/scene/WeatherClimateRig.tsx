@@ -562,7 +562,12 @@ function WeatherPrecipitation({
   return (
     <group name="weather-precipitation">
       {count > 0 && (
-        <instancedMesh ref={rainMeshRef} args={[undefined, undefined, count]} frustumCulled={false}>
+        <instancedMesh
+          key={`rain-${count}`}
+          ref={rainMeshRef}
+          args={[undefined, undefined, count]}
+          frustumCulled={false}
+        >
           <cylinderGeometry args={[rainRadius * 0.6, rainRadius, 1.0, 4, 1, true]} />
           <meshBasicMaterial
             color={palette.rainColor}
@@ -574,7 +579,12 @@ function WeatherPrecipitation({
       )}
 
       {splashes.length > 0 && (
-        <instancedMesh ref={splashMeshRef} args={[undefined, undefined, splashes.length]} frustumCulled={false}>
+        <instancedMesh
+          key={`splash-${splashes.length}`}
+          ref={splashMeshRef}
+          args={[undefined, undefined, splashes.length]}
+          frustumCulled={false}
+        >
           <ringGeometry args={[0.76, 1.0, 12]} />
           <meshBasicMaterial
             color={palette.rainColor}
@@ -587,7 +597,12 @@ function WeatherPrecipitation({
       )}
 
       {debrisCount > 0 && (
-        <instancedMesh ref={debrisMeshRef} args={[undefined, undefined, debrisCount]} frustumCulled={false}>
+        <instancedMesh
+          key={`debris-${debrisCount}`}
+          ref={debrisMeshRef}
+          args={[undefined, undefined, debrisCount]}
+          frustumCulled={false}
+        >
           <planeGeometry args={[1, 1]} />
           <meshStandardMaterial
             color={theme === 'dark' ? '#9C9482' : '#7A7262'}
@@ -911,8 +926,12 @@ export function WeatherClimateRig({
 
   return (
     <group name="weather-climate-rig">
-      {/* Studio IBL Environment with 3 procedural Lightformers (ZERO external HDR fetch) */}
-      <Environment resolution={envResolution} frames={1}>
+      {/* Studio IBL Environment with 3 procedural Lightformers (ZERO external HDR fetch); keyed so live weather/period overrides refresh IBL */}
+      <Environment
+        key={`env-${climate.time_of_day}-${climate.weather}-${theme}`}
+        resolution={envResolution}
+        frames={1}
+      >
         <Lightformer
           form="rect"
           intensity={preset.lightformerIntensity}

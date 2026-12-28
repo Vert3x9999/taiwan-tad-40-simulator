@@ -24,6 +24,7 @@ export interface StreetPropsInstancedProps {
   palette: ScenePalette;
   climate: ClimateProfile;
   theme?: ThemeMode;
+  variantKey?: string;
 }
 
 /** Low-saturation produce crate variation palette for Taiwan wet market stalls. */
@@ -421,6 +422,7 @@ function JerseyBarriersInstanced({
   return (
     <group name="jersey-barriers-instanced">
       <instancedMesh
+        key={`jb-body-${count}`}
         ref={bodyRef}
         args={[geom, undefined, count]}
         castShadow
@@ -428,13 +430,154 @@ function JerseyBarriersInstanced({
       >
         <meshStandardMaterial color={palette.barrierConcrete} roughness={0.86} />
       </instancedMesh>
-      <instancedMesh ref={markerRef} args={[undefined, undefined, count]}>
+      <instancedMesh key={`jb-marker-${count}`} ref={markerRef} args={[undefined, undefined, count]}>
         <boxGeometry args={[1, 1, 1]} />
         <meshStandardMaterial
           color={palette.ehmi}
           emissive={palette.ehmi}
           emissiveIntensity={0.45}
         />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/** Pulsing double-amber hazard beacons on crashed vehicles (color_variant === 'crash_hazard'), zero material.clone() in useFrame */
+function CrashHazardLightsInstanced({
+  items,
+  roadGeometry,
+  dimensions,
+}: {
+  items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
+  dimensions: DimensionsConfig | null;
+}) {
+  const count = items.length;
+  const beaconRef = useRef<THREE.InstancedMesh>(null);
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  useLayoutEffect(() => {
+    if (count === 0 || !beaconRef.current) return;
+    const m = new THREE.Matrix4();
+    items.forEach((p, i) => {
+      const def = getMetricDim(dimensions, p.type, {
+        length: 4.55,
+        width: 1.85,
+        height: 1.5,
+      });
+      const L = p.length ?? def.length;
+      const W = p.width ?? def.width;
+      const H = p.height ?? def.height;
+      const yLamp = Math.min(0.88, H * 0.44);
+      const corners: [number, number, number][] = [
+        [L * 0.48, yLamp, -W * 0.41],
+        [L * 0.48, yLamp, W * 0.41],
+        [-L * 0.48, yLamp, -W * 0.41],
+        [-L * 0.48, yLamp, W * 0.41],
+      ];
+      corners.forEach((cPos, ci) => {
+        composePropMatrix(m, p, cPos, [0.12, 0.08, 0.14], undefined, roadGeometry);
+        beaconRef.current?.setMatrixAt(i * 4 + ci, m);
+      });
+    });
+    beaconRef.current.instanceMatrix.needsUpdate = true;
+  }, [items, count, roadGeometry, dimensions]);
+
+  useFrame((state) => {
+    if (!matRef.current || count === 0) return;
+    const on = Math.sin(state.clock.elapsedTime * Math.PI * 3.0) > 0;
+    matRef.current.emissiveIntensity = on ? 2.6 : 0.18;
+  });
+
+  if (count === 0) return null;
+  return (
+    <instancedMesh
+      key={`crash-hazard-lights-${count}`}
+      ref={beaconRef}
+      args={[undefined, undefined, count * 4]}
+    >
+      <boxGeometry args={[1, 1, 1]} />
+      <meshStandardMaterial
+        ref={matRef}
+        color="#FFAA2B"
+        emissive="#FF9618"
+        emissiveIntensity={2.4}
+        toneMapped={false}
+      />
+    </instancedMesh>
+  );
+}
+
+/** Authentic Taiwan roadside red reflective warning triangles (color_variant === 'warning_triangle') */
+function WarningTrianglesInstanced({
+  items,
+  roadGeometry,
+}: {
+  items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
+}) {
+  const count = items.length;
+  const frameRef = useRef<THREE.InstancedMesh>(null);
+  const baseRef = useRef<THREE.InstancedMesh>(null);
+
+  const triGeom = useMemo(() => {
+    const outer = new THREE.Shape();
+    outer.moveTo(0, 0.46);
+    outer.lineTo(-0.26, 0.02);
+    outer.lineTo(0.26, 0.02);
+    outer.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(0, 0.34);
+    hole.lineTo(-0.15, 0.09);
+    hole.lineTo(0.15, 0.09);
+    hole.closePath();
+    outer.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(outer, { depth: 0.035, bevelEnabled: false });
+    g.translate(0, 0, -0.0175);
+    g.rotateY(Math.PI / 2); // face along -X toward oncoming traffic
+    g.computeVertexNormals();
+    return g;
+  }, []);
+
+  useEffect(() => () => triGeom.dispose(), [triGeom]);
+
+  useLayoutEffect(() => {
+    if (count === 0) return;
+    const m = new THREE.Matrix4();
+    items.forEach((p, i) => {
+      composePropMatrix(m, p, [0, 0.02, 0], [1, 1, 1], undefined, roadGeometry);
+      frameRef.current?.setMatrixAt(i, m);
+      composePropMatrix(m, p, [0, 0.018, 0], [0.16, 0.035, 0.56], undefined, roadGeometry);
+      baseRef.current?.setMatrixAt(i, m);
+    });
+    if (frameRef.current) frameRef.current.instanceMatrix.needsUpdate = true;
+    if (baseRef.current) baseRef.current.instanceMatrix.needsUpdate = true;
+  }, [items, count, roadGeometry]);
+
+  if (count === 0) return null;
+  return (
+    <group name="warning-triangles-instanced">
+      <instancedMesh
+        key={`warn-tri-frame-${count}`}
+        ref={frameRef}
+        args={[triGeom, undefined, count]}
+        castShadow
+      >
+        <meshStandardMaterial
+          color="#E63B2E"
+          emissive="#D92D20"
+          emissiveIntensity={1.25}
+          roughness={0.35}
+          toneMapped={false}
+        />
+      </instancedMesh>
+      <instancedMesh
+        key={`warn-tri-base-${count}`}
+        ref={baseRef}
+        args={[undefined, undefined, count]}
+      >
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#2A2D34" roughness={0.82} />
       </instancedMesh>
     </group>
   );
@@ -830,6 +973,7 @@ function ArchitecturalStructuresInstanced({
       {soundWalls.length > 0 && (
         <>
           <instancedMesh
+            key={`sw-panel-${soundWalls.length}`}
             ref={swPanelRef}
             args={[undefined, undefined, soundWalls.length]}
             castShadow
@@ -843,6 +987,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`sw-baffle-${soundWalls.length}`}
             ref={swBaffleRef}
             args={[undefined, undefined, soundWalls.length]}
           >
@@ -861,6 +1006,7 @@ function ArchitecturalStructuresInstanced({
       {gantries.length > 0 && (
         <>
           <instancedMesh
+            key={`gantry-pillar-${gantries.length}`}
             ref={gantryPillarRef}
             args={[undefined, undefined, gantries.length * 2]}
             castShadow
@@ -873,6 +1019,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`gantry-beam-${gantries.length}`}
             ref={gantryBeamRef}
             args={[undefined, undefined, gantries.length]}
             castShadow
@@ -885,6 +1032,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`gantry-sign-${gantries.length}`}
             ref={gantrySignRef}
             args={[undefined, undefined, gantries.length]}
             castShadow
@@ -901,6 +1049,7 @@ function ArchitecturalStructuresInstanced({
 
       {arcadePillars.length > 0 && (
         <instancedMesh
+          key={`arcade-${arcadePillars.length}`}
           ref={arcadeRef}
           args={[undefined, undefined, arcadePillars.length]}
           castShadow
@@ -914,6 +1063,7 @@ function ArchitecturalStructuresInstanced({
       {garagePillars.length > 0 && (
         <>
           <instancedMesh
+            key={`garage-${garagePillars.length}`}
             ref={garageRef}
             args={[undefined, undefined, garagePillars.length]}
             castShadow
@@ -923,6 +1073,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.garagePillar} roughness={0.86} />
           </instancedMesh>
           <instancedMesh
+            key={`garage-hazard-${garagePillars.length}`}
             ref={garageHazardRef}
             args={[undefined, undefined, garagePillars.length]}
           >
@@ -938,6 +1089,7 @@ function ArchitecturalStructuresInstanced({
       {guardrails.length > 0 && (
         <>
           <instancedMesh
+            key={`rail-beam-${guardrails.length}`}
             ref={railBeamRef}
             args={[undefined, undefined, guardrails.length]}
             castShadow
@@ -951,6 +1103,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`rail-post-${guardrails.length}`}
             ref={railPostRef}
             args={[undefined, undefined, guardrails.length * 2]}
             castShadow
@@ -968,6 +1121,7 @@ function ArchitecturalStructuresInstanced({
       {busShelters.length > 0 && (
         <>
           <instancedMesh
+            key={`shelter-frame-${busShelters.length}`}
             ref={shelterFrameRef}
             args={[undefined, undefined, busShelters.length * 2]}
             castShadow
@@ -981,6 +1135,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`shelter-glass-${busShelters.length}`}
             ref={shelterGlassRef}
             args={[undefined, undefined, busShelters.length]}
           >
@@ -999,6 +1154,7 @@ function ArchitecturalStructuresInstanced({
       {barricades.length > 0 && (
         <>
           <instancedMesh
+            key={`bar-board-${barricades.length}`}
             ref={barBoardRef}
             args={[undefined, undefined, barricades.length]}
             castShadow
@@ -1007,6 +1163,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.barricadeYellow} roughness={0.6} />
           </instancedMesh>
           <instancedMesh
+            key={`bar-leg-${barricades.length}`}
             ref={barLegRef}
             args={[undefined, undefined, barricades.length * 2]}
             castShadow
@@ -1020,6 +1177,7 @@ function ArchitecturalStructuresInstanced({
       {arrowBoards.length > 0 && (
         <>
           <instancedMesh
+            key={`arrow-frame-${arrowBoards.length}`}
             ref={arrowFrameRef}
             args={[undefined, undefined, arrowBoards.length * 2]}
             castShadow
@@ -1032,6 +1190,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`arrow-led-${arrowBoards.length}`}
             ref={arrowLedRef}
             args={[undefined, undefined, arrowBoards.length]}
           >
@@ -1050,6 +1209,7 @@ function ArchitecturalStructuresInstanced({
       {convexMirrors.length > 0 && (
         <>
           <instancedMesh
+            key={`mirror-pole-${convexMirrors.length}`}
             ref={mirrorPoleRef}
             args={[undefined, undefined, convexMirrors.length]}
             castShadow
@@ -1062,6 +1222,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`mirror-hood-${convexMirrors.length}`}
             ref={mirrorHoodRef}
             args={[undefined, undefined, convexMirrors.length]}
             castShadow
@@ -1070,6 +1231,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.mirrorHood} roughness={0.55} />
           </instancedMesh>
           <instancedMesh
+            key={`mirror-glass-${convexMirrors.length}`}
             ref={mirrorGlassRef}
             args={[undefined, undefined, convexMirrors.length]}
           >
@@ -1086,6 +1248,7 @@ function ArchitecturalStructuresInstanced({
       {trees.length > 0 && (
         <>
           <instancedMesh
+            key={`tree-shadow-${trees.length}`}
             ref={treeShadowRef}
             args={[undefined, undefined, trees.length]}
           >
@@ -1099,6 +1262,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`tree-trunk-${trees.length}`}
             ref={treeTrunkRef}
             args={[undefined, undefined, trees.length]}
             castShadow
@@ -1108,6 +1272,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
           </instancedMesh>
           <instancedMesh
+            key={`tree-branch-${trees.length}`}
             ref={treeBranchRef}
             args={[undefined, undefined, trees.length * 2]}
             castShadow
@@ -1117,6 +1282,7 @@ function ArchitecturalStructuresInstanced({
             <meshStandardMaterial color={palette.treeTrunk} roughness={0.92} />
           </instancedMesh>
           <instancedMesh
+            key={`tree-canopy-${trees.length}`}
             ref={treeCanopyRef}
             args={[undefined, undefined, trees.length * 2]}
             castShadow
@@ -1130,6 +1296,7 @@ function ArchitecturalStructuresInstanced({
             />
           </instancedMesh>
           <instancedMesh
+            key={`tree-canopy-light-${trees.length}`}
             ref={treeCanopyLightRef}
             args={[undefined, undefined, trees.length * 2]}
             castShadow
@@ -1203,6 +1370,7 @@ export function StreetPropsInstanced({
   palette,
   climate,
   theme,
+  variantKey = '',
 }: StreetPropsInstancedProps) {
   const resolvedTheme = useMemo(
     () => inferThemeFromPalette(palette, theme),
@@ -1215,6 +1383,7 @@ export function StreetPropsInstanced({
       night_stall: [] as StaticProp[],
       umbrella: [] as StaticProp[],
       cone: [] as StaticProp[],
+      warning_triangle: [] as StaticProp[],
       utility_pole_box: [] as StaticProp[],
       // GLB-driven parked vehicles (separated by exact GLB asset)
       parked_sedan: [] as StaticProp[],
@@ -1222,7 +1391,9 @@ export function StreetPropsInstanced({
       parked_taxi: [] as StaticProp[],
       parked_bus: [] as StaticProp[],
       parked_work_truck: [] as StaticProp[],
+      parked_heavy_truck: [] as StaticProp[],
       parked_garbage_truck: [] as StaticProp[],
+      crash_hazard_vehicles: [] as StaticProp[],
       // Architectural structures
       jersey_barrier: [] as StaticProp[],
       sound_wall: [] as StaticProp[],
@@ -1240,6 +1411,9 @@ export function StreetPropsInstanced({
 
     for (const prop of props) {
       const t = prop.type as string;
+      if (prop.color_variant === 'crash_hazard') {
+        g.crash_hazard_vehicles.push(prop);
+      }
       switch (t) {
         case 'stall':
           g.stall.push(prop);
@@ -1251,7 +1425,11 @@ export function StreetPropsInstanced({
           g.umbrella.push(prop);
           break;
         case 'cone':
-          g.cone.push(prop);
+          if (prop.color_variant === 'warning_triangle') {
+            g.warning_triangle.push(prop);
+          } else {
+            g.cone.push(prop);
+          }
           break;
         case 'utility_pole_box':
           g.utility_pole_box.push(prop);
@@ -1270,6 +1448,9 @@ export function StreetPropsInstanced({
           break;
         case 'work_truck':
           g.parked_work_truck.push(prop);
+          break;
+        case 'heavy_truck':
+          g.parked_heavy_truck.push(prop);
           break;
         case 'garbage_truck':
           g.parked_garbage_truck.push(prop);
@@ -1320,12 +1501,13 @@ export function StreetPropsInstanced({
   const lit = isHeadlightsOn(climate.time_of_day, climate.weather);
 
   return (
-    <group name="street-props-instanced-root">
+    <group key={`props-root-${variantKey}`} name="street-props-instanced-root">
       {/* 100% GLB-backed InstancedMesh Taiwan signature street props */}
       {grouped.stall.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="market_stall"
           items={grouped.stall}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="prop_fit"
@@ -1336,6 +1518,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="night_stall"
           items={grouped.night_stall}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           lit={lit}
@@ -1347,6 +1530,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="market_umbrella"
           items={grouped.umbrella}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_radius"
@@ -1357,15 +1541,23 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="traffic_cone"
           items={grouped.cone}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+      {grouped.warning_triangle.length > 0 && (
+        <WarningTrianglesInstanced
+          items={grouped.warning_triangle}
+          roadGeometry={roadGeometry}
         />
       )}
       {grouped.utility_pole_box.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="utility_pole_box"
           items={grouped.utility_pole_box}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
@@ -1377,6 +1569,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="sedan"
           items={grouped.parked_sedan}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
@@ -1386,6 +1579,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="suv"
           items={grouped.parked_suv}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
@@ -1395,6 +1589,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="taxi_tw"
           items={grouped.parked_taxi}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
@@ -1404,6 +1599,7 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="bus_city"
           items={grouped.parked_bus}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
@@ -1413,18 +1609,40 @@ export function StreetPropsInstanced({
         <GlbPropInstancedGroup
           modelKey="work_truck"
           items={grouped.parked_work_truck}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+      {grouped.parked_heavy_truck.length > 0 && (
+        <GlbPropInstancedGroup
+          modelKey="work_truck"
+          items={grouped.parked_heavy_truck}
+          roadGeometry={roadGeometry}
+          dimensions={dimensions}
+          theme={resolvedTheme}
+          scaleMode="prop_fit"
+          dimKey="heavy_truck"
         />
       )}
       {grouped.parked_garbage_truck.length > 0 && (
         <GlbPropInstancedGroup
           modelKey="garbage_truck"
           items={grouped.parked_garbage_truck}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={resolvedTheme}
           scaleMode="uniform_unit"
+        />
+      )}
+
+      {/* Pulsing double-amber hazard beacons on crashed vehicles */}
+      {grouped.crash_hazard_vehicles.length > 0 && (
+        <CrashHazardLightsInstanced
+          items={grouped.crash_hazard_vehicles}
+          roadGeometry={roadGeometry}
+          dimensions={dimensions}
         />
       )}
 

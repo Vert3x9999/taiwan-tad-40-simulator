@@ -523,6 +523,8 @@ def build_freeway_stop_and_go_jam(code: str, dims: Dict[str, Any], mp: Any) -> T
             "shoulder_side": "right",
             "gantry_x": gantry_x,
             "gantry_posts": gantry_posts,
+            "density_modes": ["low", "high"],
+            "default_density": "high",
         },
     }
 
@@ -552,6 +554,39 @@ def build_freeway_stop_and_go_jam(code: str, dims: Dict[str, Any], mp: Any) -> T
         },
     }
     return geom, actors, meta_ctx
+
+
+def build_freeway_jam_density_variant(
+    density: str, dims: Dict[str, Any], mp: Any
+) -> List[Any]:
+    """
+    Build S20 freeway density variant ('low' = sparse off-peak free-flow cruise vs 'high' = full 7-car jam wave).
+    """
+    y_slow = 1.825
+    y_mid = 5.475
+    y_inner = 9.125
+    slow_pts = mp.make_line_pts((-34.0, y_slow), (34.0, y_slow), 110)
+    mid_pts = mp.make_line_pts((-34.0, y_mid), (34.0, y_mid), 110)
+    inner_pts = mp.make_line_pts((-34.0, y_inner), (34.0, y_inner), 110)
+    if density == "low":
+        return [
+            mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 離峰巡航)", "TAD Autonomous Vehicle (EGO Off-Peak Cruise)", mp.SplinePath(slow_pts), 6.8, s_init=4.0, v_init=6.2, priority=2),
+            mp.ActorSpec("VEH_MID1", "sedan", "human", "中線離峰稀疏轎車", "Off-Peak Sparse Middle-Lane Sedan", mp.SplinePath(mid_pts), 7.6, s_init=24.0, v_init=7.2, priority=1),
+            mp.ActorSpec("VEH_IN2", "suv", "human", "內線遠距休旅車", "Distant Inner-Lane SUV", mp.SplinePath(inner_pts), 8.2, s_init=8.0, v_init=7.8, priority=1),
+        ]
+    # High density mirrors the full 7-vehicle stop-and-go jam convoy
+    cutin_pts = mp.catmull_rom_chain([
+        (-28.0, y_mid), (-14.0, y_mid), (-6.0, 4.15), (0.5, 1.825), (8.0, -0.85), (18.5, -5.25), (33.5, -9.55)
+    ])
+    return [
+        mp.ActorSpec("VEH_LEAD", "sedan", "human", "外線塞車前車", "Slow-Lane Jam Lead Sedan", mp.SplinePath(slow_pts), 2.9, s_init=32.0, v_init=2.2, priority=1, stop_s=45.5),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(slow_pts), 3.1, s_init=12.0, v_init=2.4, priority=2, stop_s=28.0),
+        mp.ActorSpec("VEH_CUTIN", "suv", "human", "出口臨近插隊休旅車", "Late Exit-Ramp Cut-In SUV", mp.SplinePath(cutin_pts), 4.0, s_init=12.0, v_init=3.4, priority=1, turn_signal_window=(14.0, 42.0, 1)),
+        mp.ActorSpec("VEH_REAR", "taxi", "human", "後方塞車跟車計程車", "Trailing Jam Taxi", mp.SplinePath(slow_pts), 3.0, s_init=1.0, v_init=2.2, priority=3, stop_s=18.0),
+        mp.ActorSpec("VEH_MID1", "sedan", "human", "中線緩行轎車", "Middle-Lane Creeping Sedan", mp.SplinePath(mid_pts), 3.2, s_init=36.0, v_init=2.4, priority=1, stop_s=49.0),
+        mp.ActorSpec("TRUCK_1", "work_truck", "truck", "內側塞車貨車", "Inner-Lane Jam Truck", mp.SplinePath(inner_pts), 3.1, s_init=22.0, v_init=2.4, priority=1, stop_s=42.0),
+        mp.ActorSpec("VEH_IN2", "suv", "human", "內側尾隨休旅車", "Inner-Lane Trailing SUV", mp.SplinePath(inner_pts), 3.2, s_init=6.0, v_init=2.4, priority=2, stop_s=31.0),
+    ]
 
 
 def build_road_crash_severity_variant(
@@ -1368,33 +1403,113 @@ def build_fengshan_exit_queue_spillback(code: str, dims: Dict[str, Any], mp: Any
     return geom, actors, meta_ctx
 
 
-def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+def build_freeway_crash_severity_variant(
+    severity: str, dims: Dict[str, Any], mp: Any
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Any]]:
     """
-    S34: Freeway Crash Lane Closure, Queue Spillback & Forced Diversion (國道事故占用回堵與封道改道).
-    3-lane National Freeway 3 mainline (3 x 3.65m) + 0.65m narrow left median + full-length 3.00m rightmost outer shoulder (-Y).
-    Outer lane closed by 2 angled crashed vehicles + rear crash-attenuator arrow truck + diagonal taper cones -> forced upstream diversion.
+    Build S34 National Freeway crash severity variant ('minor' | 'moderate' | 'severe')
+    on the symmetric 3 x 3.65m mainline + 3.00m rightmost outer shoulder (-Y) cross-section.
     """
     lane_w = float(dims["roads"]["freeway"]["lane_width"])          # 3.65
     shoulder_w = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
     inner_strip_w = 0.65
     main_y_top = mp.r2(lane_w * 3.0 + inner_strip_w)  # 11.60
-    bounds = {"minX": -38.0, "maxX": 38.0, "minY": -5.8, "maxY": 14.0}
+    y_slow = 1.825
+    y_mid = 5.475
+    y_inner = 9.125
 
-    drivable = box(-38.0, -shoulder_w, 38.0, main_y_top)
+    roadside_barriers = [
+        mp.make_prop("GR_FC1", "guardrail", -22.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_FC2", "guardrail", 0.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
+        mp.make_prop("GR_FC3", "guardrail", 22.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
+        mp.make_prop("JB_FC1", "jersey_barrier", -26.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
+        mp.make_prop("JB_FC2", "jersey_barrier", 2.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
+        mp.make_prop("JB_FC3", "jersey_barrier", 26.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
+    ]
+    mid_pts = mp.make_line_pts((-34.0, y_mid), (34.0, y_mid), 110)
+    inner_pts = mp.make_line_pts((-34.0, y_inner), (34.0, y_inner), 110)
 
-    # Outer lane crash closure forbidden zone (y in [0.05, 3.55], x in [-6.5, 24.0])
+    if severity == "minor":
+        # Minor: single breakdown / fender-bender pulled completely into the 3.00m rightmost shoulder + triangle + 2 cones; smooth outer-lane pass!
+        crash_fz = Polygon([
+            (0.5, -2.90), (4.5, -0.30), (17.5, -0.30), (18.5, -2.90),
+        ]).buffer(0)
+        static_props = [
+            mp.make_prop("CRASH_FWY_1", "sedan", 12.0, -1.55, dims, 0.04, "crash_hazard"),
+            mp.make_prop("TRIANGLE_FWY_1", "cone", 1.5, -1.60, dims, 0.0, "warning_triangle"),
+            mp.make_prop("CONE_F1", "cone", 5.5, -0.85, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_F2", "cone", 16.5, -1.45, dims, 0.0, "safety_orange"),
+        ] + roadside_barriers
+        # EGO shifts gently left within outer slow lane past shoulder breakdown then centers back!
+        ego_minor_pts = mp.catmull_rom_chain([
+            (-34.0, y_slow), (-12.0, y_slow), (-2.0, 2.30), (14.0, 2.30), (24.0, y_slow), (34.0, y_slow),
+        ])
+        actors = [
+            mp.ActorSpec("Q_DIV_1", "taxi", "human", "外線順行計程車", "Outer-Lane Passing Taxi", mp.SplinePath(ego_minor_pts), 6.2, s_init=24.0, v_init=5.8, priority=1),
+            mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(ego_minor_pts), 6.4, s_init=3.0, v_init=5.8, priority=2),
+            mp.ActorSpec("VEH_MID1", "sedan", "human", "中線順行轎車", "Middle-Lane Cruising Sedan", mp.SplinePath(mid_pts), 6.8, s_init=18.0, v_init=6.4, priority=1),
+            mp.ActorSpec("VEH_IN1", "sedan", "human", "內線快速轎車", "Inner-Lane Passing Sedan", mp.SplinePath(inner_pts), 7.6, s_init=12.0, v_init=7.2, priority=1),
+        ]
+        forbidden_zones = [{
+            "id": "FZ_CRASH_LANE",
+            "label": "國道路肩故障警示區",
+            "label_en": "Freeway Shoulder Breakdown Warning Zone",
+            "polygon": mp.poly_to_coords(crash_fz),
+        }]
+        return static_props, forbidden_zones, actors
+
+    if severity == "severe":
+        # Severe: 3-car multi-lane pileup closing outer + middle lanes + full barricade/cone taper + flashing ambulance & fire truck on emergency shoulder + forced inner-lane evacuation!
+        crash_fz = Polygon([
+            (-8.5, 0.08), (1.0, 7.18), (24.5, 7.18), (26.0, 0.08),
+        ]).buffer(0)
+        static_props = [
+            mp.make_prop("CRASH_FWY_1", "sedan", 9.5, 2.25, dims, 0.32, "crash_hazard"),
+            mp.make_prop("CRASH_FWY_2", "suv", 15.5, 4.95, dims, -0.35, "crash_hazard"),
+            mp.make_prop("CRASH_FWY_3", "work_truck", 21.2, 2.05, dims, 0.22, "crash_hazard"),
+            mp.make_prop("BAR_FS1", "barricade", -2.5, 2.35, dims, 0.30, "striped"),
+            mp.make_prop("BAR_FS2", "barricade", 2.2, 5.15, dims, 0.30, "striped"),
+            mp.make_prop("ARROW_FWY", "arrow_board", -4.8, 1.85, dims, 0.0, "amber"),
+            mp.make_prop("CONE_S1", "cone", -7.8, 0.45, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S2", "cone", -6.2, 1.65, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S3", "cone", -4.5, 2.95, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S4", "cone", -2.8, 4.25, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S5", "cone", -1.0, 5.55, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S6", "cone", 1.1, 6.85, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S7", "cone", 10.5, 6.85, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S8", "cone", 18.5, 6.85, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S9", "cone", 24.2, 6.80, dims, 0.0, "safety_orange"),
+            mp.make_prop("CONE_S10", "cone", 25.2, 3.40, dims, 0.0, "safety_orange"),
+        ] + roadside_barriers
+        divert_severe_pts = mp.catmull_rom_chain([
+            (-34.0, y_slow), (-27.0, y_slow), (-19.0, y_mid), (-10.5, y_inner), (6.0, y_inner), (24.0, y_inner), (34.0, y_inner),
+        ])
+        mid_divert_pts = mp.catmull_rom_chain([
+            (-34.0, y_mid), (-22.0, y_mid), (-12.5, y_inner), (8.0, y_inner), (34.0, y_inner),
+        ])
+        shoulder_rescue_pts = mp.make_line_pts((-34.0, -1.50), (34.0, -1.50), 110)
+        flagger_pts = mp.make_line_pts((-11.0, -4.55), (-10.95, -4.55), 20)
+        actors = [
+            mp.ActorSpec("FLAGGER_FWY", "flagger", "flagger", "國道封閉交管警員", "Freeway Closure Traffic Officer", mp.SplinePath(flagger_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
+            mp.ActorSpec("AMB_1", "ambulance", "ambulance", "路肩急馳救護車（鳴笛）", "Shoulder Rescue Ambulance (Siren)", mp.SplinePath(shoulder_rescue_pts), 6.2, s_init=22.0, v_init=5.6, priority=0, siren=True),
+            mp.ActorSpec("FIRE_1", "fire_truck", "truck", "國道消防搶救車（警示）", "Freeway Fire Rescue Truck", mp.SplinePath(shoulder_rescue_pts), 5.6, s_init=2.0, v_init=5.0, priority=1, siren=True, start_delay=1.2),
+            mp.ActorSpec("VEH_IN1", "suv", "human", "內線疏散前導休旅車", "Inner-Lane Evacuation Lead SUV", mp.SplinePath(inner_pts), 5.8, s_init=36.0, v_init=5.2, priority=1),
+            mp.ActorSpec("VEH_MID1", "sedan", "human", "中線強制匯入內線轎車", "Middle-Lane Diverted Sedan", mp.SplinePath(mid_divert_pts), 4.8, s_init=12.0, v_init=3.8, priority=1, turn_signal_window=(10.0, 26.0, -1)),
+            mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO 強制分流)", "TAD Autonomous Vehicle (EGO Forced Diversion)", mp.SplinePath(divert_severe_pts), 4.8, s_init=1.5, v_init=3.4, priority=2, stop_s=10.5, turn_signal_window=(7.0, 28.0, -1)),
+        ]
+        forbidden_zones = [{
+            "id": "FZ_CRASH_LANE",
+            "label": "國道重大連環事故雙線封閉區",
+            "label_en": "Freeway Major 2-Lane Closure Zone",
+            "polygon": mp.poly_to_coords(crash_fz),
+        }]
+        return static_props, forbidden_zones, actors
+
+    # Moderate (default): 2 angled crashed vehicles + arrow truck + 8 taper cones + shoulder traffic officer -> forced left diversion to middle lane
     crash_fz = Polygon([
         (-6.5, 0.08), (1.8, 3.52), (22.5, 3.52), (24.0, 0.08),
     ]).buffer(0)
-    forbidden_zones = [{
-        "id": "FZ_CRASH_LANE",
-        "label": "國道外側事故封閉警戒區",
-        "label_en": "Freeway Outer-Lane Crash Closure Zone",
-        "polygon": mp.poly_to_coords(crash_fz),
-    }]
-
     static_props = [
-        # Crashed vehicles with hazard flashers + rear crash-attenuator arrow truck + diagonal taper cones
         mp.make_prop("CRASH_FWY_1", "sedan", 12.2, 1.85, dims, 0.24, "crash_hazard"),
         mp.make_prop("CRASH_FWY_2", "suv", 18.6, 1.55, dims, -0.28, "crash_hazard"),
         mp.make_prop("WORK_ARROW_1", "work_truck", 4.2, 1.85, dims, 0.0, "work_blue"),
@@ -1407,24 +1522,52 @@ def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: A
         mp.make_prop("CONE_F6", "cone", 1.8, 3.22, dims, 0.0, "safety_orange"),
         mp.make_prop("CONE_F7", "cone", 22.0, 3.15, dims, 0.0, "safety_orange"),
         mp.make_prop("CONE_F8", "cone", 23.1, 1.40, dims, 0.0, "safety_orange"),
-        # Off-road roadside barriers strictly outside drivable_polygon
-        mp.make_prop("GR_FC1", "guardrail", -22.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
-        mp.make_prop("GR_FC2", "guardrail", 0.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
-        mp.make_prop("GR_FC3", "guardrail", 22.0, main_y_top + 0.55, dims, 0.0, "galvanized"),
-        mp.make_prop("JB_FC1", "jersey_barrier", -26.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
-        mp.make_prop("JB_FC2", "jersey_barrier", 2.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
-        mp.make_prop("JB_FC3", "jersey_barrier", 26.0, -shoulder_w - 0.65, dims, 0.0, "concrete"),
+    ] + roadside_barriers
+    divert_pts = mp.catmull_rom_chain([
+        (-34.0, y_slow), (-24.5, y_slow), (-17.0, 3.25), (-9.5, 5.475), (4.0, y_mid), (22.0, y_mid), (34.0, y_mid),
+    ])
+    flagger_pts = mp.make_line_pts((-11.0, -4.55), (-10.95, -4.55), 20)
+    actors = [
+        mp.ActorSpec("FLAGGER_FWY", "flagger", "flagger", "國道交管人員", "Freeway Traffic Control Officer", mp.SplinePath(flagger_pts), 0.0, priority=0, is_ped=True, is_flagger=True),
+        mp.ActorSpec("Q_DIV_1", "taxi", "human", "前方改道計程車", "Lead Diverting Taxi", mp.SplinePath(divert_pts), 4.6, s_init=13.5, v_init=3.4, priority=1, turn_signal_window=(13.0, 29.0, -1)),
+        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(divert_pts), 5.0, s_init=1.5, v_init=3.6, priority=2, stop_s=13.0, turn_signal_window=(9.0, 30.0, -1)),
+        mp.ActorSpec("VEH_MID1", "sedan", "human", "中線分流前車", "Middle-Lane Lead Sedan", mp.SplinePath(mid_pts), 5.6, s_init=36.0, v_init=5.2, priority=1),
+        mp.ActorSpec("VEH_MID2", "suv", "human", "中線禮讓休旅車", "Middle-Lane Yielding SUV", mp.SplinePath(mid_pts), 5.2, s_init=4.0, v_init=4.4, priority=3, start_delay=2.2),
+        mp.ActorSpec("VEH_IN1", "sedan", "human", "內線高速通過轎車", "Inner-Lane Passing Sedan", mp.SplinePath(inner_pts), 7.0, s_init=24.0, v_init=6.6, priority=1),
+        mp.ActorSpec("TRUCK_IN", "heavy_truck", "truck", "內線大貨車", "Inner-Lane Heavy Truck", mp.SplinePath(inner_pts), 6.0, s_init=5.0, v_init=5.6, priority=1),
     ]
+    forbidden_zones = [{
+        "id": "FZ_CRASH_LANE",
+        "label": "國道外側事故封閉警戒區",
+        "label_en": "Freeway Outer-Lane Crash Closure Zone",
+        "polygon": mp.poly_to_coords(crash_fz),
+    }]
+    return static_props, forbidden_zones, actors
+
+
+def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: Any) -> Tuple[Dict[str, Any], List[Any], Dict[str, Any]]:
+    """
+    S34: Freeway Crash Lane Closure, Queue Spillback & Forced Diversion (國道事故占用回堵與封道改道).
+    3-lane National Freeway 3 mainline (3 x 3.65m) + 0.65m narrow left median + full-length 3.00m rightmost outer shoulder (-Y).
+    Supports genuine 3-level crash severity ('minor' / 'moderate' / 'severe') updating 3D obstacles, rescue units & diversion trajectories.
+    """
+    lane_w = float(dims["roads"]["freeway"]["lane_width"])          # 3.65
+    shoulder_w = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
+    inner_strip_w = 0.65
+    main_y_top = mp.r2(lane_w * 3.0 + inner_strip_w)  # 11.60
+    bounds = {"minX": -38.0, "maxX": 38.0, "minY": -6.0, "maxY": 14.0}
+
+    drivable = box(-38.0, -shoulder_w, 38.0, main_y_top)
+    # Safe off-road embankment apron south of the shoulder barrier for traffic control officer staging
+    ped_walkable = [mp.poly_to_coords(box(-38.0, -5.6, 38.0, -shoulder_w))]
+
+    minor_props, minor_fz, _ = build_freeway_crash_severity_variant("minor", dims, mp)
+    static_props, forbidden_zones, actors = build_freeway_crash_severity_variant("moderate", dims, mp)
+    severe_props, severe_fz, _ = build_freeway_crash_severity_variant("severe", dims, mp)
 
     y_slow = 1.825
     y_mid = 5.475
     y_inner = 9.125
-    mid_pts = mp.make_line_pts((-34.0, y_mid), (34.0, y_mid), 110)
-    inner_pts = mp.make_line_pts((-34.0, y_inner), (34.0, y_inner), 110)
-    # Upstream outer-lane vehicles forced to divert left into middle lane cleanly ahead of x = -6.5 taper cones!
-    divert_pts = mp.catmull_rom_chain([
-        (-34.0, y_slow), (-24.5, y_slow), (-17.0, 3.25), (-9.5, 5.475), (4.0, y_mid), (22.0, y_mid), (34.0, y_mid),
-    ])
 
     lanes = [
         {"id": "L_FWY_INNER", "kind": "freeway_main", "width": lane_w, "centerline": [[-34.0, y_inner], [34.0, y_inner]]},
@@ -1451,12 +1594,17 @@ def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: A
         "bounds": bounds,
         "drivable_polygon": mp.poly_to_coords(drivable),
         "drivable_holes": [],
-        "pedestrian_walkable": [],
+        "pedestrian_walkable": ped_walkable,
         "forbidden_zones": forbidden_zones,
         "lanes": lanes,
         "crosswalks": [],
         "markings": markings,
         "static_props": static_props,
+        "severity_variants": {
+            "minor": {"static_props": minor_props, "forbidden_zones": minor_fz},
+            "moderate": {"static_props": static_props, "forbidden_zones": forbidden_zones},
+            "severe": {"static_props": severe_props, "forbidden_zones": severe_fz},
+        },
         "meter_annotations": meter_annotations,
         "metadata": {
             "blueprint_id": "freeway_crash_closure_diversion",
@@ -1468,17 +1616,10 @@ def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: A
             "shoulder_side": "right",
             "gantry_x": gantry_x,
             "gantry_posts": gantry_posts,
+            "crash_severities": ["minor", "moderate", "severe"],
+            "default_crash_severity": "moderate",
         },
     }
-
-    actors = [
-        mp.ActorSpec("Q_DIV_1", "taxi", "human", "前方改道計程車", "Lead Diverting Taxi", mp.SplinePath(divert_pts), 4.6, s_init=13.5, v_init=3.4, priority=1, turn_signal_window=(13.0, 29.0, -1)),
-        mp.ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", mp.SplinePath(divert_pts), 5.0, s_init=1.5, v_init=3.6, priority=2, stop_s=13.0, turn_signal_window=(9.0, 30.0, -1)),
-        mp.ActorSpec("VEH_MID1", "sedan", "human", "中線分流前車", "Middle-Lane Lead Sedan", mp.SplinePath(mid_pts), 5.6, s_init=36.0, v_init=5.2, priority=1),
-        mp.ActorSpec("VEH_MID2", "suv", "human", "中線禮讓休旅車", "Middle-Lane Yielding SUV", mp.SplinePath(mid_pts), 5.2, s_init=4.0, v_init=4.4, priority=3, start_delay=2.2),
-        mp.ActorSpec("VEH_IN1", "sedan", "human", "內線高速通過轎車", "Inner-Lane Passing Sedan", mp.SplinePath(inner_pts), 7.0, s_init=24.0, v_init=6.6, priority=1),
-        mp.ActorSpec("TRUCK_IN", "heavy_truck", "truck", "內線大貨車", "Inner-Lane Heavy Truck", mp.SplinePath(inner_pts), 6.0, s_init=5.0, v_init=5.6, priority=1),
-    ]
 
     bp = mp.make_blueprint("freeway_crash_closure_diversion", "freeway", mp.r2(lane_w * 3.0 + shoulder_w), mp.r2(lane_w * 3.0), 3, has_forbidden_zone=True)
     meta_ctx = {
@@ -1490,8 +1631,8 @@ def build_freeway_crash_closure_diversion(code: str, dims: Dict[str, Any], mp: A
             "road_class": "freeway",
             "clear_width_m": mp.r2(lane_w * 3.0),
             "lane_width_m": lane_w,
-            "summary": "國道三線外側事故雙車占用與防撞箭頭車封道，含 3.00m 最右側路肩與上游強制向左分流波浪",
-            "summary_en": "3-lane freeway outer-lane crash closure with arrow truck, 3.00 m rightmost shoulder & forced upstream left diversion",
+            "summary": "國道三線事故占用與封道改道（支援輕微路肩故障／中度外線封閉／重大雙線連環＋救護消防進駐三級切換）",
+            "summary_en": "3-lane freeway crash closure (3-level severity: minor shoulder breakdown, moderate 1-lane block, severe 2-lane pileup + rescue units)",
         },
     }
     return geom, actors, meta_ctx

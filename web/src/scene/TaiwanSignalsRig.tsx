@@ -1180,9 +1180,21 @@ function buildStandardCantileverSignals(
           ? 'Zhongxiao E. Rd.'
           : "Ren'ai Rd.";
 
-  const corridorArmLen = Math.min(5.8, Math.max(4.0, spanY * 0.42));
-  const poleYTop = b.maxY + 1.05;
-  const poleYBot = b.minY - 1.05;
+  const polyPts = roadGeometry.drivable_polygon ?? [];
+  let roadMinY = b.minY + 1.8;
+  let roadMaxY = b.maxY - 1.8;
+  if (polyPts.length >= 3) {
+    roadMinY = Infinity;
+    roadMaxY = -Infinity;
+    for (const pt of polyPts) {
+      if (pt[1] < roadMinY) roadMinY = pt[1];
+      if (pt[1] > roadMaxY) roadMaxY = pt[1];
+    }
+  }
+  const roadSpanY = Math.max(6.0, roadMaxY - roadMinY);
+  const corridorArmLen = Math.min(6.2, Math.max(4.0, roadSpanY * 0.38));
+  const poleYTop = roadMaxY + 0.78;
+  const poleYBot = roadMinY - 0.78;
 
   return [
     {

@@ -30,6 +30,7 @@ export interface VruModelsProps {
   palette: ScenePalette;
   climate: ClimateProfile;
   theme?: ThemeMode;
+  variantKey?: string;
   onHoverEntity: (info: HoveredEntity | null) => void;
 }
 
@@ -468,6 +469,7 @@ export function VruModels({
   palette: _palette,
   climate,
   theme = 'dark',
+  variantKey = '',
   onHoverEntity,
 }: VruModelsProps) {
   const fallbackFrameRef = useRef<SimFrame | null>(frame);
@@ -493,6 +495,7 @@ export function VruModels({
     <group name="vru-models-root">
       {pedestrians.length > 0 && (
         <PedestrianCrowdGlbInstanced
+          key={`ped-crowd-${variantKey}-${pedestrians.length}`}
           pedestrians={pedestrians}
           roadGeometry={roadGeometry}
           dimensions={dimensions}
@@ -503,7 +506,7 @@ export function VruModels({
       )}
       {specialVrus.map((actor) => (
         <SpecialVruGlbActor
-          key={actor.id}
+          key={`${variantKey}:${actor.id}`}
           actor={actor}
           roadGeometry={roadGeometry}
           dimensions={dimensions}
