@@ -64,6 +64,7 @@ interface AskPayload {
   tierHint?: 1 | 2 | 3;
   isUnmapped?: boolean;
   fallbackReply?: string;
+  colabUrl?: string;
   colabEndpoint?: string;
   colabToken?: string;
   timeoutMs?: number;
@@ -109,11 +110,12 @@ Mandatory rules:
 4. 2026 Taiwan Tesla context: Model Y RWD NT$1.8999M (517km WLTP / 175kW), LR AWD NT$2.2999M (641km / 250kW), Performance NT$2.4999M (identical dimensions/alley width pressure); Model 3 LR RWD NT$1.7499M (~711km WLTP, strong freeway commuter). Taiwan discontinued the NT$222k FSD buyout on 2026/06/30 pending subscription; EAP (~NT$111k) adds Auto Lane Change, NoA exit, Autopark, Summon (valuable on freeways like S20, not narrow alleys/markets/S40). All AP/EAP/TAD in Taiwan remain SAE Level 2 supervised driving—hands-off sleeping is forbidden.
 5. Never attach unrelated scenario jump cards to general comparison or theory questions.`;
 
-function resolveColabTimeoutMs(reqOverride?: number): number {
+function resolveColabTimeoutMs(reqOverride?: number, isServerDefault = false): number {
   const envRaw = Number.parseInt(process.env.COLAB_TIMEOUT_MS || '', 10);
-  const base = Number.isFinite(envRaw) ? envRaw : 22000;
+  const defaultMs = isServerDefault ? 8000 : 18000;
+  const base = Number.isFinite(envRaw) ? envRaw : defaultMs;
   const chosen = typeof reqOverride === 'number' && Number.isFinite(reqOverride) ? reqOverride : base;
-  return Math.max(4000, Math.min(45000, Math.round(chosen)));
+  return Math.max(3000, Math.min(45000, Math.round(chosen)));
 }
 
 function isColabPageUrl(raw?: string): boolean {
@@ -443,6 +445,16 @@ function buildUserContextPrompt(
   return `目前工作台狀態：${ctxStr}\n${histStr ? `近期對話：\n${histStr}\n` : ''}${extraContext ? `聯網檢索參考：\n${extraContext}\n` : ''}使用者提問：${question}`;
 }
 
+function getGeminiModelChain(): string[] {
+  const candidates = [
+    (process.env.GEMINI_MODEL || 'gemini-3.8-flash').trim(),
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ].filter(Boolean);
+  return Array.from(new Set(candidates));
+}
+
 async function queryGemini(
   apiKey: string,
   question: string,
@@ -450,54 +462,92 @@ async function queryGemini(
   activeContext: ActiveContextPayload,
   history: HistoryTurn[],
   extraContext: string
-): Promise<{ text: string; sources: WebSource[] } | null> {
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+): Promise<
+  | { ok: true; text: string; model: string; sources: WebSource[] }
+  | { ok: false; reason: Exclude<FallbackReason, null>; detail: string }
+> {
+  const models = getGeminiModelChain();
   const systemText = locale === 'en' ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_ZH;
   const userText = buildUserContextPrompt(locale, activeContext, history, question, extraContext);
+  const enableSearch = process.env.GEMINI_ENABLE_SEARCH === 'true';
 
-  const res = await fetchWithTimeout(
-    url,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemText }] },
-        contents: [{ role: 'user', parts: [{ text: userText }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 480 },
-      }),
-    },
-    10000
-  );
-  if (!res.ok) return null;
-  const data = (await res.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-      groundingMetadata?: {
-        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
-      };
-    }>;
-  };
-  const cand = data.candidates?.[0];
-  const text = cand?.content?.parts
-    ?.map((p) => p.text || '')
-    .join('')
-    .trim();
-  if (!text) return null;
+  let lastReason: Exclude<FallbackReason, null> = 'network_error';
+  let lastDetail = 'Gemini API request failed';
 
-  const sources: WebSource[] = [];
-  const seen = new Set<string>();
-  for (const ch of cand?.groundingMetadata?.groundingChunks ?? []) {
-    const uri = ch.web?.uri?.trim();
-    const title = ch.web?.title?.trim();
-    if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
-      seen.add(uri);
-      sources.push({ title: title || uri, href: uri, kind: 'web' });
-      if (sources.length >= 4) break;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const reqBody: Record<string, unknown> = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 700 },
+    };
+    // Free-tier compatible: do NOT force google_search tool unless explicitly opted in
+    if (enableSearch) {
+      reqBody.tools = [{ google_search: {} }];
     }
+
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(reqBody),
+        },
+        12000
+      );
+    } catch (err) {
+      const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
+      lastReason = isAbort ? 'timeout' : 'network_error';
+      lastDetail = `Gemini (${model}) ${isAbort ? 'timed out' : 'network error'}`;
+      continue;
+    }
+
+    if (!res.ok) {
+      lastReason = `http_${res.status}`;
+      lastDetail = `Gemini (${model}) returned HTTP ${res.status}`;
+      // Retry next fallback model on rate-limit (429), model-not-found (404), or transient 5xx
+      if (res.status === 429 || res.status === 404 || res.status >= 500) {
+        continue;
+      }
+      return { ok: false, reason: lastReason, detail: lastDetail };
+    }
+
+    const data = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+        groundingMetadata?: {
+          groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+        };
+      }>;
+    };
+    const cand = data.candidates?.[0];
+    const text = cand?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
+    if (!text) {
+      lastReason = 'schema_mismatch';
+      lastDetail = `Gemini (${model}) returned empty text`;
+      continue;
+    }
+
+    const sources: WebSource[] = [];
+    const seen = new Set<string>();
+    for (const ch of cand?.groundingMetadata?.groundingChunks ?? []) {
+      const uri = ch.web?.uri?.trim();
+      const title = ch.web?.title?.trim();
+      if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
+        seen.add(uri);
+        sources.push({ title: title || uri, href: uri, kind: 'web' });
+        if (sources.length >= 4) break;
+      }
+    }
+    return { ok: true, text, model, sources };
   }
-  return { text, sources };
+
+  return { ok: false, reason: lastReason, detail: lastDetail };
 }
 
 async function queryOpenAiCompatible(
@@ -579,38 +629,49 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   const locale: 'zh-TW' | 'en' = body.locale === 'en' ? 'en' : 'zh-TW';
-  // Priority [1] User-supplied frontend Tunnel override -> [2] Server default process.env.COLAB_AI_ENDPOINT
-  const usingFrontendOverride = Boolean(body.colabEndpoint && body.colabEndpoint.trim());
-  const rawEndpoint = (usingFrontendOverride ? body.colabEndpoint! : process.env.COLAB_AI_ENDPOINT || '').trim();
+  // Priority [1] Frontend user override (colabUrl / colabEndpoint) -> [2] Server default process.env.COLAB_AI_ENDPOINT
+  const frontendOverrideUrl = (body.colabUrl || body.colabEndpoint || '').trim();
+  const usingFrontendOverride = Boolean(frontendOverrideUrl);
+  const rawEndpoint = (usingFrontendOverride ? frontendOverrideUrl : process.env.COLAB_AI_ENDPOINT || '').trim();
   const validColabEndpoint = validateHttpsEndpoint(rawEndpoint);
   const colabToken =
     (usingFrontendOverride && body.colabToken && body.colabToken.trim()
       ? body.colabToken
       : body.colabToken || process.env.COLAB_AI_TOKEN || ''
     ).trim() || undefined;
-  const colabTimeoutMs = resolveColabTimeoutMs(body.timeoutMs);
+  const colabTimeoutMs = resolveColabTimeoutMs(body.timeoutMs, !usingFrontendOverride);
 
+  const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY);
   const hasCloudApiKey = Boolean(
-    process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+    hasGeminiKey ||
       process.env.GROQ_API_KEY ||
       process.env.AI_GATEWAY_API_KEY ||
       process.env.OPENAI_API_KEY
   );
+  const primaryCloudModel = hasGeminiKey
+    ? getGeminiModelChain()[0]
+    : process.env.GROQ_KEY || process.env.GROQ_API_KEY
+      ? process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
+      : 'Cloud LLM';
+  const fallbackChannel = hasGeminiKey ? 'gemini_api' : hasCloudApiKey ? 'cloud_api' : 'local_kb';
 
   // --- Health / Connection Smoke Test Action (GET /api/tad-ask?health=1 or POST action="health") ---
   if (body.action === 'health') {
     if (!rawEndpoint) {
       res.status(200).json({
         ok: true,
-        reachable: false,
+        reachable: hasCloudApiKey,
+        channel: fallbackChannel,
         mode: (hasCloudApiKey ? 'cloud_api' : 'local_kb') as ComputeMode,
-        model: hasCloudApiKey ? process.env.GEMINI_MODEL || process.env.GROQ_MODEL || 'Cloud LLM' : 'Built-in KB',
-        fallback_reason: 'no_colab_endpoint' as FallbackReason,
-        message:
-          locale === 'en'
-            ? 'No Colab URL configured (COLAB_AI_ENDPOINT not set). Using fallback mode.'
-            : '尚未設定環境變數 COLAB_AI_ENDPOINT，目前使用備援模式。',
+        model: hasCloudApiKey ? primaryCloudModel : 'Built-in KB',
+        fallback_reason: (hasCloudApiKey ? null : 'no_colab_endpoint') as FallbackReason,
+        message: hasGeminiKey
+          ? locale === 'en'
+            ? `24/7 Gemini API ready (${primaryCloudModel}).`
+            : `24 小時 Gemini API 常駐就緒（${primaryCloudModel}）。`
+          : locale === 'en'
+            ? 'No Colab URL or Gemini API key configured. Using Built-in KB.'
+            : '尚未設定 COLAB_AI_ENDPOINT 或 GEMINI_API_KEY，目前使用內建知識庫。',
       });
       return;
     }
@@ -648,7 +709,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         res.status(200).json({
           ok: true,
           reachable: false,
+          channel: fallbackChannel,
           mode: fallbackMode,
+          model: hasCloudApiKey ? primaryCloudModel : 'Built-in KB',
           latencyMs,
           fallback_reason: reason,
           message:
@@ -735,6 +798,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       res.status(200).json({
         ok: true,
         reachable: true,
+        channel: 'colab_gpu',
         mode: 'colab_gpu' as ComputeMode,
         latencyMs,
         model: modelName,
@@ -755,7 +819,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       res.status(200).json({
         ok: true,
         reachable: false,
+        channel: fallbackChannel,
         mode: (hasCloudApiKey ? 'cloud_api' : 'local_kb') as ComputeMode,
+        model: hasCloudApiKey ? primaryCloudModel : 'Built-in KB',
         latencyMs,
         fallback_reason: reason,
         message: isAbort
@@ -869,16 +935,21 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const openaiKey = process.env.OPENAI_API_KEY;
 
       if (geminiKey) {
-        const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
         const gemRes = await queryGemini(geminiKey, question, locale, activeContext, history, searchContext);
-        if (gemRes) {
+        if (gemRes.ok) {
           aiAnswer = gemRes.text;
           if (gemRes.sources.length > 0) {
             webSources = [...gemRes.sources, ...webSources].slice(0, 4);
           }
           mode = 'cloud_api';
-          cloudModel = gemModel;
-          provider = 'gemini-search';
+          cloudModel = gemRes.model;
+          provider = 'gemini-api';
+        } else {
+          if (!fallbackReason || fallbackReason === 'no_colab_endpoint') {
+            fallbackReason = gemRes.reason;
+            fallbackDetail = gemRes.detail;
+          }
+          console.warn('[TAD_GEMINI_FALLBACK]', gemRes.reason, gemRes.detail);
         }
       }
       if (!aiAnswer && groqKey) {
@@ -944,6 +1015,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   // Stage 4: Local Knowledge Base Fallback (NEVER HTTP 500, NEVER fake URLs, ALWAYS exposes mode/model/fallback_reason)
+  const effectiveFallbackReason: FallbackReason =
+    mode === 'colab_gpu'
+      ? null
+      : mode === 'cloud_api' && fallbackReason === 'no_colab_endpoint'
+        ? null
+        : fallbackReason;
   res.status(200).json({
     ok: true,
     tier: body.tierHint ?? 3,
@@ -954,8 +1031,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     answer: aiAnswer || body.fallbackReply || '',
     sources: mode === 'local_kb' ? [] : webSources,
     suggested_actions: mode === 'colab_gpu' ? suggestedActions : [],
-    fallback_reason: mode === 'colab_gpu' ? null : fallbackReason,
-    fallback_detail: mode === 'colab_gpu' ? null : fallbackDetail,
+    fallback_reason: effectiveFallbackReason,
+    fallback_detail: effectiveFallbackReason ? fallbackDetail : null,
     ...colabMeta,
     loggedUnmapped: Boolean(unmappedRecord),
     unmappedRecord,

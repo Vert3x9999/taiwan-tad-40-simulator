@@ -668,19 +668,20 @@ export function TadAiWidget({
     setColabStatusMsg(t('aiColabResetDone'));
   };
 
+  const isGeminiModel = /gemini/i.test(activeModel);
   const computeModeLabel =
     computeMode === 'colab_gpu'
       ? t('aiModeColabGpu')
       : computeMode === 'cloud_api' || computeMode === 'standard_api'
-        ? t('aiModeStandardApi')
+        ? isGeminiModel
+          ? 'Gemini'
+          : t('aiModeStandardApi')
         : t('aiModeLocalKb');
 
   const computeModeColor =
-    computeMode === 'colab_gpu'
+    computeMode === 'colab_gpu' || computeMode === 'cloud_api' || computeMode === 'standard_api'
       ? '#4DC184'
-      : computeMode === 'cloud_api' || computeMode === 'standard_api'
-        ? 'var(--accent)'
-        : 'var(--text-muted)';
+      : 'var(--text-muted)';
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -728,15 +729,20 @@ export function TadAiWidget({
                     <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
                     <span className="truncate">
                       {computeModeLabel}
-                      {computeMode === 'colab_gpu' && activeModel
+                      {(computeMode === 'colab_gpu' ||
+                        computeMode === 'cloud_api' ||
+                        computeMode === 'standard_api') &&
+                      activeModel
                         ? ` · ${shortModelName(activeModel)}`
                         : ''}
                     </span>
                   </span>
                 </div>
 
-                {/* Friendly clickable status notice ONLY when a Colab connection failed */}
-                {lastFallbackReason && computeMode !== 'colab_gpu' && (
+                {/* Friendly clickable status notice ONLY when degraded to local_kb or user-entered Colab URL failed */}
+                {lastFallbackReason &&
+                  (computeMode === 'local_kb' || Boolean(colabUrl.trim())) &&
+                  computeMode !== 'colab_gpu' && (
                   <button
                     type="button"
                     data-testid="ai-fallback-reason"
@@ -749,7 +755,9 @@ export function TadAiWidget({
                     <span className="truncate">
                       {locale === 'en'
                         ? 'Colab not connected — view reason'
-                        : 'Colab 未連上，已改用內建助理（點我看原因）'}
+                        : computeMode === 'cloud_api'
+                          ? 'Colab 未連上，已自動切至雲端 AI（點我看原因）'
+                          : 'Colab 未連上，已改用內建助理（點我看原因）'}
                     </span>
                   </button>
                 )}
