@@ -321,8 +321,8 @@ export function App() {
         <HeroSection
           theme={theme}
           totalScenarios={catalog?.total_scenarios ?? 40}
-          officialCount={catalog?.official_scope_count ?? 30}
-          researchCount={catalog?.research_extension_count ?? 10}
+          scenarios={scenarios}
+          roadGeometries={roadGeometries}
           onJumpIndex={() => scrollToSelector('#index')}
           onJumpStage={() => scrollToSelector('#stage')}
           onSelectScenario={handleSelectScenario}

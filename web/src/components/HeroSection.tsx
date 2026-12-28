@@ -1,55 +1,57 @@
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { HeroShader } from './HeroShader';
-import { useT } from '../i18n/dict';
-import type { ThemeMode } from '../types/tad';
+import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
+import { pickText, useT } from '../i18n/dict';
+import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
 interface HeroSectionProps {
   theme: ThemeMode;
   totalScenarios: number;
-  officialCount: number;
-  researchCount: number;
+  scenarios: ScenarioMeta[];
+  roadGeometries: RoadGeometriesMap;
   onJumpIndex: () => void;
   onJumpStage: () => void;
   onSelectScenario: (code: string) => void;
 }
 
-const FEATURED_DOMAINS = [
+const FEATURED_TABS = [
   {
     code: 'S01',
-    titleZh: '標準台灣多燈大十字路口',
-    metaZh: '4 角待轉區 · 3.25m 車道',
-    titleEn: 'Standard Taiwan 4-Way Junction',
-    metaEn: '4-Corner Turn Box · 3.25m Lanes',
+    shortZh: '十字路口待轉',
+    shortEn: '4-Way Turn Box',
+    fallbackTitleZh: '標準台灣多燈大十字路口',
+    fallbackTitleEn: 'Standard Taiwan 4-Way Junction',
   },
   {
     code: 'S15',
-    titleZh: '國道下交流道排隊回堵',
-    metaZh: '鳳山／台 88 · 右側 3.00m 路肩',
-    titleEn: 'Freeway Exit Queue Spillback',
-    metaEn: 'Prov. 88 Style · 3.00m Right Shoulder',
+    shortZh: '國道出口回堵',
+    shortEn: 'Freeway Spillback',
+    fallbackTitleZh: '國道下交流道排隊回堵',
+    fallbackTitleEn: 'Freeway Exit Queue Spillback',
   },
   {
     code: 'S31',
-    titleZh: '傳統早市／觀光夜市混流',
-    metaZh: '高密度人車 · 時段即時切換',
-    titleEn: 'Morning / Night Market Mixed Flow',
-    metaEn: 'Dense Occlusion · Live Period Switch',
+    shortZh: '傳統市集混流',
+    shortEn: 'Market Mixed Flow',
+    fallbackTitleZh: '傳統早市／觀光夜市混流',
+    fallbackTitleEn: 'Morning / Night Market Flow',
   },
   {
     code: 'S40',
-    titleZh: '鄉間 3.05m 極窄農路會車',
-    metaZh: '無避車彎 · 對方拒讓倒車破局',
-    titleEn: '3.05m Rural Farm Road Yield',
-    metaEn: 'Zero Passing Bay · Reverse Breakout',
+    shortZh: '極窄農路會車',
+    shortEn: '3.05m Farm Road',
+    fallbackTitleZh: '鄉間極窄農路對向會車',
+    fallbackTitleEn: '3.05m Rural Farm Road Yield',
   },
 ] as const;
 
 export function HeroSection({
   theme,
   totalScenarios,
-  officialCount,
-  researchCount,
+  scenarios,
+  roadGeometries,
   onJumpIndex,
   onJumpStage,
   onSelectScenario,
@@ -57,51 +59,68 @@ export function HeroSection({
   const { t, locale } = useT();
   const isEn = locale === 'en';
   const isLight = theme === 'light';
+  const [previewCode, setPreviewCode] = useState<string>('S01');
+
+  const activeTab =
+    FEATURED_TABS.find((item) => item.code === previewCode) ?? FEATURED_TABS[0];
+
+  const activeScenario = useMemo(
+    () => scenarios.find((s) => s.code === previewCode) ?? null,
+    [scenarios, previewCode]
+  );
+
+  const activeGeometry = roadGeometries[previewCode] ?? null;
+
+  const activeTitle = activeScenario
+    ? pickText(locale, activeScenario.name_en, activeScenario.name, activeTab.fallbackTitleEn)
+    : isEn
+      ? activeTab.fallbackTitleEn
+      : activeTab.fallbackTitleZh;
+
+  const clearWidth = activeGeometry?.metadata?.clear_width_m;
 
   return (
     <section
       id="hero"
-      className="relative min-h-[700px] lg:h-[100svh] lg:max-h-[880px] flex flex-col justify-between pt-20 pb-10 md:pb-14 overflow-hidden border-b border-[var(--border)]"
+      className="relative min-h-[680px] lg:min-h-[min(860px,100dvh)] flex items-center pt-20 pb-14 lg:pt-24 lg:pb-16 overflow-hidden border-b border-[var(--border)]"
     >
-      {/* Ultra-low-contrast topographic contour hairline backdrop (<= 0.08) */}
+      {/* Subtle topographic contour backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Radial readability mask keeping left text zone completely calm */}
+      {/* Calm readability wash behind the editorial headline */}
       <div
         className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 72% 72% at 22% 46%, rgba(10,11,14,0.94) 0%, rgba(10,11,14,0.52) 58%, rgba(10,11,14,0.12) 100%)'
-              : 'radial-gradient(ellipse 72% 72% at 22% 46%, rgba(247,248,250,0.96) 0%, rgba(247,248,250,0.56) 58%, rgba(247,248,250,0.10) 100%)',
+              ? 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(9,10,13,0.95) 0%, rgba(9,10,13,0.65) 56%, rgba(9,10,13,0.18) 100%)'
+              : 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(248,249,251,0.97) 0%, rgba(248,249,251,0.72) 56%, rgba(248,249,251,0.22) 100%)',
         }}
       />
 
-      {/* Golden-Ratio Two-Column Centerpiece (7 / 5 split) */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 flex-1 flex items-center py-8 lg:py-10">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left 7 Columns: Minimal Eyebrow, Bold Rounded Title, Concise Subtitle, 1 Solid CTA + 1 Quiet Link */}
+      {/* Asymmetric 5 / 7 Editorial Split: Left Story + Right Live 1:1 Road Canvas */}
+      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left 5 Columns: Crisp Editorial Typography + Singular Primary CTA */}
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-7 min-w-0"
+            className="lg:col-span-5 min-w-0"
           >
-            <div className="inline-flex items-center gap-2 font-mono-tech text-[11px] tracking-[0.08em] text-[var(--text-muted)] mb-5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
-              <span>{t('heroBadgeMinimal')}</span>
-            </div>
+            <p className="text-[12.5px] font-semibold tracking-[0.02em] text-[var(--accent)] mb-4">
+              {t('heroBadgeMinimal')}
+            </p>
 
-            <h1 className="font-display font-bold text-[clamp(2.35rem,4.1vw,3.85rem)] text-[var(--text)] tracking-tight leading-[1.15]">
-              {t('heroTitleLine1Prefix')}{' '}
-              <span className="whitespace-nowrap">{t('heroTitleLine1Span')}</span>
+            <h1 className="font-display font-bold text-[clamp(2.2rem,3.8vw,3.45rem)] text-[var(--text)] tracking-[-0.03em] leading-[1.16]">
+              {t('heroTitleLine1Prefix')}
               <br />
               {t('heroTitleLine2')}
             </h1>
 
-            <p className="mt-5 text-[15px] lg:text-[16.5px] text-[var(--text-muted)] max-w-[46ch] leading-[1.7] font-medium">
+            <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-muted)] max-w-[38ch] leading-[1.75] font-normal">
               {t('heroBodyConcise')}
             </p>
 
@@ -109,7 +128,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onJumpStage}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--text)] text-[var(--bg)] text-[14px] font-semibold tracking-tight hover:opacity-90 transition-opacity duration-150 cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[var(--text)] text-[var(--bg)] text-[14px] font-semibold tracking-tight hover:opacity-90 active:translate-y-[1px] transition-all duration-150 cursor-pointer"
               >
                 <span>{t('heroPrimaryCta')}</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -118,7 +137,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onJumpIndex}
-                className="inline-flex items-center gap-1.5 py-2 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer tabular-nums"
+                className="inline-flex items-center gap-1.5 h-11 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer tabular-nums"
               >
                 <span>
                   {t('heroSecondaryCtaPrefix')}
@@ -128,253 +147,119 @@ export function HeroSection({
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
+
+            <p className="mt-8 pt-6 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] leading-relaxed max-w-[40ch] tabular-nums">
+              {t('heroFootnoteClean')}
+            </p>
           </motion.div>
 
-          {/* Right 5 Columns: Linear / Apple-Grade Precision Telemetry Card (single 1px hairline border, zero box-in-box, zero orange border) */}
+          {/* Right 7 Columns: Live 1:1 Interactive Road Geometry Viewport */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-5 min-w-0"
+            className="lg:col-span-7 min-w-0"
           >
             <div
               data-testid="hero-architecture-card"
-              className={`rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl overflow-hidden transition-colors duration-150 ${
+              className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden ${
                 isLight
-                  ? 'shadow-[0_16px_44px_-12px_rgba(15,23,42,0.08)]'
-                  : 'shadow-[0_20px_50px_-14px_rgba(0,0,0,0.55)]'
+                  ? 'shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)]'
+                  : 'shadow-[0_28px_70px_-20px_rgba(0,0,0,0.65)]'
               }`}
             >
-              {/* Top: 3 Aligned Key Precision Spec Metrics */}
-              <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-b border-[var(--border)]">
-                <div className="px-4 py-3.5 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--text)] leading-none">
-                    {totalScenarios}
-                  </div>
-                  <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
-                    {t('heroCardStat2Suffix')}
-                  </div>
+              {/* Slim Viewport Header */}
+              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent)] shrink-0">
+                    {previewCode}
+                  </span>
+                  <span className="text-[13px] font-medium text-[var(--text)] truncate">
+                    {activeTitle}
+                  </span>
+                  {typeof clearWidth === 'number' && (
+                    <span className="hidden sm:inline font-mono-tech text-[11.5px] text-[var(--text-muted)] shrink-0">
+                      · {clearWidth.toFixed(2)} m
+                    </span>
+                  )}
                 </div>
-                <div className="px-4 py-3.5 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--text)] leading-none">
-                    1:1
-                  </div>
-                  <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
-                    {t('heroCardMetricModelY')}
-                  </div>
-                </div>
-                <div className="px-4 py-3.5 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--accent)] leading-none">
-                    10 Hz
-                  </div>
-                  <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
-                    {t('heroCardStat3Label')}
-                  </div>
-                </div>
-              </div>
 
-              {/* Monochrome 1:1 Taiwan Junction + Model Y Vector Perception Strip (hairline CAD aesthetic, zero noise) */}
-              <div className="relative h-[76px] border-b border-[var(--border)] px-4 flex items-center justify-between overflow-hidden">
-                <svg
-                  viewBox="0 0 360 76"
-                  fill="none"
-                  role="img"
-                  aria-label={t('heroCardSvgAria')}
-                  className="w-full h-full"
+                <button
+                  type="button"
+                  onClick={() => onSelectScenario(previewCode)}
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  {/* Intersection horizontal & vertical curb hairlines */}
-                  <line x1="0" y1="18" x2="144" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="216" y1="18" x2="360" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="0" y1="58" x2="144" y2="58" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="216" y1="58" x2="360" y2="58" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="144" y1="0" x2="144" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="216" y1="0" x2="216" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="144" y1="58" x2="144" y2="76" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-                  <line x1="216" y1="58" x2="216" y2="76" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
-
-                  {/* Center lane dashed line & zebra ticks */}
-                  <line x1="8" y1="38" x2="128" y2="38" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="5 5" strokeWidth="1" />
-                  <line x1="232" y1="38" x2="352" y2="38" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="5 5" strokeWidth="1" />
-                  <g stroke="currentColor" strokeOpacity="0.22" strokeWidth="2">
-                    <line x1="136" y1="22" x2="136" y2="27" />
-                    <line x1="136" y1="31" x2="136" y2="36" />
-                    <line x1="136" y1="40" x2="136" y2="45" />
-                    <line x1="136" y1="49" x2="136" y2="54" />
-                    <line x1="224" y1="22" x2="224" y2="27" />
-                    <line x1="224" y1="31" x2="224" y2="36" />
-                    <line x1="224" y1="40" x2="224" y2="45" />
-                    <line x1="224" y1="49" x2="224" y2="54" />
-                  </g>
-
-                  {/* Restrained TAD planned path & forward LiDAR arc */}
-                  <path
-                    d="M 102 47 C 160 47, 210 47, 298 47"
-                    stroke="var(--accent)"
-                    strokeOpacity="0.72"
-                    strokeWidth="1.5"
-                    strokeDasharray="4 3"
-                  />
-                  <path
-                    d="M 134 32 A 34 34 0 0 1 134 62"
-                    stroke="var(--accent)"
-                    strokeOpacity="0.34"
-                    strokeWidth="1"
-                  />
-                  <path
-                    d="M 154 26 A 54 54 0 0 1 154 68"
-                    stroke="var(--accent)"
-                    strokeOpacity="0.18"
-                    strokeWidth="1"
-                  />
-
-                  {/* 1:1 Model Y Monochrome Silhouette (4.79 x 1.92 m proportion) */}
-                  <rect
-                    x="62"
-                    y="39.5"
-                    width="38"
-                    height="15"
-                    rx="5"
-                    fill="var(--text)"
-                    fillOpacity="0.10"
-                    stroke="var(--text)"
-                    strokeOpacity="0.75"
-                    strokeWidth="1.2"
-                  />
-                  <rect
-                    x="74"
-                    y="42"
-                    width="15"
-                    height="10"
-                    rx="2.5"
-                    fill="var(--accent)"
-                    fillOpacity="0.18"
-                  />
-
-                  {/* Opposing vehicle outline */}
-                  <rect
-                    x="252"
-                    y="22"
-                    width="34"
-                    height="14"
-                    rx="4"
-                    stroke="currentColor"
-                    strokeOpacity="0.34"
-                    strokeWidth="1"
-                  />
-
-                  {/* Scale caption */}
-                  <text
-                    x="352"
-                    y="70"
-                    textAnchor="end"
-                    fill="currentColor"
-                    fillOpacity="0.48"
-                    fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    4.79×1.92m · OBB OK
-                  </text>
-                </svg>
+                  <span>{t('heroLiveLaunch')}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
               </div>
 
-              {/* Center: Clean 4-Scenario Quick-Launch Directory (zero nested inner borders, smooth hover slide) */}
-              <div className="divide-y divide-[var(--border)]">
-                {FEATURED_DOMAINS.map((item) => (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => onSelectScenario(item.code)}
-                    className="group w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--accent-soft)] transition-colors duration-150 cursor-pointer"
-                  >
-                    <div className="flex items-baseline gap-3.5 min-w-0">
-                      <span className="font-mono-tech tabular-nums text-[12px] font-semibold text-[var(--accent)] shrink-0">
-                        {item.code}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-[13.5px] font-semibold text-[var(--text)] truncate">
-                          {isEn ? item.titleEn : item.titleZh}
-                        </div>
-                        <div className="text-[11.5px] text-[var(--text-muted)] mt-0.5 truncate tabular-nums">
-                          {isEn ? item.metaEn : item.metaZh}
-                        </div>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all duration-150 shrink-0" />
-                  </button>
-                ))}
-              </div>
-
-              {/* Footer: Clean Single-Line Action Bar */}
-              <button
-                type="button"
-                onClick={onJumpStage}
-                className="group w-full px-5 py-3 border-t border-[var(--border)] flex items-center justify-between text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer"
+              {/* Real Live 1:1 Animated Shapely Road Geometry Canvas */}
+              <div
+                onClick={() => onSelectScenario(previewCode)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectScenario(previewCode);
+                  }
+                }}
+                aria-label={`${previewCode} ${activeTitle}`}
+                className="relative h-[280px] sm:h-[340px] lg:h-[380px] w-full cursor-pointer group"
               >
-                <span>{t('heroCardFooterAction')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 group-hover:text-[var(--accent)] transition-colors duration-150" />
-              </button>
+                <ScenarioPreviewCanvas
+                  theme={theme}
+                  scenario={activeScenario}
+                  roadGeometry={activeGeometry}
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+              </div>
+
+              {/* Interactive 4-Scenario Live Switcher Strip */}
+              <div
+                role="tablist"
+                aria-label={t('heroLiveTabsAria')}
+                className="grid grid-cols-2 sm:grid-cols-4 border-t border-[var(--border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]"
+              >
+                {FEATURED_TABS.map((tab) => {
+                  const selected = tab.code === previewCode;
+                  return (
+                    <button
+                      key={tab.code}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => setPreviewCode(tab.code)}
+                      className={`px-3.5 py-3 text-left transition-colors duration-150 cursor-pointer min-w-0 ${
+                        selected
+                          ? 'bg-[var(--accent-soft)]'
+                          : 'hover:bg-[var(--border)]/60'
+                      }`}
+                    >
+                      <div
+                        className={`font-mono-tech text-[11px] font-semibold ${
+                          selected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {tab.code}
+                      </div>
+                      <div
+                        className={`text-[12.5px] mt-0.5 truncate ${
+                          selected
+                            ? 'text-[var(--text)] font-semibold'
+                            : 'text-[var(--text-muted)] font-medium'
+                        }`}
+                      >
+                        {isEn ? tab.shortEn : tab.shortZh}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
-        </div>
-      </div>
-
-      {/* Bottom 1:1 Metric Specification Strip (clear of bottom-right circular AI FAB) */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10 shrink-0">
-        <div className="pt-5 border-t border-[var(--border)] flex flex-col lg:flex-row lg:items-end justify-between gap-5 lg:pr-14">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-4 flex-1">
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecScaleLabel')}
-              </div>
-              <div className="font-mono-tech tabular-nums text-[12px] font-medium text-[var(--text-data)] mt-1">
-                {t('heroSpecScaleValue')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecGateLabel')}
-              </div>
-              <div className="font-mono-tech tabular-nums text-[12px] font-medium text-[var(--text-data)] mt-1">
-                {t('heroSpecGateValue')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.1em] text-[var(--text-muted)] uppercase tabular-nums">
-                {t('heroSpecScopeLabelPrefix')}
-                {officialCount} + {researchCount}
-              </div>
-              <div className="font-mono-tech tabular-nums text-[12px] font-medium text-[var(--text-data)] mt-1">
-                {officialCount} {t('heroSpecScopeCore')} · {researchCount} {t('heroSpecScopeExt')}
-              </div>
-            </div>
-
-            <div>
-              <div className="font-mono-tech text-[10px] tracking-[0.1em] text-[var(--text-muted)] uppercase">
-                {t('heroSpecMatrixLabel')}
-              </div>
-              <div className="font-mono-tech tabular-nums text-[12px] font-medium text-[var(--text-data)] mt-1">
-                {totalScenarios}
-                {t('heroSpecMatrixValueSuffix')}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onJumpIndex}
-            className="hidden lg:flex items-center gap-3 font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer shrink-0"
-          >
-            <span>{t('heroScrollCue')}</span>
-            <span className="relative w-px h-6 bg-[var(--border-strong)] overflow-hidden">
-              <motion.span
-                className="absolute top-0 left-0 w-px h-2.5 bg-[var(--accent)]"
-                animate={{ y: [-10, 24] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-              />
-            </span>
-          </button>
         </div>
       </div>
     </section>

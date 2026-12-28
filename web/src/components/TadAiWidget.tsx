@@ -8,10 +8,11 @@ import {
   BookOpen,
   ExternalLink,
   Settings,
+  AlertCircle,
 } from 'lucide-react';
 import { useT } from '../i18n/dict';
 import { useSimStore } from '../store/simStore';
-import type { ScenarioDeepLinkPreset, ScenarioMeta } from '../types/tad';
+import type { Locale, ScenarioDeepLinkPreset, ScenarioMeta } from '../types/tad';
 import type { AiActionCard, AiSourceRef, AiUiActionType } from '../data/siteKnowledgeBase';
 import {
   evaluateLocalTadQuery,
@@ -42,8 +43,31 @@ function writeSessionValue(key: string, val: string): void {
   }
 }
 
+function normalizeColabUrlInput(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/\/+(health|ask|v1\/chat\/completions|v1\/models|v1)\/?$/i, '')
+    .replace(/\/+$/, '');
+}
+
+function isColabNotebookPage(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    const h = u.hostname.toLowerCase();
+    return (
+      h === 'colab.research.google.com' ||
+      h === 'drive.google.com' ||
+      h === 'github.com' ||
+      h === 'raw.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isValidPublicHttps(raw: string): boolean {
-  const s = raw.trim();
+  const s = normalizeColabUrlInput(raw);
   if (!s.startsWith('https://')) return false;
   try {
     const u = new URL(s);
@@ -63,6 +87,69 @@ function isValidPublicHttps(raw: string): boolean {
   } catch {
     return false;
   }
+}
+
+function describeFallbackReason(reason: string | null, locale: Locale): string {
+  if (!reason) return locale === 'en' ? 'Ready' : '正常';
+  if (locale === 'en') {
+    if (reason === 'colab_notebook_url') {
+      return 'Notebook page URL pasted — paste the trycloudflare.com URL from Cell 4 instead.';
+    }
+    if (reason === 'html_response') {
+      return 'Received an HTML page instead of JSON API — verify Colab Cell 4 is running.';
+    }
+    if (reason === 'schema_mismatch') {
+      return 'Unexpected response format — re-run the latest Colab Notebook.';
+    }
+    if (reason === 'timeout') {
+      return 'Colab timed out (warming up or sleeping).';
+    }
+    if (reason === 'invalid_https') {
+      return 'Requires a public https:// tunnel URL.';
+    }
+    if (reason === 'local_preview_no_proxy') {
+      return 'Local static preview has no server proxy — using Built-in Assistant.';
+    }
+    if (reason === 'http_401' || reason === 'http_403') {
+      return 'Bearer Token did not match Colab Secrets.';
+    }
+    if (reason === 'http_502' || reason === 'http_503' || reason === 'http_504') {
+      return 'Colab tunnel is offline or restarting — re-run Cell 4.';
+    }
+    if (reason.startsWith('http_')) {
+      return `Remote returned ${reason.replace('http_', 'HTTP ')}.`;
+    }
+    return 'Unable to reach Colab — using Built-in Assistant.';
+  }
+
+  if (reason === 'colab_notebook_url') {
+    return '貼到 Colab 筆記本網址了，請改貼 Cell 4 印出的 trycloudflare.com 網址。';
+  }
+  if (reason === 'html_response') {
+    return '該網址回傳的是網頁而不是模型 API，請確認 Colab Cell 4 正在執行且網址沒貼錯。';
+  }
+  if (reason === 'schema_mismatch') {
+    return '遠端回傳格式不符，請用專案最新版 Notebook 重新執行 Cell 3 與 Cell 4。';
+  }
+  if (reason === 'timeout') {
+    return 'Colab 回應逾時（可能正在暖機或已休眠），已暫時改用內建助理。';
+  }
+  if (reason === 'invalid_https') {
+    return '請填寫公開的 https://xxxx.trycloudflare.com 網址。';
+  }
+  if (reason === 'local_preview_no_proxy') {
+    return '本機靜態預覽沒有雲端代理，已自動改用內建助理。';
+  }
+  if (reason === 'http_401' || reason === 'http_403') {
+    return '存取密碼 Token 與 Colab Secrets 不一致。';
+  }
+  if (reason === 'http_502' || reason === 'http_503' || reason === 'http_504') {
+    return 'Colab Tunnel 目前離線或正在重啟，請回到 Colab 重新執行 Cell 4。';
+  }
+  if (reason.startsWith('http_')) {
+    return `遠端伺服器回傳 ${reason.replace('http_', 'HTTP ')}，已改用內建助理。`;
+  }
+  return '目前連不上 Colab，已自動改用內建助理回覆。';
 }
 
 interface TadAiWidgetProps {
@@ -174,12 +261,10 @@ export function TadAiWidget({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Clear transient status notice when switching UI locale so EN mode never shows stale ZH text
   useEffect(() => {
     setColabStatusMsg('');
   }, [locale]);
 
-  // Close cleanly on Escape
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -189,7 +274,6 @@ export function TadAiWidget({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  // Auto-scroll chat log when messages update
   useEffect(() => {
     if (!open) return;
     const el = scrollRef.current;
@@ -208,45 +292,6 @@ export function TadAiWidget({
   const handleAsk = async (rawText: string) => {
     const question = rawText.trim();
     if (!question || thinking) return;
-
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      role: 'user',
-      text: question,
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput('');
-    setThinking(true);
-
-    const localEval = evaluateLocalTadQuery(question, locale, scenarios, activeCode);
-    let finalAnswer = localEval.answer;
-    let finalReasoning: string | undefined;
-    let finalSources: AiSourceRef[] = [...localEval.sources];
-    let finalActions: AiActionCard[] = [...localEval.actions];
-    let loggedUnmapped = false;
-
-    if (localEval.isUnmapped) {
-      recordUnmappedQuestionLocal({
-        ts: new Date().toISOString(),
-        question,
-        locale,
-        activeCode,
-        suggestedCodes: localEval.actions
-          .filter((a) => a.preset?.code)
-          .map((a) => a.preset!.code),
-      });
-      loggedUnmapped = true;
-    }
-
-    const activeColabUrl = colabUrl.trim();
-    const activeColabToken = colabToken.trim();
-    const hasInvalidColabUrl = activeColabUrl.length > 0 && !isValidPublicHttps(activeColabUrl);
-
-    if (hasInvalidColabUrl) {
-      setComputeMode('local_kb');
-      setActiveModel('');
-      setLastFallbackReason('invalid_https');
-    }
 
     const storeSnap = useSimStore.getState();
     const activeContext = {
@@ -267,12 +312,64 @@ export function TadAiWidget({
       text: m.text.slice(0, 500),
     }));
 
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      role: 'user',
+      text: question,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setThinking(true);
+
+    // Local smart engine now receives full multi-turn history & live screen activeContext
+    const localEval = evaluateLocalTadQuery(
+      question,
+      locale,
+      scenarios,
+      activeCode,
+      history,
+      activeContext
+    );
+    let finalAnswer = localEval.answer;
+    let finalReasoning: string | undefined;
+    let finalSources: AiSourceRef[] = [...localEval.sources];
+    let finalActions: AiActionCard[] = [...localEval.actions];
+    let loggedUnmapped = false;
+
+    if (localEval.isUnmapped) {
+      recordUnmappedQuestionLocal({
+        ts: new Date().toISOString(),
+        question,
+        locale,
+        activeCode,
+        suggestedCodes: localEval.actions
+          .filter((a) => a.preset?.code)
+          .map((a) => a.preset!.code),
+      });
+      loggedUnmapped = true;
+    }
+
+    const activeColabUrl = normalizeColabUrlInput(colabUrl);
+    const activeColabToken = colabToken.trim();
+    const pastedNotebookUrl = activeColabUrl.length > 0 && isColabNotebookPage(activeColabUrl);
+    const hasInvalidColabUrl =
+      activeColabUrl.length > 0 && (!isValidPublicHttps(activeColabUrl) || pastedNotebookUrl);
+
+    if (pastedNotebookUrl) {
+      setComputeMode('local_kb');
+      setActiveModel('');
+      setLastFallbackReason('colab_notebook_url');
+    } else if (hasInvalidColabUrl) {
+      setComputeMode('local_kb');
+      setActiveModel('');
+      setLastFallbackReason('invalid_https');
+    }
+
     const shouldCallBackend =
       !isLocalStaticPreview() &&
       !hasInvalidColabUrl &&
       (isValidPublicHttps(activeColabUrl) || computeMode === 'colab_gpu' || localEval.tier === 3);
 
-    // Call backend /api/tad-ask with full question + history + activeContext + locale
     if (shouldCallBackend) {
       try {
         const res = await fetch('/api/tad-ask', {
@@ -323,10 +420,8 @@ export function TadAiWidget({
             if (data.model) setActiveModel(data.model);
             const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
             if (metaParts.length > 0) setActiveGpuMeta(metaParts.join(' · '));
-          } else {
-            if (data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint') {
-              setLastFallbackReason(data.fallback_reason);
-            }
+          } else if (data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint') {
+            setLastFallbackReason(data.fallback_reason);
           }
           if (data.ok && data.answer && data.answer.trim().length > 0) {
             finalAnswer = data.answer.trim();
@@ -381,7 +476,6 @@ export function TadAiWidget({
       }
     }
 
-    // Ensure offline mode explicitly cites Offline KB if no sources exist (never fake external URLs)
     if (finalSources.length === 0) {
       finalSources = [
         {
@@ -410,12 +504,22 @@ export function TadAiWidget({
   };
 
   const handleTestColabConnection = async () => {
-    const trimmedUrl = colabUrl.trim();
+    const cleanedUrl = normalizeColabUrlInput(colabUrl);
     const trimmedTok = colabToken.trim();
-    writeSessionValue(SESSION_COLAB_URL_KEY, trimmedUrl);
+    setColabUrl(cleanedUrl);
+    writeSessionValue(SESSION_COLAB_URL_KEY, cleanedUrl);
     writeSessionValue(SESSION_COLAB_TOKEN_KEY, trimmedTok);
 
-    if (!isValidPublicHttps(trimmedUrl)) {
+    if (cleanedUrl && isColabNotebookPage(cleanedUrl)) {
+      setComputeMode('local_kb');
+      setActiveModel('');
+      setActiveGpuMeta('');
+      setLastFallbackReason('colab_notebook_url');
+      setColabStatusMsg(describeFallbackReason('colab_notebook_url', locale));
+      return;
+    }
+
+    if (!isValidPublicHttps(cleanedUrl)) {
       setComputeMode('local_kb');
       setActiveModel('');
       setActiveGpuMeta('');
@@ -428,13 +532,12 @@ export function TadAiWidget({
     setColabStatusMsg(t('aiColabTesting'));
 
     if (isLocalStaticPreview()) {
-      // Static vite preview does not run /api/tad-ask; degrade explicitly with observable fallback reason
-      await new Promise((r) => setTimeout(r, 180));
+      await new Promise((r) => setTimeout(r, 160));
       setComputeMode('local_kb');
       setActiveModel('');
       setActiveGpuMeta('');
       setLastFallbackReason('local_preview_no_proxy');
-      setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+      setColabStatusMsg(describeFallbackReason('local_preview_no_proxy', locale));
       setTestingColab(false);
       return;
     }
@@ -446,7 +549,7 @@ export function TadAiWidget({
         body: JSON.stringify({
           action: 'health',
           locale,
-          colabEndpoint: trimmedUrl,
+          colabEndpoint: cleanedUrl,
           colabToken: trimmedTok || undefined,
         }),
       });
@@ -467,26 +570,34 @@ export function TadAiWidget({
           const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
           setActiveGpuMeta(metaParts.join(' · '));
           setLastFallbackReason(null);
+          setColabStatusMsg(
+            data.message ||
+              (locale === 'en'
+                ? `Connected to Colab GPU (${data.model || 'Open-Source LLM'}).`
+                : `已成功連上 Colab GPU（${data.model || '開源模型'}）。`)
+          );
         } else {
+          const reason = data.fallback_reason || 'network_error';
           setComputeMode(data.mode ?? 'local_kb');
           setActiveModel('');
           setActiveGpuMeta('');
-          setLastFallbackReason(data.fallback_reason || 'network_error');
+          setLastFallbackReason(reason);
+          setColabStatusMsg(data.message || describeFallbackReason(reason, locale));
         }
-        setColabStatusMsg(data.message || t('aiColabLocalPreviewFallback'));
       } else {
+        const reason = `http_${res.status}`;
         setComputeMode('local_kb');
         setActiveModel('');
         setActiveGpuMeta('');
-        setLastFallbackReason(`http_${res.status}`);
-        setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+        setLastFallbackReason(reason);
+        setColabStatusMsg(describeFallbackReason(reason, locale));
       }
     } catch {
       setComputeMode('local_kb');
       setActiveModel('');
       setActiveGpuMeta('');
       setLastFallbackReason('network_error');
-      setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+      setColabStatusMsg(describeFallbackReason('network_error', locale));
     } finally {
       setTestingColab(false);
     }
@@ -513,9 +624,9 @@ export function TadAiWidget({
 
   const computeModeColor =
     computeMode === 'colab_gpu'
-      ? '#58C48A'
+      ? '#4DC184'
       : computeMode === 'standard_api'
-        ? 'var(--ehmi)'
+        ? 'var(--accent)'
         : 'var(--text-muted)';
 
   const handleSubmit = (e: FormEvent) => {
@@ -533,47 +644,64 @@ export function TadAiWidget({
     }
   };
 
+  const humanFallbackText = describeFallbackReason(lastFallbackReason, locale);
+
   return (
     <div
       data-testid="tad-ai-widget-root"
-      className="fixed bottom-[272px] right-3 md:bottom-5 md:right-5 z-[65] flex flex-col items-end pointer-events-none"
+      className="fixed bottom-[88px] right-3 md:bottom-5 md:right-5 z-[65] flex flex-col items-end pointer-events-none"
     >
-      {/* Expandable Compact Editorial Chat Panel */}
+      {/* Modern Editorial Chat Panel */}
       {open && (
         <div
           data-testid="tad-ai-panel"
           data-lenis-prevent
-          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-2xl flex flex-col border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] shadow-xl overflow-hidden"
+          className="pointer-events-auto mb-3 w-[min(420px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(580px,calc(100svh-120px))] rounded-2xl flex flex-col border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-2xl text-[var(--text)] shadow-2xl overflow-hidden"
         >
-          {/* Header: clean title + status dot + tiny gear icon (Colab settings strictly collapsed by default) */}
-          <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5 min-w-0">
+          {/* Clean Header */}
+          <div className="px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)]/80 space-y-2 min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="min-w-0 flex-1">
-                <div className="font-mono-tech text-[11px] tracking-[0.10em] text-[var(--text)] uppercase truncate">
-                  {t('aiPanelTitle')}
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 font-mono-tech text-[9.5px] min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[14px] font-semibold tracking-tight text-[var(--text)] truncate">
+                    {t('aiPanelTitle')}
+                  </span>
                   <span
                     data-testid="ai-compute-status"
                     data-compute-mode={computeMode}
                     style={{ color: computeModeColor }}
-                    className="truncate max-w-full"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium truncate"
                   >
-                    ● {computeModeLabel}
-                    {computeMode === 'colab_gpu' && activeModel ? ` · ${shortModelName(activeModel)}` : ''}
-                  </span>
-                  {lastFallbackReason && computeMode !== 'colab_gpu' && (
-                    <span
-                      data-testid="ai-fallback-reason"
-                      data-fallback-reason={lastFallbackReason}
-                      className="text-[9px] text-[var(--ehmi)] truncate max-w-full"
-                    >
-                      {t('aiFallbackShortPrefix')}
-                      {lastFallbackReason}
+                    <span className="w-1.5 h-1.5 rounded-full bg-current shrink-0" />
+                    <span className="truncate">
+                      {computeModeLabel}
+                      {computeMode === 'colab_gpu' && activeModel
+                        ? ` · ${shortModelName(activeModel)}`
+                        : ''}
                     </span>
-                  )}
+                  </span>
                 </div>
+
+                {/* Friendly clickable status notice ONLY when a Colab connection failed */}
+                {lastFallbackReason && computeMode !== 'colab_gpu' && (
+                  <button
+                    type="button"
+                    data-testid="ai-fallback-reason"
+                    data-fallback-reason={lastFallbackReason}
+                    onClick={() => setSettingsOpen(true)}
+                    title={humanFallbackText}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] text-[var(--ehmi)] hover:underline cursor-pointer max-w-full text-left"
+                  >
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    <span className="truncate">
+                      {locale === 'en'
+                        ? 'Colab not connected — view reason'
+                        : 'Colab 未連上，已改用內建助理（點我看原因）'}
+                    </span>
+                  </button>
+                )}
               </div>
+
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
@@ -582,72 +710,78 @@ export function TadAiWidget({
                   aria-label={t('aiComputeSettingsAria')}
                   title={t('aiComputeSettingsBtn')}
                   onClick={() => setSettingsOpen((prev) => !prev)}
-                  className={`w-7 h-7 inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors duration-150 ${
+                  className={`w-8 h-8 inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors duration-150 ${
                     settingsOpen
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
                   }`}
                 >
-                  <Settings className="w-3.5 h-3.5" />
+                  <Settings className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
                   data-testid="tad-ai-close"
                   aria-label={t('aiCloseAria')}
                   onClick={() => setOpen(false)}
-                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] cursor-pointer transition-colors duration-150"
+                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] cursor-pointer transition-colors duration-150"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Collapsible Advanced Compute Settings Drawer (hidden by default, sessionStorage ONLY, strictly https://) */}
+            {/* Collapsible Optional Colab GPU Settings Drawer (collapsed by default) */}
             {settingsOpen && (
               <div
                 data-testid="ai-compute-drawer"
-                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 text-[10.5px] min-w-0 overflow-x-hidden"
+                className="pt-2.5 mt-1 border-t border-[var(--border)] space-y-2.5 text-[12px] min-w-0 overflow-x-hidden"
               >
                 <p
                   data-testid="ai-colab-advanced-notice"
-                  className="text-[10.5px] leading-snug text-[var(--text-muted)] bg-[var(--surface)]/80 border border-[var(--border)] rounded px-2 py-1.5 min-w-0 break-words [overflow-wrap:anywhere]"
+                  className="text-[11.5px] leading-relaxed text-[var(--text-muted)] min-w-0 break-words [overflow-wrap:anywhere]"
                 >
                   {t('aiColabAdvancedNotice')}
                 </p>
-                {/* Live Bridge Observability Box */}
+
+                {/* Human-readable Connection Diagnostics Box */}
                 <div
                   data-testid="ai-diagnostics-box"
-                  className="px-2 py-1.5 rounded bg-[var(--surface)]/60 border border-[var(--border)] font-mono-tech text-[9.5px] space-y-0.5 min-w-0"
+                  className="px-3 py-2 rounded-xl bg-[var(--bg)]/80 border border-[var(--border)] text-[11.5px] space-y-1 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagModeLabel')}</span>
-                    <span className="text-[var(--text)] truncate" style={{ color: computeModeColor }}>
+                    <span className="font-medium truncate" style={{ color: computeModeColor }}>
                       {computeModeLabel}
                     </span>
                   </div>
                   {activeModel && (
                     <div className="flex items-center justify-between gap-2 min-w-0">
                       <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagModelLabel')}</span>
-                      <span data-testid="ai-diag-model" className="text-[var(--text)] truncate">
+                      <span data-testid="ai-diag-model" className="font-mono-tech text-[11px] text-[var(--text)] truncate">
                         {activeModel}
                       </span>
                     </div>
                   )}
                   {activeGpuMeta && (
-                    <div className="text-[9px] text-[var(--text-muted)] truncate">{activeGpuMeta}</div>
+                    <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] truncate">
+                      {activeGpuMeta}
+                    </div>
                   )}
-                  <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
                     <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagFallbackLabel')}</span>
                     <span
                       data-testid="ai-diag-fallback"
-                      className={`truncate ${lastFallbackReason ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'}`}
+                      className={`text-right min-w-0 break-words [overflow-wrap:anywhere] ${
+                        lastFallbackReason ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'
+                      }`}
                     >
-                      {lastFallbackReason || t('aiDiagFallbackNone')}
+                      {lastFallbackReason ? humanFallbackText : t('aiDiagFallbackNone')}
                     </span>
                   </div>
                 </div>
-                <div className="font-mono-tech min-w-0">
-                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1 break-words">
+
+                <div className="space-y-1 min-w-0">
+                  <label className="block text-[11px] font-medium text-[var(--text-muted)]">
                     {t('aiColabUrlLabel')}
                   </label>
                   <input
@@ -656,11 +790,12 @@ export function TadAiWidget({
                     value={colabUrl}
                     onChange={(e) => setColabUrl(e.target.value)}
                     placeholder={t('aiColabUrlPlaceholder')}
-                    className="w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-w-0 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] font-mono-tech text-[11.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
-                <div className="font-mono-tech min-w-0">
-                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1 break-words">
+
+                <div className="space-y-1 min-w-0">
+                  <label className="block text-[11px] font-medium text-[var(--text-muted)]">
                     {t('aiColabTokenLabel')}
                   </label>
                   <input
@@ -669,32 +804,34 @@ export function TadAiWidget({
                     value={colabToken}
                     onChange={(e) => setColabToken(e.target.value)}
                     placeholder={t('aiColabTokenPlaceholder')}
-                    className="w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                    className="w-full min-w-0 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] font-mono-tech text-[11.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px] min-w-0">
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5 min-w-0">
                   <button
                     type="button"
                     data-testid="ai-colab-test"
                     disabled={testingColab}
                     onClick={() => void handleTestColabConnection()}
-                    className="px-2 py-1 border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--ehmi)] hover:text-[var(--ehmi)] disabled:opacity-50 cursor-pointer transition-colors duration-150"
+                    className="h-8 px-3 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[11.5px] font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer transition-opacity"
                   >
-                    [ {testingColab ? t('aiColabTesting') : t('aiColabTestBtn')} ]
+                    {testingColab ? t('aiColabTesting') : t('aiColabTestBtn')}
                   </button>
                   <button
                     type="button"
                     data-testid="ai-colab-reset"
                     onClick={handleResetCompute}
-                    className="px-2 py-1 border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors duration-150"
+                    className="h-8 px-3 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] text-[11.5px] font-medium cursor-pointer transition-colors"
                   >
-                    [ {t('aiColabResetBtn')} ]
+                    {t('aiColabResetBtn')}
                   </button>
                 </div>
+
                 {colabStatusMsg && (
                   <div
                     data-testid="ai-colab-test-msg"
-                    className="font-mono-tech text-[9.5px] leading-snug text-[var(--text-muted)] min-w-0 break-words [overflow-wrap:anywhere]"
+                    className="text-[11.5px] leading-relaxed text-[var(--text-muted)] min-w-0 break-words [overflow-wrap:anywhere]"
                   >
                     {colabStatusMsg}
                   </div>
@@ -707,13 +844,13 @@ export function TadAiWidget({
           <div
             ref={scrollRef}
             data-lenis-prevent
-            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden tad-scroll px-3.5 py-3 space-y-3 text-[12px] leading-relaxed"
+            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden tad-scroll px-4 py-3.5 space-y-4 text-[13px] leading-[1.65]"
           >
-            {/* Welcome Card + Global Quick Question Pills */}
-            <div className="space-y-2 min-w-0 max-w-full">
-              <div className="p-2.5 border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
+            {/* Calm Welcome + Starter Prompts */}
+            <div className="space-y-3 min-w-0 max-w-full">
+              <p className="text-[13px] leading-[1.65] text-[var(--text-muted)] min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
                 {t('aiWelcome')}
-              </div>
+              </p>
               <div
                 data-testid="tad-ai-quick-pills"
                 className="flex flex-wrap gap-1.5 min-w-0 max-w-full"
@@ -724,7 +861,7 @@ export function TadAiWidget({
                     type="button"
                     data-testid={qq.id}
                     onClick={() => void handleAsk(qq.text)}
-                    className="max-w-full min-w-0 px-2 py-1 border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--ehmi)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[10px] leading-snug text-left whitespace-normal break-words [overflow-wrap:anywhere] cursor-pointer transition-colors duration-150"
+                    className="max-w-full min-w-0 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)]/70 hover:border-[var(--accent)] hover:text-[var(--text)] text-[var(--text-muted)] text-[12px] leading-snug text-left whitespace-normal break-words [overflow-wrap:anywhere] cursor-pointer transition-colors duration-150"
                   >
                     {qq.text}
                   </button>
@@ -740,8 +877,8 @@ export function TadAiWidget({
                 data-ai-domain={msg.domain ?? undefined}
                 className={
                   msg.role === 'user'
-                    ? 'ml-6 max-w-[calc(100%-24px)] min-w-0 overflow-hidden p-2.5 border border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)]'
-                    : 'w-full max-w-full min-w-0 overflow-hidden border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text)] divide-y divide-[var(--border)]'
+                    ? 'ml-8 max-w-[calc(100%-32px)] min-w-0 overflow-hidden px-3.5 py-2.5 rounded-2xl rounded-tr-sm bg-[var(--accent-soft)] text-[var(--text)] text-[13px]'
+                    : 'w-full max-w-full min-w-0 overflow-hidden rounded-2xl bg-[var(--bg)]/75 border border-[var(--border)] text-[var(--text)]'
                 }
               >
                 {msg.role === 'user' ? (
@@ -749,33 +886,31 @@ export function TadAiWidget({
                     {msg.text}
                   </div>
                 ) : (
-                  <>
-                    {/* Section 1: Inference-First Direct Answer (zero canned "命中 40 題" / "站內知識庫" prefixes) */}
-                    <div data-testid="ai-section-answer" className="p-2.5 space-y-1.5 min-w-0 overflow-hidden">
+                  <div className="p-3.5 space-y-3 min-w-0 overflow-hidden">
+                    {/* Section 1: Direct Reasoning Answer */}
+                    <div data-testid="ai-section-answer" className="space-y-2 min-w-0 overflow-hidden">
                       {msg.notStandalone && (
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[9.5px] min-w-0">
-                          <span
-                            data-testid="ai-not-standalone-tag"
-                            className="px-1.5 py-0.5 rounded bg-[var(--surface)] text-[9px] text-[var(--ehmi)] max-w-full break-words"
-                          >
-                            {t('aiNotStandaloneTag')}
-                          </span>
-                        </div>
+                        <span
+                          data-testid="ai-not-standalone-tag"
+                          className="inline-block px-2 py-0.5 rounded-md bg-[var(--ehmi)]/12 text-[11px] font-medium text-[var(--ehmi)] max-w-full break-words"
+                        >
+                          {t('aiNotStandaloneTag')}
+                        </span>
                       )}
 
-                      <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[12px] leading-[1.6] text-[var(--text)]">
+                      <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[13px] leading-[1.68] text-[var(--text)]">
                         {msg.text}
                       </div>
 
                       {msg.reasoning && (
                         <details
                           data-testid="ai-reasoning-details"
-                          className="mt-1.5 pt-1.5 border-t border-[var(--border)] text-[10.5px] text-[var(--text-muted)]"
+                          className="pt-2 border-t border-[var(--border)] text-[12px] text-[var(--text-muted)]"
                         >
-                          <summary className="cursor-pointer font-mono-tech text-[9.5px] hover:text-[var(--text)] select-none">
+                          <summary className="cursor-pointer font-medium text-[11.5px] hover:text-[var(--text)] select-none">
                             {t('aiReasoningSummary')}
                           </summary>
-                          <div className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
+                          <div className="mt-1.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
                             {msg.reasoning}
                           </div>
                         </details>
@@ -784,21 +919,24 @@ export function TadAiWidget({
                       {msg.loggedUnmapped && (
                         <div
                           data-testid="ai-unmapped-badge"
-                          className="font-mono-tech text-[9.5px] text-[var(--text-muted)] pt-1 break-words [overflow-wrap:anywhere]"
+                          className="text-[11px] text-[var(--text-muted)] pt-0.5 break-words [overflow-wrap:anywhere]"
                         >
                           {t('aiUnmappedLogged')}
                         </div>
                       )}
                     </div>
 
-                    {/* Section 2: Cited Sources (Internal anchors or real verified web URLs — NEVER fabricated) */}
+                    {/* Section 2: Clean Inline Sources */}
                     {msg.sources && msg.sources.length > 0 && (
-                      <div data-testid="ai-section-sources" className="px-2.5 py-2 space-y-1.5 min-w-0 overflow-hidden">
-                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)] flex items-center gap-1 min-w-0">
-                          <BookOpen className="w-2.5 h-2.5 shrink-0" />
+                      <div
+                        data-testid="ai-section-sources"
+                        className="pt-2.5 border-t border-[var(--border)] space-y-1.5 min-w-0 overflow-hidden"
+                      >
+                        <div className="text-[10.5px] font-medium text-[var(--text-muted)] flex items-center gap-1.5 min-w-0">
+                          <BookOpen className="w-3 h-3 shrink-0" />
                           <span className="truncate">{t('aiSourcesHeading')}</span>
                         </div>
-                        <div className="flex flex-wrap gap-1 min-w-0 max-w-full">
+                        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full">
                           {msg.sources.map((src) =>
                             src.kind === 'web' && src.href ? (
                               <a
@@ -807,7 +945,7 @@ export function TadAiWidget({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 data-testid="ai-source-link"
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full min-w-0 overflow-hidden transition-colors duration-150"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] hover:text-[var(--accent)] text-[var(--text-muted)] text-[11px] leading-snug max-w-full min-w-0 overflow-hidden transition-colors"
                               >
                                 <span className="truncate min-w-0">{src.title}</span>
                                 <ExternalLink className="w-2.5 h-2.5 shrink-0" />
@@ -823,7 +961,7 @@ export function TadAiWidget({
                                     setOpen(false);
                                   }
                                 }}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-[var(--text-muted)] hover:text-[var(--text)] font-mono-tech text-[9.5px] leading-snug max-w-full min-w-0 overflow-hidden cursor-pointer transition-colors duration-150"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface)] hover:text-[var(--text)] text-[var(--text-muted)] text-[11px] leading-snug max-w-full min-w-0 overflow-hidden cursor-pointer transition-colors"
                               >
                                 <span className="truncate min-w-0">{src.title}</span>
                               </button>
@@ -833,10 +971,13 @@ export function TadAiWidget({
                       </div>
                     )}
 
-                    {/* Section 3: Bottom Jump / One-Click UI Action Cards */}
+                    {/* Section 3: One-Click Apply Actions */}
                     {msg.actions && msg.actions.length > 0 && (
-                      <div data-testid="ai-section-actions" className="p-2.5 space-y-1.5 bg-[var(--surface)]/50 min-w-0 overflow-hidden">
-                        <div className="font-mono-tech text-[9px] tracking-[0.12em] uppercase text-[var(--text-muted)] truncate">
+                      <div
+                        data-testid="ai-section-actions"
+                        className="pt-2.5 border-t border-[var(--border)] space-y-1.5 min-w-0 overflow-hidden"
+                      >
+                        <div className="text-[10.5px] font-medium text-[var(--text-muted)] truncate">
                           {t('aiActionsHeading')}
                         </div>
                         <div className="flex flex-col gap-1.5 min-w-0">
@@ -852,7 +993,7 @@ export function TadAiWidget({
                                 data-jump-obb={act.preset.obb === undefined ? '' : String(act.preset.obb)}
                                 data-jump-slowmo={act.preset.autoSlowMo === undefined ? '' : String(act.preset.autoSlowMo)}
                                 onClick={() => handleActionClick(act)}
-                                className="w-full max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
+                                className="w-full max-w-full min-w-0 overflow-hidden px-3 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent)]/20 text-[var(--accent)] text-[12px] font-medium flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
                               >
                                 <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
                                   {t('aiJumpPrefix')}
@@ -867,34 +1008,34 @@ export function TadAiWidget({
                                 data-testid="ai-action-btn"
                                 data-action-type={act.uiAction ?? ''}
                                 onClick={() => handleActionClick(act)}
-                                className="w-full max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
+                                className="w-full max-w-full min-w-0 overflow-hidden px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--border)] text-[var(--text)] text-[12px] font-medium flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
                               >
                                 <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-                                  [ {act.label} ]
+                                  {act.label}
                                 </span>
-                                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
                               </button>
                             )
                           )}
                         </div>
                       </div>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
             ))}
 
             {thinking && (
-              <div className="font-mono-tech text-[10.5px] text-[var(--text-muted)] px-1 break-words">
+              <div className="text-[12px] text-[var(--text-muted)] px-1 break-words">
                 {t('aiThinking')}
               </div>
             )}
           </div>
 
-          {/* Input Bar */}
+          {/* Clean Input Bar */}
           <form
             onSubmit={handleSubmit}
-            className="p-2.5 border-t border-[var(--border)] bg-[var(--bg)] flex items-center gap-1.5 min-w-0 overflow-hidden"
+            className="p-3 border-t border-[var(--border)] bg-[var(--surface)]/80 flex items-center gap-2 min-w-0 overflow-hidden"
           >
             <input
               ref={inputRef}
@@ -903,23 +1044,23 @@ export function TadAiWidget({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t('aiPlaceholder')}
-              className="flex-1 min-w-0 px-2.5 py-1.5 border border-[var(--border)] bg-[var(--surface)] text-[11.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+              className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[12.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
             />
             <button
               type="submit"
               data-testid="tad-ai-send"
               disabled={!input.trim() || thinking}
               aria-label={t('aiSendLabel')}
-              className="h-[32px] px-2.5 border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--ehmi)] hover:text-[var(--ehmi)] disabled:opacity-40 font-mono-tech text-[10.5px] inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors duration-150"
+              className="h-9 px-3.5 rounded-xl bg-[var(--text)] text-[var(--bg)] hover:opacity-90 disabled:opacity-35 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-opacity duration-150"
             >
-              <Send className="w-3 h-3" />
+              <Send className="w-3.5 h-3.5" />
               <span>{t('aiSendLabel')}</span>
             </button>
           </form>
         </div>
       )}
 
-      {/* Minimalist Floating Circular FAB (46px x 46px, zero neon glow, clear of dock & mobile sheet) */}
+      {/* Minimalist Floating Circular FAB (46px x 46px, clear of dock & mobile sheet) */}
       <button
         type="button"
         data-testid="tad-ai-fab"
@@ -935,7 +1076,7 @@ export function TadAiWidget({
             return next;
           });
         }}
-        className={`pointer-events-auto group relative w-[46px] h-[46px] rounded-full border flex items-center justify-center cursor-pointer transition-colors duration-150 shadow-md ${
+        className={`pointer-events-auto group relative w-[46px] h-[46px] rounded-full border flex items-center justify-center cursor-pointer transition-all duration-150 shadow-lg ${
           open
             ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
             : 'border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]'

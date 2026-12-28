@@ -2,38 +2,38 @@
 
 :root,
 [data-theme="dark"] {
-  --font-sans-zh: "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-sans-ui: "Plus Jakarta Sans", "Nunito", "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", sans-serif;
-  --font-mono-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --bg: #0A0B0E;
+  --font-sans-zh: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans-ui: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono-data: "JetBrains Mono", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --bg: #090A0D;
   --surface: #111318;
-  --surface-elevated: rgba(17, 19, 24, 0.85);
+  --surface-elevated: rgba(17, 19, 24, 0.88);
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text: #F4F4F5;
-  --text-data: #F4F4F5;
-  --text-muted: #A1A1AA;
-  --watermark: rgba(255, 255, 255, 0.035);
+  --text: #F4F5F7;
+  --text-data: #F4F5F7;
+  --text-muted: #98A0B0;
+  --watermark: rgba(255, 255, 255, 0.032);
   --accent: #38BDF8;
   --accent-soft: rgba(56, 189, 248, 0.12);
   --alert: #E06C62;
-  --ehmi: #D97706;
-  --ok: #58C48A;
+  --ehmi: #D98A36;
+  --ok: #4DC184;
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #F7F8FA;
+  --bg: #F8F9FB;
   --surface: #FFFFFF;
-  --surface-elevated: rgba(255, 255, 255, 0.88);
+  --surface-elevated: rgba(255, 255, 255, 0.92);
   --border: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.15);
-  --text: #0F172A;
+  --text: #111827;
   --text-data: #0F172A;
-  --text-muted: #475569;
-  --watermark: rgba(15, 23, 42, 0.035);
-  --accent: #0369A1;
-  --accent-soft: rgba(3, 105, 161, 0.10);
+  --text-muted: #4B5563;
+  --watermark: rgba(15, 23, 42, 0.032);
+  --accent: #0284C7;
+  --accent-soft: rgba(2, 132, 199, 0.09);
   --alert: #DC2626;
   --ehmi: #B45309;
   --ok: #047857;
@@ -77,8 +77,8 @@
 .font-display {
   font-family: var(--font-sans-ui);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
 }
 
 .font-mono-tech {
@@ -192,10 +192,10 @@ input[type="range"].tad-slider::-moz-range-thumb {
 }
 
 [cmdk-group-heading] {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-sans-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
   padding: 12px 16px 6px;
 }

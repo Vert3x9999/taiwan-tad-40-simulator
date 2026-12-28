@@ -11,6 +11,8 @@ type ComputeMode = 'colab_gpu' | 'standard_api' | 'local_kb';
 export type FallbackReason =
   | 'timeout'
   | 'invalid_https'
+  | 'colab_notebook_url'
+  | 'html_response'
   | 'no_colab_endpoint'
   | 'schema_mismatch'
   | 'network_error'
@@ -96,15 +98,26 @@ function resolveColabTimeoutMs(reqOverride?: number): number {
   return Math.max(4000, Math.min(45000, Math.round(chosen)));
 }
 
+function isColabPageUrl(raw?: string): boolean {
+  if (!raw) return false;
+  return /colab\.research\.google\.com|drive\.google\.com|github\.com/i.test(raw);
+}
+
 /**
- * Strictly validate that a Colab tunnel endpoint uses public https:// and does not point to private/loopback addresses.
+ * Normalize & validate a public https:// Colab tunnel URL.
+ * Automatically strips accidental trailing /health, /ask, /v1, quotes, or whitespace.
  */
 function validateHttpsEndpoint(raw?: string): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed.startsWith('https://')) return null;
+  const cleaned = raw
+    .trim()
+    .replace(/^['"`\s]+|['"`\s]+$/g, '')
+    .replace(/\/(health|ask|v1\/models|v1\/chat\/completions|v1)\/?$/i, '')
+    .replace(/\/+$/, '');
+  if (!cleaned.startsWith('https://')) return null;
+  if (isColabPageUrl(cleaned)) return null;
   try {
-    const u = new URL(trimmed);
+    const u = new URL(cleaned);
     if (u.protocol !== 'https:') return null;
     const host = u.hostname.toLowerCase();
     if (
@@ -268,7 +281,11 @@ async function queryColabGpu(
       ? data.answer
       : typeof data.text === 'string'
         ? data.text
-        : ''
+        : typeof data.response === 'string'
+          ? data.response
+          : typeof data.content === 'string'
+            ? data.content
+            : ''
   ).trim();
   if (!answer) {
     return { ok: false, reason: 'schema_mismatch', detail: 'Colab JSON missing non-empty "answer"' };
@@ -543,25 +560,33 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       return;
     }
     if (!validColabEndpoint) {
+      const isNotebook = isColabPageUrl(rawEndpoint);
+      const reason: FallbackReason = isNotebook ? 'colab_notebook_url' : 'invalid_https';
       res.status(200).json({
         ok: true,
         reachable: false,
         mode: 'local_kb' as ComputeMode,
-        fallback_reason: 'invalid_https' as FallbackReason,
-        message:
-          locale === 'en'
-            ? 'Invalid URL (invalid_https): must be a public https:// endpoint.'
-            : '網址無效（invalid_https）：僅允許公開 https:// 端點，已維持離線知識庫。',
+        fallback_reason: reason,
+        message: isNotebook
+          ? locale === 'en'
+            ? 'That is the Colab notebook page URL, not the running server URL. Run all 4 cells in Colab and paste the https://xxxx.trycloudflare.com link printed at the end.'
+            : '你貼的是 Colab 筆記本頁面網址，不是伺服器連線網址。請在 Colab 依序跑完 4 個區塊，複製最後印出的 https://xxxx.trycloudflare.com 網址貼進來。'
+          : locale === 'en'
+            ? 'Please enter a valid public https:// server URL (e.g. https://xxxx.trycloudflare.com).'
+            : '請貼上公開的 https:// 伺服器網址（例如 https://xxxx.trycloudflare.com）。',
       });
       return;
     }
 
     const t0 = Date.now();
     try {
-      const headers: Record<string, string> = {};
+      const headers: Record<string, string> = { Accept: 'application/json' };
       if (colabToken) headers.Authorization = `Bearer ${colabToken}`;
-      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, 7000);
+      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, 8000);
       const latencyMs = Date.now() - t0;
+      const contentType = (hRes.headers.get('content-type') || '').toLowerCase();
+      const rawBody = await hRes.text();
+
       if (!hRes.ok) {
         const reason: FallbackReason = `http_${hRes.status}`;
         res.status(200).json({
@@ -571,15 +596,43 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           latencyMs,
           fallback_reason: reason,
           message:
-            locale === 'en'
-              ? `Colab /health returned ${reason}. Auto-fallback to Offline KB.`
-              : `Colab /health 回傳 ${reason}，已自動降級回離線知識庫。`,
+            hRes.status === 401 || hRes.status === 403
+              ? locale === 'en'
+                ? 'Colab server rejected the token (401/403). Check your COLAB_AI_TOKEN and try again.'
+                : 'Colab 伺服器驗證密碼未通過，請確認上方填寫的 Token 是否與 Colab Secrets 一致。'
+              : locale === 'en'
+                ? `Colab server is not ready yet (HTTP ${hRes.status}). Make sure Cell 3 & Cell 4 are running.`
+                : `Colab 伺服器暫時連不上（狀態碼 ${hRes.status}），請確認 Cell 3 與 Cell 4 仍在執行中。`,
         });
         return;
       }
 
-      const hData = (await hRes.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!hData || typeof hData !== 'object' || typeof hData.model !== 'string') {
+      if (contentType.includes('text/html') || rawBody.trim().startsWith('<')) {
+        res.status(200).json({
+          ok: true,
+          reachable: false,
+          mode: 'local_kb' as ComputeMode,
+          latencyMs,
+          fallback_reason: 'html_response' as FallbackReason,
+          message:
+            locale === 'en'
+              ? 'This URL returned a web page instead of the AI server. Check that you pasted the trycloudflare.com URL from Cell 4.'
+              : '這個網址回傳的是普通網頁而不是 AI 伺服器，請確認貼的是 Cell 4 印出的 trycloudflare.com 網址。',
+        });
+        return;
+      }
+
+      let hData: Record<string, unknown> | null = null;
+      try {
+        const parsed = JSON.parse(rawBody) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          hData = parsed as Record<string, unknown>;
+        }
+      } catch {
+        hData = null;
+      }
+
+      if (!hData) {
         res.status(200).json({
           ok: true,
           reachable: false,
@@ -588,16 +641,40 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           fallback_reason: 'schema_mismatch' as FallbackReason,
           message:
             locale === 'en'
-              ? 'Colab /health schema_mismatch: missing "model" field.'
-              : 'Colab /health 格式不符（schema_mismatch）：缺少 model 欄位。',
+              ? 'The server responded, but not in JSON format. Please re-run Cell 3 & Cell 4 in the latest Colab notebook.'
+              : '伺服器有回應但不是預期的 JSON 資料，請重新下載並執行最新版 Colab Notebook 的 Cell 3 與 Cell 4。',
         });
         return;
       }
 
-      const modelName = hData.model;
+      const isHealthy =
+        hData.ok === true ||
+        hData.status === 'ok' ||
+        typeof hData.model === 'string' ||
+        typeof hData.gpu === 'string';
+
+      if (!isHealthy) {
+        res.status(200).json({
+          ok: true,
+          reachable: false,
+          mode: 'local_kb' as ComputeMode,
+          latencyMs,
+          fallback_reason: 'schema_mismatch' as FallbackReason,
+          message:
+            locale === 'en'
+              ? 'Connected to a server, but it is not the TAD Colab AI API. Please run the latest TAD_AI_Colab_GPU_Server.ipynb.'
+              : '連到的不是 TAD Colab AI 伺服器，請確認已執行最新版 TAD_AI_Colab_GPU_Server.ipynb。',
+        });
+        return;
+      }
+
+      const modelName =
+        (typeof hData.model === 'string' && hData.model) ||
+        (typeof hData.model_name === 'string' && hData.model_name) ||
+        'Colab GPU Model';
       const gpuName = typeof hData.gpu === 'string' ? hData.gpu : 'Colab GPU';
       const quantization = typeof hData.quantization === 'string' ? hData.quantization : '4-bit';
-      const kbVersion = typeof hData.kb_version === 'string' ? hData.kb_version : 'unknown';
+      const kbVersion = typeof hData.kb_version === 'string' ? hData.kb_version : 'v3';
 
       res.status(200).json({
         ok: true,
@@ -611,8 +688,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         fallback_reason: null,
         message:
           locale === 'en'
-            ? `Connected: ${modelName} on ${gpuName} (${quantization}, ${kbVersion}, ${latencyMs}ms).`
-            : `已連線 Colab GPU：${modelName}（${gpuName} · ${quantization} · ${latencyMs}ms）。`,
+            ? `Connected! Running ${modelName} on ${gpuName} (${latencyMs}ms).`
+            : `已成功連線！目前使用 ${modelName}（${gpuName}，延遲 ${latencyMs}ms）。`,
       });
       return;
     } catch (err) {
@@ -625,10 +702,13 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         mode: 'local_kb' as ComputeMode,
         latencyMs,
         fallback_reason: reason,
-        message:
-          locale === 'en'
-            ? `Colab /health failed (${reason}). Auto-fallback to Offline KB active.`
-            : `Colab /health 連線失敗（${reason}），已自動降級回離線知識庫。`,
+        message: isAbort
+          ? locale === 'en'
+            ? 'Connection timed out. Colab may still be loading the model or went to sleep—using built-in assistant for now.'
+            : '連線逾時，Colab 可能還在載入模型或已休眠，目前先由內建助理為您回答。'
+          : locale === 'en'
+            ? 'Could not reach that server URL. Please double-check the trycloudflare.com link from Cell 4.'
+            : '無法連上這個網址，請確認 Colab 是否還在執行、以及 trycloudflare.com 網址是否複製完整。',
       });
       return;
     }
@@ -678,8 +758,10 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
   // Stage 1: Colab GPU Dual-Track Proxy (with history + activeContext + strict schema validation)
   if (rawEndpoint && !validColabEndpoint) {
-    fallbackReason = 'invalid_https';
-    fallbackDetail = 'Colab endpoint must be a public https:// URL';
+    fallbackReason = isColabPageUrl(rawEndpoint) ? 'colab_notebook_url' : 'invalid_https';
+    fallbackDetail = isColabPageUrl(rawEndpoint)
+      ? 'Pasted Google Colab notebook page URL instead of Cell 4 trycloudflare.com tunnel URL'
+      : 'Colab endpoint must be a public https:// URL';
   } else if (validColabEndpoint) {
     const colabRes = await queryColabGpu(
       validColabEndpoint,

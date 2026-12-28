@@ -1538,34 +1538,34 @@ export function SimulationStage({
 
   const kpiGridClass =
     tier === 'wide'
-      ? 'grid grid-cols-2 gap-2.5 font-mono-tech min-w-0'
-      : 'grid grid-cols-2 gap-x-2 gap-y-2 font-mono-tech min-w-0';
+      ? 'grid grid-cols-2 gap-2.5 min-w-0'
+      : 'grid grid-cols-2 gap-x-2 gap-y-2 min-w-0';
   const kpiValueClass =
     tier === 'wide'
-      ? 'text-[15px] tabular-nums'
+      ? 'font-mono-tech text-[16px] font-semibold tabular-nums mt-0.5'
       : isCompact
-        ? 'text-[13px] tabular-nums'
-        : 'text-[14px] tabular-nums';
+        ? 'font-mono-tech text-[14px] font-semibold tabular-nums mt-0.5'
+        : 'font-mono-tech text-[15px] font-semibold tabular-nums mt-0.5';
   const kpiLabelClass = isCompact
-    ? 'text-[9px] text-[var(--text-muted)] break-words'
-    : 'text-[9.5px] text-[var(--text-muted)] break-words';
+    ? 'text-[10.5px] font-medium text-[var(--text-muted)] break-words'
+    : 'text-[11px] font-medium text-[var(--text-muted)] break-words';
 
   // Shared Inspector Body (used in wide rail, compact rail, tablet floating drawer, and mobile bottom sheet)
   const renderInspectorBody = (includeEgoSpeedRow: boolean) => (
     <div className="flex flex-col min-w-0 max-w-full break-words box-border">
       {/* Scenario Summary */}
-      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
-        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase min-w-0">
-          <span className="break-words min-w-0">
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-medium text-[var(--text-muted)] min-w-0">
+          <span className="font-mono-tech break-words min-w-0">
             {t('railTelemetryPrefix')}
             {code}
           </span>
-          <span className="shrink-0">{t('railZeroCollisions')}</span>
+          <span className="shrink-0 font-mono-tech text-[10.5px] text-[var(--ok)]">{t('railZeroCollisions')}</span>
         </div>
-        <div className="mt-1 text-[12.5px] text-[var(--text)] leading-snug break-words min-w-0">
+        <div className="mt-1 text-[13.5px] font-semibold text-[var(--text)] leading-snug break-words min-w-0">
           {scenarioTitle}
         </div>
-        <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] break-words min-w-0">
+        <div className="mt-1 text-[11.5px] text-[var(--text-muted)] break-words min-w-0 tabular-nums">
           {locale === 'en'
             ? scenario?.road_blueprint?.blueprint_id ?? scenario?.template_id ?? code
             : pickText(locale, scenario?.category_label_en, scenario?.category_label, code)}
@@ -1576,13 +1576,13 @@ export function SimulationStage({
         {twFeatureTags.length > 0 && (
           <div
             data-testid="tw-feature-tags"
-            className="mt-1.5 flex flex-wrap items-center gap-1 min-w-0"
+            className="mt-2 flex flex-wrap items-center gap-1 min-w-0"
           >
             {twFeatureTags.map((tag) => (
                 <span
                   key={tag.key}
                   data-testid="tw-feature-tag"
-                  className="px-1.5 py-0.5 rounded-md bg-[var(--bg)] font-mono-tech text-[9.5px] leading-tight text-[var(--text-muted)] break-words"
+                  className="px-2 py-0.5 rounded-md bg-[var(--bg)] text-[10.5px] font-medium leading-tight text-[var(--text-muted)] break-words"
                 >
                   {tag.label}
                 </span>
@@ -1594,14 +1594,14 @@ export function SimulationStage({
       {/* 5-Axis Expandable Parameter Matrix (Weather/Market, Crash Severity, Density, Opponent Attitude, Workzone Scale) */}
       <div
         data-testid="param-matrix-section"
-        className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full space-y-2.5"
+        className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full space-y-3"
       >
         {/* Axis 1a: Real-time Weather Override (晴朗 / 暴雨 / 濃霧) */}
         <div data-testid="weather-override-toggle" className="min-w-0">
-          <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+          <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
             {t('weatherOverrideLabel')}
           </div>
-          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
+          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
             {(
               [
                 ['default', t('weatherPresetDefault')],
@@ -1634,10 +1634,10 @@ export function SimulationStage({
         {/* Axis 1b: Market Time-of-Day Period (清晨早市 / 黃昏夜市) */}
         {showMarketMatrix && (
           <div data-testid="rail-market-period-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
               {t('marketPeriodLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
               <button
                 type="button"
                 data-testid="rail-market-morning"
@@ -1671,10 +1671,10 @@ export function SimulationStage({
         {/* Axis 2: Crash Severity (輕微 / 中度 / 重大) */}
         {hasCrashSeverityToggle && (
           <div data-testid="s25-severity-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
               {t('crashSeverityLabel')}
             </div>
-            <div className="flex flex-col gap-1 font-mono-tech text-[10px] min-w-0">
+            <div className="flex flex-col gap-1 text-[11.5px] min-w-0">
               {(
                 [
                   ['minor', t('crashMinor'), 'var(--accent)'],
@@ -1709,10 +1709,10 @@ export function SimulationStage({
         {/* Axis 3: Traffic & Parking Density (離峰車很少 / 尖峰車很多) */}
         {hasParkingDensityToggle && (
           <div data-testid="s39-density-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
               {t('densityModeLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
               <button
                 type="button"
                 data-testid="density-low"
@@ -1746,10 +1746,10 @@ export function SimulationStage({
         {/* Axis 4: Opponent Attitude (對方配合 / 對方拒讓) */}
         {showOpponentMatrix && (
           <div data-testid="rail-opponent-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
               {t('opponentModeLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
               <button
                 type="button"
                 data-testid="rail-opponent-yielding"
@@ -1783,10 +1783,10 @@ export function SimulationStage({
         {/* Axis 5: Workzone & Obstacle Scale (單側縮減 / 佔道嚴重) */}
         {showWorkzoneMatrix && (
           <div data-testid="workzone-scale-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
+            <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
               {t('workzoneScaleLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] text-[11px] min-w-0">
               <button
                 type="button"
                 data-testid="workzone-single_side"
@@ -1819,8 +1819,8 @@ export function SimulationStage({
       </div>
 
       {/* Tabular-Nums KPIs */}
-      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
-        <div className="flex items-center justify-between gap-1 font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-2 min-w-0">
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[var(--text-muted)] mb-2 min-w-0">
           <span className="min-w-0 break-words">{t('railMetricsHeading')}</span>
           {isAdjusted && (
             <span className="text-[var(--ehmi)] shrink-0">{t('railMetricsAdjusted')}</span>
@@ -1867,13 +1867,13 @@ export function SimulationStage({
 
         {/* Live EGO Speed Readout — Single Source of Truth from telemetrySnapshot */}
         {includeEgoSpeedRow && (
-          <div className="mt-2 pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono-tech text-[10px] min-w-0 max-w-full">
-            <span className="text-[var(--text-muted)] shrink-0">
+          <div className="mt-2.5 pt-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] min-w-0 max-w-full">
+            <span className="text-[var(--text-muted)] font-medium shrink-0">
               {t('kpiLiveEgoSpeed')}
             </span>
             <span
               data-testid="rail-ego-speed"
-              className="text-[var(--text-data)] tabular-nums text-right min-w-0 break-words"
+              className="font-mono-tech text-[11.5px] text-[var(--text-data)] tabular-nums text-right min-w-0 break-words"
             >
               {egoSpeedFormatted}
             </span>
@@ -1882,8 +1882,8 @@ export function SimulationStage({
       </div>
 
       {/* 4-Policy Selector */}
-      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
-        <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
           {t('railPolicyHeading')}
         </div>
         <div className="space-y-1">
@@ -1899,7 +1899,7 @@ export function SimulationStage({
                 onClick={() => onChangePolicy(pid)}
                 className={`w-full ${
                   isMobile ? 'min-h-[40px] py-2' : 'py-1.5'
-                } px-2.5 rounded-lg flex items-center justify-between text-left font-mono-tech text-[10.5px] leading-snug transition-colors duration-150 cursor-pointer min-w-0 ${
+                } px-2.5 rounded-lg flex items-center justify-between text-left text-[12px] leading-snug transition-colors duration-150 cursor-pointer min-w-0 ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]/70'
@@ -1916,17 +1916,17 @@ export function SimulationStage({
       </div>
 
       {/* Signal Sensitivity & eHMI Override Controls */}
-      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] space-y-1.5 min-w-0 max-w-full">
-        <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
+      <div className="px-3.5 pr-4 py-3 border-b border-[var(--border)] space-y-2 min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)]">
           {t('railSignalHeading')}
         </div>
 
         <div>
-          <div className="flex justify-between font-mono-tech text-[10.5px]">
+          <div className="flex justify-between text-[11.5px]">
             <span className="text-[var(--text-muted)]">
               {t('signalDetectRate')}
             </span>
-            <span className="text-[var(--text)] tabular-nums">
+            <span className="font-mono-tech text-[var(--text)] tabular-nums">
               {detectRate.toFixed(2)}
             </span>
           </div>
@@ -1944,11 +1944,11 @@ export function SimulationStage({
         </div>
 
         <div>
-          <div className="flex justify-between font-mono-tech text-[10.5px]">
+          <div className="flex justify-between text-[11.5px]">
             <span className="text-[var(--text-muted)]">
               {t('signalMisreadRate')}
             </span>
-            <span className="text-[var(--text)] tabular-nums">
+            <span className="font-mono-tech text-[var(--text)] tabular-nums">
               {misreadRate.toFixed(2)}
             </span>
           </div>
@@ -1965,7 +1965,7 @@ export function SimulationStage({
           />
         </div>
 
-        <div className="flex items-center justify-between font-mono-tech text-[10.5px] pt-0.5 gap-2">
+        <div className="flex items-center justify-between text-[11.5px] pt-0.5 gap-2">
           <span className="text-[var(--text-muted)]">
             {t('signalEhmiOverride')}
           </span>
@@ -1978,10 +1978,10 @@ export function SimulationStage({
                 aria-pressed={ehmiOverride === m}
                 onClick={() => setEhmiOverride(m)}
                 className={`cursor-pointer ${
-                  isMobile ? 'min-h-[40px] px-2.5 inline-flex items-center' : ''
+                  isMobile ? 'min-h-[40px] px-2.5 inline-flex items-center' : 'px-1.5 py-0.5 rounded'
                 } ${
                   ehmiOverride === m
-                    ? 'text-[var(--ehmi)] underline underline-offset-4'
+                    ? 'bg-[var(--ehmi)]/15 text-[var(--ehmi)] font-semibold'
                     : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
@@ -1997,15 +1997,15 @@ export function SimulationStage({
       </div>
 
       {/* Structured Event Log */}
-      <div className="px-3 pr-4 py-2.5 flex-1 min-w-0 max-w-full">
-        <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
+      <div className="px-3.5 pr-4 py-3 flex-1 min-w-0 max-w-full">
+        <div className="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">
           {t('railEventLogPrefix')}
           {policyData?.events?.length ?? 0}
           {t('railEventLogSuffix')}
         </div>
-        <div className="space-y-1 font-mono-tech text-[10.5px]">
+        <div className="space-y-1 text-[11.5px]">
           {(policyData?.events ?? []).length === 0 ? (
-            <div className="text-[var(--text-muted)] text-[10.5px]">
+            <div className="text-[var(--text-muted)] text-[11.5px]">
               {t('railNoEvents')}
             </div>
           ) : (
@@ -2029,23 +2029,23 @@ export function SimulationStage({
                   type="button"
                   onClick={() => handleScrub(ev.t)}
                   className={`w-full text-left ${
-                    isMobile ? 'min-h-[40px] py-2' : 'py-1'
+                    isMobile ? 'min-h-[40px] py-2' : 'py-1.5'
                   } border-b border-[var(--border)] transition-opacity cursor-pointer min-w-0 ${
                     isPast ? 'opacity-100' : 'opacity-45 hover:opacity-85'
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="tabular-nums text-[var(--text)]">
+                    <span className="font-mono-tech text-[11px] tabular-nums text-[var(--text)]">
                       {ev.t.toFixed(1).padStart(4, '0')}s
                     </span>
                     <span className="opacity-35">·</span>
-                    <span className="text-[var(--text)]">{ev.actor_id}</span>
+                    <span className="font-mono-tech text-[11px] text-[var(--text)]">{ev.actor_id}</span>
                     <span className="opacity-35">·</span>
-                    <span style={{ color }}>
+                    <span className="font-medium text-[11px]" style={{ color }}>
                       {formatEventKind(locale, ev.kind)}
                     </span>
                   </div>
-                  <div className="text-[9.5px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 break-words">
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug line-clamp-2 break-words">
                     {evMsg}
                   </div>
                 </button>
