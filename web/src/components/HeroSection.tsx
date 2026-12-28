@@ -147,30 +147,134 @@ export function HeroSection({
             >
               {/* Top: 3 Aligned Key Precision Spec Metrics */}
               <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-b border-[var(--border)]">
-                <div className="px-4 py-4 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[22px] font-semibold text-[var(--text)] leading-none">
+                <div className="px-4 py-3.5 min-w-0">
+                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--text)] leading-none">
                     {totalScenarios}
                   </div>
                   <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
                     {t('heroCardStat2Suffix')}
                   </div>
                 </div>
-                <div className="px-4 py-4 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[22px] font-semibold text-[var(--text)] leading-none">
+                <div className="px-4 py-3.5 min-w-0">
+                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--text)] leading-none">
                     1:1
                   </div>
                   <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
                     {t('heroCardMetricModelY')}
                   </div>
                 </div>
-                <div className="px-4 py-4 min-w-0">
-                  <div className="font-mono-tech tabular-nums text-[22px] font-semibold text-[var(--accent)] leading-none">
+                <div className="px-4 py-3.5 min-w-0">
+                  <div className="font-mono-tech tabular-nums text-[20px] font-semibold text-[var(--accent)] leading-none">
                     10 Hz
                   </div>
                   <div className="text-[11px] font-medium text-[var(--text-muted)] mt-1.5 truncate">
                     {t('heroCardStat3Label')}
                   </div>
                 </div>
+              </div>
+
+              {/* Monochrome 1:1 Taiwan Junction + Model Y Vector Perception Strip (hairline CAD aesthetic, zero noise) */}
+              <div className="relative h-[76px] border-b border-[var(--border)] px-4 flex items-center justify-between overflow-hidden">
+                <svg
+                  viewBox="0 0 360 76"
+                  fill="none"
+                  role="img"
+                  aria-label={t('heroCardSvgAria')}
+                  className="w-full h-full"
+                >
+                  {/* Intersection horizontal & vertical curb hairlines */}
+                  <line x1="0" y1="18" x2="144" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="216" y1="18" x2="360" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="0" y1="58" x2="144" y2="58" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="216" y1="58" x2="360" y2="58" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="144" y1="0" x2="144" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="216" y1="0" x2="216" y2="18" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="144" y1="58" x2="144" y2="76" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+                  <line x1="216" y1="58" x2="216" y2="76" stroke="currentColor" strokeOpacity="0.16" strokeWidth="1" />
+
+                  {/* Center lane dashed line & zebra ticks */}
+                  <line x1="8" y1="38" x2="128" y2="38" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="5 5" strokeWidth="1" />
+                  <line x1="232" y1="38" x2="352" y2="38" stroke="currentColor" strokeOpacity="0.14" strokeDasharray="5 5" strokeWidth="1" />
+                  <g stroke="currentColor" strokeOpacity="0.22" strokeWidth="2">
+                    <line x1="136" y1="22" x2="136" y2="27" />
+                    <line x1="136" y1="31" x2="136" y2="36" />
+                    <line x1="136" y1="40" x2="136" y2="45" />
+                    <line x1="136" y1="49" x2="136" y2="54" />
+                    <line x1="224" y1="22" x2="224" y2="27" />
+                    <line x1="224" y1="31" x2="224" y2="36" />
+                    <line x1="224" y1="40" x2="224" y2="45" />
+                    <line x1="224" y1="49" x2="224" y2="54" />
+                  </g>
+
+                  {/* Restrained TAD planned path & forward LiDAR arc */}
+                  <path
+                    d="M 102 47 C 160 47, 210 47, 298 47"
+                    stroke="var(--accent)"
+                    strokeOpacity="0.72"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                  />
+                  <path
+                    d="M 134 32 A 34 34 0 0 1 134 62"
+                    stroke="var(--accent)"
+                    strokeOpacity="0.34"
+                    strokeWidth="1"
+                  />
+                  <path
+                    d="M 154 26 A 54 54 0 0 1 154 68"
+                    stroke="var(--accent)"
+                    strokeOpacity="0.18"
+                    strokeWidth="1"
+                  />
+
+                  {/* 1:1 Model Y Monochrome Silhouette (4.79 x 1.92 m proportion) */}
+                  <rect
+                    x="62"
+                    y="39.5"
+                    width="38"
+                    height="15"
+                    rx="5"
+                    fill="var(--text)"
+                    fillOpacity="0.10"
+                    stroke="var(--text)"
+                    strokeOpacity="0.75"
+                    strokeWidth="1.2"
+                  />
+                  <rect
+                    x="74"
+                    y="42"
+                    width="15"
+                    height="10"
+                    rx="2.5"
+                    fill="var(--accent)"
+                    fillOpacity="0.18"
+                  />
+
+                  {/* Opposing vehicle outline */}
+                  <rect
+                    x="252"
+                    y="22"
+                    width="34"
+                    height="14"
+                    rx="4"
+                    stroke="currentColor"
+                    strokeOpacity="0.34"
+                    strokeWidth="1"
+                  />
+
+                  {/* Scale caption */}
+                  <text
+                    x="352"
+                    y="70"
+                    textAnchor="end"
+                    fill="currentColor"
+                    fillOpacity="0.48"
+                    fontSize="8.5"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    4.79×1.92m · OBB OK
+                  </text>
+                </svg>
               </div>
 
               {/* Center: Clean 4-Scenario Quick-Launch Directory (zero nested inner borders, smooth hover slide) */}
@@ -180,7 +284,7 @@ export function HeroSection({
                     key={item.code}
                     type="button"
                     onClick={() => onSelectScenario(item.code)}
-                    className="group w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--accent-soft)] transition-colors duration-150 cursor-pointer"
+                    className="group w-full px-5 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--accent-soft)] transition-colors duration-150 cursor-pointer"
                   >
                     <div className="flex items-baseline gap-3.5 min-w-0">
                       <span className="font-mono-tech tabular-nums text-[12px] font-semibold text-[var(--accent)] shrink-0">

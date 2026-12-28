@@ -18,6 +18,7 @@
   --accent-soft: rgba(56, 189, 248, 0.12);
   --alert: #E06C62;
   --ehmi: #D97706;
+  --ok: #58C48A;
   color-scheme: dark;
 }
 
@@ -31,10 +32,11 @@
   --text-data: #0F172A;
   --text-muted: #475569;
   --watermark: rgba(15, 23, 42, 0.035);
-  --accent: #0EA5E9;
-  --accent-soft: rgba(14, 165, 233, 0.10);
+  --accent: #0369A1;
+  --accent-soft: rgba(3, 105, 161, 0.10);
   --alert: #DC2626;
-  --ehmi: #D97706;
+  --ehmi: #B45309;
+  --ok: #047857;
   color-scheme: light;
 }
 
@@ -76,7 +78,7 @@
   font-family: var(--font-sans-ui);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .font-mono-tech {

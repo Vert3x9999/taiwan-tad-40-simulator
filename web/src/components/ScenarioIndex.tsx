@@ -332,10 +332,10 @@ export function ScenarioIndex({
               setHwSubFilter(null);
               setHoveredCode(null);
             }}
-            className={`px-2 py-0.5 border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
               hwSubFilter === null
-                ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
             }`}
           >
             {t('hwSubAll')}
@@ -355,10 +355,10 @@ export function ScenarioIndex({
                   if (next) setFilter('bridge_freeway');
                   setHoveredCode(null);
                 }}
-                className={`px-2 py-0.5 border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'border-[var(--ehmi)] bg-[var(--surface)] text-[var(--ehmi)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
                 }`}
               >
                 <span>{t(sub.labelKey)}</span>
@@ -484,10 +484,10 @@ export function ScenarioIndex({
                 {/* Metric Specs & Citation */}
                 <div className="p-4 space-y-3">
                   <div>
-                    <h3 className="text-[16px] font-normal text-[var(--text)] leading-snug">
+                    <h3 className="text-[16px] font-semibold text-[var(--text)] leading-snug">
                       {previewTitle}
                     </h3>
-                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-light line-clamp-2">
+                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-normal line-clamp-2">
                       {previewDesc}
                     </p>
                   </div>
