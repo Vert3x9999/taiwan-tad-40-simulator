@@ -1,11 +1,21 @@
 // Vercel Serverless Function: POST /api/tad-ask
-// Dual-track AI bridge with Web Search Grounding + Google Colab GPU proxy + seamless Auto-Fallback:
-//   1) Colab GPU ({endpoint}/ask, strict https://, 8s timeout) -> mode: "colab_gpu"
+// Verifiable Dual-Track AI Bridge with Context Forwarding, Web Search Grounding,
+// Google Colab GPU Proxy, and Observable Auto-Fallback (NEVER swallows errors silently):
+//   1) Colab GPU ({endpoint}/ask, strict https://, configurable timeout, schema-checked) -> mode: "colab_gpu"
 //   2) Standard Web-Grounded LLM API (SEARCH_API_KEY / Gemini google_search / AI Gateway / OpenAI) -> mode: "standard_api"
 //   3) Offline Local Knowledge Base fallback (never HTTP 500, never fabricates external URLs) -> mode: "local_kb"
 // All API keys & tokens are read strictly from server environment variables or per-session HTTPS headers/body (NEVER hardcoded).
 
 type ComputeMode = 'colab_gpu' | 'standard_api' | 'local_kb';
+
+export type FallbackReason =
+  | 'timeout'
+  | 'invalid_https'
+  | 'no_colab_endpoint'
+  | 'schema_mismatch'
+  | 'network_error'
+  | `http_${number}`
+  | null;
 
 interface WebSource {
   title: string;
@@ -22,9 +32,31 @@ interface SuggestedAction {
   uiAction?: string;
 }
 
+interface HistoryTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+interface ActiveContextPayload {
+  scenarioId?: string;
+  policy?: string;
+  cameraMode?: string;
+  detectRate?: number;
+  misreadRate?: number;
+  ehmiOverride?: string;
+  overlays?: Record<string, boolean>;
+  autoSlowMo?: boolean;
+  loopMode?: string;
+  weather?: string;
+  timeOfDay?: string;
+  [key: string]: unknown;
+}
+
 interface AskPayload {
   action?: 'ask' | 'health';
   question?: string;
+  history?: HistoryTurn[];
+  activeContext?: ActiveContextPayload;
   locale?: 'zh-TW' | 'en';
   activeCode?: string;
   tierHint?: 1 | 2 | 3;
@@ -32,6 +64,7 @@ interface AskPayload {
   fallbackReply?: string;
   colabEndpoint?: string;
   colabToken?: string;
+  timeoutMs?: number;
   recommendations?: Array<{
     code: string;
     label: string;
@@ -56,8 +89,15 @@ const SYSTEM_PROMPT_ZH =
 const SYSTEM_PROMPT_EN =
   'You are the global engineering advisor for the Taiwan Tesla TAD (FSD Supervised) 40-Scenario 1:1 Metric Physics Workbench. Mandatory rules: (1) Lead with a direct conclusion and quantitative/physical reasoning (e.g., P_correct = detect*(1-misread), P_misread = detect*misread; when misread > 0.50 forcing eHMI ON is MORE dangerous); (2) Accurately explain all UI terms (Signal Sensitivity: Detection Rate, Misread Rate, eHMI Override; Deadlock Rate, Mean Recovery, P95 Wait, Min TTC; OBB, Blind Spots, CBF; 2025 Model Y 4.79×1.92×1.62m; rightmost 3.00m freeway shoulder; S01–S40); (3) Immediately correct false numbers or non-existent scenario codes (only S01–S40 exist; NEVER invent S43/S47 or fake URLs); (4) Note TAD is SAE Level 2 supervised driving requiring continuous driver readiness.';
 
+function resolveColabTimeoutMs(reqOverride?: number): number {
+  const envRaw = Number.parseInt(process.env.COLAB_TIMEOUT_MS || '', 10);
+  const base = Number.isFinite(envRaw) ? envRaw : 22000;
+  const chosen = typeof reqOverride === 'number' && Number.isFinite(reqOverride) ? reqOverride : base;
+  return Math.max(4000, Math.min(45000, Math.round(chosen)));
+}
+
 /**
- * Strictly validate that a Colab tunnel endpoint uses https:// and does not point to private/loopback addresses.
+ * Strictly validate that a Colab tunnel endpoint uses public https:// and does not point to private/loopback addresses.
  */
 function validateHttpsEndpoint(raw?: string): string | null {
   if (!raw) return null;
@@ -74,7 +114,8 @@ function validateHttpsEndpoint(raw?: string): string | null {
       host.startsWith('10.') ||
       host.startsWith('192.168.') ||
       /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-      host.endsWith('.local')
+      host.endsWith('.local') ||
+      !host.includes('.')
     ) {
       return null;
     }
@@ -82,6 +123,40 @@ function validateHttpsEndpoint(raw?: string): string | null {
   } catch {
     return null;
   }
+}
+
+function sanitizeHistory(raw?: HistoryTurn[]): HistoryTurn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: HistoryTurn[] = [];
+  for (const item of raw.slice(-6)) {
+    if (!item || typeof item.text !== 'string') continue;
+    const text = item.text.trim().slice(0, 600);
+    if (!text) continue;
+    out.push({
+      role: item.role === 'assistant' ? 'assistant' : 'user',
+      text,
+    });
+  }
+  return out;
+}
+
+function sanitizeActiveContext(raw: ActiveContextPayload | undefined, activeCode: string): ActiveContextPayload {
+  if (!raw || typeof raw !== 'object') {
+    return { scenarioId: activeCode };
+  }
+  return {
+    scenarioId: typeof raw.scenarioId === 'string' && raw.scenarioId ? raw.scenarioId.slice(0, 8) : activeCode,
+    ...(typeof raw.policy === 'string' ? { policy: raw.policy.slice(0, 32) } : {}),
+    ...(typeof raw.cameraMode === 'string' ? { cameraMode: raw.cameraMode.slice(0, 16) } : {}),
+    ...(typeof raw.detectRate === 'number' && Number.isFinite(raw.detectRate) ? { detectRate: raw.detectRate } : {}),
+    ...(typeof raw.misreadRate === 'number' && Number.isFinite(raw.misreadRate) ? { misreadRate: raw.misreadRate } : {}),
+    ...(typeof raw.ehmiOverride === 'string' ? { ehmiOverride: raw.ehmiOverride.slice(0, 16) } : {}),
+    ...(raw.overlays && typeof raw.overlays === 'object' ? { overlays: raw.overlays } : {}),
+    ...(typeof raw.autoSlowMo === 'boolean' ? { autoSlowMo: raw.autoSlowMo } : {}),
+    ...(typeof raw.loopMode === 'string' ? { loopMode: raw.loopMode.slice(0, 16) } : {}),
+    ...(typeof raw.weather === 'string' ? { weather: raw.weather.slice(0, 32) } : {}),
+    ...(typeof raw.timeOfDay === 'string' ? { timeOfDay: raw.timeOfDay.slice(0, 32) } : {}),
+  };
 }
 
 async function fetchWithTimeout(
@@ -98,72 +173,155 @@ async function fetchWithTimeout(
   }
 }
 
+interface ColabAskResult {
+  ok: true;
+  reasoning: string;
+  answer: string;
+  sources: WebSource[];
+  suggested_actions: SuggestedAction[];
+  model?: string;
+  gpu?: string;
+  quantization?: string;
+  kb_version?: string;
+  latency_ms?: number;
+  tokens_generated?: number;
+}
+
+interface ColabAskFailure {
+  ok: false;
+  reason: Exclude<FallbackReason, null>;
+  detail: string;
+}
+
 /**
- * Track 1: Google Colab GPU Tunnel Proxy ({endpoint}/ask, 8s timeout)
+ * Track 1: Google Colab GPU Tunnel Proxy ({endpoint}/ask)
+ * Strict schema check + explicit fallback_reason classification (NEVER swallows errors silently).
  */
 async function queryColabGpu(
   endpoint: string,
   token: string | undefined,
-  question: string,
-  locale: 'zh-TW' | 'en',
-  activeCode: string
-): Promise<{
-  text: string;
-  sources: WebSource[];
-  suggested_actions: SuggestedAction[];
-  gpu?: string;
-  model?: string;
-} | null> {
+  payload: {
+    question: string;
+    history: HistoryTurn[];
+    activeContext: ActiveContextPayload;
+    locale: 'zh-TW' | 'en';
+    activeCode: string;
+  },
+  timeoutMs: number
+): Promise<ColabAskResult | ColabAskFailure> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
   if (token && token.trim()) {
     headers.Authorization = `Bearer ${token.trim()}`;
   }
-  const res = await fetchWithTimeout(
-    `${endpoint}/ask`,
-    {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ question, locale, activeCode }),
-    },
-    8000
-  );
-  if (!res.ok) return null;
-  const data = (await res.json()) as {
-    answer?: string;
-    text?: string;
-    sources?: Array<{ title?: string; href?: string; kind?: string; scrollTarget?: string }>;
-    suggested_actions?: SuggestedAction[];
-    gpu?: string;
-    model?: string;
-  };
-  const text = (data.answer || data.text || '').trim();
-  if (!text) return null;
+
+  const t0 = Date.now();
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      `${endpoint}/ask`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      },
+      timeoutMs
+    );
+  } catch (err) {
+    const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
+    if (isAbort) {
+      return {
+        ok: false,
+        reason: 'timeout',
+        detail: `Colab GPU exceeded ${Math.round(timeoutMs / 1000)}s timeout`,
+      };
+    }
+    return {
+      ok: false,
+      reason: 'network_error',
+      detail: err instanceof Error ? err.message : 'Colab endpoint unreachable',
+    };
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      reason: `http_${res.status}`,
+      detail: `Colab GPU returned HTTP ${res.status}`,
+    };
+  }
+
+  let data: Record<string, unknown>;
+  try {
+    const parsed = (await res.json()) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, reason: 'schema_mismatch', detail: 'Colab response is not a JSON object' };
+    }
+    data = parsed as Record<string, unknown>;
+  } catch {
+    return { ok: false, reason: 'schema_mismatch', detail: 'Colab returned non-JSON body' };
+  }
+
+  const answer = (
+    typeof data.answer === 'string'
+      ? data.answer
+      : typeof data.text === 'string'
+        ? data.text
+        : ''
+  ).trim();
+  if (!answer) {
+    return { ok: false, reason: 'schema_mismatch', detail: 'Colab JSON missing non-empty "answer"' };
+  }
+  if (data.sources !== undefined && !Array.isArray(data.sources)) {
+    return { ok: false, reason: 'schema_mismatch', detail: 'Colab JSON "sources" is not an array' };
+  }
+  if (data.suggested_actions !== undefined && !Array.isArray(data.suggested_actions)) {
+    return { ok: false, reason: 'schema_mismatch', detail: 'Colab JSON "suggested_actions" is not an array' };
+  }
+
   const sources: WebSource[] = [];
-  for (const s of data.sources ?? []) {
-    if (s.href && /^https?:\/\//i.test(s.href)) {
-      sources.push({ title: (s.title || s.href).trim(), href: s.href.trim(), kind: 'web' });
-    } else if (s.title && s.scrollTarget && s.scrollTarget.startsWith('#')) {
-      sources.push({ title: s.title.trim(), kind: 'internal', scrollTarget: s.scrollTarget });
+  for (const s of (data.sources as Array<Record<string, unknown>> | undefined) ?? []) {
+    if (!s || typeof s !== 'object') continue;
+    const href = typeof s.href === 'string' ? s.href.trim() : '';
+    const title = typeof s.title === 'string' ? s.title.trim() : '';
+    const scrollTarget = typeof s.scrollTarget === 'string' ? s.scrollTarget.trim() : '';
+    if (href && /^https?:\/\//i.test(href)) {
+      sources.push({ title: title || href, href, kind: 'web' });
+    } else if (title && scrollTarget.startsWith('#')) {
+      sources.push({ title, kind: 'internal', scrollTarget });
     }
     if (sources.length >= 4) break;
   }
+
   const suggested_actions: SuggestedAction[] = [];
-  for (const act of data.suggested_actions ?? []) {
+  for (const act of (data.suggested_actions as Array<Record<string, unknown>> | undefined) ?? []) {
     if (!act || typeof act !== 'object' || typeof act.label !== 'string' || !act.label.trim()) continue;
     if (act.kind === 'jump' || act.kind === 'ui_action') {
       suggested_actions.push({
         id: typeof act.id === 'string' ? act.id : undefined,
         kind: act.kind,
         label: act.label.trim(),
-        preset: act.kind === 'jump' && act.preset ? act.preset : undefined,
-        uiAction: act.kind === 'ui_action' ? act.uiAction : undefined,
+        preset: act.kind === 'jump' && act.preset && typeof act.preset === 'object' ? (act.preset as Record<string, unknown>) : undefined,
+        uiAction: act.kind === 'ui_action' && typeof act.uiAction === 'string' ? act.uiAction : undefined,
       });
       if (suggested_actions.length >= 3) break;
     }
   }
-  return { text, sources, suggested_actions, gpu: data.gpu, model: data.model };
+
+  return {
+    ok: true,
+    reasoning: typeof data.reasoning === 'string' ? data.reasoning.trim() : '',
+    answer,
+    sources,
+    suggested_actions,
+    model: typeof data.model === 'string' ? data.model : undefined,
+    gpu: typeof data.gpu === 'string' ? data.gpu : undefined,
+    quantization: typeof data.quantization === 'string' ? data.quantization : undefined,
+    kb_version: typeof data.kb_version === 'string' ? data.kb_version : undefined,
+    latency_ms: typeof data.latency_ms === 'number' ? data.latency_ms : Date.now() - t0,
+    tokens_generated: typeof data.tokens_generated === 'number' ? data.tokens_generated : undefined,
+  };
 }
 
 /**
@@ -193,13 +351,12 @@ async function fetchWebSearchContext(
         };
         for (const item of (data.organic ?? []).slice(0, 4)) {
           if (item.link && /^https?:\/\//i.test(item.link)) {
-            sources.push({ title: (item.title || item.link).trim(), href: item.link.trim() });
+            sources.push({ title: (item.title || item.link).trim(), href: item.link.trim(), kind: 'web' });
             if (item.snippet) lines.push(`- ${item.title}: ${item.snippet}`);
           }
         }
       }
     } else {
-      // Default: Tavily Search API
       const res = await fetchWithTimeout(
         'https://api.tavily.com/search',
         {
@@ -220,32 +377,48 @@ async function fetchWebSearchContext(
         };
         for (const item of (data.results ?? []).slice(0, 4)) {
           if (item.url && /^https?:\/\//i.test(item.url)) {
-            sources.push({ title: (item.title || item.url).trim(), href: item.url.trim() });
+            sources.push({ title: (item.title || item.url).trim(), href: item.url.trim(), kind: 'web' });
             if (item.content) lines.push(`- ${item.title}: ${item.content.slice(0, 220)}`);
           }
         }
       }
     }
   } catch {
-    // Non-fatal: fall through cleanly without throwing
+    // Non-fatal: continue cleanly without fabricating links
   }
   return { snippets: lines.join('\n'), sources };
+}
+
+function buildUserContextPrompt(
+  locale: 'zh-TW' | 'en',
+  activeContext: ActiveContextPayload,
+  history: HistoryTurn[],
+  question: string,
+  extraContext: string
+): string {
+  const ctxStr = JSON.stringify(activeContext);
+  const histStr = history
+    .slice(-4)
+    .map((h) => `${h.role === 'assistant' ? 'Assistant' : 'User'}: ${h.text}`)
+    .join('\n');
+  if (locale === 'en') {
+    return `Active workbench context: ${ctxStr}\n${histStr ? `Recent conversation:\n${histStr}\n` : ''}${extraContext ? `Web search context:\n${extraContext}\n` : ''}User question: ${question}`;
+  }
+  return `目前工作台狀態：${ctxStr}\n${histStr ? `近期對話：\n${histStr}\n` : ''}${extraContext ? `聯網檢索參考：\n${extraContext}\n` : ''}使用者提問：${question}`;
 }
 
 async function queryGemini(
   apiKey: string,
   question: string,
   locale: 'zh-TW' | 'en',
-  activeCode: string,
+  activeContext: ActiveContextPayload,
+  history: HistoryTurn[],
   extraContext: string
 ): Promise<{ text: string; sources: WebSource[] } | null> {
   const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const systemText = locale === 'en' ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_ZH;
-  const userText =
-    locale === 'en'
-      ? `Active simulator scenario: ${activeCode}.\n${extraContext ? `Web search context:\n${extraContext}\n` : ''}User question: ${question}`
-      : `目前模擬器情境：${activeCode}。\n${extraContext ? `聯網檢索參考：\n${extraContext}\n` : ''}使用者提問：${question}`;
+  const userText = buildUserContextPrompt(locale, activeContext, history, question, extraContext);
 
   const res = await fetchWithTimeout(
     url,
@@ -256,10 +429,10 @@ async function queryGemini(
         systemInstruction: { parts: [{ text: systemText }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
         tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.35, maxOutputTokens: 420 },
+        generationConfig: { temperature: 0.3, maxOutputTokens: 480 },
       }),
     },
-    9000
+    10000
   );
   if (!res.ok) return null;
   const data = (await res.json()) as {
@@ -284,7 +457,7 @@ async function queryGemini(
     const title = ch.web?.title?.trim();
     if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
       seen.add(uri);
-      sources.push({ title: title || uri, href: uri });
+      sources.push({ title: title || uri, href: uri, kind: 'web' });
       if (sources.length >= 4) break;
     }
   }
@@ -297,14 +470,12 @@ async function queryOpenAiCompatible(
   model: string,
   question: string,
   locale: 'zh-TW' | 'en',
-  activeCode: string,
+  activeContext: ActiveContextPayload,
+  history: HistoryTurn[],
   extraContext: string
 ): Promise<string | null> {
   const systemText = locale === 'en' ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_ZH;
-  const userText =
-    locale === 'en'
-      ? `Active simulator scenario: ${activeCode}.\n${extraContext ? `Web search context:\n${extraContext}\n` : ''}User question: ${question}`
-      : `目前模擬器情境：${activeCode}。\n${extraContext ? `聯網檢索參考：\n${extraContext}\n` : ''}使用者提問：${question}`;
+  const userText = buildUserContextPrompt(locale, activeContext, history, question, extraContext);
 
   const res = await fetchWithTimeout(
     `${baseUrl.replace(/\/$/, '')}/chat/completions`,
@@ -316,15 +487,15 @@ async function queryOpenAiCompatible(
       },
       body: JSON.stringify({
         model,
-        temperature: 0.35,
-        max_tokens: 420,
+        temperature: 0.3,
+        max_tokens: 480,
         messages: [
           { role: 'system', content: systemText },
           { role: 'user', content: userText },
         ],
       }),
     },
-    9000
+    10000
   );
   if (!res.ok) return null;
   const data = (await res.json()) as {
@@ -354,17 +525,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const rawEndpoint = (body.colabEndpoint || process.env.COLAB_AI_ENDPOINT || '').trim();
   const validColabEndpoint = validateHttpsEndpoint(rawEndpoint);
   const colabToken = (body.colabToken || process.env.COLAB_AI_TOKEN || '').trim() || undefined;
+  const colabTimeoutMs = resolveColabTimeoutMs(body.timeoutMs);
 
-  // --- Health / Connection Test Action ---
+  // --- Health / Connection Smoke Test Action (GET {endpoint}/health) ---
   if (body.action === 'health') {
     if (!rawEndpoint) {
       res.status(200).json({
         ok: true,
         reachable: false,
         mode: 'local_kb' as ComputeMode,
+        fallback_reason: 'no_colab_endpoint' as FallbackReason,
         message:
           locale === 'en'
-            ? 'No Colab endpoint configured. Using local knowledge base / standard fallback.'
+            ? 'No Colab URL configured. Using Offline KB / Standard mode.'
             : '尚未設定 Colab 網址，維持離線知識庫／標準模式。',
       });
       return;
@@ -374,10 +547,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         ok: true,
         reachable: false,
         mode: 'local_kb' as ComputeMode,
+        fallback_reason: 'invalid_https' as FallbackReason,
         message:
           locale === 'en'
-            ? 'Invalid endpoint: must be a public https:// URL. Degraded safely to Offline KB.'
-            : '網址格式無效：僅允許公開 https:// 網址，已安全降級回離線知識庫。',
+            ? 'Invalid URL (invalid_https): must be a public https:// endpoint.'
+            : '網址無效（invalid_https）：僅允許公開 https:// 端點，已維持離線知識庫。',
       });
       return;
     }
@@ -386,54 +560,85 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     try {
       const headers: Record<string, string> = {};
       if (colabToken) headers.Authorization = `Bearer ${colabToken}`;
-      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, 5000);
+      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, 7000);
       const latencyMs = Date.now() - t0;
-      if (hRes.ok) {
-        const hData = (await hRes.json().catch(() => ({}))) as { gpu?: string; model?: string };
+      if (!hRes.ok) {
+        const reason: FallbackReason = `http_${hRes.status}`;
         res.status(200).json({
           ok: true,
-          reachable: true,
-          mode: 'colab_gpu' as ComputeMode,
+          reachable: false,
+          mode: 'local_kb' as ComputeMode,
           latencyMs,
-          gpu: hData.gpu || 'Colab GPU',
-          model: hData.model || 'Open-Source LLM',
+          fallback_reason: reason,
           message:
             locale === 'en'
-              ? `Connected to Colab GPU (${hData.gpu || 'GPU'}, ${latencyMs}ms).`
-              : `已連線至 Colab GPU（${hData.gpu || 'GPU'}，${latencyMs}ms）。`,
+              ? `Colab /health returned ${reason}. Auto-fallback to Offline KB.`
+              : `Colab /health 回傳 ${reason}，已自動降級回離線知識庫。`,
         });
         return;
       }
+
+      const hData = (await hRes.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!hData || typeof hData !== 'object' || typeof hData.model !== 'string') {
+        res.status(200).json({
+          ok: true,
+          reachable: false,
+          mode: 'local_kb' as ComputeMode,
+          latencyMs,
+          fallback_reason: 'schema_mismatch' as FallbackReason,
+          message:
+            locale === 'en'
+              ? 'Colab /health schema_mismatch: missing "model" field.'
+              : 'Colab /health 格式不符（schema_mismatch）：缺少 model 欄位。',
+        });
+        return;
+      }
+
+      const modelName = hData.model;
+      const gpuName = typeof hData.gpu === 'string' ? hData.gpu : 'Colab GPU';
+      const quantization = typeof hData.quantization === 'string' ? hData.quantization : '4-bit';
+      const kbVersion = typeof hData.kb_version === 'string' ? hData.kb_version : 'unknown';
+
       res.status(200).json({
         ok: true,
-        reachable: false,
-        mode: 'local_kb' as ComputeMode,
+        reachable: true,
+        mode: 'colab_gpu' as ComputeMode,
         latencyMs,
+        model: modelName,
+        gpu: gpuName,
+        quantization,
+        kb_version: kbVersion,
+        fallback_reason: null,
         message:
           locale === 'en'
-            ? `Colab endpoint returned HTTP ${hRes.status}. Degraded cleanly to Offline KB.`
-            : `Colab 端點回傳 HTTP ${hRes.status}，已自動降級回離線知識庫。`,
+            ? `Connected: ${modelName} on ${gpuName} (${quantization}, ${kbVersion}, ${latencyMs}ms).`
+            : `已連線 Colab GPU：${modelName}（${gpuName} · ${quantization} · ${latencyMs}ms）。`,
       });
       return;
-    } catch {
+    } catch (err) {
       const latencyMs = Date.now() - t0;
+      const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
+      const reason: FallbackReason = isAbort ? 'timeout' : 'network_error';
       res.status(200).json({
         ok: true,
         reachable: false,
         mode: 'local_kb' as ComputeMode,
         latencyMs,
+        fallback_reason: reason,
         message:
           locale === 'en'
-            ? 'Colab GPU connection timed out or unreachable. Auto-fallback to Offline KB active.'
-            : 'Colab GPU 連線逾時或休眠，已自動降級回本機離線知識庫。',
+            ? `Colab /health failed (${reason}). Auto-fallback to Offline KB active.`
+            : `Colab /health 連線失敗（${reason}），已自動降級回離線知識庫。`,
       });
       return;
     }
   }
 
-  // --- Standard Ask Action with 3-Stage Auto-Fallback ---
-  const question = String(body.question || '').trim().slice(0, 400);
-  const activeCode = String(body.activeCode || 'S01').slice(0, 8);
+  // --- Standard Ask Action with Context Forwarding + Observable 3-Stage Auto-Fallback ---
+  const question = String(body.question || '').trim().slice(0, 600);
+  const activeCode = String(body.activeContext?.scenarioId || body.activeCode || 'S01').slice(0, 8);
+  const history = sanitizeHistory(body.history);
+  const activeContext = sanitizeActiveContext(body.activeContext, activeCode);
   const isUnmapped = Boolean(body.isUnmapped || body.tierHint === 3);
 
   if (!question) {
@@ -457,32 +662,53 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   let mode: ComputeMode = 'local_kb';
   let provider = 'local-kb-fallback';
   let aiAnswer: string | null = null;
+  let aiReasoning = '';
   let webSources: WebSource[] = [];
   let suggestedActions: SuggestedAction[] = [];
-  let fallbackNotice: string | null = null;
+  let fallbackReason: FallbackReason = null;
+  let fallbackDetail: string | null = null;
+  let colabMeta: {
+    model?: string;
+    gpu?: string;
+    quantization?: string;
+    kb_version?: string;
+    latency_ms?: number;
+    tokens_generated?: number;
+  } = {};
 
-  // Stage 1: Colab GPU Dual-Track Proxy (8s timeout)
-  if (validColabEndpoint) {
-    try {
-      const colabRes = await queryColabGpu(validColabEndpoint, colabToken, question, locale, activeCode);
-      if (colabRes) {
-        aiAnswer = colabRes.text;
-        webSources = colabRes.sources;
-        suggestedActions = colabRes.suggested_actions;
-        mode = 'colab_gpu';
-        provider = colabRes.gpu ? `colab:${colabRes.gpu}` : 'colab-gpu';
-      } else {
-        fallbackNotice =
-          locale === 'en'
-            ? 'Colab GPU unavailable; auto-fallback engaged.'
-            : 'Colab GPU 未回應，已自動降級。';
-      }
-    } catch {
-      fallbackNotice =
-        locale === 'en'
-          ? 'Colab GPU timed out (>8s); auto-fallback engaged.'
-          : 'Colab GPU 逾時（>8s），已自動降級。';
+  // Stage 1: Colab GPU Dual-Track Proxy (with history + activeContext + strict schema validation)
+  if (rawEndpoint && !validColabEndpoint) {
+    fallbackReason = 'invalid_https';
+    fallbackDetail = 'Colab endpoint must be a public https:// URL';
+  } else if (validColabEndpoint) {
+    const colabRes = await queryColabGpu(
+      validColabEndpoint,
+      colabToken,
+      { question, history, activeContext, locale, activeCode },
+      colabTimeoutMs
+    );
+    if (colabRes.ok) {
+      aiAnswer = colabRes.answer;
+      aiReasoning = colabRes.reasoning;
+      webSources = colabRes.sources;
+      suggestedActions = colabRes.suggested_actions;
+      mode = 'colab_gpu';
+      provider = colabRes.model ? `colab:${colabRes.model}` : 'colab-gpu';
+      colabMeta = {
+        model: colabRes.model,
+        gpu: colabRes.gpu,
+        quantization: colabRes.quantization,
+        kb_version: colabRes.kb_version,
+        latency_ms: colabRes.latency_ms,
+        tokens_generated: colabRes.tokens_generated,
+      };
+    } else {
+      fallbackReason = colabRes.reason;
+      fallbackDetail = colabRes.detail;
+      console.warn('[TAD_COLAB_FALLBACK]', colabRes.reason, colabRes.detail);
     }
+  } else {
+    fallbackReason = 'no_colab_endpoint';
   }
 
   // Stage 2: Standard Web-Grounded LLM API (SEARCH_API_KEY + Gemini / AI Gateway / OpenAI)
@@ -501,7 +727,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const openaiKey = process.env.OPENAI_API_KEY;
 
       if (geminiKey) {
-        const gemRes = await queryGemini(geminiKey, question, locale, activeCode, searchContext);
+        const gemRes = await queryGemini(geminiKey, question, locale, activeContext, history, searchContext);
         if (gemRes) {
           aiAnswer = gemRes.text;
           if (gemRes.sources.length > 0) {
@@ -517,7 +743,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           process.env.AI_GATEWAY_MODEL || 'google/gemini-2.5-flash',
           question,
           locale,
-          activeCode,
+          activeContext,
+          history,
           searchContext
         );
         if (gwText) {
@@ -532,7 +759,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           process.env.OPENAI_MODEL || 'gpt-4o-mini',
           question,
           locale,
-          activeCode,
+          activeContext,
+          history,
           searchContext
         );
         if (oaText) {
@@ -546,16 +774,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     }
   }
 
-  // Stage 3: Seamless Offline Local KB Fallback (NEVER HTTP 500, NEVER fake URLs)
+  // Stage 3: Seamless Offline Local KB Fallback (NEVER HTTP 500, NEVER fake URLs, ALWAYS exposes fallback_reason)
   res.status(200).json({
     ok: true,
     tier: body.tierHint ?? 3,
     mode,
     provider,
+    reasoning: aiReasoning || undefined,
     answer: aiAnswer || body.fallbackReply || '',
     sources: mode === 'local_kb' ? [] : webSources,
     suggested_actions: mode === 'colab_gpu' ? suggestedActions : [],
-    fallbackNotice,
+    fallback_reason: mode === 'colab_gpu' ? null : fallbackReason,
+    fallback_detail: mode === 'colab_gpu' ? null : fallbackDetail,
+    ...colabMeta,
     loggedUnmapped: Boolean(unmappedRecord),
     unmappedRecord,
   });

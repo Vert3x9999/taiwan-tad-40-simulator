@@ -10,6 +10,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useT } from '../i18n/dict';
+import { useSimStore } from '../store/simStore';
 import type { ScenarioDeepLinkPreset, ScenarioMeta } from '../types/tad';
 import type { AiActionCard, AiSourceRef, AiUiActionType } from '../data/siteKnowledgeBase';
 import {
@@ -76,6 +77,7 @@ interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
   text: string;
+  reasoning?: string;
   tier?: 1 | 2 | 3;
   domain?: 'guide' | 'engineering' | 'regulation' | 'scenario' | 'unlisted';
   notStandalone?: boolean;
@@ -135,8 +137,17 @@ function sanitizeBackendActions(raw: unknown): AiActionCard[] {
 
 function isLocalStaticPreview(): boolean {
   if (typeof window === 'undefined') return true;
+  if ((window as unknown as { __TAD_ENABLE_LOCAL_API__?: boolean }).__TAD_ENABLE_LOCAL_API__) {
+    return false;
+  }
   const h = window.location.hostname;
   return h === '127.0.0.1' || h === 'localhost' || h === '::1';
+}
+
+function shortModelName(raw?: string): string {
+  if (!raw) return '';
+  const parts = raw.split('/');
+  return parts[parts.length - 1] || raw;
 }
 
 export function TadAiWidget({
@@ -152,6 +163,9 @@ export function TadAiWidget({
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [computeMode, setComputeMode] = useState<ComputeMode>('local_kb');
+  const [activeModel, setActiveModel] = useState<string>('');
+  const [activeGpuMeta, setActiveGpuMeta] = useState<string>('');
+  const [lastFallbackReason, setLastFallbackReason] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [colabUrl, setColabUrl] = useState<string>(() => readSessionValue(SESSION_COLAB_URL_KEY));
   const [colabToken, setColabToken] = useState<string>(() => readSessionValue(SESSION_COLAB_TOKEN_KEY));
@@ -206,6 +220,7 @@ export function TadAiWidget({
 
     const localEval = evaluateLocalTadQuery(question, locale, scenarios, activeCode);
     let finalAnswer = localEval.answer;
+    let finalReasoning: string | undefined;
     let finalSources: AiSourceRef[] = [...localEval.sources];
     let finalActions: AiActionCard[] = [...localEval.actions];
     let loggedUnmapped = false;
@@ -225,10 +240,39 @@ export function TadAiWidget({
 
     const activeColabUrl = colabUrl.trim();
     const activeColabToken = colabToken.trim();
-    const shouldCallBackend =
-      !isLocalStaticPreview() && (localEval.tier === 3 || isValidPublicHttps(activeColabUrl));
+    const hasInvalidColabUrl = activeColabUrl.length > 0 && !isValidPublicHttps(activeColabUrl);
 
-    // Call backend /api/tad-ask for Colab GPU proxy or Tier-3 web-grounded LLM (with seamless auto-fallback)
+    if (hasInvalidColabUrl) {
+      setComputeMode('local_kb');
+      setActiveModel('');
+      setLastFallbackReason('invalid_https');
+    }
+
+    const storeSnap = useSimStore.getState();
+    const activeContext = {
+      scenarioId: activeCode,
+      policy: storeSnap.policy,
+      cameraMode: storeSnap.cameraMode,
+      detectRate: storeSnap.detectRate,
+      misreadRate: storeSnap.misreadRate,
+      ehmiOverride: storeSnap.ehmiOverride,
+      overlays: storeSnap.overlays,
+      autoSlowMo: storeSnap.autoSlowMo,
+      loopMode: storeSnap.loopMode,
+      weather: storeSnap.activeClimate?.weather,
+      timeOfDay: storeSnap.activeClimate?.time_of_day,
+    };
+    const history = messages.slice(-6).map((m) => ({
+      role: m.role,
+      text: m.text.slice(0, 500),
+    }));
+
+    const shouldCallBackend =
+      !isLocalStaticPreview() &&
+      !hasInvalidColabUrl &&
+      (isValidPublicHttps(activeColabUrl) || computeMode === 'colab_gpu' || localEval.tier === 3);
+
+    // Call backend /api/tad-ask with full question + history + activeContext + locale
     if (shouldCallBackend) {
       try {
         const res = await fetch('/api/tad-ask', {
@@ -237,6 +281,8 @@ export function TadAiWidget({
           body: JSON.stringify({
             action: 'ask',
             question,
+            history,
+            activeContext,
             locale,
             activeCode,
             tierHint: localEval.tier,
@@ -257,7 +303,14 @@ export function TadAiWidget({
           const data = (await res.json()) as {
             ok?: boolean;
             mode?: ComputeMode;
+            reasoning?: string;
             answer?: string;
+            model?: string;
+            gpu?: string;
+            quantization?: string;
+            kb_version?: string;
+            fallback_reason?: string | null;
+            fallback_detail?: string | null;
             sources?: Array<{ title?: string; href?: string; kind?: string; scrollTarget?: string }>;
             suggested_actions?: unknown[];
             loggedUnmapped?: boolean;
@@ -265,8 +318,21 @@ export function TadAiWidget({
           if (data.mode) {
             setComputeMode(data.mode);
           }
+          if (data.mode === 'colab_gpu') {
+            setLastFallbackReason(null);
+            if (data.model) setActiveModel(data.model);
+            const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
+            if (metaParts.length > 0) setActiveGpuMeta(metaParts.join(' · '));
+          } else {
+            if (data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint') {
+              setLastFallbackReason(data.fallback_reason);
+            }
+          }
           if (data.ok && data.answer && data.answer.trim().length > 0) {
             finalAnswer = data.answer.trim();
+          }
+          if (typeof data.reasoning === 'string' && data.reasoning.trim().length > 0) {
+            finalReasoning = data.reasoning.trim();
           }
           if (Array.isArray(data.sources) && data.sources.length > 0) {
             const parsedRefs: AiSourceRef[] = data.sources
@@ -300,12 +366,19 @@ export function TadAiWidget({
           if (data.loggedUnmapped) {
             loggedUnmapped = true;
           }
+        } else {
+          setComputeMode('local_kb');
+          setLastFallbackReason(`http_${res.status}`);
         }
       } catch {
         setComputeMode('local_kb');
+        setLastFallbackReason('network_error');
       }
-    } else {
+    } else if (!hasInvalidColabUrl) {
       setComputeMode('local_kb');
+      if (isValidPublicHttps(activeColabUrl) && isLocalStaticPreview()) {
+        setLastFallbackReason('local_preview_no_proxy');
+      }
     }
 
     // Ensure offline mode explicitly cites Offline KB if no sources exist (never fake external URLs)
@@ -324,6 +397,7 @@ export function TadAiWidget({
       id: `a-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'assistant',
       text: finalAnswer,
+      reasoning: finalReasoning,
       tier: localEval.tier,
       domain: localEval.domain,
       notStandalone: localEval.notStandalone,
@@ -343,6 +417,9 @@ export function TadAiWidget({
 
     if (!isValidPublicHttps(trimmedUrl)) {
       setComputeMode('local_kb');
+      setActiveModel('');
+      setActiveGpuMeta('');
+      setLastFallbackReason('invalid_https');
       setColabStatusMsg(t('aiColabInvalidHttps'));
       return;
     }
@@ -351,9 +428,12 @@ export function TadAiWidget({
     setColabStatusMsg(t('aiColabTesting'));
 
     if (isLocalStaticPreview()) {
-      // Static vite preview does not run /api/tad-ask; degrade gracefully without console 404/CORS noise
+      // Static vite preview does not run /api/tad-ask; degrade explicitly with observable fallback reason
       await new Promise((r) => setTimeout(r, 180));
       setComputeMode('local_kb');
+      setActiveModel('');
+      setActiveGpuMeta('');
+      setLastFallbackReason('local_preview_no_proxy');
       setColabStatusMsg(t('aiColabLocalPreviewFallback'));
       setTestingColab(false);
       return;
@@ -374,16 +454,38 @@ export function TadAiWidget({
         const data = (await res.json()) as {
           reachable?: boolean;
           mode?: ComputeMode;
+          model?: string;
+          gpu?: string;
+          quantization?: string;
+          kb_version?: string;
+          fallback_reason?: string | null;
           message?: string;
         };
-        setComputeMode(data.reachable ? 'colab_gpu' : (data.mode ?? 'local_kb'));
+        if (data.reachable) {
+          setComputeMode('colab_gpu');
+          setActiveModel(data.model || 'Open-Source LLM');
+          const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
+          setActiveGpuMeta(metaParts.join(' · '));
+          setLastFallbackReason(null);
+        } else {
+          setComputeMode(data.mode ?? 'local_kb');
+          setActiveModel('');
+          setActiveGpuMeta('');
+          setLastFallbackReason(data.fallback_reason || 'network_error');
+        }
         setColabStatusMsg(data.message || t('aiColabLocalPreviewFallback'));
       } else {
         setComputeMode('local_kb');
+        setActiveModel('');
+        setActiveGpuMeta('');
+        setLastFallbackReason(`http_${res.status}`);
         setColabStatusMsg(t('aiColabLocalPreviewFallback'));
       }
     } catch {
       setComputeMode('local_kb');
+      setActiveModel('');
+      setActiveGpuMeta('');
+      setLastFallbackReason('network_error');
       setColabStatusMsg(t('aiColabLocalPreviewFallback'));
     } finally {
       setTestingColab(false);
@@ -396,6 +498,9 @@ export function TadAiWidget({
     writeSessionValue(SESSION_COLAB_URL_KEY, '');
     writeSessionValue(SESSION_COLAB_TOKEN_KEY, '');
     setComputeMode('local_kb');
+    setActiveModel('');
+    setActiveGpuMeta('');
+    setLastFallbackReason(null);
     setColabStatusMsg(t('aiColabResetDone'));
   };
 
@@ -447,15 +552,26 @@ export function TadAiWidget({
                 <div className="font-mono-tech text-[11px] tracking-[0.10em] text-[var(--text)] uppercase truncate">
                   {t('aiPanelTitle')}
                 </div>
-                <div className="flex items-center gap-2 mt-0.5 font-mono-tech text-[9.5px] min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 font-mono-tech text-[9.5px] min-w-0">
                   <span
                     data-testid="ai-compute-status"
                     data-compute-mode={computeMode}
                     style={{ color: computeModeColor }}
-                    className="truncate"
+                    className="truncate max-w-full"
                   >
                     ● {computeModeLabel}
+                    {computeMode === 'colab_gpu' && activeModel ? ` · ${shortModelName(activeModel)}` : ''}
                   </span>
+                  {lastFallbackReason && computeMode !== 'colab_gpu' && (
+                    <span
+                      data-testid="ai-fallback-reason"
+                      data-fallback-reason={lastFallbackReason}
+                      className="text-[9px] text-[var(--ehmi)] truncate max-w-full"
+                    >
+                      {t('aiFallbackShortPrefix')}
+                      {lastFallbackReason}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -498,6 +614,38 @@ export function TadAiWidget({
                 >
                   {t('aiColabAdvancedNotice')}
                 </p>
+                {/* Live Bridge Observability Box */}
+                <div
+                  data-testid="ai-diagnostics-box"
+                  className="px-2 py-1.5 rounded bg-[var(--surface)]/60 border border-[var(--border)] font-mono-tech text-[9.5px] space-y-0.5 min-w-0"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagModeLabel')}</span>
+                    <span className="text-[var(--text)] truncate" style={{ color: computeModeColor }}>
+                      {computeModeLabel}
+                    </span>
+                  </div>
+                  {activeModel && (
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagModelLabel')}</span>
+                      <span data-testid="ai-diag-model" className="text-[var(--text)] truncate">
+                        {activeModel}
+                      </span>
+                    </div>
+                  )}
+                  {activeGpuMeta && (
+                    <div className="text-[9px] text-[var(--text-muted)] truncate">{activeGpuMeta}</div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <span className="text-[var(--text-muted)] shrink-0">{t('aiDiagFallbackLabel')}</span>
+                    <span
+                      data-testid="ai-diag-fallback"
+                      className={`truncate ${lastFallbackReason ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'}`}
+                    >
+                      {lastFallbackReason || t('aiDiagFallbackNone')}
+                    </span>
+                  </div>
+                </div>
                 <div className="font-mono-tech min-w-0">
                   <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1 break-words">
                     {t('aiColabUrlLabel')}
@@ -618,6 +766,20 @@ export function TadAiWidget({
                       <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[12px] leading-[1.6] text-[var(--text)]">
                         {msg.text}
                       </div>
+
+                      {msg.reasoning && (
+                        <details
+                          data-testid="ai-reasoning-details"
+                          className="mt-1.5 pt-1.5 border-t border-[var(--border)] text-[10.5px] text-[var(--text-muted)]"
+                        >
+                          <summary className="cursor-pointer font-mono-tech text-[9.5px] hover:text-[var(--text)] select-none">
+                            {t('aiReasoningSummary')}
+                          </summary>
+                          <div className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere] leading-relaxed">
+                            {msg.reasoning}
+                          </div>
+                        </details>
+                      )}
 
                       {msg.loggedUnmapped && (
                         <div

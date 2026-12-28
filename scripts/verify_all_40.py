@@ -2108,6 +2108,34 @@ def evaluate_ledger_checks(
         reg045_errs,
     )
 
+    # REG-046 (Self-Learned): Verifiable Colab GPU bridge (health metadata, history+activeContext forwarding,
+    # explicit fallback_reason, CORS, frontend diagnostics & local smoke-test script)
+    reg046_errs: list[str] = []
+    smoke_script_path = ROOT / "scripts" / "test_colab_gpu_endpoint.py"
+    if not smoke_script_path.exists():
+        reg046_errs.append("Missing scripts/test_colab_gpu_endpoint.py")
+    if nb_path.exists():
+        nb_txt = nb_path.read_text(encoding="utf-8")
+        for tok in ("quantization", "kb_version", "CORSMiddleware", "activeContext", "history", "tokens_generated", "parse_structured_llm_output"):
+            if tok not in nb_txt:
+                reg046_errs.append(f"TAD_AI_Colab_GPU_Server.ipynb missing REG-046 token {tok}")
+    if ai_api_path.exists():
+        api_txt = ai_api_path.read_text(encoding="utf-8")
+        for tok in ("fallback_reason", "schema_mismatch", "activeContext", "history", "COLAB_TIMEOUT_MS", "kb_version"):
+            if tok not in api_txt:
+                reg046_errs.append(f"web/api/tad-ask.ts missing REG-046 token {tok}")
+    if ai_widget_path.exists():
+        w_txt = ai_widget_path.read_text(encoding="utf-8")
+        for tok in ("ai-diagnostics-box", "ai-fallback-reason", "activeContext", "history", "ai-reasoning-details"):
+            if tok not in w_txt:
+                reg046_errs.append(f"TadAiWidget.tsx missing REG-046 token {tok}")
+    add(
+        "REG-046",
+        "PASS" if not reg046_errs else "FAIL",
+        "Verifiable Colab GPU bridge, context forwarding, explicit fallback_reason & smoke script",
+        reg046_errs,
+    )
+
     return checks
 
 

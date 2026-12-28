@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T05:08:34.874349+00:00",
+  "generated_at": "2026-12-28T05:13:47.200276+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "acf6d37",
+  "commit": "dfb2e44",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 43,
-    "pass": 43,
+    "total": 44,
+    "pass": 44,
     "warn": 0,
     "fail": 0
   },
@@ -268,6 +268,12 @@
       "id": "REG-045",
       "status": "PASS",
       "summary": "Inference-first AI reasoning, fishing-trap correction, NL compound auto-apply & zero canned badges",
+      "details": []
+    },
+    {
+      "id": "REG-046",
+      "status": "PASS",
+      "summary": "Verifiable Colab GPU bridge, context forwarding, explicit fallback_reason & smoke script",
       "details": []
     }
   ],
