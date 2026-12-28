@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T02:25:57.244270+00:00",
+  "generated_at": "2026-12-28T03:00:13.343633+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "d2a8335",
+  "commit": "ca1d88b",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 38,
-    "pass": 38,
+    "total": 40,
+    "pass": 40,
     "warn": 0,
     "fail": 0
   },
@@ -238,6 +238,18 @@
       "id": "REG-038",
       "status": "PASS",
       "summary": "4 highway dynamic subcategories & staggered multi-lane wave rhythm",
+      "details": []
+    },
+    {
+      "id": "REG-039",
+      "status": "PASS",
+      "summary": "Circular TAD AI widget, 3-tier engine, /api/tad-ask & zero hardcoded keys",
+      "details": []
+    },
+    {
+      "id": "REG-040",
+      "status": "PASS",
+      "summary": "5-axis live scenario parameter matrix maintaining 40 core scenarios",
       "details": []
     }
   ],

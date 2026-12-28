@@ -1943,6 +1943,54 @@ def evaluate_ledger_checks(
         reg038_errs.append("ScenarioIndex.tsx missing highway-subcategory-bar UI filter")
     add("REG-038", "PASS" if not reg038_errs else "FAIL", "4 highway dynamic subcategories & staggered multi-lane wave rhythm", reg038_errs)
 
+    # REG-039 (Self-Learned): Floating circular TAD AI widget, 3-tier engine, serverless API route & zero hardcoded keys
+    reg039_errs: list[str] = []
+    ai_widget_path = ROOT / "web" / "src" / "components" / "TadAiWidget.tsx"
+    ai_engine_path = ROOT / "web" / "src" / "utils" / "tadAiEngine.ts"
+    ai_api_path = ROOT / "web" / "api" / "tad-ask.ts"
+    vercel_json_path = ROOT / "web" / "vercel.json"
+    for req_p in (ai_widget_path, ai_engine_path, ai_api_path, vercel_json_path):
+        if not req_p.exists():
+            reg039_errs.append(f"Missing required file: {req_p.relative_to(ROOT)}")
+    if not reg039_errs:
+        w_src = ai_widget_path.read_text(encoding="utf-8")
+        e_src = ai_engine_path.read_text(encoding="utf-8")
+        a_src = ai_api_path.read_text(encoding="utf-8")
+        v_src = vercel_json_path.read_text(encoding="utf-8")
+        for tok in ('data-testid="tad-ai-fab"', 'data-testid="tad-ai-panel"', 'data-testid="ai-jump-btn"', 'data-testid="ai-unmapped-badge"'):
+            if tok not in w_src:
+                reg039_errs.append(f"TadAiWidget.tsx missing {tok}")
+        if "tad_unmapped_questions" not in e_src:
+            reg039_errs.append("tadAiEngine.ts missing tad_unmapped_questions persistence")
+        if "process.env.GEMINI_API_KEY" not in a_src or "TAD_UNMAPPED_QUESTIONS" not in a_src:
+            reg039_errs.append("web/api/tad-ask.ts missing process.env key lookup or unmapped question logging")
+        if "api/" not in v_src:
+            reg039_errs.append("web/vercel.json SPA rewrite does not exclude api/ serverless routes")
+        # Scan web/src and web/api for hardcoded secret key prefixes
+        key_pat = re.compile(r"(AIza[0-9A-Za-z_\-]{25,}|sk-[0-9A-Za-z]{20,})")
+        for scan_root in (ROOT / "web" / "src", ROOT / "web" / "api"):
+            if scan_root.exists():
+                for fp in scan_root.rglob("*.ts*"):
+                    txt = fp.read_text(encoding="utf-8", errors="ignore")
+                    if key_pat.search(txt):
+                        reg039_errs.append(f"Hardcoded API key detected in {fp.relative_to(ROOT)}")
+    add("REG-039", "PASS" if not reg039_errs else "FAIL", "Circular TAD AI widget, 3-tier engine, /api/tad-ask & zero hardcoded keys", reg039_errs)
+
+    # REG-040 (Self-Learned): 5-axis scenario parameter matrix (without exceeding 40 core scenarios)
+    reg040_errs: list[str] = []
+    for tok in (
+        'data-testid="param-matrix-section"',
+        'data-testid="weather-override-toggle"',
+        'data-testid="rail-market-period-toggle"',
+        'data-testid="s25-severity-toggle"',
+        'data-testid="s39-density-toggle"',
+        'data-testid="rail-opponent-toggle"',
+        'data-testid="workzone-scale-toggle"',
+    ):
+        if tok not in stage_src:
+            reg040_errs.append(f"SimulationStage.tsx missing {tok}")
+    add("REG-040", "PASS" if not reg040_errs else "FAIL", "5-axis live scenario parameter matrix maintaining 40 core scenarios", reg040_errs)
+
     return checks
 
 

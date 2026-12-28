@@ -333,11 +333,25 @@ export type OpponentMode = 'yielding' | 'non_yielding';
 export type MarketPeriod = 'morning' | 'night';
 export type ParkingDensityMode = 'low' | 'high';
 export type CrashSeverityMode = 'minor' | 'moderate' | 'severe';
+export type WeatherOverrideMode = 'default' | 'clear_dry' | 'heavy_downpour' | 'dense_fog';
+export type WorkzoneScaleMode = 'single_side' | 'severe_block';
 export type HighwaySubcategory =
   | 'exit_queue_spillback'
   | 'crash_lane_closure'
   | 'stop_and_go_wave'
   | 'ramp_metering_merge';
+
+export interface ScenarioDeepLinkPreset {
+  code: string;
+  policy?: PolicyId;
+  weatherOverride?: WeatherOverrideMode;
+  marketPeriod?: MarketPeriod;
+  crashSeverity?: CrashSeverityMode;
+  parkingDensity?: ParkingDensityMode;
+  opponentMode?: OpponentMode;
+  workzoneScale?: WorkzoneScaleMode;
+  nonce?: number;
+}
 
 export interface RoadWidthSpec {
   total_width_m: number;

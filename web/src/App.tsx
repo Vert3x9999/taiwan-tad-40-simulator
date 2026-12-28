@@ -6,6 +6,7 @@ import { ScenarioIndex } from './components/ScenarioIndex';
 import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
 import { CommandPalette } from './components/CommandPalette';
+import { TadAiWidget } from './components/TadAiWidget';
 import { useThemeTransition } from './hooks/useThemeTransition';
 import { useSimStore } from './store/simStore';
 import type {
@@ -16,6 +17,7 @@ import type {
   RoadGeometriesMap,
   SampleResultRow,
   SampleResultsFile,
+  ScenarioDeepLinkPreset,
   ScenariosCatalog,
 } from './types/tad';
 
@@ -228,6 +230,18 @@ export function App() {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
+  const handleApplyAiPreset = useCallback(
+    (preset: ScenarioDeepLinkPreset) => {
+      useSimStore.getState().requestScenarioPreset(preset);
+      setActiveCode(preset.code);
+      if (preset.policy) {
+        setPolicy(preset.policy);
+      }
+      scrollToSelector('#stage');
+    },
+    [scrollToSelector]
+  );
+
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopNav
@@ -298,6 +312,12 @@ export function App() {
         onToggleOverlay={handleToggleOverlay}
         onJumpIndex={() => scrollToSelector('#index')}
         onJumpOpenData={() => scrollToSelector('#open-data')}
+      />
+
+      <TadAiWidget
+        scenarios={scenarios}
+        activeCode={activeCode}
+        onApplyPreset={handleApplyAiPreset}
       />
     </div>
   );

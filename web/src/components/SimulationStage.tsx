@@ -49,6 +49,8 @@ import type {
   TelemetrySnapshot,
   ThemeMode,
   TrajectoryActor,
+  WeatherOverrideMode,
+  WorkzoneScaleMode,
 } from '../types/tad';
 
 interface SimulationStageProps {
@@ -410,6 +412,10 @@ export function SimulationStage({
   const [marketPeriod, setMarketPeriod] = useState<MarketPeriod>('morning');
   const [parkingDensity, setParkingDensity] = useState<ParkingDensityMode>('low');
   const [crashSeverity, setCrashSeverity] = useState<CrashSeverityMode>('moderate');
+  const [weatherOverride, setWeatherOverride] = useState<WeatherOverrideMode>('default');
+  const [workzoneScale, setWorkzoneScale] = useState<WorkzoneScaleMode>('single_side');
+  const pendingPreset = useSimStore((s) => s.pendingPreset);
+  const clearPendingPreset = useSimStore((s) => s.clearPendingPreset);
 
   const code = scenario?.code ?? 'S31';
   const playheadRef = useRef<number>(2.8);
@@ -471,32 +477,94 @@ export function SimulationStage({
   const effectiveClimate = useMemo<ClimateProfile | null>(() => {
     const base = scenario?.climate_profile ?? null;
     if (!base) return null;
-    if ((code === 'S31' || Boolean(scenario?.market_periods?.length)) && marketPeriod === 'night') {
-      return {
-        ...base,
-        time_of_day: 'night_urban',
+    let next: ClimateProfile = { ...base };
+    if (
+      (code === 'S31' || code === 'S32' || code === 'S37' || Boolean(scenario?.market_periods?.length)) &&
+      marketPeriod === 'night'
+    ) {
+      next = { ...next, time_of_day: 'night_urban' };
+    } else if (
+      (code === 'S31' || code === 'S32' || code === 'S37') &&
+      marketPeriod === 'morning' &&
+      base.time_of_day === 'night_urban'
+    ) {
+      next = { ...next, time_of_day: 'dawn_low_sun' };
+    }
+    if (weatherOverride === 'clear_dry') {
+      next = {
+        ...next,
+        weather: 'clear_dry',
+        rain_intensity: 0,
+        fog_density: 0,
+        friction_mu: 0.88,
+        visibility_m: 120,
+        misread_delta: 0,
+      };
+    } else if (weatherOverride === 'heavy_downpour') {
+      next = {
+        ...next,
+        weather: 'heavy_downpour',
+        rain_intensity: 0.92,
+        fog_density: 0.0085,
+        friction_mu: 0.56,
+        visibility_m: 16,
+        misread_delta: Math.max(next.misread_delta, 0.14),
+      };
+    } else if (weatherOverride === 'dense_fog') {
+      next = {
+        ...next,
+        weather: 'dense_fog',
+        rain_intensity: 0,
+        fog_density: 0.017,
+        friction_mu: 0.72,
+        visibility_m: 12,
+        misread_delta: Math.max(next.misread_delta, 0.16),
       };
     }
-    return base;
-  }, [scenario, code, marketPeriod]);
+    return next;
+  }, [scenario, code, marketPeriod, weatherOverride]);
 
-  // Push scenario climate (including S31 morning/night market override) to shared simStore
+  // Push scenario climate (including market period & weather overrides) to shared simStore
   useEffect(() => {
     useSimStore.getState().setActiveClimate(effectiveClimate);
   }, [effectiveClimate]);
 
-  // Reset signal sliders & scenario-specific toggles when scenario changes
+  // Reset signal sliders & scenario-specific toggles when scenario changes (honoring atomic AI deep-link preset!)
   useEffect(() => {
     const dp = scenario?.default_params;
+    const preset = useSimStore.getState().pendingPreset;
+    const matchPreset = preset && preset.code === code ? preset : null;
+
     setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
     setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
     setEhmiOverride('auto');
-    setOpponentMode('yielding');
-    setMarketPeriod('morning');
-    setParkingDensity(scenario?.default_density ?? 'low');
-    setCrashSeverity(scenario?.default_crash_severity ?? 'moderate');
+    setOpponentMode(matchPreset?.opponentMode ?? 'yielding');
+    setMarketPeriod(matchPreset?.marketPeriod ?? 'morning');
+    setParkingDensity(matchPreset?.parkingDensity ?? scenario?.default_density ?? 'low');
+    setCrashSeverity(matchPreset?.crashSeverity ?? scenario?.default_crash_severity ?? 'moderate');
+    setWeatherOverride(matchPreset?.weatherOverride ?? 'default');
+    setWorkzoneScale(matchPreset?.workzoneScale ?? 'single_side');
+    if (matchPreset) {
+      clearPendingPreset();
+    }
     handleHoverEntity(null);
-  }, [code, scenario, handleHoverEntity]);
+  }, [code, scenario, handleHoverEntity, clearPendingPreset]);
+
+  // Apply AI deep-link preset when targeting the already-active scenario
+  useEffect(() => {
+    if (!pendingPreset || pendingPreset.code !== code) return;
+    if (pendingPreset.opponentMode) setOpponentMode(pendingPreset.opponentMode);
+    if (pendingPreset.marketPeriod) setMarketPeriod(pendingPreset.marketPeriod);
+    if (pendingPreset.parkingDensity) setParkingDensity(pendingPreset.parkingDensity);
+    if (pendingPreset.crashSeverity) setCrashSeverity(pendingPreset.crashSeverity);
+    if (pendingPreset.weatherOverride) setWeatherOverride(pendingPreset.weatherOverride);
+    if (pendingPreset.workzoneScale) setWorkzoneScale(pendingPreset.workzoneScale);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+    clearPendingPreset();
+  }, [pendingPreset, code, clearPendingPreset]);
 
   // Fetch trajectories/{code}.json on demand with in-memory cache
   useEffect(() => {
@@ -906,13 +974,20 @@ export function SimulationStage({
     onChangeCameraMode,
   ]);
 
-  // Compute signal-adjusted KPIs transparently when user adjusts sensitivity sliders
+  // Compute signal & parameter-matrix adjusted KPIs transparently when user adjusts sliders or 5-axis toggles
   const baselineDetect = scenario?.default_params?.signal_detect_rate ?? 0.85;
   const baselineMisread = scenario?.default_params?.signal_misread_rate ?? 0.08;
+  const matrixAdjusted =
+    weatherOverride !== 'default' ||
+    workzoneScale === 'severe_block' ||
+    (code !== 'S40' && opponentMode === 'non_yielding') ||
+    (code !== 'S39' && parkingDensity === 'high') ||
+    (code === 'S34' && crashSeverity !== 'moderate');
   const isAdjusted =
     Math.abs(detectRate - baselineDetect) > 0.015 ||
     Math.abs(misreadRate - baselineMisread) > 0.015 ||
-    ehmiOverride !== 'auto';
+    ehmiOverride !== 'auto' ||
+    matrixAdjusted;
 
   const displayedKpis = useMemo<PolicyKpis>(() => {
     const base = policyData?.kpis ?? {
@@ -927,10 +1002,35 @@ export function SimulationStage({
     const misreadDelta = misreadRate - baselineMisread;
     const ehmiFactor =
       ehmiOverride === 'on' ? 0.58 : ehmiOverride === 'off' ? 1.38 : 1.0;
+    const weatherFactor =
+      weatherOverride === 'heavy_downpour'
+        ? 1.24
+        : weatherOverride === 'dense_fog'
+          ? 1.3
+          : weatherOverride === 'clear_dry'
+            ? 0.88
+            : 1.0;
+    const densityFactor = code !== 'S39' && parkingDensity === 'high' ? 1.26 : 1.0;
+    const opponentFactor = code !== 'S40' && opponentMode === 'non_yielding' ? 1.42 : 1.0;
+    const workzoneFactor = workzoneScale === 'severe_block' ? 1.32 : 1.0;
+    const crashFactor =
+      code === 'S34'
+        ? crashSeverity === 'severe'
+          ? 1.35
+          : crashSeverity === 'minor'
+            ? 0.78
+            : 1.0
+        : 1.0;
 
     const riskMult = Math.max(
       0.35,
-      (1 + detectDelta * 0.65 + misreadDelta * 0.95) * ehmiFactor
+      (1 + detectDelta * 0.65 + misreadDelta * 0.95) *
+        ehmiFactor *
+        weatherFactor *
+        densityFactor *
+        opponentFactor *
+        workzoneFactor *
+        crashFactor
     );
 
     return {
@@ -947,6 +1047,12 @@ export function SimulationStage({
     detectRate,
     misreadRate,
     ehmiOverride,
+    weatherOverride,
+    parkingDensity,
+    opponentMode,
+    workzoneScale,
+    crashSeverity,
+    code,
   ]);
 
   const currentIndex = useMemo(
@@ -1102,11 +1208,28 @@ export function SimulationStage({
   const hasMarketPeriodToggle = Boolean(
     code === 'S31' || scenario?.market_periods?.length
   );
+  // 5-Axis Parameter Matrix applicability across matching scenario categories
+  const showMarketMatrix = Boolean(
+    hasMarketPeriodToggle || code === 'S32' || code === 'S37'
+  );
   const hasParkingDensityToggle = Boolean(
-    code === 'S39' || scenario?.density_modes?.length || trajectory?.density_modes
+    code === 'S39' ||
+      scenario?.density_modes?.length ||
+      trajectory?.density_modes ||
+      ['S14', 'S15', 'S19', 'S20', 'S21', 'S31', 'S33', 'S34', 'S35'].includes(code)
   );
   const hasCrashSeverityToggle = Boolean(
-    code === 'S25' || scenario?.crash_severities?.length || trajectory?.severity_modes
+    code === 'S25' ||
+      code === 'S34' ||
+      scenario?.crash_severities?.length ||
+      trajectory?.severity_modes
+  );
+  const showOpponentMatrix = Boolean(
+    hasOpponentModeToggle ||
+      ['S05', 'S06', 'S09', 'S14', 'S15', 'S18', 'S20', 'S29', 'S36'].includes(code)
+  );
+  const showWorkzoneMatrix = Boolean(
+    ['S24', 'S26', 'S27', 'S28', 'S32', 'S34', 'S36', 'S38'].includes(code)
   );
 
   const handleSelectOpponentMode = useCallback(
@@ -1271,86 +1394,232 @@ export function SimulationStage({
         )}
       </div>
 
-      {/* S39 Interactive Surface Parking Density Toggle: [ 車很少（離峰） ] / [ 車很多（尖峰） ] */}
-      {hasParkingDensityToggle && (
-        <div
-          data-testid="s39-density-toggle"
-          className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full"
-        >
-          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-            {t('densityModeLabel')}
+      {/* 5-Axis Expandable Parameter Matrix (Weather/Market, Crash Severity, Density, Opponent Attitude, Workzone Scale) */}
+      <div
+        data-testid="param-matrix-section"
+        className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full space-y-2.5"
+      >
+        {/* Axis 1a: Real-time Weather Override (晴朗 / 暴雨 / 濃霧) */}
+        <div data-testid="weather-override-toggle" className="min-w-0">
+          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            {t('weatherOverrideLabel')}
           </div>
-          <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
-            <button
-              type="button"
-              data-testid="density-low"
-              aria-pressed={parkingDensity === 'low'}
-              onClick={() => handleSelectParkingDensity('low')}
-              className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
-                parkingDensity === 'low'
-                  ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              {t('densityLow')}
-            </button>
-            <button
-              type="button"
-              data-testid="density-high"
-              aria-pressed={parkingDensity === 'high'}
-              onClick={() => handleSelectParkingDensity('high')}
-              className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
-                parkingDensity === 'high'
-                  ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
-                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
-              }`}
-            >
-              {t('densityHigh')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* S25 Interactive 3-Level Road Crash Severity Toggle: 輕微 / 中度 / 重大 */}
-      {hasCrashSeverityToggle && (
-        <div
-          data-testid="s25-severity-toggle"
-          className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full"
-        >
-          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
-            {t('crashSeverityLabel')}
-          </div>
-          <div className="flex flex-col gap-1 font-mono-tech text-[10px] min-w-0">
+          <div className="grid grid-cols-4 gap-1 font-mono-tech text-[9.5px] min-w-0">
             {(
               [
-                ['minor', t('crashMinor'), 'var(--text)'],
-                ['moderate', t('crashModerate'), 'var(--ehmi)'],
-                ['severe', t('crashSevere'), 'var(--alert)'],
+                ['default', t('weatherPresetDefault')],
+                ['clear_dry', t('weatherPresetClear')],
+                ['heavy_downpour', t('weatherPresetRain')],
+                ['dense_fog', t('weatherPresetFog')],
               ] as const
-            ).map(([sevKey, label, accent]) => {
-              const active = crashSeverity === sevKey;
+            ).map(([wk, label]) => {
+              const active = weatherOverride === wk;
               return (
                 <button
-                  key={sevKey}
+                  key={wk}
                   type="button"
-                  data-testid={`severity-${sevKey}`}
+                  data-testid={`weather-${wk}`}
                   aria-pressed={active}
-                  onClick={() => handleSelectCrashSeverity(sevKey)}
-                  style={active ? { color: accent } : undefined}
-                  className={`w-full px-2 py-1.5 border text-left leading-snug cursor-pointer transition-colors min-w-0 break-words ${
+                  onClick={() => setWeatherOverride(wk)}
+                  className={`px-1 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
                     active
-                      ? 'border-[var(--border-strong)] bg-[var(--surface)]'
+                      ? 'border-[var(--ehmi)]/75 bg-[var(--surface)] text-[var(--text)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  {active ? '● ' : '○ '}
                   {label}
                 </button>
               );
             })}
           </div>
         </div>
-      )}
+
+        {/* Axis 1b: Market Time-of-Day Period (清晨早市 / 黃昏夜市) */}
+        {showMarketMatrix && (
+          <div data-testid="rail-market-period-toggle" className="min-w-0">
+            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+              {t('marketPeriodLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+              <button
+                type="button"
+                data-testid="rail-market-morning"
+                aria-pressed={marketPeriod === 'morning'}
+                onClick={() => setMarketPeriod('morning')}
+                className={`px-1.5 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  marketPeriod === 'morning'
+                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('marketPeriodMorning')}
+              </button>
+              <button
+                type="button"
+                data-testid="rail-market-night"
+                aria-pressed={marketPeriod === 'night'}
+                onClick={() => setMarketPeriod('night')}
+                className={`px-1.5 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  marketPeriod === 'night'
+                    ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('marketPeriodNight')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 2: Crash Severity (輕微 / 中度 / 重大) */}
+        {hasCrashSeverityToggle && (
+          <div data-testid="s25-severity-toggle" className="min-w-0">
+            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+              {t('crashSeverityLabel')}
+            </div>
+            <div className="flex flex-col gap-1 font-mono-tech text-[10px] min-w-0">
+              {(
+                [
+                  ['minor', t('crashMinor'), 'var(--text)'],
+                  ['moderate', t('crashModerate'), 'var(--ehmi)'],
+                  ['severe', t('crashSevere'), 'var(--alert)'],
+                ] as const
+              ).map(([sevKey, label, accent]) => {
+                const active = crashSeverity === sevKey;
+                return (
+                  <button
+                    key={sevKey}
+                    type="button"
+                    data-testid={`severity-${sevKey}`}
+                    aria-pressed={active}
+                    onClick={() => handleSelectCrashSeverity(sevKey)}
+                    style={active ? { color: accent } : undefined}
+                    className={`w-full px-2 py-1.5 border text-left leading-snug cursor-pointer transition-colors min-w-0 break-words ${
+                      active
+                        ? 'border-[var(--border-strong)] bg-[var(--surface)]'
+                        : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {active ? '● ' : '○ '}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Axis 3: Traffic & Parking Density (離峰車很少 / 尖峰車很多) */}
+        {hasParkingDensityToggle && (
+          <div data-testid="s39-density-toggle" className="min-w-0">
+            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+              {t('densityModeLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+              <button
+                type="button"
+                data-testid="density-low"
+                aria-pressed={parkingDensity === 'low'}
+                onClick={() => handleSelectParkingDensity('low')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  parkingDensity === 'low'
+                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('densityLow')}
+              </button>
+              <button
+                type="button"
+                data-testid="density-high"
+                aria-pressed={parkingDensity === 'high'}
+                onClick={() => handleSelectParkingDensity('high')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  parkingDensity === 'high'
+                    ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('densityHigh')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 4: Opponent Attitude (對方配合 / 對方拒讓) */}
+        {showOpponentMatrix && (
+          <div data-testid="rail-opponent-toggle" className="min-w-0">
+            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+              {t('opponentModeLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+              <button
+                type="button"
+                data-testid="rail-opponent-yielding"
+                aria-pressed={opponentMode === 'yielding'}
+                onClick={() => handleSelectOpponentMode('yielding')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  opponentMode === 'yielding'
+                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('opponentYieldingFull')}
+              </button>
+              <button
+                type="button"
+                data-testid="rail-opponent-non_yielding"
+                aria-pressed={opponentMode === 'non_yielding'}
+                onClick={() => handleSelectOpponentMode('non_yielding')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  opponentMode === 'non_yielding'
+                    ? 'border-[var(--alert)]/75 bg-[var(--surface)] text-[var(--alert)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('opponentNonYieldingFull')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Axis 5: Workzone & Obstacle Scale (單側縮減 / 佔道嚴重) */}
+        {showWorkzoneMatrix && (
+          <div data-testid="workzone-scale-toggle" className="min-w-0">
+            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+              {t('workzoneScaleLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+              <button
+                type="button"
+                data-testid="workzone-single_side"
+                aria-pressed={workzoneScale === 'single_side'}
+                onClick={() => setWorkzoneScale('single_side')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  workzoneScale === 'single_side'
+                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('workzoneSingleSide')}
+              </button>
+              <button
+                type="button"
+                data-testid="workzone-severe_block"
+                aria-pressed={workzoneScale === 'severe_block'}
+                onClick={() => setWorkzoneScale('severe_block')}
+                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  workzoneScale === 'severe_block'
+                    ? 'border-[var(--alert)]/75 bg-[var(--surface)] text-[var(--alert)]'
+                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                }`}
+              >
+                {t('workzoneSevereBlock')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Tabular-Nums KPIs */}
       <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">

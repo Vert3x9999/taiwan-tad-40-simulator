@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T02:28:06.607Z",
+  "generated_at": "2026-12-28T03:00:16.940Z",
   "base_url": "http://127.0.0.1:4173",
   "target_codes": [
     "S01",
@@ -96,6 +96,31 @@
       "crash_lane_closure": 1,
       "stop_and_go_wave": 1,
       "ramp_metering_merge": 1
+    },
+    "aiPanelOpen": {
+      "open": true,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "left": 1060,
+      "right": 1420,
+      "top": 549.25,
+      "bottom": 824,
+      "overlapDock": false,
+      "quickCount": 4
+    },
+    "aiJumpS25Severe": {
+      "activeCodeText": "S25",
+      "severeActive": true
+    },
+    "aiTier3Unlisted": {
+      "tier3Count": 1,
+      "unmappedBadge": 1,
+      "loggedCount": 1,
+      "lastQuestion": "遇到路面天坑或野生動物突然衝出"
+    },
+    "enAiMatrixCjk": {
+      "count": 0,
+      "sample": ""
     },
     "enCjk": {
       "count": 0,
@@ -667,7 +692,7 @@
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
-      "hasFogExp2": true,
+      "hasFogExp2": false,
       "badgePresent": true,
       "badgeGapPx": 15,
       "endState": "parked_complete",

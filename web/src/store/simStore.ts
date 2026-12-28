@@ -12,6 +12,7 @@ import type {
   ProjectedHudAnnotation,
   QualityMode,
   ResolvedQuality,
+  ScenarioDeepLinkPreset,
   SimFrame,
   TelemetrySnapshot,
   TrajectoryActor,
@@ -125,6 +126,11 @@ export interface SimStoreState {
   setHoveredEntity: (entity: HoveredEntity | null) => void;
   hudAnnotations: ProjectedHudAnnotation[];
   setHudAnnotations: (items: ProjectedHudAnnotation[]) => void;
+
+  // AI Assistant deep-link preset handoff (atomically switches scenario + parameter matrix)
+  pendingPreset: ScenarioDeepLinkPreset | null;
+  requestScenarioPreset: (preset: ScenarioDeepLinkPreset) => void;
+  clearPendingPreset: () => void;
 }
 
 const initialLocale = readInitialLocale();
@@ -249,4 +255,11 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   setHoveredEntity: (hoveredEntity) => set({ hoveredEntity }),
   hudAnnotations: [],
   setHudAnnotations: (hudAnnotations) => set({ hudAnnotations }),
+
+  pendingPreset: null,
+  requestScenarioPreset: (preset) =>
+    set({
+      pendingPreset: { ...preset, nonce: Date.now() },
+    }),
+  clearPendingPreset: () => set({ pendingPreset: null }),
 }));

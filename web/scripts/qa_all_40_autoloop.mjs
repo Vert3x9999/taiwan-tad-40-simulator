@@ -256,6 +256,31 @@ function domGeometryProbe() {
     prevBottom = r.bottom;
     prevId = tid;
   }
+  // REG-039: Verify floating circular AI FAB stays inside viewport, is circular (42-52px), and never overlaps playback dock or mobile bottom sheet
+  const aiFab = document.querySelector('[data-testid="tad-ai-fab"]');
+  if (aiFab) {
+    const fr = aiFab.getBoundingClientRect();
+    const H = window.innerHeight;
+    if (fr.width < 40 || fr.width > 56 || Math.abs(fr.width - fr.height) > 2) {
+      bad.push(`AI-FAB-SHAPE w=${fr.width.toFixed(1)} h=${fr.height.toFixed(1)}`);
+    }
+    if (fr.left < 0 || fr.right > W + 1 || fr.top < 0 || fr.bottom > H + 1) {
+      bad.push(`AI-FAB-OFFSCREEN rect=[${fr.left.toFixed(0)},${fr.top.toFixed(0)},${fr.right.toFixed(0)},${fr.bottom.toFixed(0)}] vp=${W}x${H}`);
+    }
+    const checkNoOverlap = (sel, label) => {
+      const target = document.querySelector(sel);
+      if (!target) return;
+      const tr = target.getBoundingClientRect();
+      if (tr.width <= 0 || tr.height <= 0) return;
+      const overlapX = Math.min(fr.right, tr.right) - Math.max(fr.left, tr.left);
+      const overlapY = Math.min(fr.bottom, tr.bottom) - Math.max(fr.top, tr.top);
+      if (overlapX > 1 && overlapY > 1) {
+        bad.push(`AI-FAB-OVERLAP-${label} ox=${overlapX.toFixed(1)} oy=${overlapY.toFixed(1)}`);
+      }
+    };
+    checkNoOverlap('[data-testid="telemetry-scrubber-dock"]', 'DOCK');
+    checkNoOverlap('[data-testid="mobile-bottom-sheet"]', 'MOBILE-SHEET');
+  }
   return { scrollWidth: document.documentElement.scrollWidth, innerWidth: W, bad };
 }
 
@@ -443,6 +468,126 @@ async function main() {
             await page.waitForTimeout(120);
           }
           report.interactions.highwaySubcategories = hwSubCounts;
+
+          // 5. REG-039 & REG-040: TAD AI Widget (3-tier reply, S25 severe deep-link jump, Tier 3 unlisted unmapped log, & EN zero-CJK)
+          const aiFabBtn = page.locator('[data-testid="tad-ai-fab"]').first();
+          if (!(await aiFabBtn.count())) {
+            addFail('REG-039: missing tad-ai-fab floating circular button');
+          } else {
+            await aiFabBtn.click();
+            await page.waitForTimeout(260);
+            const panelGeo = await page.evaluate(() => {
+              const p = document.querySelector('[data-testid="tad-ai-panel"]');
+              const d = document.querySelector('[data-testid="telemetry-scrubber-dock"]');
+              if (!p) return { open: false };
+              const pr = p.getBoundingClientRect();
+              const dr = d ? d.getBoundingClientRect() : null;
+              const overlapDock =
+                dr &&
+                Math.min(pr.right, dr.right) - Math.max(pr.left, dr.left) > 2 &&
+                Math.min(pr.bottom, dr.bottom) - Math.max(pr.top, dr.top) > 2;
+              return {
+                open: true,
+                scrollWidth: document.documentElement.scrollWidth,
+                innerWidth: window.innerWidth,
+                left: pr.left,
+                right: pr.right,
+                top: pr.top,
+                bottom: pr.bottom,
+                overlapDock: !!overlapDock,
+                quickCount: document.querySelectorAll('[data-testid^="ai-quick-"]').length,
+              };
+            });
+            report.interactions.aiPanelOpen = panelGeo;
+            if (!panelGeo.open || panelGeo.scrollWidth > panelGeo.innerWidth || panelGeo.quickCount < 3) {
+              addFail(`REG-039: AI panel geometry/quick pills invalid: ${JSON.stringify(panelGeo)}`);
+            }
+
+            // Tier 1 test: "前方車禍很嚴重怎麼辦？" -> reply + clickable jump button -> jumps to S25 + severity-severe!
+            const aiInput = page.locator('[data-testid="tad-ai-input"]').first();
+            await aiInput.fill('前方車禍很嚴重怎麼辦？');
+            await page.locator('[data-testid="tad-ai-send"]').first().click();
+            await page.waitForTimeout(350);
+            const jumpS25Btn = page.locator('[data-testid="ai-jump-btn"][data-jump-code="S25"]').first();
+            if (!(await jumpS25Btn.count())) {
+              addFail('REG-039: "前方車禍很嚴重怎麼辦？" did not produce clickable S25 jump button');
+            } else {
+              await jumpS25Btn.click();
+              await waitStageReady(page, 'S25', 900);
+              const severeActive =
+                (await page.locator('[data-testid="severity-severe"]').first().getAttribute('aria-pressed')) === 'true';
+              const activeCodeText =
+                (await page.locator('[data-testid="stage-section"]').first().getAttribute('data-scenario-code')) || '';
+              report.interactions.aiJumpS25Severe = { activeCodeText: activeCodeText.trim(), severeActive };
+              if (activeCodeText.trim() !== 'S25' || !severeActive) {
+                addFail(`REG-039/040: AI jump failed to activate S25 severe: code=${activeCodeText} severe=${severeActive}`);
+              }
+            }
+
+            // Parameter Matrix test (REG-040): weather override toggle
+            const rainBtn = page.locator('[data-testid="weather-heavy_downpour"]').first();
+            const defWBtn = page.locator('[data-testid="weather-default"]').first();
+            if ((await rainBtn.count()) && (await defWBtn.count())) {
+              await rainBtn.click();
+              await page.waitForTimeout(220);
+              const rainPressed = (await rainBtn.getAttribute('aria-pressed')) === 'true';
+              await defWBtn.click();
+              await page.waitForTimeout(180);
+              if (!rainPressed) addFail('REG-040: weather-heavy_downpour did not activate');
+            } else {
+              addFail('REG-040: missing weather-override-toggle controls');
+            }
+
+            // Tier 3 test: unlisted edge case "遇到路面天坑或野生動物突然衝出" -> Tier 3 + unmapped_questions log + proxy jump
+            if (!(await page.locator('[data-testid="tad-ai-panel"]').count())) {
+              await aiFabBtn.click();
+              await page.waitForTimeout(250);
+            }
+            await page.locator('[data-testid="tad-ai-input"]').first().fill('遇到路面天坑或野生動物突然衝出');
+            await page.locator('[data-testid="tad-ai-send"]').first().click();
+            await page.waitForTimeout(450);
+            const tier3State = await page.evaluate(() => {
+              const tier3Count = document.querySelectorAll('[data-ai-tier="3"]').length;
+              const unmappedBadge = document.querySelectorAll('[data-testid="ai-unmapped-badge"]').length;
+              let logged = [];
+              try {
+                logged = JSON.parse(window.localStorage.getItem('tad_unmapped_questions') || '[]');
+              } catch {
+                logged = [];
+              }
+              return { tier3Count, unmappedBadge, loggedCount: logged.length, lastQuestion: logged[0]?.question || null };
+            });
+            report.interactions.aiTier3Unlisted = tier3State;
+            if (tier3State.tier3Count < 1 || tier3State.unmappedBadge < 1 || tier3State.loggedCount < 1) {
+              addFail(`REG-039: Tier 3 unlisted query failed: ${JSON.stringify(tier3State)}`);
+            }
+
+            // Verify EN mode zero CJK while AI panel & Parameter Matrix are BOTH open!
+            await page.locator('[data-testid="lang-toggle"]').first().click();
+            await page.waitForTimeout(400);
+            const enAiCjk = await page.evaluate(() => {
+              const panel = document.querySelector('[data-testid="tad-ai-panel"]');
+              const rail = document.querySelector('[data-testid="telemetry-rail"]');
+              // Exclude user-typed Chinese prompt bubbles when checking UI chrome & matrix labels
+              const clone = panel ? panel.cloneNode(true) : null;
+              if (clone) {
+                clone.querySelectorAll('[data-testid="ai-msg-user"], [data-testid="ai-msg-assistant"]').forEach((n) => n.remove());
+              }
+              const uiTxt = (clone ? clone.textContent : '') + ' ' + (rail ? rail.innerText : '');
+              const m = uiTxt.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || [];
+              return { count: m.length, sample: [...new Set(m)].slice(0, 10).join('') };
+            });
+            report.interactions.enAiMatrixCjk = enAiCjk;
+            if (enAiCjk.count !== 0) {
+              addFail(`REG-039/040: EN mode AI chrome or Parameter Matrix has ${enAiCjk.count} CJK chars (${enAiCjk.sample})`);
+            }
+            await page.locator('[data-testid="lang-toggle"]').first().click();
+            await page.waitForTimeout(250);
+            // Close AI panel and restore S01
+            await aiFabBtn.click();
+            await page.waitForTimeout(200);
+            await selectScenario(page, 'S01', 450);
+          }
 
           await page.locator('[data-testid="lang-toggle"]').first().click();
           await page.waitForTimeout(550);
