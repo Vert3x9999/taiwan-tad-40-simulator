@@ -531,15 +531,29 @@ export function SimulationStage({
     useSimStore.getState().setActiveClimate(effectiveClimate);
   }, [effectiveClimate]);
 
+  // Keep signal controls synchronized with useSimStore
+  useEffect(() => {
+    const store = useSimStore.getState();
+    store.setDetectRate(detectRate);
+    store.setMisreadRate(misreadRate);
+    store.setEhmiOverride(ehmiOverride);
+  }, [detectRate, misreadRate, ehmiOverride]);
+
   // Reset signal sliders & scenario-specific toggles when scenario changes (honoring atomic AI deep-link preset!)
   useEffect(() => {
     const dp = scenario?.default_params;
     const preset = useSimStore.getState().pendingPreset;
     const matchPreset = preset && preset.code === code ? preset : null;
 
-    setDetectRate(typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
-    setMisreadRate(typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
-    setEhmiOverride('auto');
+    setDetectRate(
+      matchPreset?.detectRate ??
+        (typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85)
+    );
+    setMisreadRate(
+      matchPreset?.misreadRate ??
+        (typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08)
+    );
+    setEhmiOverride(matchPreset?.ehmiOverride ?? 'auto');
     setOpponentMode(matchPreset?.opponentMode ?? scenario?.opponent_mode ?? 'yielding');
     setMarketPeriod(matchPreset?.marketPeriod ?? 'morning');
     setParkingDensity(
@@ -550,6 +564,9 @@ export function SimulationStage({
     setCrashSeverity(matchPreset?.crashSeverity ?? scenario?.default_crash_severity ?? 'moderate');
     setWeatherOverride(matchPreset?.weatherOverride ?? 'default');
     setWorkzoneScale(matchPreset?.workzoneScale ?? scenario?.default_workzone_scale ?? 'single_side');
+    if (matchPreset?.pauseForFrameStep) {
+      setPlaying(false);
+    }
     if (matchPreset) {
       clearPendingPreset();
     }
@@ -559,12 +576,16 @@ export function SimulationStage({
   // Apply AI deep-link preset when targeting the already-active scenario
   useEffect(() => {
     if (!pendingPreset || pendingPreset.code !== code) return;
+    if (pendingPreset.detectRate !== undefined) setDetectRate(pendingPreset.detectRate);
+    if (pendingPreset.misreadRate !== undefined) setMisreadRate(pendingPreset.misreadRate);
+    if (pendingPreset.ehmiOverride) setEhmiOverride(pendingPreset.ehmiOverride);
     if (pendingPreset.opponentMode) setOpponentMode(pendingPreset.opponentMode);
     if (pendingPreset.marketPeriod) setMarketPeriod(pendingPreset.marketPeriod);
     if (pendingPreset.parkingDensity) setParkingDensity(pendingPreset.parkingDensity);
     if (pendingPreset.crashSeverity) setCrashSeverity(pendingPreset.crashSeverity);
     if (pendingPreset.weatherOverride) setWeatherOverride(pendingPreset.weatherOverride);
     if (pendingPreset.workzoneScale) setWorkzoneScale(pendingPreset.workzoneScale);
+    if (pendingPreset.pauseForFrameStep) setPlaying(false);
     endHoldRemainingRef.current = 0;
     setCompletionHold(false);
     playheadRef.current = 0.0;
@@ -1911,6 +1932,7 @@ export function SimulationStage({
           </div>
           <input
             type="range"
+            data-testid="rail-detect-slider"
             min={0.1}
             max={1.0}
             step={0.05}
@@ -1932,6 +1954,7 @@ export function SimulationStage({
           </div>
           <input
             type="range"
+            data-testid="rail-misread-slider"
             min={0.0}
             max={0.5}
             step={0.02}
@@ -1951,6 +1974,8 @@ export function SimulationStage({
               <button
                 key={m}
                 type="button"
+                data-testid={`ehmi-override-${m}`}
+                aria-pressed={ehmiOverride === m}
                 onClick={() => setEhmiOverride(m)}
                 className={`cursor-pointer ${
                   isMobile ? 'min-h-[40px] px-2.5 inline-flex items-center' : ''

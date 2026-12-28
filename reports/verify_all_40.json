@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T05:02:01.389009+00:00",
+  "generated_at": "2026-12-28T05:08:34.874349+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "6f231ba",
+  "commit": "acf6d37",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 42,
-    "pass": 42,
+    "total": 43,
+    "pass": 43,
     "warn": 0,
     "fail": 0
   },
@@ -262,6 +262,12 @@
       "id": "REG-044",
       "status": "PASS",
       "summary": "Full UI glossary KB with fuzzy matching, default-collapsed Colab settings, zero-clip drawer & Colab GPU Notebook",
+      "details": []
+    },
+    {
+      "id": "REG-045",
+      "status": "PASS",
+      "summary": "Inference-first AI reasoning, fishing-trap correction, NL compound auto-apply & zero canned badges",
       "details": []
     }
   ],

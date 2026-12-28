@@ -2081,6 +2081,33 @@ def evaluate_ledger_checks(
         reg044_errs,
     )
 
+    # REG-045 (Self-Learned): Inference-first AI reasoning, fishing-trap correction, NL numeric+semantic parser
+    # with compound 1-click auto-apply, and zero canned reply badges
+    reg045_errs: list[str] = []
+    ai_parser_path = ROOT / "web" / "src" / "utils" / "tadAiParser.ts"
+    if not ai_parser_path.exists():
+        reg045_errs.append("Missing web/src/utils/tadAiParser.ts")
+    else:
+        p_src = ai_parser_path.read_text(encoding="utf-8")
+        for tok in ("parseNaturalLanguageParams", "buildCompoundPresetAction", "invalidCodes", "detectRateRaw", "misreadRateRaw", "autoSlowMo", "pauseForFrameStep"):
+            if tok not in p_src:
+                reg045_errs.append(f"tadAiParser.ts missing {tok}")
+    if ai_engine_path.exists():
+        e_src_45 = ai_engine_path.read_text(encoding="utf-8")
+        for tok in ("evaluateFishingTrap", "evaluateSignalReasoning", "parseNaturalLanguageParams"):
+            if tok not in e_src_45:
+                reg045_errs.append(f"tadAiEngine.ts missing {tok}")
+    if ai_widget_path.exists():
+        w_src_45 = ai_widget_path.read_text(encoding="utf-8")
+        if "badgeLabel(" in w_src_45:
+            reg045_errs.append("TadAiWidget.tsx still renders canned badgeLabel prefix")
+    add(
+        "REG-045",
+        "PASS" if not reg045_errs else "FAIL",
+        "Inference-first AI reasoning, fishing-trap correction, NL compound auto-apply & zero canned badges",
+        reg045_errs,
+    )
+
     return checks
 
 

@@ -9,6 +9,11 @@ import {
   type AiActionCard,
   type AiSourceRef,
 } from '../data/siteKnowledgeBase';
+import {
+  buildCompoundPresetAction,
+  parseNaturalLanguageParams,
+  type ParsedNlParams,
+} from './tadAiParser';
 
 export type { AiActionCard, AiSourceRef };
 
@@ -95,11 +100,250 @@ function buildScenarioSources(
 }
 
 /**
- * Global Taiwan TAD Site-Brain Query Engine:
- * 1. Global Site Knowledge Base (Website Controls / Engineering & Physics Spec / TAD Level 2 Regulation)
- * 2. Tier 1: Direct match to any of the 40 scenarios + 1-click preset jump cards
- * 3. Tier 2: Close composite variant + risk advice + proxy jump cards
- * 4. Tier 3: Unlisted edge cases (sinkhole, wildlife, rockfall, etc.) -> honest "not standalone" tag + unmapped_questions logging
+ * Step 0: Detect factual bait / fishing numbers & non-existent scenario codes (e.g. S43/S47,
+ * wrong Model Y length, left freeway shoulder, Level 3/4/5 claims, wrong scenario total/km).
+ * Never fabricates scenarios or agrees with wrong numbers.
+ */
+function evaluateFishingTrap(
+  q: string,
+  parsed: ParsedNlParams,
+  locale: Locale,
+  scenarios: ScenarioMeta[],
+  activeCode: string
+): AiEngineReply | null {
+  const isEn = locale === 'en';
+  const correctionsZh: string[] = [];
+  const correctionsEn: string[] = [];
+  const sources: AiSourceRef[] = [];
+  const actions: AiActionCard[] = [];
+
+  // 1. Out-of-range scenario codes (S00, S41..S999)
+  if (parsed.invalidCodes.length > 0) {
+    const listStr = parsed.invalidCodes.join('、');
+    const listStrEn = parsed.invalidCodes.join(', ');
+    correctionsZh.push(
+      `本平台僅收錄 S01–S40 共 40 題基準情境，並不存在 ${listStr} 等編號（絕不編造不存在的題號）。`
+    );
+    correctionsEn.push(
+      `This workbench strictly contains 40 baseline scenarios (S01–S40); ${listStrEn} do not exist and will never be fabricated.`
+    );
+    sources.push(isEn ? VERIFIED_SOURCES.scenarioIndexEn : VERIFIED_SOURCES.scenarioIndexZh);
+  }
+
+  // 2. False Model Y dimensions (correct anchor: 4.79m × 1.92m × 1.62m)
+  if (/model\s*y/i.test(q)) {
+    const nums = [...q.matchAll(/(\d+(?:\.\d+)?)\s*(?:m|公尺|米)/gi)].map((m) => Number.parseFloat(m[1]));
+    const validModelYDims = [4.79, 1.92, 1.62, 2.13, 2.89];
+    const wrongModelYNum = nums.find(
+      (n) => Number.isFinite(n) && n >= 1.0 && n <= 12.0 && !validModelYDims.some((v) => Math.abs(v - n) < 0.08)
+    );
+    if (wrongModelYNum !== undefined) {
+      correctionsZh.push(
+        `主角 2025 Tesla Model Y 的 1:1 公制錨點不是 ${wrongModelYNum} m，實測規格為長 4.79 m × 寬 1.92 m × 高 1.62 m（含後照鏡 2.13 m、軸距 2.89 m）。`
+      );
+      correctionsEn.push(
+        `The 1:1 anchor 2025 Tesla Model Y is not ${wrongModelYNum} m—its exact metric dimensions are 4.79 m L × 1.92 m W × 1.62 m H (2.13 m with mirrors, 2.89 m wheelbase).`
+      );
+      sources.push(isEn ? VERIFIED_SOURCES.twRoadSpecEn : VERIFIED_SOURCES.twRoadSpecZh);
+    }
+  }
+
+  // 3. False freeway shoulder side or width (correct: rightmost 3.00m shoulder, 3.65m mainline lane)
+  const wrongLeftShoulder = /左側.*路肩|路肩.*(?:在)?左側|left\s*shoulder/i.test(q);
+  const shoulderNumMatch = q.match(/路肩[^0-9]{0,8}(\d+(?:\.\d+)?)\s*(?:m|公尺|米)|(\d+(?:\.\d+)?)\s*(?:m|公尺|米)[^0-9]{0,6}路肩/i);
+  const shoulderNum = shoulderNumMatch ? Number.parseFloat(shoulderNumMatch[1] || shoulderNumMatch[2]) : undefined;
+  const wrongShoulderWidth = shoulderNum !== undefined && Number.isFinite(shoulderNum) && Math.abs(shoulderNum - 3.0) > 0.15;
+  if (wrongLeftShoulder || wrongShoulderWidth) {
+    correctionsZh.push(
+      `台灣國道路肩位於駕駛「最右側」（外側車道旁）且標準寬度為 3.00 m（非左側、亦非 ${shoulderNum !== undefined ? `${shoulderNum} m` : '其他寬度'}）；國道主線車道寬 3.65 m、市區標準車道 3.25 m。`
+    );
+    correctionsEn.push(
+      `Taiwan freeway shoulders sit strictly on the driver's RIGHTMOST outer edge at 3.00 m width (not on the left${shoulderNum !== undefined ? ` and not ${shoulderNum} m` : ''}); freeway mainline lanes are 3.65 m and standard urban lanes are 3.25 m.`
+    );
+    sources.push(isEn ? VERIFIED_SOURCES.twRoadSpecEn : VERIFIED_SOURCES.twRoadSpecZh);
+    actions.push({
+      id: 'fix-s20-shoulder',
+      kind: 'jump',
+      label: isEn ? 'Jump to S20 · Verify 3.00m Right Shoulder' : '前往 S20 · 驗證國道最右側 3.00m 路肩',
+      preset: { code: 'S20', policy: 'ehmi_intent' },
+    });
+  }
+
+  // 4. False SAE Level 3/4/5 or hands-off sleeping claim
+  const wrongLevelMatch = q.match(/level\s*([345])|\bL([345])\b|完全無人自駕|免監控/i);
+  if (wrongLevelMatch) {
+    const claimed = wrongLevelMatch[1] || wrongLevelMatch[2];
+    correctionsZh.push(
+      `台灣 Tesla TAD（原 FSD Supervised）不是 ${claimed ? `Level ${claimed}` : '無人自駕'}，而是 SAE Level 2 輔助駕駛：駕駛人必須全程監控、雙手隨時準備接手並負完全法律責任，嚴禁放手睡覺。`
+    );
+    correctionsEn.push(
+      `Taiwan Tesla TAD (formerly FSD Supervised) is NOT ${claimed ? `Level ${claimed}` : 'autonomous'}—it is SAE Level 2 supervised driving requiring continuous driver attention, immediate takeover readiness, and full legal liability.`
+    );
+    sources.push(isEn ? VERIFIED_SOURCES.saeJ3016En : VERIFIED_SOURCES.saeJ3016Zh);
+  }
+
+  // 5. False total scenario count (e.g. "50題", "60題", "100題") or false test mileage (e.g. "10000公里")
+  const wrongCountMatch = q.match(/(\d{2,3})\s*(?:種|題|個)?(?:基準)?情境/);
+  const claimedCount = wrongCountMatch ? Number.parseInt(wrongCountMatch[1], 10) : undefined;
+  if (claimedCount !== undefined && claimedCount !== 40 && claimedCount !== 30 && claimedCount !== 10) {
+    correctionsZh.push(
+      `本工作台基準總數為精準 40 題（30 項官方揭露核心維度 ＋ 10 項研究延伸情境），並非 ${claimedCount} 題。`
+    );
+    correctionsEn.push(
+      `The benchmark catalog has exactly 40 scenarios (30 officially disclosed core dimensions + 10 research extensions), not ${claimedCount}.`
+    );
+    sources.push(isEn ? VERIFIED_SOURCES.scenarioIndexEn : VERIFIED_SOURCES.scenarioIndexZh);
+  }
+
+  const kmMatch = q.match(/(\d{1,3}(?:,\d{3})*|\d{4,6})\s*(?:km|公里)/i);
+  const claimedKm = kmMatch ? Number.parseInt(kmMatch[1].replace(/,/g, ''), 10) : undefined;
+  if (claimedKm !== undefined && claimedKm !== 5600 && /路測|實測|里程|tad|交通部|vscc/i.test(q)) {
+    correctionsZh.push(
+      `交通部與車安中心（VSCC）核定 TAD 北高 4 路線實測總里程門檻為至少 5,600 km（非 ${claimedKm.toLocaleString()} km）。`
+    );
+    correctionsEn.push(
+      `MOTC / VSCC approved Taiwan TAD testing across 4 Taipei-Kaohsiung routes requires at least 5,600 km (not ${claimedKm.toLocaleString()} km).`
+    );
+    sources.push(isEn ? VERIFIED_SOURCES.vsccMotcEn : VERIFIED_SOURCES.vsccMotcZh);
+  }
+
+  if (correctionsZh.length === 0) return null;
+
+  const uniqueSources = Array.from(new Map(sources.map((s) => [s.id, s])).values());
+  if (uniqueSources.length === 0) {
+    uniqueSources.push(isEn ? VERIFIED_SOURCES.openDataEn : VERIFIED_SOURCES.openDataZh);
+  }
+  if (actions.length === 0) {
+    const safeTarget = parsed.code || activeCode || 'S01';
+    actions.push(
+      parsed.paramCount > 0
+        ? buildCompoundPresetAction(parsed, locale, safeTarget)
+        : {
+            id: `fix-jump-${safeTarget}`,
+            kind: 'jump',
+            label: isEn ? `Inspect Verified Spec on ${safeTarget}` : `前往 ${safeTarget} · 檢視正確 1:1 規格`,
+            preset: { code: safeTarget, policy: 'ehmi_intent' },
+          }
+    );
+    actions.push({
+      id: 'fix-open-cmdk',
+      kind: 'ui_action',
+      label: isEn ? 'Browse All 40 Scenarios (⌘K)' : '開啟 ⌘K 瀏覽完整 S01–S40 清單',
+      uiAction: 'open_cmdk',
+    });
+  }
+
+  const headerZh = `直接糾正：題目中的數值／敘述與本站實測規範不符，正確數據如下：\n• ${correctionsZh.join('\n• ')}`;
+  const headerEn = `Direct Correction: The figures stated do not match verified workbench specifications:\n• ${correctionsEn.join('\n• ')}`;
+
+  return {
+    tier: 1,
+    domain: 'engineering',
+    isUnmapped: false,
+    answer: isEn ? headerEn : headerZh,
+    sources: uniqueSources.slice(0, 3),
+    actions: actions.slice(0, 3),
+  };
+}
+
+/**
+ * Step 1: Quantitative Signal Sensitivity & eHMI Safety Reasoning.
+ * Computes exact P(correct) = d*(1-m), P(misread) = d*m, P(miss) = 1-d and gives a direct conclusion FIRST.
+ */
+function evaluateSignalReasoning(
+  parsed: ParsedNlParams,
+  locale: Locale,
+  scenarios: ScenarioMeta[],
+  activeCode: string
+): AiEngineReply | null {
+  if (parsed.detectRateRaw === undefined && parsed.misreadRateRaw === undefined) {
+    return null;
+  }
+
+  const isEn = locale === 'en';
+  const targetCode = parsed.code || (parsed.opponentMode === 'non_yielding' ? 'S40' : activeCode || 'S40');
+  const d = Math.max(0, Math.min(1, parsed.detectRateRaw ?? 0.85));
+  const m = Math.max(0, Math.min(1, parsed.misreadRateRaw ?? 0.08));
+  const pCorrect = d * (1 - m);
+  const pMisread = d * m;
+  const pMiss = 1 - d;
+  const misreadRatio = pCorrect > 1e-4 ? pMisread / pCorrect : Infinity;
+
+  const isDangerousEhmi = m > 0.5 || pMisread > pCorrect || (m >= 0.35 && d <= 0.35);
+  const isSafeEhmi = d >= 0.7 && m <= 0.15;
+  const isNonYieldingS40 = targetCode === 'S40' || parsed.opponentMode === 'non_yielding';
+
+  const clampNoteZh = parsed.misreadRateClamped || parsed.detectRateClamped
+    ? `（註：右側滑桿實作範圍為偵測率 0.10–1.00、誤讀率 0.00–0.50，一鍵套用時超界值將自動夾限至最高壓測邊界 ${parsed.detectRate?.toFixed(2) ?? d.toFixed(2)} / ${parsed.misreadRate?.toFixed(2) ?? m.toFixed(2)}。）`
+    : '';
+  const clampNoteEn = parsed.misreadRateClamped || parsed.detectRateClamped
+    ? ` (Note: UI sliders clamp Detect to 0.10–1.00 and Misread to 0.00–0.50 on 1-click apply.)`
+    : '';
+
+  let answer: string;
+  if (isDangerousEhmi) {
+    const ratioStr = Number.isFinite(misreadRatio) ? `${misreadRatio.toFixed(1)} 倍` : '壓倒性高於';
+    const ratioStrEn = Number.isFinite(misreadRatio) ? `${misreadRatio.toFixed(1)}×` : 'overwhelmingly above';
+    answer = isEn
+      ? `Conclusion: UNSAFE — forcing eHMI ON under Detect ${d.toFixed(2)} and Misread ${m.toFixed(2)} is MORE DANGEROUS than turning it off${isNonYieldingS40 ? ' (especially on 3.05 m S40 with a non-yielding opponent)' : ''}.\n• Math: P(correct) = ${d.toFixed(2)} × (1 - ${m.toFixed(2)}) = ${(pCorrect * 100).toFixed(1)}%, while P(misread) = ${d.toFixed(2)} × ${m.toFixed(2)} = ${(pMisread * 100).toFixed(1)}% (${ratioStrEn} correct comprehension) and ${(pMiss * 100).toFixed(0)}% miss the signal entirely.\n• Risk: Oncoming drivers who see the amber light are far more likely to misread courtesy yielding as urgency/challenge, accelerating into the narrow gap and collapsing Min TTC.\n• Action: Set eHMI Override OFF and switch to "Cost Backoff" so unambiguous braking/reversing physics communicates right-of-way.${clampNoteEn}`
+      : `結論：不安全！在偵測率 ${d.toFixed(2)}、誤讀率 ${m.toFixed(2)} 下，強制開啟 eHMI 反而比不開更危險${isNonYieldingS40 ? '（尤其在 S40 僅 3.05 m 無避車彎且對方拒讓時）' : ''}。\n• 機率推算：對方正確理解率僅 ${d.toFixed(2)} × (1 - ${m.toFixed(2)}) = ${(pCorrect * 100).toFixed(1)}%，但「看到卻誤讀」達 ${d.toFixed(2)} × ${m.toFixed(2)} = ${(pMisread * 100).toFixed(1)}%（是正確理解的 ${ratioStr}），且高達 ${(pMiss * 100).toFixed(0)}% 根本沒看到。\n• 風險機制：強制亮燈反而高機率讓拒讓對向車把「禮讓」反向誤解為「催促／搶道」，誘發加速逼近並急劇壓縮最小 TTC。\n• 建議對策：改為「eHMI 覆寫：關」並切換「成本倒車退讓（cost_backoff）」，直接用明確的減速與倒車物理動作讓路。${clampNoteZh}`;
+  } else if (isSafeEhmi) {
+    answer = isEn
+      ? `Conclusion: SAFE & EFFECTIVE — under Detect ${d.toFixed(2)} and Misread ${m.toFixed(2)}, enabling eHMI strongly lowers deadlock probability.\n• Math: P(correct) = ${(pCorrect * 100).toFixed(1)}%, P(misread) = ${(pMisread * 100).toFixed(1)}%, P(missed) = ${(pMiss * 100).toFixed(1)}%.\n• Recommendation: Use "eHMI Intent" with eHMI ON to minimize P95 wait time while keeping wide Min TTC.${clampNoteEn}`
+      : `結論：安全且有效！在偵測率 ${d.toFixed(2)}、誤讀率 ${m.toFixed(2)} 下，開啟 eHMI 可明確傳達禮讓意圖並大幅降低死鎖率。\n• 機率推算：正確理解率達 ${(pCorrect * 100).toFixed(1)}%、誤讀僅 ${(pMisread * 100).toFixed(1)}%、未偵測 ${(pMiss * 100).toFixed(1)}%。\n• 建議對策：保持「eHMI 意圖協商」並啟用 eHMI 燈號，可同步縮短平均脫困時間與 P95 等待。${clampNoteZh}`;
+  } else {
+    answer = isEn
+      ? `Conclusion: MODERATE RISK — under Detect ${d.toFixed(2)} and Misread ${m.toFixed(2)}, do not rely solely on eHMI signaling.\n• Math: P(correct) = ${(pCorrect * 100).toFixed(1)}%, P(misread) = ${(pMisread * 100).toFixed(1)}%, P(missed) = ${(pMiss * 100).toFixed(1)}%.\n• Recommendation: Pair "Cost Backoff" with conservative headway so physical yielding stays unmistakable even when signals are missed.${clampNoteEn}`
+      : `結論：屬於中度風險區間，不應單獨依賴 eHMI 燈號。\n• 機率推算：正確理解率 ${(pCorrect * 100).toFixed(1)}%、誤讀率 ${(pMisread * 100).toFixed(1)}%、未偵測率 ${(pMiss * 100).toFixed(1)}%。\n• 建議對策：搭配「成本倒車退讓（cost_backoff）」與明確減速軌跡，避免對方漏看或誤判導致最小 TTC 惡化。${clampNoteZh}`;
+  }
+
+  const safePresetAction = buildCompoundPresetAction(
+    parsed,
+    locale,
+    targetCode,
+    {
+      policy: isDangerousEhmi ? 'cost_backoff' : 'ehmi_intent',
+      ehmiOverride: isDangerousEhmi ? 'off' : 'on',
+      ...(isNonYieldingS40 ? { opponentMode: 'non_yielding' } : {}),
+    },
+    `sig-safe-${targetCode}`
+  );
+
+  const actions: AiActionCard[] = [safePresetAction];
+  if (isDangerousEhmi && parsed.ehmiOverride === 'on') {
+    actions.push(
+      buildCompoundPresetAction(
+        parsed,
+        locale,
+        targetCode,
+        {
+          policy: 'fixed_priority',
+          ehmiOverride: 'on',
+          ...(isNonYieldingS40 ? { opponentMode: 'non_yielding' } : {}),
+        },
+        `sig-stress-${targetCode}`
+      )
+    );
+  }
+
+  return {
+    tier: 1,
+    domain: 'engineering',
+    isUnmapped: false,
+    answer,
+    sources: buildScenarioSources(locale, scenarios, [targetCode]),
+    actions,
+  };
+}
+
+/**
+ * Global Taiwan TAD Site-Brain Query Engine (Inference-First):
+ * 0. Fishing-number & out-of-range scenario code correction (never fabricates S43/S47 or wrong specs)
+ * 1. Quantitative Signal Sensitivity & eHMI safety reasoning (P_correct / P_misread / P_miss math)
+ * 2. Explicit UI Glossary override (100% coverage, never falls into unmapped_questions)
+ * 3. Compound NL Parameter Extraction + Auto-Apply (e.g. S34 + Severe + OBB + Slow-Mo)
+ * 4. Tier 3 Unlisted Hazards (honest not-standalone + unmapped_questions log)
+ * 5. Global Site Knowledge Base (fuzzy Chinese synonym scorer) & 40-Scenario Topic Matcher
  */
 export function evaluateLocalTadQuery(
   rawQuestion: string,
@@ -110,14 +354,30 @@ export function evaluateLocalTadQuery(
   const q = rawQuestion.trim();
   const ql = q.toLowerCase();
   const isEn = locale === 'en';
-  const weatherOverride = detectWeatherOverride(q);
+  const parsed = parseNaturalLanguageParams(q);
+  const weatherOverride = parsed.weatherOverride ?? detectWeatherOverride(q);
 
-  // --- 0a. EXPLICIT UI GLOSSARY OVERRIDE (even if user mentions an Sxx code like "S31裡的訊號靈敏度是什麼") ---
+  // --- 0. FISHING TRAP & INVALID SCENARIO CODE CORRECTION ---
+  const trapReply = evaluateFishingTrap(q, parsed, locale, scenarios, activeCode);
+  if (trapReply) {
+    return trapReply;
+  }
+
+  // --- 1. QUANTITATIVE SIGNAL SENSITIVITY / eHMI SAFETY REASONING ---
+  const signalReasoningReply = evaluateSignalReasoning(parsed, locale, scenarios, activeCode);
+  if (signalReasoningReply) {
+    return signalReasoningReply;
+  }
+
+  // --- 2. EXPLICIT UI GLOSSARY OVERRIDE (guarantees UI terms NEVER fall into unmapped_questions) ---
+  const isDefinitionQuestion = /是什麼|是指|指什麼|指甚麼|意思|幹嘛|介紹|說明|差在哪|定義|怎麼看|what\s+is|meaning|explain|difference/i.test(
+    q
+  );
   const isExplicitUiGlossaryAsk =
-    /訊號靈敏度|靈敏度|敏感度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|最小\s*ttc|\bttc\b|p95\s*等待|平均脫困|死鎖率|\bobb\b|\bcbf\b|控制障礙函數|四種策略|協商策略|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i.test(
+    /訊號靈敏度|靈敏度|敏感度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|最小\s*ttc|\bttc\b|p95\s*等待|平均脫困|死鎖率|\bcbf\b|控制障礙函數|四種策略|協商策略|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i.test(
       q
-    );
-  if (isExplicitUiGlossaryAsk) {
+    ) || (isDefinitionQuestion && /\bobb\b|視線盲區|參數矩陣|衝突慢播|公開數據/i.test(q));
+  if (isExplicitUiGlossaryAsk && !(parsed.code && parsed.paramCount >= 2 && !isDefinitionQuestion)) {
     const directKb = matchSiteKnowledge(q, locale);
     if (directKb) {
       return {
@@ -131,10 +391,70 @@ export function evaluateLocalTadQuery(
     }
   }
 
-  // --- 0b. EXPLICIT SCENARIO CODE REFERENCE (e.g. "S20", "S15", "S40") ---
-  const codeMatch = q.match(/\b(S(?:0[1-9]|[1-3][0-9]|40))\b/i);
-  if (codeMatch) {
-    const targetCode = codeMatch[1].toUpperCase();
+  // --- 3. COMPOUND NL PARAMETER EXTRACTION & 1-CLICK APPLY (e.g. "切到 S34 重大事故＋OBB＋衝突慢播") ---
+  if (
+    (parsed.code && parsed.paramCount >= 1) ||
+    (parsed.paramCount >= 2 && !isDefinitionQuestion)
+  ) {
+    const targetCode =
+      parsed.code ||
+      (parsed.crashSeverity ? 'S34' : parsed.opponentMode === 'non_yielding' ? 'S40' : parsed.workzoneScale ? 'S24' : activeCode || 'S01');
+    const sc = scenarios.find((s) => s.code === targetCode);
+    const scName = sc ? (isEn ? sc.name_en || sc.name : sc.name) : targetCode;
+    const compoundAction = buildCompoundPresetAction(parsed, locale, targetCode);
+
+    const appliedPartsZh: string[] = [`情境 ${targetCode}（${scName}）`];
+    const appliedPartsEn: string[] = [`Scenario ${targetCode} (${scName})`];
+    if (parsed.crashSeverity) {
+      appliedPartsZh.push(
+        `事故嚴重度：${parsed.crashSeverity === 'severe' ? '重大' : parsed.crashSeverity === 'minor' ? '輕微' : '中度'}`
+      );
+      appliedPartsEn.push(`Crash Severity: ${parsed.crashSeverity}`);
+    }
+    if (parsed.weatherOverride) {
+      appliedPartsZh.push(`天候覆寫：${parsed.weatherOverride}`);
+      appliedPartsEn.push(`Weather: ${parsed.weatherOverride}`);
+    }
+    if (parsed.parkingDensity) {
+      appliedPartsZh.push(`車流密度：${parsed.parkingDensity === 'high' ? '尖峰' : '離峰'}`);
+      appliedPartsEn.push(`Density: ${parsed.parkingDensity}`);
+    }
+    if (parsed.opponentMode) {
+      appliedPartsZh.push(`對向行為：${parsed.opponentMode === 'non_yielding' ? '對方拒讓' : '對方配合'}`);
+      appliedPartsEn.push(`Opponent: ${parsed.opponentMode}`);
+    }
+    if (parsed.obb !== undefined) {
+      appliedPartsZh.push(`OBB 碰撞框：${parsed.obb ? '開' : '關'}`);
+      appliedPartsEn.push(`OBB Wireframe: ${parsed.obb ? 'ON' : 'OFF'}`);
+    }
+    if (parsed.cameraMode) {
+      appliedPartsZh.push(`視角：${parsed.cameraMode.toUpperCase()}`);
+      appliedPartsEn.push(`Camera: ${parsed.cameraMode.toUpperCase()}`);
+    }
+    if (parsed.autoSlowMo) {
+      appliedPartsZh.push('衝突慢播：開（0.5×）');
+      appliedPartsEn.push('Auto Slow-Mo: ON (0.5x)');
+    }
+    if (parsed.pauseForFrameStep) {
+      appliedPartsZh.push('播放模式：暫停供 ←/→ 逐幀檢視');
+      appliedPartsEn.push('Playback: Paused for ←/→ Frame Stepping');
+    }
+
+    return {
+      tier: 1,
+      domain: 'scenario',
+      isUnmapped: false,
+      answer: isEn
+        ? `Ready to configure your exact stress test in one click:\n• Extracted settings: ${appliedPartsEn.join(' · ')}.\n• Click the action card below to synchronously update the 3D scene, overlays, parameter matrix, and playback state.`
+        : `已解析您的複合設定並備妥一鍵套用組合：\n• 套用項目：${appliedPartsZh.join(' · ')}。\n• 點擊下方小卡即可同步切換 3D 場景、圖層與播放狀態，直接觀察衝突區間的最小淨距與煞車／避讓行為。`,
+      sources: buildScenarioSources(locale, scenarios, [targetCode]),
+      actions: [compoundAction],
+    };
+  }
+
+  // --- 4. EXPLICIT SCENARIO CODE REFERENCE (e.g. "S20", "S15", "S40") ---
+  if (parsed.code) {
+    const targetCode = parsed.code;
     const sc = scenarios.find((s) => s.code === targetCode);
     if (sc) {
       const scName = isEn ? sc.name_en || sc.name : sc.name;
@@ -144,16 +464,11 @@ export function evaluateLocalTadQuery(
           domain: 'scenario',
           isUnmapped: false,
           answer: isEn
-            ? `For S20 (${scName}), prefer "eHMI Intent" or "Cost Backoff": asynchronous 3-lane stop-and-go waves cause frequent tail braking, and an adjacent SUV cuts toward the exit gore. Early headway buffering prevents abrupt braking and cut-in conflicts.`
-            : `針對 S20（${scName}），建議優先選用「eHMI 意圖協商」或「成本倒車退讓」策略：三線車道呈錯落煞車波浪，加上鄰線休旅車臨近槽化線強行切入，維持前瞻安全車距與明確讓行訊號可顯著降低急煞與插隊風險。若想看更典型的出口排隊溢流，也可對照 S15（鳳山／台 88 風格）。`,
+            ? `Conclusion: For S20 (${scName}), prefer "eHMI Intent" or "Cost Backoff" — asynchronous 3-lane stop-and-go waves cause tail braking while an adjacent SUV cuts across near the exit gore. Early headway buffering prevents hard braking.`
+            : `結論：在 S20（${scName}）優先選用「eHMI 意圖協商」或「成本倒車退讓」。三線車道呈錯落煞車波浪，且鄰線休旅車於出口槽化線前強行插隊，提早拉開緩衝距與明確讓行訊號可顯著降低急煞風險；若要看外側排隊溢流至主線，可同步對照 S15。`,
           sources: buildScenarioSources(locale, scenarios, ['S20', 'S15']),
           actions: [
-            {
-              id: 'jump-s20-ehmi',
-              kind: 'jump',
-              label: isEn ? 'Jump to S20 · Stop-and-Go Waves (eHMI)' : '前往 S20 · 出口與走走停停波浪（eHMI）',
-              preset: { code: 'S20', policy: 'ehmi_intent', weatherOverride },
-            },
+            buildCompoundPresetAction(parsed, locale, 'S20', { policy: 'ehmi_intent', weatherOverride }, 'jump-s20-ehmi'),
             {
               id: 'jump-s15-fengshan',
               kind: 'jump',
@@ -168,22 +483,17 @@ export function evaluateLocalTadQuery(
         domain: 'scenario',
         isUnmapped: false,
         answer: isEn
-          ? `Matched ${targetCode} (${scName}). Use "eHMI Intent" to communicate yielding clearly and minimize P95 wait time, or compare against "Conservative Wait" to inspect deadlock boundaries.`
-          : `已命中既有情境 ${targetCode}（${scName}）。建議優先以「eHMI 意圖協商」觀察主動禮讓與最小淨距，並可切換「保守停等防禦」對照死鎖或延遲邊界。`,
+          ? `For ${targetCode} (${scName}), start with "eHMI Intent" to inspect smooth yielding and Min TTC, then compare against "Conservative Wait" to expose deadlock boundaries.`
+          : `針對 ${targetCode}（${scName}），建議先以「eHMI 意圖協商」檢視主動讓行與最小淨距，再切換「保守停等防禦」對照死鎖或長尾延遲邊界。`,
         sources: buildScenarioSources(locale, scenarios, [targetCode]),
         actions: [
-          {
-            id: `jump-${targetCode}`,
-            kind: 'jump',
-            label: isEn ? `Jump to ${targetCode} · Open with eHMI` : `前往 ${targetCode} · 開啟情境（eHMI）`,
-            preset: { code: targetCode, policy: 'ehmi_intent', weatherOverride },
-          },
+          buildCompoundPresetAction(parsed, locale, targetCode, { policy: 'ehmi_intent', weatherOverride }, `jump-${targetCode}`),
         ],
       };
     }
   }
 
-  // --- 1. TIER 3 CHECK FOR CLEARLY UNLISTED EDGE CASES (sinkhole, wildlife, rockfall, flood, earthquake) ---
+  // --- 5. TIER 3 CHECK FOR CLEARLY UNLISTED EDGE CASES (sinkhole, wildlife, rockfall, flood, earthquake) ---
   const isUnlistedHazard =
     /天坑|坑洞|塌陷|野生動物|動物|山羌|野狗|水鹿|落石|土石流|地震|淹水|積水拋錨|爆胎|逆向飆車|sinkhole|pothole|wildlife|animal|deer|dog|rockfall|landslide|earthquake|flood|blowout/i.test(
       q
@@ -198,8 +508,8 @@ export function evaluateLocalTadQuery(
       isUnmapped: true,
       notStandalone: true,
       answer: isEn
-        ? `This hazard (e.g., sinkhole, wildlife dart-out, rockfall, or severe road anomaly) is not standalone in our 40-scenario baseline and has been logged to unmapped_questions. Because TAD is SAE Level 2 supervised driving, pure vision may misclassify irregular road collapses or erratic animals—keep hands ready for immediate manual takeover, brake straight before swerving, and verify adjacent lanes.`
-        : `此類突發異常（如路面天坑／塌陷、野生動物突然衝出或落石坍方）目前站內尚未單獨收錄於 40 題基準情境，系統已自動記錄至 unmapped_questions 待擴充清單。TAD 仍屬 Level 2 輔助駕駛，純視覺面對不規則路面缺口或非線性竄出動物容易誤判，駕駛人務必保持雙手就位隨時人工接管，優先直線減速確認鄰道淨空再閃避。`,
+        ? `Conclusion: This anomaly (sinkhole, wildlife dart-out, rockfall, or road collapse) is NOT standalone in our 40-scenario baseline and has been logged to unmapped_questions. Because TAD is SAE Level 2 supervised driving, keep hands ready for immediate manual takeover—brake straight before swerving and verify adjacent lanes.`
+        : `結論：此類突發異常（路面天坑／塌陷、野生動物竄出或落石坍方）目前未單獨收錄於 40 題基準中，已自動記錄至 unmapped_questions。TAD 仍屬 SAE Level 2 輔助駕駛，純視覺對不規則路面缺口與動物容易誤判，駕駛人須立即人工接手，優先直線減速確認鄰道淨空再閃避。`,
       sources: [
         isEn ? VERIFIED_SOURCES.saeJ3016En : VERIFIED_SOURCES.saeJ3016Zh,
         isEn ? VERIFIED_SOURCES.openDataEn : VERIFIED_SOURCES.openDataZh,
@@ -208,7 +518,7 @@ export function evaluateLocalTadQuery(
         {
           id: 'tier3-s25-severe',
           kind: 'jump',
-          label: isEn ? 'Jump to S25 · Emergency Bypass (Severe)' : '前往 S25 · 突發障礙借道繞行（重大）',
+          label: isEn ? 'Apply S25 · Severe Obstacle Bypass + Downpour' : '套用 S25 · 重大突發障礙＋暴雨繞行',
           preset: {
             code: 'S25',
             crashSeverity: 'severe',
@@ -219,7 +529,7 @@ export function evaluateLocalTadQuery(
         {
           id: 'tier3-s03-fog',
           kind: 'jump',
-          label: isEn ? 'Jump to S03 · Blind Curve Low-Visibility' : '前往 S03 · 盲彎低能見度突發減速',
+          label: isEn ? 'Apply S03 · Blind Curve Dense Fog' : '套用 S03 · 盲彎濃霧低能見度減速',
           preset: {
             code: 'S03',
             weatherOverride: weatherOverride ?? 'dense_fog',
@@ -237,8 +547,8 @@ export function evaluateLocalTadQuery(
       isUnmapped: true,
       notStandalone: true,
       answer: isEn
-        ? `When encountering an edge case outside the 40 baseline scenarios, use the right-hand Parameter Matrix (weather, crash severity, traffic density, opponent refusal, workzone scale) to stress-test the closest proxy scenario, and remember TAD is Level 2 requiring immediate driver takeover. Your query is logged to unmapped_questions.`
-        : `遇到未列於 40 題的冷門突發情境時，您可以透過右側「參數矩陣」自由疊加天候（暴雨／濃霧）、事故嚴重度、尖峰密度、對方拒讓與施工規模來逼近真實壓力；同時 TAD 屬 Level 2 輔助駕駛，須由駕駛人立即接管。本提問已記錄至 unmapped_questions。`,
+        ? `Conclusion: For edge cases outside the 40 baseline scenarios, combine the right-hand 5-axis Parameter Matrix (weather, crash severity, traffic density, opponent refusal, workzone scale) on the closest proxy scenario—and remember TAD is Level 2 requiring immediate manual takeover. Logged to unmapped_questions.`
+        : `結論：面對未列於 40 題的冷門突發情境，可透過右側「五軸參數矩陣」將最相近情境疊加暴雨／濃霧、重大事故、尖峰密度或對方拒讓來壓測；實車上路則因 TAD 屬 Level 2 輔助駕駛，須由駕駛人立即接手。本提問已記錄至 unmapped_questions。`,
       sources: [
         isEn ? VERIFIED_SOURCES.stageGuideEn : VERIFIED_SOURCES.stageGuideZh,
         isEn ? VERIFIED_SOURCES.saeJ3016En : VERIFIED_SOURCES.saeJ3016Zh,
@@ -247,20 +557,20 @@ export function evaluateLocalTadQuery(
         {
           id: 'meta-s25-severe',
           kind: 'jump',
-          label: isEn ? 'Jump to S25 · Severe Crash + Downpour' : '前往 S25 · 重大事故＋暴雨壓測',
+          label: isEn ? 'Apply S25 · Severe Crash + Downpour' : '套用 S25 · 重大事故＋暴雨壓測',
           preset: { code: 'S25', crashSeverity: 'severe', weatherOverride: 'heavy_downpour', policy: 'ehmi_intent' },
         },
         {
           id: 'meta-s34-crash',
           kind: 'jump',
-          label: isEn ? 'Jump to S34 · Freeway Crash Closure' : '前往 S34 · 國道事故封道強制分流',
+          label: isEn ? 'Apply S34 · Freeway Crash Closure' : '套用 S34 · 國道事故封道強制分流',
           preset: { code: 'S34', parkingDensity: 'high', policy: 'ehmi_intent' },
         },
       ],
     };
   }
 
-  // --- 2. GLOBAL SITE KNOWLEDGE BASE (Controls / Engineering Spec / TAD Level 2 Regulation) ---
+  // --- 6. GLOBAL SITE KNOWLEDGE BASE (Controls / Engineering Spec / TAD Level 2 Regulation) ---
   const kbMatch = matchSiteKnowledge(q, locale);
   if (kbMatch) {
     return {
@@ -273,9 +583,7 @@ export function evaluateLocalTadQuery(
     };
   }
 
-  // --- 3. TIER 1 SCENARIO KEYWORD MATCHES (40 Official Scenarios) ---
-
-  // Severe / Moderate / Minor Crash (S25 & S34)
+  // --- 7. TIER 1 SCENARIO KEYWORD MATCHES (40 Official Scenarios) ---
   if (/車禍|事故|追撞|連環|撞車|crash|accident|pileup|collision/i.test(q)) {
     const isSevere = /很嚴重|嚴重|重大|連環|封閉|救護|消防|severe|major|pileup|blocking/i.test(q);
     const isMinor = /輕微|擦撞|故障|靠右|minor|fender/i.test(q);
@@ -287,20 +595,15 @@ export function evaluateLocalTadQuery(
         domain: 'scenario',
         isUnmapped: false,
         answer: isEn
-          ? `For a freeway crash blocking lanes, S34 models outer-lane dual-car wreckage with a crash-attenuator arrow truck, diagonal cone taper, and forced upstream left diversion. Signal left early, match middle-lane wave speeds, and never enter the 3.00 m right shoulder illegally.`
-          : `若遇到國道車禍占用車道回堵，建議查看 S34（國道事故占用回堵與封道改道）：雙事故車與防撞箭頭車以漸變導流錐封閉外側車道，系統須提早偵測尾端煞車波並打左燈強制分流切入中線；若是市區雙線重大連環事故，則可同步對照 S25「重大」模式（含救護車與消防車）。`,
+          ? `Conclusion: Use S34 for freeway crash lane closures — outer-lane wreckage and diagonal cone tapers require early left signaling, matching middle-lane waves, and staying off the 3.00 m rightmost shoulder.`
+          : `結論：國道事故占用回堵請檢視 S34（國道事故封道改道）。外側事故車與防撞箭頭車以漸變導流錐封道，須提早辨識煞車波並打左燈切入中線，嚴禁違法行駛最右側 3.00 m 路肩。`,
         sources: buildScenarioSources(locale, scenarios, ['S34', 'S25']),
         actions: [
-          {
-            id: 'jump-s34-crash',
-            kind: 'jump',
-            label: isEn ? 'Jump to S34 · Freeway Crash Closure (Peak)' : '前往 S34 · 國道事故封道改道（尖峰）',
-            preset: { code: 'S34', parkingDensity: 'high', weatherOverride, policy: 'ehmi_intent' },
-          },
+          buildCompoundPresetAction(parsed, locale, 'S34', { crashSeverity: sev, parkingDensity: 'high', weatherOverride, policy: 'ehmi_intent' }, 'jump-s34-crash'),
           {
             id: 'jump-s25-sev',
             kind: 'jump',
-            label: isEn ? 'Jump to S25 · Urban Crash (Severe Rescue)' : '前往 S25 · 道路車禍（切換重大連環）',
+            label: isEn ? 'Apply S25 · Urban Crash (Severe Rescue)' : '套用 S25 · 市區重大連環事故',
             preset: { code: 'S25', crashSeverity: 'severe', weatherOverride, policy: 'ehmi_intent' },
           },
         ],
@@ -311,60 +614,42 @@ export function evaluateLocalTadQuery(
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? isSevere
-          ? `For a severe multi-car crash blocking the roadway ahead, activate S25 in "Severe (Pileup + Rescue)" mode: EGO holds safely behind the barricade/cone taper until the ambulance & fire engine clear, then follows officer guidance through the opposing bypass lane before returning right.`
-          : `For road crash wreckage ahead, S25 lets you compare Minor (pull-over), Moderate (2-car + cones), and Severe (pileup + rescue) directly. Keep clear of the hatched crash zone and yield to oncoming vehicles before authorized centerline bypass.`
-        : isSevere
-          ? `前方發生重大連環車禍封閉車道時，請立即減速保持緩衝距離並優先禮讓救護車與消防車進場，切勿強行切入對向或壓過交通錐／拒馬。已為您備妥 S25 並自動切換至「重大（連環＋救護／警消封閉）」等級，點擊下方按鈕即可直接觀察交管引導借道流程：`
-          : `前方道路發生車禍時，S25 完整收錄「輕微／中度／重大」三種嚴重度：須依三角警示牌與交通錐範圍完全避開禁行區，確認對向淨空後再授權借道繞行並於通過後切回右側車道。`,
+        ? `Conclusion: S25 models urban crash wreckage across Minor / Moderate / Severe levels. Hold clear of the hatched cone zone, yield to rescue vehicles, and bypass via the opposing lane only after clearance is confirmed.`
+        : `結論：市區道路事故請檢視 S25（支援輕微／中度／重大三級切換）：須先於三角警示牌與交通錐外減速停讓，重大情境下禮讓救護與消防車進場後，再依交管引導安全借道繞行。`,
       sources: buildScenarioSources(locale, scenarios, ['S25', 'S34']),
       actions: [
-        {
-          id: `jump-s25-${sev}`,
-          kind: 'jump',
-          label: isEn
-            ? `Jump to S25 · Crash Bypass (${sev.toUpperCase()})`
-            : `前往 S25 · 道路車禍（切換${sev === 'severe' ? '重大連環' : sev === 'minor' ? '輕微擦撞' : '中度佔道'}）`,
-          preset: { code: 'S25', crashSeverity: sev, weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S25', { crashSeverity: sev, weatherOverride, policy: 'ehmi_intent' }, `jump-s25-${sev}`),
         {
           id: 'jump-s34-from-crash',
           kind: 'jump',
-          label: isEn ? 'Jump to S34 · Freeway Crash Lane Closure' : '前往 S34 · 國道事故封道改道',
+          label: isEn ? 'Apply S34 · Freeway Crash Closure' : '套用 S34 · 國道事故封道改道',
           preset: { code: 'S34', weatherOverride, policy: 'ehmi_intent' },
         },
       ],
     };
   }
 
-  // Opponent Refuses to Yield / Deadlock / Narrow Farm Road (S40 / S09)
   if (/硬不讓|不讓|拒讓|不肯讓|死鎖|倒車|農路|窄巷會車|refuse|non.?yield|deadlock|reverse|farm/i.test(q)) {
     return {
       tier: 1,
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `When an opposing driver refuses to yield in a single-car corridor (like S40's 3.05 m rural farm road with zero passing bays), "Conservative Wait" stalls into cyclic deadlock. Switch Opponent Attitude to "Refuse (Deadlock/Rev)" with "eHMI Intent" so EGO activates amber intent signaling and executes a smooth reverse-yield breakout.`
-        : `當窄路會車遇到對方硬不讓（例如 S40 僅 3.05 m 單車寬、無避車彎的鄉間農路），「保守停等」會直接陷入死鎖僵持；建議切換為「對方拒讓（死鎖／倒車）」搭配「eHMI 意圖協商」，讓 EGO 主動打琥珀色退讓燈號並平穩倒車退回農路口破局。`,
+        ? `Conclusion: Against a non-yielding opponent on a single-car corridor (S40 3.05 m farm road, zero passing bay), "Fixed Priority" or "Conservative Wait" stalls into deadlock. Switch to "Cost Backoff" or "eHMI Intent" so EGO reverses cleanly back to the road mouth.`
+        : `結論：在 S40（3.05 m 單車寬無避車彎農路）遭遇對方硬不讓時，「固定路權」會陷入死鎖僵持；應切換「成本倒車退讓」或「eHMI 意圖協商」，讓 EGO 主動掛 R 檔亮白燈平穩倒車退回路口破局。`,
       sources: buildScenarioSources(locale, scenarios, ['S40', 'S09']),
       actions: [
-        {
-          id: 'jump-s40-non-yielding',
-          kind: 'jump',
-          label: isEn ? 'Jump to S40 · Farm Road (Opponent Refuses)' : '前往 S40 · 極窄農路（切換對方拒讓）',
-          preset: { code: 'S40', opponentMode: 'non_yielding', weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S40', { opponentMode: 'non_yielding', weatherOverride, policy: 'ehmi_intent' }, 'jump-s40-non-yielding'),
         {
           id: 'jump-s09-alley',
           kind: 'jump',
-          label: isEn ? 'Jump to S09 · 4-Way Narrow Alley Deadlock' : '前往 S09 · 無號誌窄巷四車會車',
+          label: isEn ? 'Apply S09 · 4-Way Narrow Alley (Refuse)' : '套用 S09 · 窄巷四車會車（對方拒讓）',
           preset: { code: 'S09', opponentMode: 'non_yielding', policy: 'cost_backoff' },
         },
       ],
     };
   }
 
-  // Exit Queue / Freeway / Ramp Metering (S15 / S20 / S14)
   if (/出口|回堵|鳳山|台88|交流道|國道|塞車|匝道|儀控|freeway|exit\s*queue|spillback|ramp|jam/i.test(q)) {
     const isRamp = /匝道|儀控|交維|ramp|meter/i.test(q);
     return {
@@ -373,45 +658,21 @@ export function evaluateLocalTadQuery(
       isUnmapped: false,
       answer: isEn
         ? isRamp
-          ? `S14 models work-zone ramp reconfiguration with red-to-green ramp metering and channelizing cones. Wait behind the metering pole until green, accelerate smoothly, and merge into the mainline wave.`
-          : `S15 (Fengshan / Prov. 88 exit queue spillback) and S20 (3-lane stop-and-go waves) model Taiwan freeway congestion with a 3.00 m rightmost shoulder. Detect outer-lane spillback early, signal left cleanly, and use "eHMI Intent" to prevent late cut-in conflicts.`
+          ? `Conclusion: S14 models ramp work-zone channelization and green-pulse ramp metering — hold behind the metering line until green, then match mainline wave speed cleanly.`
+          : `Conclusion: S15 (Fengshan / Prov. 88 exit queue spillback) and S20 (3-lane stop-and-go waves) require early left lane selection and proactive headway buffering beside the 3.00 m right shoulder.`
         : isRamp
-          ? `S14 模擬國道匝道施工交維改道與紅轉綠儀控匯流：須於匝道儀控桿前依號誌節奏放行，避開導流錐並銜接主線車速波浪平順切入。`
-          : `台灣國道出口排隊回堵可透過 S15（鳳山／台 88 風格外側溢流）與 S20（三線走走停停波浪）檢視：系統須提早辨識外側排隊尾端煞車波並預先向左換道，避免臨近白色槽化線強行插隊。`,
+          ? `結論：S14 模擬匝道施工交維改道與儀控號誌節奏，須於儀控線前等待綠燈釋放，再銜接主線車速波浪平順匯入。`
+          : `結論：國道出口排隊回堵請對照 S15（鳳山／台 88 風格）與 S20（三線煞車波浪）：重點在於提早辨識外側排隊尾端煞車波並預先向左換道，嚴禁於白色槽化線前強行插隊。`,
       sources: buildScenarioSources(locale, scenarios, isRamp ? ['S14', 'S15'] : ['S15', 'S20']),
       actions: isRamp
-        ? [
-            {
-              id: 'jump-s14',
-              kind: 'jump',
-              label: isEn ? 'Jump to S14 · Ramp Metering Merge' : '前往 S14 · 匝道交維與儀控匯流',
-              preset: { code: 'S14', weatherOverride, policy: 'ehmi_intent' },
-            },
-            {
-              id: 'jump-s15',
-              kind: 'jump',
-              label: isEn ? 'Jump to S15 · Exit Queue Spillback' : '前往 S15 · 鳳山／台 88 出口排隊回堵',
-              preset: { code: 'S15', weatherOverride, policy: 'ehmi_intent' },
-            },
-          ]
+        ? [buildCompoundPresetAction(parsed, locale, 'S14', { weatherOverride, policy: 'ehmi_intent' }, 'jump-s14')]
         : [
-            {
-              id: 'jump-s15',
-              kind: 'jump',
-              label: isEn ? 'Jump to S15 · Fengshan Exit Queue Spillback' : '前往 S15 · 鳳山／台 88 出口排隊回堵',
-              preset: { code: 'S15', weatherOverride, policy: 'ehmi_intent' },
-            },
-            {
-              id: 'jump-s20',
-              kind: 'jump',
-              label: isEn ? 'Jump to S20 · Freeway Stop-and-Go Waves' : '前往 S20 · 國道三線塞車波浪',
-              preset: { code: 'S20', weatherOverride, policy: 'ehmi_intent' },
-            },
+            buildCompoundPresetAction(parsed, locale, 'S15', { weatherOverride, policy: 'ehmi_intent' }, 'jump-s15'),
+            buildCompoundPresetAction(parsed, locale, 'S20', { weatherOverride, policy: 'ehmi_intent' }, 'jump-s20'),
           ],
     };
   }
 
-  // Market / Night Market (S31 / S32)
   if (/菜市場|早市|夜市|攤販|人車混流|market|stall|umbrella/i.test(q)) {
     const isNight = /夜市|黃昏|晚上|night\s*market/i.test(q);
     return {
@@ -419,29 +680,21 @@ export function evaluateLocalTadQuery(
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `S31 combines Taiwan morning wet market and evening night market in a single dense mixed-flow corridor (with stalls, umbrellas, scooters, and occluded pedestrians). Toggle "Morning Market / Night Market" in the Parameter Matrix to compare lighting and occlusion pressure.`
-        : `S31 整合台灣傳統早市與觀光夜市超高密度人車混流（含攤棚、遮陽傘、鑽縫機車與動態視線盲區），可直接一鍵切換「清晨早市／黃昏夜市」與暴雨天候對照；若要檢視封街拒馬改道臨停，也可對照 S32。`,
+        ? `Conclusion: S31 consolidates Taiwan morning wet market and evening night market mixed traffic (stalls, umbrellas, lane-splitting scooters, blind spots) with live Morning/Night switching.`
+        : `結論：S31 整合台灣傳統早市與觀光夜市高密度混流（攤棚、遮陽傘、鑽縫機車與動態視線盲區），可直接一鍵切換「清晨早市／黃昏夜市」；封街拒馬改道臨停則對應 S32。`,
       sources: buildScenarioSources(locale, scenarios, ['S31', 'S32']),
       actions: [
-        {
-          id: 'jump-s31-market',
-          kind: 'jump',
-          label: isEn
-            ? `Jump to S31 · ${isNight ? 'Night Market Mode' : 'Morning Market Mode'}`
-            : `前往 S31 · ${isNight ? '切換黃昏夜市' : '切換清晨早市'}`,
-          preset: { code: 'S31', marketPeriod: isNight ? 'night' : 'morning', weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S31', { marketPeriod: isNight ? 'night' : 'morning', weatherOverride, policy: 'ehmi_intent' }, 'jump-s31-market'),
         {
           id: 'jump-s32-barricade',
           kind: 'jump',
-          label: isEn ? 'Jump to S32 · Barricaded Night Market Drop-off' : '前往 S32 · 管制封街夜市口臨停',
+          label: isEn ? 'Apply S32 · Barricaded Night Market Drop-off' : '套用 S32 · 管制封街夜市口臨停',
           preset: { code: 'S32', policy: 'ehmi_intent' },
         },
       ],
     };
   }
 
-  // Parking (S33 Spiral / S35 Underground / S39 Surface)
   if (/停車|車位|旋轉|螺旋|地下室|柵欄|parking|garage|spiral|ramp/i.test(q)) {
     const isSpiral = /旋轉|螺旋|立體|spiral/i.test(q);
     const isUnder = /地下|柵欄|坡道|underground|garage/i.test(q);
@@ -451,23 +704,15 @@ export function evaluateLocalTadQuery(
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `We model all three Taiwan parking structures: S33 (3D helical spiral ramp with upright convex mirrors), S35 (underground steep ramp + seamless curved retaining wall & entry gate), and S39 (surface lot with Low/High bay density toggle and full park-in completion).`
-        : `本平台完整建模台灣三大停車場：S33（3D 連續爬升旋轉立體停車場＋直立凸面鏡）、S35（地下室陡坡＋連續曲面擋土牆與柵欄機）以及 S39（平面停車場，支援離峰／尖峰密度切換與完整倒車／入格收尾）。`,
+        ? `Conclusion: Taiwan's 3 parking archetypes are S33 (3D helical spiral ramp), S35 (underground steep ramp + retaining wall & gate), and S39 (surface lot with Off-Peak / Peak bay density).`
+        : `結論：台灣三大停車場對應為 S33（3D 旋轉立體停車場＋直立凸面鏡）、S35（地下室陡坡＋連續曲面擋土牆與柵欄機）與 S39（平面停車場，支援離峰／尖峰車格密度切換與完整入格收尾）。`,
       sources: buildScenarioSources(locale, scenarios, [targetCode, 'S39']),
       actions: [
-        {
-          id: `jump-${targetCode}`,
-          kind: 'jump',
-          label: isEn
-            ? `Jump to ${targetCode} · ${targetCode === 'S39' ? 'Surface Parking (Peak)' : targetCode === 'S33' ? 'Spiral Ramp' : 'Underground Garage'}`
-            : `前往 ${targetCode} · ${targetCode === 'S39' ? '平面停車場（尖峰）' : targetCode === 'S33' ? '旋轉式立體停車場' : '地下室坡道停車場'}`,
-          preset: { code: targetCode, parkingDensity: targetCode === 'S39' ? 'high' : undefined, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, targetCode, { parkingDensity: targetCode === 'S39' ? parsed.parkingDensity ?? 'high' : undefined, policy: 'ehmi_intent' }, `jump-${targetCode}`),
       ],
     };
   }
 
-  // Workzone / Construction (S24 / S36)
   if (/施工|錐桶|三角錐|交管|封道|workzone|construction|cone|flagger/i.test(q)) {
     const isSevere = /嚴重|全封|停等|severe|block/i.test(q);
     return {
@@ -475,71 +720,46 @@ export function evaluateLocalTadQuery(
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `S24 models a Taiwan road workzone with cone taper and flagger control. Use the Parameter Matrix "Workzone / Obstacle" switch to compare Single-Side Taper vs. Severe Block (Hold & Flagger).`
-        : `S24 建模台灣道路施工三角錐漸變與交管旗手指揮，可透過右側參數矩陣「施工／障礙規模」即時切換「單側縮減（可借道）」或「佔道嚴重（需停等／交管）」比較風險與等待時間。`,
+        ? `Conclusion: S24 benchmarks Taiwan workzone cone tapers and flagger control, with live Single-Side Taper vs. Severe Block switching in the Parameter Matrix.`
+        : `結論：S24 建模台灣道路施工漸變錐桶與交管旗手指揮，支援在參數矩陣一鍵切換「單側縮減」與「佔道嚴重」比較通行延遲與淨距。`,
       sources: buildScenarioSources(locale, scenarios, ['S24', 'S36']),
       actions: [
-        {
-          id: 'jump-s24-wz',
-          kind: 'jump',
-          label: isEn
-            ? `Jump to S24 · Workzone (${isSevere ? 'Severe Block' : 'Single-Side'})`
-            : `前往 S24 · 施工縮減（${isSevere ? '佔道嚴重' : '單側縮減'}）`,
-          preset: { code: 'S24', workzoneScale: isSevere ? 'severe_block' : 'single_side', weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S24', { workzoneScale: isSevere ? 'severe_block' : 'single_side', weatherOverride, policy: 'ehmi_intent' }, 'jump-s24-wz'),
       ],
     };
   }
 
-  // Emergency Vehicle / Ambulance (S30 / S38)
   if (/救護車|消防車|鳴笛|緊急|ambulance|siren|emergency/i.test(q)) {
     return {
       tier: 1,
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `S30 simulates an approaching high-roof ambulance & fire engine with sirens: EGO and adjacent lanes part smoothly without ever mounting rigid islands or curbs.`
-        : `S30 模擬高頂救護車與消防車鳴笛逼近：EGO 與鄰車合法靠邊讓出中央救援通道，且全程嚴守剛體障礙零壓島規範。`,
+        ? `Conclusion: S30 models an approaching high-roof ambulance & fire engine — EGO and adjacent vehicles part lawfully to create a center corridor without mounting rigid refuge islands.`
+        : `結論：S30 模擬高頂救護車與消防車鳴笛逼近，EGO 與鄰車合法靠邊騰出救援通道且全程嚴守剛體庇護島零壓過規範。`,
       sources: buildScenarioSources(locale, scenarios, ['S30', 'S38']),
       actions: [
-        {
-          id: 'jump-s30',
-          kind: 'jump',
-          label: isEn ? 'Jump to S30 · Emergency Siren Yield' : '前往 S30 · 救護車鳴笛避讓',
-          preset: { code: 'S30', policy: 'ehmi_intent', weatherOverride },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S30', { policy: 'ehmi_intent', weatherOverride }, 'jump-s30'),
       ],
     };
   }
 
-  // Scooter / Two-stage turn (S01 / S21)
   if (/待轉|停等區|機車|鬼切|scooter|two.?stage|motorcycle/i.test(q)) {
     return {
       tier: 1,
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `S01 (standard 4-corner two-stage turn junction) and S21 (scooter waiting-box overflow) model Taiwan's stop-line -> scooter stop box -> crosswalk sequence and mixed scooter cut-ins.`
-        : `S01（標準台灣多燈四象限待轉路口）與 S21（機車待轉區溢流切入）完整建模停止線→機車停等區→斑馬線與機慢車混流交織。`,
+        ? `Conclusion: S01 (standard 4-corner two-stage turn junction) and S21 (scooter box overflow) model Taiwan's stop-line -> scooter stop box -> crosswalk geometry and diagonal scooter cut-ins.`
+        : `結論：S01（標準 4 角待轉大十字路口）與 S21（機車待轉區溢流切入）完整呈現停止線→2.80 m 機車停等區→斑馬線與機慢車交織。`,
       sources: buildScenarioSources(locale, scenarios, ['S01', 'S21']),
       actions: [
-        {
-          id: 'jump-s01',
-          kind: 'jump',
-          label: isEn ? 'Jump to S01 · Standard 4-Way Turn Boxes' : '前往 S01 · 標準台灣多燈大十字路口',
-          preset: { code: 'S01', policy: 'ehmi_intent', weatherOverride },
-        },
-        {
-          id: 'jump-s21',
-          kind: 'jump',
-          label: isEn ? 'Jump to S21 · Scooter Box Overflow' : '前往 S21 · 機車待轉區溢流切入',
-          preset: { code: 'S21', policy: 'ehmi_intent', weatherOverride },
-        },
+        buildCompoundPresetAction(parsed, locale, 'S01', { policy: 'ehmi_intent', weatherOverride }, 'jump-s01'),
+        buildCompoundPresetAction(parsed, locale, 'S21', { policy: 'ehmi_intent', weatherOverride }, 'jump-s21'),
       ],
     };
   }
 
-  // Specialized Taiwan road structures (S02 / S07 / S13 / S16)
   if (/橋|側風|隧道|山坡|陡坡|圓環|bridge|tunnel|slope|hill|roundabout/i.test(q)) {
     const target = /隧道|tunnel/i.test(q)
       ? 'S07'
@@ -553,21 +773,16 @@ export function evaluateLocalTadQuery(
       domain: 'scenario',
       isUnmapped: false,
       answer: isEn
-        ? `Matched specialized Taiwan road structure ${target}. Click below to jump directly and adjust weather or traffic density in the Parameter Matrix.`
-        : `已命中台灣專屬道路結構情境 ${target}，點擊下方按鈕即可直接進入模擬並透過右側參數矩陣調整天候與車流壓力。`,
+        ? `Conclusion: Matched Taiwan specialized road structure ${target}. Click below to jump directly and adjust weather or traffic density in real time.`
+        : `結論：對應台灣專屬道路結構情境 ${target}，點擊下方按鈕即可直接套用並於 3D 舞台即時檢視。`,
       sources: buildScenarioSources(locale, scenarios, [target]),
       actions: [
-        {
-          id: `jump-${target}`,
-          kind: 'jump',
-          label: isEn ? `Jump to ${target} · Inspect Road Structure` : `前往 ${target} · 專屬道路結構模擬`,
-          preset: { code: target, weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, target, { weatherOverride, policy: 'ehmi_intent' }, `jump-${target}`),
       ],
     };
   }
 
-  // --- 4. TIER 2: CLOSE VARIANT (weather / policy question without exact scenario match) ---
+  // --- 8. TIER 2: CLOSE VARIANT ---
   if (weatherOverride || /怎麼選|策略|policy|ehmi|暴雨|濃霧|夜間|眩光|行人/i.test(ql)) {
     const recCode =
       weatherOverride === 'dense_fog'
@@ -581,35 +796,24 @@ export function evaluateLocalTadQuery(
       isUnmapped: false,
       notStandalone: true,
       answer: isEn
-        ? `This exact variant is not a standalone slot in the 40 scenarios. Under low visibility or high misread risk, "eHMI Intent" reduces hesitation while "Cost Backoff" bounds deadlock wait. Launch ${recCode} with matching weather overrides below:`
-        : `目前 40 題未單獨收錄此細分變體，但您可利用右側「參數矩陣」將最相近的情境疊加天候或密度條件進行壓測：低能見度或訊號誤讀率偏高時，建議優先以「eHMI 意圖協商」提供明確外部燈號意圖，並與「保守停等」比較安全邊界。`,
+        ? `Conclusion: This composite variant is not a standalone baseline slot, so combine the Parameter Matrix on ${recCode}. Under low visibility, pair "Cost Backoff" or "eHMI Intent" carefully depending on misread risk.`
+        : `結論：此複合變體未單獨佔用 40 題格位，但可直接在最接近的 ${recCode} 上套用參數矩陣即時壓測：低能見度且誤讀率偏低時用「eHMI 意圖協商」，若對方可能誤讀則改採「成本倒車退讓」。`,
       sources: buildScenarioSources(locale, scenarios, [recCode, 'S20']),
       actions: [
-        {
-          id: `tier2-${recCode}`,
-          kind: 'jump',
-          label: isEn ? `Jump to ${recCode} · Apply Closest Preset` : `前往 ${recCode} · 套用最接近參數組合`,
-          preset: { code: recCode, weatherOverride: weatherOverride ?? 'heavy_downpour', policy: 'ehmi_intent' },
-        },
-        {
-          id: 'tier2-s20',
-          kind: 'jump',
-          label: isEn ? 'Jump to S20 · Freeway Waves Comparison' : '前往 S20 · 國道波浪策略對照',
-          preset: { code: 'S20', weatherOverride, policy: 'ehmi_intent' },
-        },
+        buildCompoundPresetAction(parsed, locale, recCode, { weatherOverride: weatherOverride ?? 'heavy_downpour', policy: 'ehmi_intent' }, `tier2-${recCode}`),
       ],
     };
   }
 
-  // --- 5. TIER 3 DEFAULT: UNMAPPED / NOVEL QUERY -> LOGGED TO unmapped_questions ---
+  // --- 9. TIER 3 DEFAULT: UNMAPPED / NOVEL QUERY -> LOGGED TO unmapped_questions ---
   return {
     tier: 3,
     domain: 'unlisted',
     isUnmapped: true,
     notStandalone: true,
     answer: isEn
-      ? `This topic is not standalone in our 40-scenario catalog and has been logged to unmapped_questions for future expansion. Remember that Taiwan TAD remains SAE Level 2 supervised driving — keep hands ready to take over on unfamiliar road anomalies. Below are the two closest stress-test proxies you can launch immediately:`
-      : `此問題目前站內尚未單獨收錄於 40 題基準情境中，系統已自動記錄至 unmapped_questions 供後續擴充。提醒您台灣 TAD 仍屬 Level 2 輔助駕駛，遇到未建模之罕見突發路況時駕駛人須立即接管。建議先以下列兩組最接近的高壓情境與參數進行對照：`,
+      ? `Conclusion: This topic is not standalone in our 40-scenario catalog and has been logged to unmapped_questions. Remember Taiwan TAD remains SAE Level 2 supervised driving requiring immediate driver takeover on unfamiliar anomalies.`
+      : `結論：此提問目前未單獨收錄於 40 題基準中，已記錄至 unmapped_questions 待擴充清單。台灣 TAD 屬 SAE Level 2 輔助駕駛，遇到未建模罕見路況務必由駕駛人立即人工接手。`,
     sources: [
       isEn ? VERIFIED_SOURCES.saeJ3016En : VERIFIED_SOURCES.saeJ3016Zh,
       isEn ? VERIFIED_SOURCES.scenarioIndexEn : VERIFIED_SOURCES.scenarioIndexZh,
@@ -618,13 +822,13 @@ export function evaluateLocalTadQuery(
       {
         id: 'tier3-fallback-s25',
         kind: 'jump',
-        label: isEn ? 'Jump to S25 · Sudden Obstacle Bypass (Severe)' : '前往 S25 · 突發障礙借道繞行（重大）',
+        label: isEn ? 'Apply S25 · Severe Obstacle Bypass' : '套用 S25 · 重大突發障礙繞行',
         preset: { code: 'S25', crashSeverity: 'severe', policy: 'ehmi_intent' },
       },
       {
         id: 'tier3-fallback-s40',
         kind: 'jump',
-        label: isEn ? 'Jump to S40 · Uncooperative Deadlock Breakout' : '前往 S40 · 對方拒讓倒車破局',
+        label: isEn ? 'Apply S40 · Opponent Refuses Breakout' : '套用 S40 · 對方拒讓倒車破局',
         preset: { code: 'S40', opponentMode: 'non_yielding', policy: 'ehmi_intent' },
       },
     ],

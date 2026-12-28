@@ -350,6 +350,17 @@ export interface ScenarioDeepLinkPreset {
   parkingDensity?: ParkingDensityMode;
   opponentMode?: OpponentMode;
   workzoneScale?: WorkzoneScaleMode;
+  detectRate?: number;
+  misreadRate?: number;
+  ehmiOverride?: EhmiOverrideMode;
+  cameraMode?: CameraMode;
+  obb?: boolean;
+  lanes?: boolean;
+  occlusion?: boolean;
+  meters?: boolean;
+  autoSlowMo?: boolean;
+  pauseForFrameStep?: boolean;
+  loopMode?: LoopMode;
   nonce?: number;
 }
 

@@ -233,10 +233,34 @@ export function App() {
 
   const handleApplyAiPreset = useCallback(
     (preset: ScenarioDeepLinkPreset) => {
-      useSimStore.getState().requestScenarioPreset(preset);
+      const store = useSimStore.getState();
+      store.requestScenarioPreset(preset);
       setActiveCode(preset.code);
       if (preset.policy) {
         setPolicy(preset.policy);
+      }
+      if (preset.cameraMode) {
+        setCameraMode(preset.cameraMode);
+      }
+      if (
+        preset.obb !== undefined ||
+        preset.lanes !== undefined ||
+        preset.occlusion !== undefined ||
+        preset.meters !== undefined
+      ) {
+        setOverlays((prev) => ({
+          ...prev,
+          ...(preset.obb !== undefined ? { obb: preset.obb } : {}),
+          ...(preset.lanes !== undefined ? { lanes: preset.lanes } : {}),
+          ...(preset.occlusion !== undefined ? { occlusion: preset.occlusion } : {}),
+          ...(preset.meters !== undefined ? { meters: preset.meters } : {}),
+        }));
+      }
+      if (preset.autoSlowMo !== undefined) {
+        store.setAutoSlowMo(preset.autoSlowMo);
+      }
+      if (preset.loopMode) {
+        store.setLoopMode(preset.loopMode);
       }
       scrollToSelector('#stage');
     },

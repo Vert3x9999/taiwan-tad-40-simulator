@@ -418,15 +418,6 @@ export function TadAiWidget({
     void handleAsk(input);
   };
 
-  const badgeLabel = (msg: ChatMessage) => {
-    if (msg.domain === 'guide' || msg.domain === 'engineering' || msg.domain === 'regulation') {
-      return t('aiSiteBrainBadge');
-    }
-    if (msg.tier === 1) return t('aiTier1Badge');
-    if (msg.tier === 2) return t('aiTier2Badge');
-    return t('aiTier3Badge');
-  };
-
   const handleActionClick = (act: AiActionCard) => {
     if (act.kind === 'jump' && act.preset) {
       onApplyPreset(act.preset);
@@ -611,29 +602,18 @@ export function TadAiWidget({
                   </div>
                 ) : (
                   <>
-                    {/* Section 1: Concise Direct Answer */}
+                    {/* Section 1: Inference-First Direct Answer (zero canned "命中 40 題" / "站內知識庫" prefixes) */}
                     <div data-testid="ai-section-answer" className="p-2.5 space-y-1.5 min-w-0 overflow-hidden">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[9.5px] tracking-[0.08em] uppercase min-w-0">
-                        <span
-                          className={`min-w-0 break-words ${
-                            msg.tier === 1
-                              ? 'text-[var(--ehmi)]'
-                              : msg.tier === 2
-                                ? 'text-[var(--text)]'
-                                : 'text-[var(--text-muted)]'
-                          }`}
-                        >
-                          ● {badgeLabel(msg)}
-                        </span>
-                        {msg.notStandalone && (
+                      {msg.notStandalone && (
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[9.5px] min-w-0">
                           <span
                             data-testid="ai-not-standalone-tag"
-                            className="px-1.5 py-0.5 border border-[var(--border-strong)] text-[9px] text-[var(--text-muted)] max-w-full break-words"
+                            className="px-1.5 py-0.5 rounded bg-[var(--surface)] text-[9px] text-[var(--ehmi)] max-w-full break-words"
                           >
                             {t('aiNotStandaloneTag')}
                           </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[12px] leading-[1.6] text-[var(--text)]">
                         {msg.text}
@@ -707,6 +687,8 @@ export function TadAiWidget({
                                 data-jump-code={act.preset.code}
                                 data-jump-severity={act.preset.crashSeverity ?? ''}
                                 data-jump-opponent={act.preset.opponentMode ?? ''}
+                                data-jump-obb={act.preset.obb === undefined ? '' : String(act.preset.obb)}
+                                data-jump-slowmo={act.preset.autoSlowMo === undefined ? '' : String(act.preset.autoSlowMo)}
                                 onClick={() => handleActionClick(act)}
                                 className="w-full max-w-full min-w-0 overflow-hidden px-2.5 py-1.5 border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--ehmi)] text-[var(--text)] hover:text-[var(--ehmi)] font-mono-tech text-[10.5px] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150"
                               >
