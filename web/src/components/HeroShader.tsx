@@ -70,46 +70,30 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec2 mouseP = (uMouse - vec2(0.68, 0.50)) * vec2(aspect, 1.0);
     float distMouse = length(p - mouseP);
 
-    // Slow calm topographic drift
-    float t = uTime * 0.06;
+    // Slow calm topographic drift (pure ultra-low-contrast isolines <= 0.08, zero dots/circles/rays)
+    float t = uTime * 0.05;
 
-    // 1. Topographic elevation contours (primary & secondary isolines, zero dots/circles)
-    float elev = fbm(p * 1.35 + vec2(t * 0.22, -t * 0.14));
-    float contourPhase = elev * 12.0;
+    float elev = fbm(p * 1.28 + vec2(t * 0.20, -t * 0.12));
+    float contourPhase = elev * 11.0;
     float contourLine = abs(fract(contourPhase) - 0.5);
-    float contourFine = 1.0 - smoothstep(0.012, 0.044, contourLine);
+    float contourFine = 1.0 - smoothstep(0.010, 0.036, contourLine);
 
-    float majorPhase = elev * 4.0;
+    float majorPhase = elev * 3.5;
     float majorLine = abs(fract(majorPhase) - 0.5);
-    float contourMajor = 1.0 - smoothstep(0.008, 0.032, majorLine);
-
-    // 2. Restrained architectural road-corridor silhouette (clean straight arterial + gentle right curve, no stray rays)
-    float px = 1.35 / res.y;
-    float corridorCurve = 0.06 * sin(p.x * 1.65 - 0.35);
-    float dRoad = p.y - corridorCurve;
-    float roadFill = 1.0 - smoothstep(0.056, 0.062, abs(dRoad));
-    float roadEdgeA = 1.0 - smoothstep(px * 0.6, px * 2.1, abs(dRoad - 0.058));
-    float roadEdgeB = 1.0 - smoothstep(px * 0.6, px * 2.1, abs(dRoad + 0.058));
-    float centerDash = (1.0 - smoothstep(px * 0.5, px * 1.8, abs(dRoad))) * step(0.48, fract(p.x * 14.0)) * 0.55;
-    float roadSilhouette = max(max(roadEdgeA, roadEdgeB), centerDash);
+    float contourMajor = 1.0 - smoothstep(0.007, 0.026, majorLine);
 
     // Subtle soft cursor luminance breath (no circle ring)
-    float cursorBreath = exp(-distMouse * distMouse * 5.0) * uMouseActive * 0.18;
+    float cursorBreath = exp(-distMouse * distMouse * 5.0) * uMouseActive * 0.15;
 
-    // Strong left-side readability falloff: <= 0.12 contrast under the main title/subtitle zone
-    float leftFade = smoothstep(0.18, 0.68, vUv.x);
-    float edgeFade = smoothstep(1.08, 0.28, length((vUv - 0.5) * vec2(1.12, 1.22)));
-    float fieldMask = mix(0.10, 1.0, leftFade) * (0.48 + 0.52 * edgeFade);
+    // Strong radial & left-side falloff so headline zone stays completely pure
+    float leftFade = smoothstep(0.22, 0.72, vUv.x);
+    float edgeFade = smoothstep(1.06, 0.26, length((vUv - 0.5) * vec2(1.12, 1.22)));
+    float fieldMask = mix(0.05, 1.0, leftFade) * (0.45 + 0.55 * edgeFade);
 
-    // Compose calm low-contrast architectural palette
-    float contourAlpha = (uIsLight > 0.5 ? 0.10 : 0.075) * (contourFine * 0.62 + contourMajor * 0.72) * fieldMask * (1.0 + cursorBreath);
-    float roadFillAlpha = (uIsLight > 0.5 ? 0.035 : 0.032) * roadFill * leftFade * edgeFade;
-    float roadLineAlpha = (uIsLight > 0.5 ? 0.11 : 0.095) * roadSilhouette * leftFade * edgeFade;
+    float contourAlpha = (uIsLight > 0.5 ? 0.075 : 0.065) * (contourFine * 0.55 + contourMajor * 0.75) * fieldMask * (1.0 + cursorBreath);
 
     vec3 col = uBg;
-    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.16));
-    col = mix(col, uInk, clamp(roadFillAlpha, 0.0, 0.05));
-    col = mix(col, uInk, clamp(roadLineAlpha, 0.0, 0.14));
+    col = mix(col, uMuted, clamp(contourAlpha, 0.0, 0.08));
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -117,19 +101,19 @@ const FRAGMENT_SHADER = /* glsl */ `
 
 const THEME_COLORS = {
   dark: {
-    bg: new THREE.Color('#0B0A10'),
-    ink: new THREE.Color('#EDEAF4'),
-    muted: new THREE.Color('#7C778E'),
+    bg: new THREE.Color('#0A0B0E'),
+    ink: new THREE.Color('#F4F4F5'),
+    muted: new THREE.Color('#A1A1AA'),
     alert: new THREE.Color('#E06C62'),
-    ehmi: new THREE.Color('#D99B52'),
+    ehmi: new THREE.Color('#D97706'),
     isLight: 0.0,
   },
   light: {
-    bg: new THREE.Color('#ECEFF3'),
-    ink: new THREE.Color('#111827'),
+    bg: new THREE.Color('#F7F8FA'),
+    ink: new THREE.Color('#0F172A'),
     muted: new THREE.Color('#475569'),
-    alert: new THREE.Color('#C84337'),
-    ehmi: new THREE.Color('#B87A2B'),
+    alert: new THREE.Color('#DC2626'),
+    ehmi: new THREE.Color('#D97706'),
     isLight: 1.0,
   },
 };

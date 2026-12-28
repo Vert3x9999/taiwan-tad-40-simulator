@@ -3,34 +3,38 @@
 :root,
 [data-theme="dark"] {
   --font-sans-zh: "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-sans-ui: "Nunito", "Plus Jakarta Sans", "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", sans-serif;
+  --font-sans-ui: "Plus Jakarta Sans", "Nunito", "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", sans-serif;
   --font-mono-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --bg: #0B0A10;
-  --surface: #121119;
-  --surface-elevated: rgba(18, 17, 25, 0.88);
-  --border: rgba(237, 234, 244, 0.10);
-  --border-strong: rgba(237, 234, 244, 0.20);
-  --text: #EDEAF4;
-  --text-data: #EDEAF4;
-  --text-muted: #938EA6;
-  --watermark: rgba(237, 234, 244, 0.045);
+  --bg: #0A0B0E;
+  --surface: #111318;
+  --surface-elevated: rgba(17, 19, 24, 0.85);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text: #F4F4F5;
+  --text-data: #F4F4F5;
+  --text-muted: #A1A1AA;
+  --watermark: rgba(255, 255, 255, 0.035);
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.12);
   --alert: #E06C62;
-  --ehmi: #D99B52;
+  --ehmi: #D97706;
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #ECEFF3;
+  --bg: #F7F8FA;
   --surface: #FFFFFF;
-  --surface-elevated: rgba(255, 255, 255, 0.90);
-  --border: #CBD2DC;
-  --border-strong: #94A3B8;
-  --text: #111827;
-  --text-data: #1E293B;
+  --surface-elevated: rgba(255, 255, 255, 0.88);
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
+  --text: #0F172A;
+  --text-data: #0F172A;
   --text-muted: #475569;
-  --watermark: rgba(17, 24, 39, 0.045);
-  --alert: #C84337;
-  --ehmi: #B87A2B;
+  --watermark: rgba(15, 23, 42, 0.035);
+  --accent: #0EA5E9;
+  --accent-soft: rgba(14, 165, 233, 0.10);
+  --alert: #DC2626;
+  --ehmi: #D97706;
   color-scheme: light;
 }
 
@@ -55,17 +59,24 @@
     overflow-x: hidden;
   }
 
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   ::selection {
-    background: var(--text);
-    color: var(--bg);
+    background: var(--accent);
+    color: #FFFFFF;
   }
 }
 
 .font-display {
   font-family: var(--font-sans-ui);
   font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.24;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .font-mono-tech {

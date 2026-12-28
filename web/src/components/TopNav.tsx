@@ -32,28 +32,28 @@ export function TopNav({
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-50 h-14 transition-colors duration-300 ${
+      className={`fixed top-0 inset-x-0 z-50 h-14 transition-colors duration-200 ${
         scrolled
-          ? 'bg-[var(--surface-elevated)] backdrop-blur-md border-b border-[var(--border)]'
+          ? 'bg-[var(--surface-elevated)] backdrop-blur-xl border-b border-[var(--border)]'
           : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="max-w-[1440px] h-full mx-auto px-3 sm:px-6 lg:px-10 gap-2 flex items-center justify-between">
+      <div className="max-w-[1440px] h-full mx-auto px-4 sm:px-6 lg:px-10 gap-2 flex items-center justify-between">
         <button
           type="button"
           onClick={onScrollTop}
-          className="font-mono-tech text-[11px] sm:text-[12px] tracking-[0.10em] sm:tracking-[0.16em] text-[var(--text)] hover:opacity-75 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
+          className="font-mono-tech text-[11.5px] sm:text-[12.5px] font-semibold tracking-[0.08em] text-[var(--text)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           aria-label={t('navScrollTopAria')}
         >
           TAD // TW-40
         </button>
 
-        <nav className="flex items-center gap-2.5 sm:gap-5 font-mono-tech text-[10.5px] sm:text-[12px] whitespace-nowrap shrink-0">
+        <nav className="flex items-center gap-1 sm:gap-2 font-mono-tech text-[11px] sm:text-[12px] whitespace-nowrap shrink-0">
           <button
             type="button"
             onClick={onOpenCommandPalette}
             data-testid="open-cmdk"
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-2 py-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
             aria-label={t('navOpenCmdkAria')}
           >
             [ ⌘K ]
@@ -63,7 +63,7 @@ export function TopNav({
             type="button"
             onClick={onJumpOpenData}
             data-testid="nav-open-data"
-            className="hidden sm:inline-flex text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex px-2 py-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navOpenData')}
           </button>
@@ -74,7 +74,7 @@ export function TopNav({
             onClick={() => onToggleTheme(themeBtnRef.current)}
             data-testid="theme-toggle"
             aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
-            className="text-[var(--text)] font-medium hover:opacity-75 transition-opacity duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-2 py-1 rounded-lg text-[var(--text)] font-medium hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
           </button>
@@ -84,7 +84,7 @@ export function TopNav({
             onClick={toggleLocale}
             data-testid="lang-toggle"
             aria-label={t('navLangAria')}
-            className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-2 py-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navLangLabel')}
           </button>

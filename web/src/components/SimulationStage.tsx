@@ -1401,10 +1401,10 @@ export function SimulationStage({
       >
         {/* Axis 1a: Real-time Weather Override (晴朗 / 暴雨 / 濃霧) */}
         <div data-testid="weather-override-toggle" className="min-w-0">
-          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+          <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
             {t('weatherOverrideLabel')}
           </div>
-          <div className="grid grid-cols-4 gap-1 font-mono-tech text-[9.5px] min-w-0">
+          <div className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
             {(
               [
                 ['default', t('weatherPresetDefault')],
@@ -1421,10 +1421,10 @@ export function SimulationStage({
                   data-testid={`weather-${wk}`}
                   aria-pressed={active}
                   onClick={() => setWeatherOverride(wk)}
-                  className={`px-1 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                  className={`px-1 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                     active
-                      ? 'border-[var(--ehmi)]/75 bg-[var(--surface)] text-[var(--text)]'
-                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   {label}
@@ -1437,19 +1437,19 @@ export function SimulationStage({
         {/* Axis 1b: Market Time-of-Day Period (清晨早市 / 黃昏夜市) */}
         {showMarketMatrix && (
           <div data-testid="rail-market-period-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
               {t('marketPeriodLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
               <button
                 type="button"
                 data-testid="rail-market-morning"
                 aria-pressed={marketPeriod === 'morning'}
                 onClick={() => setMarketPeriod('morning')}
-                className={`px-1.5 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-2 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   marketPeriod === 'morning'
-                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('marketPeriodMorning')}
@@ -1459,10 +1459,10 @@ export function SimulationStage({
                 data-testid="rail-market-night"
                 aria-pressed={marketPeriod === 'night'}
                 onClick={() => setMarketPeriod('night')}
-                className={`px-1.5 py-1 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-2 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   marketPeriod === 'night'
-                    ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('marketPeriodNight')}
@@ -1474,13 +1474,13 @@ export function SimulationStage({
         {/* Axis 2: Crash Severity (輕微 / 中度 / 重大) */}
         {hasCrashSeverityToggle && (
           <div data-testid="s25-severity-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
               {t('crashSeverityLabel')}
             </div>
             <div className="flex flex-col gap-1 font-mono-tech text-[10px] min-w-0">
               {(
                 [
-                  ['minor', t('crashMinor'), 'var(--text)'],
+                  ['minor', t('crashMinor'), 'var(--accent)'],
                   ['moderate', t('crashModerate'), 'var(--ehmi)'],
                   ['severe', t('crashSevere'), 'var(--alert)'],
                 ] as const
@@ -1494,10 +1494,10 @@ export function SimulationStage({
                     aria-pressed={active}
                     onClick={() => handleSelectCrashSeverity(sevKey)}
                     style={active ? { color: accent } : undefined}
-                    className={`w-full px-2 py-1.5 border text-left leading-snug cursor-pointer transition-colors min-w-0 break-words ${
+                    className={`w-full px-2.5 py-1.5 rounded-lg text-left leading-snug cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                       active
-                        ? 'border-[var(--border-strong)] bg-[var(--surface)]'
-                        : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--bg)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]/60'
                     }`}
                   >
                     {active ? '● ' : '○ '}
@@ -1512,19 +1512,19 @@ export function SimulationStage({
         {/* Axis 3: Traffic & Parking Density (離峰車很少 / 尖峰車很多) */}
         {hasParkingDensityToggle && (
           <div data-testid="s39-density-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
               {t('densityModeLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
               <button
                 type="button"
                 data-testid="density-low"
                 aria-pressed={parkingDensity === 'low'}
                 onClick={() => handleSelectParkingDensity('low')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   parkingDensity === 'low'
-                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('densityLow')}
@@ -1534,10 +1534,10 @@ export function SimulationStage({
                 data-testid="density-high"
                 aria-pressed={parkingDensity === 'high'}
                 onClick={() => handleSelectParkingDensity('high')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   parkingDensity === 'high'
-                    ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('densityHigh')}
@@ -1549,19 +1549,19 @@ export function SimulationStage({
         {/* Axis 4: Opponent Attitude (對方配合 / 對方拒讓) */}
         {showOpponentMatrix && (
           <div data-testid="rail-opponent-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
               {t('opponentModeLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
               <button
                 type="button"
                 data-testid="rail-opponent-yielding"
                 aria-pressed={opponentMode === 'yielding'}
                 onClick={() => handleSelectOpponentMode('yielding')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   opponentMode === 'yielding'
-                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('opponentYieldingFull')}
@@ -1571,10 +1571,10 @@ export function SimulationStage({
                 data-testid="rail-opponent-non_yielding"
                 aria-pressed={opponentMode === 'non_yielding'}
                 onClick={() => handleSelectOpponentMode('non_yielding')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   opponentMode === 'non_yielding'
-                    ? 'border-[var(--alert)]/75 bg-[var(--surface)] text-[var(--alert)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--ehmi)]/15 text-[var(--ehmi)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('opponentNonYieldingFull')}
@@ -1586,19 +1586,19 @@ export function SimulationStage({
         {/* Axis 5: Workzone & Obstacle Scale (單側縮減 / 佔道嚴重) */}
         {showWorkzoneMatrix && (
           <div data-testid="workzone-scale-toggle" className="min-w-0">
-            <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1">
+            <div className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase mb-1.5">
               {t('workzoneScaleLabel')}
             </div>
-            <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[var(--bg)] font-mono-tech text-[10px] min-w-0">
               <button
                 type="button"
                 data-testid="workzone-single_side"
                 aria-pressed={workzoneScale === 'single_side'}
                 onClick={() => setWorkzoneScale('single_side')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   workzoneScale === 'single_side'
-                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('workzoneSingleSide')}
@@ -1608,10 +1608,10 @@ export function SimulationStage({
                 data-testid="workzone-severe_block"
                 aria-pressed={workzoneScale === 'severe_block'}
                 onClick={() => setWorkzoneScale('severe_block')}
-                className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                className={`px-1.5 py-1.5 rounded-md text-center leading-tight cursor-pointer transition-colors duration-150 min-w-0 break-words ${
                   workzoneScale === 'severe_block'
-                    ? 'border-[var(--alert)]/75 bg-[var(--surface)] text-[var(--alert)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--alert)]/15 text-[var(--alert)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                 }`}
               >
                 {t('workzoneSevereBlock')}
@@ -1701,11 +1701,11 @@ export function SimulationStage({
                 title={pid}
                 onClick={() => onChangePolicy(pid)}
                 className={`w-full ${
-                  isMobile ? 'min-h-[40px] py-2' : 'py-1'
-                } px-2 flex items-center justify-between text-left font-mono-tech text-[10.5px] leading-snug border transition-colors cursor-pointer min-w-0 ${
+                  isMobile ? 'min-h-[40px] py-2' : 'py-1.5'
+                } px-2.5 rounded-lg flex items-center justify-between text-left font-mono-tech text-[10.5px] leading-snug transition-colors duration-150 cursor-pointer min-w-0 ${
                   active
-                    ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
-                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text)]'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--bg)]/70'
                 }`}
               >
                 <span className="break-words">
@@ -1985,11 +1985,11 @@ export function SimulationStage({
         <div
           className={`relative flex ${
             isDesktopRail ? 'flex-row' : 'flex-col'
-          } border-y md:border border-[var(--border)] bg-[var(--surface)] ${
+          } rounded-none md:rounded-2xl border-y md:border border-[var(--border)] bg-[var(--surface)] ${
             isMobile
               ? 'h-[calc(100svh-196px)] min-h-[530px] max-h-[720px]'
               : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
-          } overflow-hidden`}
+          } overflow-hidden shadow-sm`}
         >
           {/* WebGL 1:1 Metric Canvas Viewport (decoupled unified low-fatigue dark slate canvas regardless of UI light/dark shell) */}
           <div
@@ -2013,10 +2013,10 @@ export function SimulationStage({
               onHoverEntity={handleHoverEntity}
             />
 
-            {/* Top-Left Minimal Monospace HUD */}
+            {/* Top-Left Minimal Monospace HUD (clean frosted pills, zero double boxes) */}
             <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[calc(100%-24px)]">
-              <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full">
-                <span>{code}</span>
+              <div className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] text-[var(--text)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full shadow-sm">
+                <span className="font-semibold">{code}</span>
                 <span className="opacity-35">|</span>
                 <span>{cameraMode.toUpperCase()}</span>
                 <span className="opacity-35">|</span>
@@ -2024,7 +2024,7 @@ export function SimulationStage({
               </div>
 
               {weatherText && (
-                <div className="px-2.5 py-1 bg-[var(--surface-elevated)] backdrop-blur-sm border border-[var(--border)] text-[var(--text-muted)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]">
+                <div className="px-2.5 py-1 rounded-lg bg-[var(--surface-elevated)] backdrop-blur-xl border border-[var(--border)] text-[var(--text-muted)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px] shadow-sm">
                   <span className="shrink-0">{t('railWeatherLabel')}</span>
                   <span className="opacity-35">|</span>
                   <span className="text-[var(--text)]">{weatherText}</span>
@@ -2252,14 +2252,14 @@ export function SimulationStage({
               </button>
             )}
 
-            {/* Two-Tier Floating Telemetry Playback Dock */}
+            {/* Two-Tier Floating Telemetry Playback Dock (Linear frosted glass, rounded-xl, single hairline border) */}
             <div
               data-testid="telemetry-scrubber-dock"
               className={`absolute ${
                 isMobile
                   ? 'bottom-[78px] w-[calc(100%-16px)] px-2.5 py-1.5'
-                  : 'bottom-3 w-[calc(100%-24px)] px-3.5 py-2'
-              } left-1/2 -translate-x-1/2 max-w-[820px] z-20 border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col gap-1.5 font-mono-tech text-[11px] shadow-lg`}
+                  : 'bottom-3 w-[calc(100%-24px)] px-4 py-2'
+              } left-1/2 -translate-x-1/2 max-w-[820px] z-20 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl flex flex-col gap-1.5 font-mono-tech text-[11px] shadow-lg`}
             >
               {/* Completion Status Pill floating directly above timeline (1.5s soft hold, REG-022 >= 14px gap) */}
               {completionHold && (
@@ -2434,7 +2434,7 @@ export function SimulationStage({
 
                 {/* Center Group: Speed + Slow-Mo Pill + 3-State Loop */}
                 <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 shrink-0">
-                  <div className="inline-flex items-center border border-[var(--border)] bg-[var(--surface)]">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)]">
                     {SPEEDS.map((s) => (
                       <button
                         key={s}
@@ -2443,10 +2443,10 @@ export function SimulationStage({
                         aria-pressed={speed === s}
                         onClick={() => setSpeed(s)}
                         className={`${
-                          isMobile ? 'min-h-[34px] px-1.5' : 'h-7 px-1.5'
-                        } inline-flex items-center justify-center transition-colors cursor-pointer ${
+                          isMobile ? 'min-h-[30px] px-1.5' : 'h-6 px-1.5'
+                        } rounded-md inline-flex items-center justify-center transition-colors duration-150 cursor-pointer tabular-nums ${
                           speed === s
-                            ? 'bg-[var(--bg)] text-[var(--text)]'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                             : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                         }`}
                       >
@@ -2460,10 +2460,10 @@ export function SimulationStage({
                     data-testid="toggle-auto-slowmo"
                     aria-pressed={autoSlowMo}
                     onClick={toggleAutoSlowMo}
-                    className={`${dockPillBtnClass} rounded-full border shrink-0 ${
+                    className={`${dockPillBtnClass} rounded-lg shrink-0 transition-colors duration-150 ${
                       autoSlowMo
-                        ? 'border-[var(--ehmi)]/60 bg-[var(--ehmi)]/12 text-[var(--ehmi)]'
-                        : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                        : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {autoSlowMo && inConflictNow
@@ -2476,12 +2476,12 @@ export function SimulationStage({
                     data-testid="loop-mode-toggle"
                     data-loop-mode={loopMode}
                     onClick={handleCycleLoopMode}
-                    className={`${dockPillBtnClass} border border-[var(--border)] shrink-0 ${
+                    className={`${dockPillBtnClass} rounded-lg shrink-0 transition-colors duration-150 ${
                       loopMode === 'conflict'
-                        ? 'text-[var(--ehmi)] border-[var(--ehmi)]/50'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                         : loopMode === 'once'
-                          ? 'text-[var(--text)]'
-                          : 'text-[var(--text-muted)] hover:text-[var(--text)]'
+                          ? 'bg-[var(--bg)] text-[var(--text)] font-medium'
+                          : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
                     }`}
                   >
                     {loopLabel}
@@ -2490,16 +2490,16 @@ export function SimulationStage({
 
                 {/* Right Group: Compact 3-Segment Camera Switch + [ Layers ▾ ] Upward Popover */}
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <div className="inline-flex items-center border border-[var(--border)] bg-[var(--surface)]">
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)]">
                     <button
                       type="button"
                       data-testid="camera-2d"
                       aria-pressed={cameraMode === '2d'}
                       title="2D (1)"
                       onClick={() => onChangeCameraMode('2d')}
-                      className={`${dockPillBtnClass} ${
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
                         cameraMode === '2d'
-                          ? 'bg-[var(--bg)] text-[var(--text)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -2511,9 +2511,9 @@ export function SimulationStage({
                       aria-pressed={cameraMode === '2.5d'}
                       title="2.5D (2)"
                       onClick={() => onChangeCameraMode('2.5d')}
-                      className={`${dockPillBtnClass} border-x border-[var(--border)] ${
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
                         cameraMode === '2.5d'
-                          ? 'bg-[var(--bg)] text-[var(--text)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -2525,9 +2525,9 @@ export function SimulationStage({
                       aria-pressed={cameraMode === 'fsd'}
                       title="FSD (3)"
                       onClick={() => onChangeCameraMode('fsd')}
-                      className={`${dockPillBtnClass} ${
+                      className={`${dockPillBtnClass} rounded-md transition-colors duration-150 ${
                         cameraMode === 'fsd'
-                          ? 'bg-[var(--bg)] text-[var(--text)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                           : 'text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
@@ -2543,10 +2543,10 @@ export function SimulationStage({
                       aria-expanded={layersOpen}
                       aria-haspopup="menu"
                       onClick={() => setLayersOpen((open) => !open)}
-                      className={`${dockPillBtnClass} border ${
+                      className={`${dockPillBtnClass} rounded-lg transition-colors duration-150 ${
                         layersOpen
-                          ? 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text)]'
-                          : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          : 'bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text)]'
                       }`}
                     >
                       {t('dockLayers')}
@@ -2694,7 +2694,7 @@ export function SimulationStage({
               data-testid="telemetry-rail"
               className={`${
                 tier === 'wide' ? 'w-[328px]' : 'w-[288px]'
-              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-md flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
+              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
             >
               {renderInspectorBody(true)}
             </aside>

@@ -301,7 +301,7 @@ export function App() {
           researchCount={catalog?.research_extension_count ?? 10}
           onJumpIndex={() => scrollToSelector('#index')}
           onJumpStage={() => scrollToSelector('#stage')}
-          onOpenCommandPalette={() => setCmdOpen(true)}
+          onSelectScenario={handleSelectScenario}
         />
 
         <ScenarioIndex

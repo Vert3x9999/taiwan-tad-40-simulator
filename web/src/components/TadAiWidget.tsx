@@ -381,7 +381,7 @@ export function TadAiWidget({
         <div
           data-testid="tad-ai-panel"
           data-lenis-prevent
-          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-xl flex flex-col border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md text-[var(--text)] shadow-xl overflow-hidden"
+          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-2xl flex flex-col border border-[var(--border)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] shadow-xl overflow-hidden"
         >
           {/* Header: clean title + status dot + tiny gear icon (Colab settings strictly collapsed by default) */}
           <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5">
@@ -409,10 +409,10 @@ export function TadAiWidget({
                   aria-label={t('aiComputeSettingsAria')}
                   title={t('aiComputeSettingsBtn')}
                   onClick={() => setSettingsOpen((prev) => !prev)}
-                  className={`w-7 h-7 inline-flex items-center justify-center rounded border cursor-pointer transition-colors duration-150 ${
+                  className={`w-7 h-7 inline-flex items-center justify-center rounded-lg cursor-pointer transition-colors duration-150 ${
                     settingsOpen
-                      ? 'border-[var(--ehmi)] text-[var(--ehmi)] bg-[var(--surface)]'
-                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
                   }`}
                 >
                   <Settings className="w-3.5 h-3.5" />
@@ -422,7 +422,7 @@ export function TadAiWidget({
                   data-testid="tad-ai-close"
                   aria-label={t('aiCloseAria')}
                   onClick={() => setOpen(false)}
-                  className="w-7 h-7 inline-flex items-center justify-center rounded border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors duration-150"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] cursor-pointer transition-colors duration-150"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -725,8 +725,8 @@ export function TadAiWidget({
         }}
         className={`pointer-events-auto group relative w-[46px] h-[46px] rounded-full border flex items-center justify-center cursor-pointer transition-colors duration-150 shadow-md ${
           open
-            ? 'border-[var(--ehmi)] bg-[var(--surface)] text-[var(--ehmi)]'
-            : 'border-[var(--border-strong)] bg-[var(--surface)]/95 backdrop-blur-sm text-[var(--text)] hover:border-[var(--ehmi)] hover:text-[var(--ehmi)]'
+            ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+            : 'border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-xl text-[var(--text)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
         }`}
       >
         {open ? <X className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
