@@ -112,10 +112,10 @@ Mandatory rules:
 
 function resolveColabTimeoutMs(reqOverride?: number, isServerDefault = false): number {
   const envRaw = Number.parseInt(process.env.COLAB_TIMEOUT_MS || '', 10);
-  const defaultMs = isServerDefault ? 8000 : 18000;
+  const defaultMs = isServerDefault ? 4000 : 18000;
   const base = Number.isFinite(envRaw) ? envRaw : defaultMs;
   const chosen = typeof reqOverride === 'number' && Number.isFinite(reqOverride) ? reqOverride : base;
-  return Math.max(3000, Math.min(45000, Math.round(chosen)));
+  return Math.max(2500, Math.min(45000, Math.round(chosen)));
 }
 
 function isColabPageUrl(raw?: string): boolean {
@@ -675,13 +675,18 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       });
       return;
     }
+    const fallbackMode: ComputeMode = hasCloudApiKey ? 'cloud_api' : 'local_kb';
+    const fallbackModel = hasCloudApiKey ? primaryCloudModel : 'Built-in KB';
+
     if (!validColabEndpoint) {
       const isNotebook = isColabPageUrl(rawEndpoint);
       const reason: FallbackReason = isNotebook ? 'colab_notebook_url' : 'invalid_https';
       res.status(200).json({
         ok: true,
         reachable: false,
-        mode: 'local_kb' as ComputeMode,
+        channel: fallbackChannel,
+        mode: fallbackMode,
+        model: fallbackModel,
         fallback_reason: reason,
         message: isNotebook
           ? locale === 'en'
@@ -698,12 +703,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     try {
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (colabToken) headers.Authorization = `Bearer ${colabToken}`;
-      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, 8000);
+      const hRes = await fetchWithTimeout(`${validColabEndpoint}/health`, { method: 'GET', headers }, usingFrontendOverride ? 8000 : 4000);
       const latencyMs = Date.now() - t0;
       const contentType = (hRes.headers.get('content-type') || '').toLowerCase();
       const rawBody = await hRes.text();
 
-      const fallbackMode: ComputeMode = hasCloudApiKey ? 'cloud_api' : 'local_kb';
       if (!hRes.ok) {
         const reason: FallbackReason = `http_${hRes.status}`;
         res.status(200).json({
@@ -711,7 +715,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           reachable: false,
           channel: fallbackChannel,
           mode: fallbackMode,
-          model: hasCloudApiKey ? primaryCloudModel : 'Built-in KB',
+          model: fallbackModel,
           latencyMs,
           fallback_reason: reason,
           message:
@@ -730,7 +734,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         res.status(200).json({
           ok: true,
           reachable: false,
-          mode: 'local_kb' as ComputeMode,
+          channel: fallbackChannel,
+          mode: fallbackMode,
+          model: fallbackModel,
           latencyMs,
           fallback_reason: 'html_response' as FallbackReason,
           message:
@@ -755,7 +761,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         res.status(200).json({
           ok: true,
           reachable: false,
-          mode: 'local_kb' as ComputeMode,
+          channel: fallbackChannel,
+          mode: fallbackMode,
+          model: fallbackModel,
           latencyMs,
           fallback_reason: 'schema_mismatch' as FallbackReason,
           message:
@@ -776,7 +784,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         res.status(200).json({
           ok: true,
           reachable: false,
-          mode: 'local_kb' as ComputeMode,
+          channel: fallbackChannel,
+          mode: fallbackMode,
+          model: fallbackModel,
           latencyMs,
           fallback_reason: 'schema_mismatch' as FallbackReason,
           message:
@@ -945,10 +955,9 @@ export default async function handler(req: VercelReq, res: VercelRes) {
           cloudModel = gemRes.model;
           provider = 'gemini-api';
         } else {
-          if (!fallbackReason || fallbackReason === 'no_colab_endpoint') {
-            fallbackReason = gemRes.reason;
-            fallbackDetail = gemRes.detail;
-          }
+          // Never swallow Gemini failure behind an earlier Colab failure
+          fallbackReason = gemRes.reason;
+          fallbackDetail = gemRes.detail;
           console.warn('[TAD_GEMINI_FALLBACK]', gemRes.reason, gemRes.detail);
         }
       }
