@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T01:21:27.196Z",
+  "generated_at": "2026-12-28T02:28:06.607Z",
   "base_url": "http://127.0.0.1:4173",
   "target_codes": [
     "S01",
@@ -81,15 +81,21 @@
       "tip": {
         "left": 827,
         "right": 1055,
-        "top": 455.828125,
-        "bottom": 566.828125
+        "top": 464.90625,
+        "bottom": 575.90625
       },
       "canvasRight": 1079
     },
     "fsdClearance": {
-      "dockTop": 783.828125,
-      "egoRearPy": 733.6977522718669,
+      "dockTop": 792.90625,
+      "egoRearPy": 742.7758772718669,
       "clearancePx": 50.1
+    },
+    "highwaySubcategories": {
+      "exit_queue_spillback": 1,
+      "crash_lane_closure": 1,
+      "stop_and_go_wave": 1,
+      "ramp_metering_merge": 1
     },
     "enCjk": {
       "count": 0,
@@ -332,8 +338,8 @@
       "warnings": []
     },
     "S14": {
-      "midSec": 5.8,
-      "durationSec": 12.8,
+      "midSec": 6.2,
+      "durationSec": 13.8,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
@@ -350,8 +356,8 @@
       "warnings": []
     },
     "S15": {
-      "midSec": 6.6,
-      "durationSec": 14.7,
+      "midSec": 6,
+      "durationSec": 13.3,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
@@ -440,8 +446,8 @@
       "warnings": []
     },
     "S20": {
-      "midSec": 16.5,
-      "durationSec": 36.7,
+      "midSec": 16.2,
+      "durationSec": 36.1,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
@@ -692,8 +698,8 @@
       "warnings": []
     },
     "S34": {
-      "midSec": 7.7,
-      "durationSec": 17,
+      "midSec": 7.5,
+      "durationSec": 16.6,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,

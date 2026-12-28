@@ -1628,14 +1628,14 @@ export function SimulationStage({
       data-testid="stage-section"
       data-scenario-code={code}
       data-camera-mode={cameraMode}
-      className="w-full max-w-full overflow-x-hidden pt-6 pb-12 md:pt-8 md:pb-20 lg:pt-10 lg:pb-24 border-b border-[var(--border)]"
+      className="w-full max-w-full overflow-x-hidden scroll-mt-16 pt-8 pb-12 md:pt-10 md:pb-20 lg:pt-12 lg:pb-24 border-b border-[var(--border)]"
     >
       {/* Stage Top Header */}
       <div
         data-testid="stage-header"
-        className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mb-3.5 md:mb-4 flex flex-wrap items-end justify-between gap-2 md:gap-4"
+        className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mb-3.5 md:mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2.5"
       >
-        <div className="min-w-0 flex-1 basis-[260px]">
+        <div className="min-w-0 flex-1 basis-[280px] pr-1">
           <div className="font-mono-tech text-[11px] tracking-[0.14em] text-[var(--text-muted)] uppercase flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>{t('stageEyebrow')}</span>
             <span className="opacity-40">/</span>
@@ -1648,8 +1648,28 @@ export function SimulationStage({
                 </span>
               </>
             )}
+            {scenario?.highway_subcategory && (
+              <>
+                <span className="opacity-40">/</span>
+                <span
+                  data-testid="stage-highway-sub-badge"
+                  className="text-[var(--ehmi)] border border-[var(--border-strong)] px-1.5 py-0.5 text-[10px]"
+                >
+                  {scenario.highway_subcategory === 'exit_queue_spillback'
+                    ? t('hwSubExitQueue')
+                    : scenario.highway_subcategory === 'crash_lane_closure'
+                      ? t('hwSubCrashClosure')
+                      : scenario.highway_subcategory === 'stop_and_go_wave'
+                        ? t('hwSubStopAndGo')
+                        : t('hwSubRampMeter')}
+                </span>
+              </>
+            )}
           </div>
-          <h2 className="font-display text-[clamp(1.35rem,2.6vw,2.3rem)] text-[var(--text)] mt-1.5 md:mt-2 break-words">
+          <h2
+            title={scenarioTitle}
+            className="font-display text-[clamp(1.2rem,2.3vw,2.1rem)] leading-[1.28] text-[var(--text)] mt-1.5 md:mt-2 break-words"
+          >
             {scenarioTitle}
           </h2>
         </div>

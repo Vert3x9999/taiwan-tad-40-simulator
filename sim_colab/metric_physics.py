@@ -415,18 +415,24 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "Legislative Yuan Brief: Unsignalized Junctions and Old-Town Roundabout Safety",
     },
     "S14": {
-        "blueprint_id": "expressway_short_ramp",
+        "blueprint_id": "ramp_metering_workzone_merge",
+        "highway_subcategory": "ramp_metering_merge",
         "time_of_day": "dusk_rush", "weather": "windy_gust",
-        "name_en": "Elevated Urban Expressway Short Acceleration Ramp Merge",
-        "description_en": "A compressed elevated expressway on-ramp flanked by sound walls and gusting crosswinds requires brisk cooperative speed matching into dense mainline traffic.",
-        "source_title_en": "Economic Daily News (UDN): Taipei-Kaohsiung Routes Cover Urban Expressways",
+        "name": "匝道交維切換與儀控匯流（導流錐改道與綠燈釋放節奏）",
+        "description": "參考國道工程交維改道與匝道儀控實務：右側加速匝道布設導流錐縮減與儀控號誌節奏，EGO 依紅轉綠節拍起步並匹配主線錯落車流波浪安全匯入。",
+        "name_en": "Ramp Work-Zone Reconfiguration & Metering Merge",
+        "description_en": "Freeway ramp work-zone cone channelization and ramp-metering cadence: EGO releases on the green meter pulse and matches staggered mainline wave speeds along a 3.00 m right shoulder.",
+        "source_title_en": "Freeway Bureau / Economic Daily: Ramp Work-Zone Traffic Control & Metering",
     },
     "S15": {
-        "blueprint_id": "freeway_interchange_weave",
+        "blueprint_id": "fengshan_exit_queue_spillback",
+        "highway_subcategory": "exit_queue_spillback",
         "time_of_day": "dusk_rush", "weather": "heavy_downpour",
-        "name_en": "National Freeway 1/3 System Interchange Downpour Weave",
-        "description_en": "Heavy rain across a 3-lane 3.65 m freeway mainline, 3.00 m shoulder, and hatched gore tests high-speed ramp weaving alongside semi-trucks.",
-        "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
+        "name": "下交流道排隊回堵（鳳山／台 88 風格主線溢流與防插隊）",
+        "description": "參考國道1號鳳山／台88系統下交流道尖峰回堵新聞：外側出口車陣溢流至主線並產生尾端連鎖煞車波，EGO 提早向左變道避開回堵同時防範鄰線強行插隊。",
+        "name_en": "Freeway Exit Queue Spillback (Fengshan / Prov. 88 Style)",
+        "description_en": "Inspired by Freeway 1 Fengshan / Prov. 88 exit spillback: a slow outer-lane exit queue cascades brake waves upstream while EGO executes an early left lane change and guards against late cut-ins.",
+        "source_title_en": "CNA / Freeway Bureau: National Freeway 1 Fengshan & Prov. 88 Exit Queue Congestion",
     },
     "S16": {
         "blueprint_id": "hillside_8pct_skew_junction",
@@ -460,11 +466,12 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
     },
     "S20": {
         "blueprint_id": "freeway_stop_and_go_jam",
+        "highway_subcategory": "stop_and_go_wave",
         "time_of_day": "noon_harsh", "weather": "humid_haze",
-        "name": "國道三線塞車走走停停連鎖煞車與交流道出口插隊",
-        "description": "國道三線主線尖峰低速 Stop-and-Go 塞車引發連鎖煞車波，同時鄰線車輛於交流道出口槽化線前強行向右插隊切入。",
-        "name_en": "Freeway 3-Lane Stop-and-Go Traffic Jam & Exit Ramp Cut-In",
-        "description_en": "Dense 3-lane freeway stop-and-go congestion triggers cascading brake-light waves while an adjacent SUV executes a last-second cut-in toward the exit ramp ahead of the hatched gore.",
+        "name": "國道三線塞車走走停停連鎖煞車波浪與出口插隊",
+        "description": "國道三線主線各車道呈現錯落加減速 Stop-and-Go 煞車波浪，並配備最右側 3.00m 路肩，同時鄰線休旅車於交流道出口槽化線前強行向右插隊切入。",
+        "name_en": "3-Lane Freeway Stop-and-Go Brake Waves & Exit Cut-In",
+        "description_en": "Asynchronous stop-and-go shockwaves ripple brake lights across all 3 freeway lanes beside a 3.00 m right shoulder while an adjacent SUV executes a last-second exit cut-in.",
         "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
     },
     "S21": {
@@ -572,13 +579,14 @@ SCENARIO_SPECS: Dict[str, Dict[str, Any]] = {
         "source_title_en": "Legislative Yuan Brief: Narrow-Passage Right-of-Way and Unsignalized Safety",
     },
     "S34": {
-        "blueprint_id": "mobile_workzone_arrow_truck",
+        "blueprint_id": "freeway_crash_closure_diversion",
+        "highway_subcategory": "crash_lane_closure",
         "time_of_day": "dusk_rush", "weather": "humid_haze",
-        "name": "移動式工程防撞車、箭頭板與車道驟縮閃避變道",
-        "description": "研究延伸突發情境（市集合併後補位）：快車道／幹道前方出現緩慢移動之施工防撞工程車與閃光箭頭板，迫使 EGO 提早辨識、打左方向燈禮讓中線車流並平順切道繞過。",
-        "name_en": "Mobile Workzone Crash-Attenuator Truck & Sudden Lane-Drop Bypass",
-        "description_en": "Sudden-incident stress test: a slow-moving mobile workzone truck with flashing arrow board closes the outer lane dynamically, forcing EGO to signal left and merge smoothly around adjacent traffic.",
-        "source_title_en": "MOTC IOT: Dynamic Workzone Attenuator Truck & AV Lane-Drop Safety Study",
+        "name": "國道事故占用回堵與封道改道（防撞箭頭車與強制分流）",
+        "description": "參考國道外側事故回堵新聞：雙事故車與防撞箭頭車搭配漸變導流錐封閉外側車道，含最右側 3.00m 路肩，迫使上游回堵車流提早打燈並強制分流切入中線。",
+        "name_en": "Freeway Crash Lane Closure, Queue Spillback & Forced Diversion",
+        "description_en": "Inspired by Taiwan freeway crash queue closures: two crashed vehicles, an arrow attenuator truck, and taper cones close the outer lane beside a 3.00 m right shoulder, forcing upstream left diversion.",
+        "source_title_en": "CNA / Freeway Bureau: National Freeway Crash Lane Closure & Traffic Diversion",
     },
     "S35": {
         "blueprint_id": "underground_garage_ramp",
@@ -2091,12 +2099,12 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         }
         return geom, actors, meta_ctx
 
-    if bp_id == "expressway_short_ramp":
-        lw = float(dims["roads"]["expressway"]["lane_width"])  # 3.50
-        sw = 2.50
-        rw = 3.50
+    if bp_id in ("expressway_short_ramp", "ramp_metering_workzone_merge"):
+        lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
+        sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00 (outermost right shoulder!)
+        rw = float(dims["roads"]["freeway"]["accel_ramp_width"])  # 3.65
         n_main = 2
-    else:  # freeway_interchange_weave (S15)
+    else:  # legacy freeway_interchange_weave
         lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
         sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
         rw = float(dims["roads"]["freeway"]["accel_ramp_width"])  # 3.65
@@ -2108,7 +2116,7 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
 
     mainline = box(-38.0, 0.0, 38.0, top_y)
     south_shoulder_east = box(18.0, -sw, 38.0, 0.0)
-    ramp_end_x = 20.0 if bp_id == "expressway_short_ramp" else 25.0
+    ramp_end_x = 20.0 if bp_id in ("expressway_short_ramp", "ramp_metering_workzone_merge") else 25.0
     accel_lane = Polygon([
         (-7.5, 0.0), (ramp_end_x, 0.0), (ramp_end_x + 7.0, 0.0), (ramp_end_x - 1.0, -rw - 0.15), (-7.5, -rw - 0.15)
     ])
@@ -2153,7 +2161,7 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
             make_prop("SOUND_3", "sound_wall", 28.0, wall_y, dims, 0.0, "acoustic"),
             make_prop("JB_1", "jersey_barrier", 29.0, -sw - 0.65, dims, 0.0, "concrete"),
         ])
-    elif bp_id == "expressway_short_ramp":
+    elif bp_id in ("expressway_short_ramp", "ramp_metering_workzone_merge"):
         static_props.extend([
             make_prop("SOUND_1", "sound_wall", -20.0, wall_y, dims, 0.0, "acoustic"),
             make_prop("SOUND_2", "sound_wall", 0.0, wall_y, dims, 0.0, "acoustic"),
@@ -2161,6 +2169,13 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
             make_prop("JB_1", "jersey_barrier", 27.5, -sw - 0.65, dims, 0.0, "concrete"),
             make_prop("JB_2", "jersey_barrier", 32.5, -sw - 0.65, dims, 0.0, "concrete"),
         ])
+        if bp_id == "ramp_metering_workzone_merge":
+            # Work-zone traffic-control channelizing cones neatly flanking the gore/ramp inner border (zero vehicle clash!)
+            for idx_c, (cx_c, cy_c) in enumerate([
+                (-26.0, -4.60), (-21.0, -3.45), (-16.0, -2.30), (-11.8, -1.15), (-8.5, -0.30),
+            ], 1):
+                static_props.append(make_prop(f"CONE_RM{idx_c}", "cone", cx_c, cy_c, dims, 0.0, "safety_orange"))
+            static_props.append(make_prop("ARROW_RM1", "arrow_board", -29.5, -5.60, dims, 0.24, "amber"))
     else:  # freeway_interchange_weave (S15)
         static_props.extend([
             make_prop("GR_1", "guardrail", -22.0, wall_y, dims, 0.0, "galvanized"),
@@ -2200,10 +2215,24 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         {"p1": [6.0, -rw], "p2": [6.0, 0.0], "label": f"{rw:.2f} m 加速匝道", "label_en": f"{rw:.2f} m accel ramp"},
     ]
 
-    gantry_x = 8.5 if bp_id == "freeway_interchange_weave" else 6.0
+    gantry_x = 8.5 if bp_id == "freeway_interchange_weave" else 12.0 if bp_id == "ramp_metering_workzone_merge" else 6.0
     # Compute exact outer Y extent near gantry_x so BOTH steel towers clear drivable & gore by >= 1.45m
     local_min_y = min(float(p[1]) for p in poly_to_coords(drivable) if abs(float(p[0]) - gantry_x) <= 12.0)
     gantry_posts = [[gantry_x, r2(top_y + 1.45)], [gantry_x, r2(local_min_y - 1.45)]]
+
+    meta_out: Dict[str, Any] = {
+        "blueprint_id": bp_id,
+        "clear_width_m": r2(lw * n_main),
+        "lane_width_m": lw,
+        "shoulder_width_m": sw,
+        "shoulder_side": "right",
+        "gantry_x": gantry_x,
+        "gantry_posts": gantry_posts,
+    }
+    if bp_id == "ramp_metering_workzone_merge":
+        meta_out["highway_subcategory"] = "ramp_metering_merge"
+        meta_out["ramp_meter_pos"] = [-18.5, -8.85]
+        meta_out["ramp_meter_green_s"] = 4.2
 
     geom = {
         "bounds": bounds,
@@ -2216,25 +2245,17 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         "markings": markings,
         "static_props": static_props,
         "meter_annotations": meter_annotations,
-        "metadata": {
-            "blueprint_id": bp_id,
-            "clear_width_m": r2(lw * n_main),
-            "lane_width_m": lw,
-            "shoulder_width_m": sw,
-            "shoulder_side": "right",
-            "gantry_x": gantry_x,
-            "gantry_posts": gantry_posts,
-        },
+        "metadata": meta_out,
     }
 
-    if bp_id == "expressway_short_ramp":
+    if bp_id in ("expressway_short_ramp", "ramp_metering_workzone_merge"):
         actors = [
-            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.1, s_init=1.0, v_init=5.3, priority=2, stop_s=35.0, turn_signal_window=(25.0, 54.0, -1)),
-            ActorSpec("VEH_1", "taxi", "human", "高架主線計程車", "Expressway Mainline Taxi", SplinePath(l2_pts), 6.4, s_init=25.0, v_init=6.1, priority=1),
-            ActorSpec("VEH_2", "sedan", "human", "主線匯流競合轎車", "Mainline Merge Rival Sedan", SplinePath(l2_pts), 6.0, s_init=13.5, v_init=5.8, priority=1),
-            ActorSpec("WT_1", "work_truck", "truck", "高架小貨車", "Expressway Utility Truck", SplinePath(l2_pts), 5.6, s_init=2.0, v_init=5.4, priority=1, start_delay=1.0),
-            ActorSpec("VEH_3", "suv", "human", "內線快車休旅", "Inner-Lane Fast SUV", SplinePath(l1_pts), 7.5, s_init=16.0, v_init=7.2, priority=1),
-            ActorSpec("VEH_4", "sedan", "human", "內線快車轎車", "Inner-Lane Fast Sedan", SplinePath(l1_pts), 7.3, s_init=2.0, v_init=7.0, priority=1),
+            ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.2, s_init=1.0, v_init=4.4, priority=2, stop_s=15.0 if bp_id == "ramp_metering_workzone_merge" else 35.0, turn_signal_window=(25.0, 56.0, -1)),
+            ActorSpec("VEH_1", "taxi", "human", "高架主線計程車", "Expressway Mainline Taxi", SplinePath(l2_pts), 6.2, s_init=25.0, v_init=5.8, priority=1),
+            ActorSpec("VEH_2", "sedan", "human", "主線匯流競合轎車", "Mainline Merge Rival Sedan", SplinePath(l2_pts), 5.9, s_init=13.5, v_init=5.5, priority=1),
+            ActorSpec("WT_1", "work_truck", "truck", "交維護航工程車", "Work-Zone Utility Truck", SplinePath(l2_pts), 5.5, s_init=2.0, v_init=5.1, priority=1, start_delay=1.2),
+            ActorSpec("VEH_3", "suv", "human", "內線快車休旅", "Inner-Lane Fast SUV", SplinePath(l1_pts), 7.4, s_init=16.0, v_init=7.0, priority=1),
+            ActorSpec("VEH_4", "sedan", "human", "內線快車轎車", "Inner-Lane Fast Sedan", SplinePath(l1_pts), 7.2, s_init=2.0, v_init=6.8, priority=1),
         ]
     else:  # freeway_interchange_weave (S15)
         l0_pts = make_line_pts((-32.5, lw * 2.5), (33.0, lw * 2.5), 110)
@@ -3610,6 +3631,10 @@ def build_scenario_scene(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[D
         return p3b.build_hillside_8pct_skew_junction(code, dims, _this_mod)
     if bp_id == "freeway_stop_and_go_jam":
         return p3b.build_freeway_stop_and_go_jam(code, dims, _this_mod)
+    if bp_id == "fengshan_exit_queue_spillback":
+        return p3b.build_fengshan_exit_queue_spillback(code, dims, _this_mod)
+    if bp_id == "freeway_crash_closure_diversion":
+        return p3b.build_freeway_crash_closure_diversion(code, dims, _this_mod)
     if bp_id == "road_crash_incident_bypass":
         return p3b.build_road_crash_incident_bypass(code, dims, _this_mod)
     if bp_id == "night_market_barricade_dropoff":
@@ -3635,7 +3660,7 @@ def build_scenario_scene(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[D
         return build_asymmetric_roundabout_tw(code, dims)
     if bp_id == "asymmetric_flash_junction_tw":
         return build_asymmetric_flash_junction_tw(code, dims)
-    if bp_id in ("freeway_tunnel_portal", "expressway_short_ramp", "freeway_interchange_weave"):
+    if bp_id in ("freeway_tunnel_portal", "expressway_short_ramp", "freeway_interchange_weave", "ramp_metering_workzone_merge"):
         return build_freeway_variant(code, bp_id, dims)
     if bp_id == "mountain_fog_blind_curve":
         return build_mountain_fog_curve(code, dims)
@@ -4406,13 +4431,42 @@ def simulate_policy(
                 v_des = a.v_des * speed_weather_scale * (ego_v_scale if a.id == "EGO" else 1.0)
                 if a.type == "micro_ebike":
                     v_des = min(v_des, MICRO_EBIKE_MAX_SPEED_MPS - 0.15)
-                # S20 Freeway Stop-and-Go realistic cascading braking wave
-                if bp_id == "freeway_stop_and_go_jam" and a.id in ("VEH_LEAD", "VEH_MID1", "TRUCK_1"):
-                    wave = math.sin(t * 0.65 + (0.0 if a.id == "VEH_LEAD" else 1.2))
-                    if wave < -0.35:
+                # Highway staggered multi-lane shockwave & cascading brake-light rhythm (prevents rigid uniform convoys!)
+                if bp_id == "freeway_stop_and_go_jam":
+                    if a.id == "VEH_LEAD":
+                        wave = math.sin(t * 0.62)
+                        v_des = 0.0 if wave < -0.35 else (min(v_des, 1.25) if wave < 0.20 else v_des * 1.15)
+                    elif a.id == "VEH_MID1":
+                        wave = math.sin(t * 0.74 + 1.65)
+                        v_des = 0.35 if wave < -0.38 else (min(v_des, 1.55) if wave < 0.25 else v_des * 1.18)
+                    elif a.id == "TRUCK_1":
+                        wave = math.sin(t * 0.84 + 3.15)
+                        v_des = 0.45 if wave < -0.35 else (min(v_des, 1.70) if wave < 0.20 else v_des * 1.12)
+                    elif a.id in ("VEH_REAR", "VEH_IN2"):
+                        ph = 0.55 if a.id == "VEH_REAR" else 3.70
+                        v_des *= (0.76 + 0.32 * math.sin(t * 0.68 + ph))
+                elif bp_id == "fengshan_exit_queue_spillback":
+                    if a.id in ("Q_EXIT_1", "Q_EXIT_2", "Q_EXIT_3", "Q_EXIT_4"):
+                        q_ph = {"Q_EXIT_1": 0.0, "Q_EXIT_2": 0.75, "Q_EXIT_3": 1.50, "Q_EXIT_4": 2.25}[a.id]
+                        wave = math.sin(t * 0.85 + q_ph)
+                        v_des = 0.65 if wave < -0.45 else (min(v_des, 1.45) if wave < 0.10 else v_des * 1.18)
+                    elif a.id in ("VEH_MID1", "VEH_IN1", "VEH_IN2"):
+                        m_ph = {"VEH_MID1": 0.9, "VEH_IN1": 2.1, "VEH_IN2": 3.2}[a.id]
+                        v_des *= (0.82 + 0.22 * math.sin(t * 0.66 + m_ph))
+                elif bp_id == "freeway_crash_closure_diversion":
+                    if a.id == "Q_DIV_1":
+                        wave = math.sin(t * 0.82 + 0.4)
+                        v_des = min(v_des, 1.65) if (t < 4.2 or wave < -0.45) else v_des * 1.12
+                    elif a.id in ("VEH_MID1", "VEH_MID2", "VEH_IN1", "TRUCK_IN"):
+                        c_ph = {"VEH_MID1": 0.5, "VEH_MID2": 1.8, "VEH_IN1": 2.9, "TRUCK_IN": 4.0}[a.id]
+                        v_des *= (0.78 + 0.26 * math.sin(t * 0.72 + c_ph))
+                elif bp_id == "ramp_metering_workzone_merge":
+                    if a.id == "EGO" and t < 4.2 and s >= 12.0 and s <= 17.0:
+                        # Ramp-metering red pulse hold -> releases cleanly on green at t = 4.2s!
                         v_des = 0.0
-                    elif wave < 0.25:
-                        v_des = min(v_des, 1.35)
+                    elif a.id in ("VEH_1", "VEH_2", "WT_1", "VEH_3", "VEH_4"):
+                        r_ph = {"VEH_1": 0.0, "VEH_2": 1.1, "WT_1": 2.1, "VEH_3": 2.8, "VEH_4": 3.8}[a.id]
+                        v_des *= (0.78 + 0.26 * math.sin(t * 0.76 + r_ph))
                 wants_stop_hold = False
                 eff_stop_s = a.stop_s
                 if a.id == "EGO":
@@ -5349,6 +5403,8 @@ def generate_all_40() -> None:
         sc["fingerprint"] = fingerprint
         sc["road_spec"] = meta_ctx["road_spec"]
         sc["road_width_spec"] = rw_spec
+        if "highway_subcategory" in spec:
+            sc["highway_subcategory"] = spec["highway_subcategory"]
         if "opponent_modes" in spec:
             sc["opponent_modes"] = spec["opponent_modes"]
             sc["opponent_mode"] = "non_yielding"
@@ -5600,6 +5656,8 @@ def generate_all_40() -> None:
             "end_state": sc["end_state"],
             "timeline_milestones": sc["timeline_milestones"],
         }
+        if sc.get("highway_subcategory"):
+            idx_item["highway_subcategory"] = sc["highway_subcategory"]
         if sc.get("opponent_modes"):
             idx_item["opponent_modes"] = sc["opponent_modes"]
             idx_item["opponent_mode"] = "non_yielding"

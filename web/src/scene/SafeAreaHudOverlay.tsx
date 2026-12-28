@@ -30,11 +30,11 @@ const LABEL_GAP = 6;
 const DEFAULT_LABEL_HEIGHT = 22;
 
 function estimateLabelWidth(text: string, maxW: number): number {
-  let w = 14; // horizontal padding + left tick
+  let w = 22; // generous horizontal padding + left border + letter-spacing margin (prevents right-edge clipping before first measure!)
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
-    // CJK full-width vs ASCII monospace 11px
-    w += code > 0x2e80 ? 11.6 : 6.9;
+    // Conservative CJK full-width vs ASCII monospace 11px width
+    w += code > 0x2e80 ? 12.6 : 7.4;
   }
   return Math.min(Math.ceil(w), maxW);
 }
@@ -74,7 +74,8 @@ function solveHudLayout(
     return [];
   }
 
-  const maxLabelW = Math.max(64, containerW - safeInset * 2);
+  const safeRight = Math.max(safeInset, 28);
+  const maxLabelW = Math.max(64, containerW - safeInset - safeRight);
   // Keep clear of the upgraded 2-row Telemetry Scrubber Dock while always honoring >= safeInset
   const bottomMargin = containerH >= 420 ? Math.max(safeInset, 108) : safeInset;
   const maxBottomY = Math.max(safeInset + DEFAULT_LABEL_HEIGHT, containerH - bottomMargin);
@@ -98,13 +99,13 @@ function solveHudLayout(
     const sizeKey = `${ann.id}::${ann.text}`;
     const measured = measuredSizes.get(sizeKey);
     const w = Math.min(
-      measured ? Math.ceil(measured.w) : estimateLabelWidth(ann.text, maxLabelW),
+      measured ? Math.ceil(measured.w) + 2 : estimateLabelWidth(ann.text, maxLabelW),
       maxLabelW
     );
     const h = measured ? Math.ceil(measured.h) : DEFAULT_LABEL_HEIGHT;
 
     const minX = safeInset;
-    const maxX = Math.max(safeInset, containerW - safeInset - w);
+    const maxX = Math.max(safeInset, containerW - safeRight - w);
     const minY = safeInset;
     const maxY = Math.max(safeInset, maxBottomY - h);
 
@@ -167,7 +168,7 @@ function solveHudLayout(
   if (items.length === 0) return [];
 
   const clampItem = (it: BoxLayout, allowFullBottom = false) => {
-    const maxX = Math.max(safeInset, containerW - safeInset - it.w);
+    const maxX = Math.max(safeInset, containerW - safeRight - it.w);
     const hardMaxY = Math.max(safeInset, containerH - safeInset - it.h);
     const softMaxY = Math.max(safeInset, maxBottomY - it.h);
     const maxY = allowFullBottom ? hardMaxY : softMaxY;
@@ -283,8 +284,8 @@ function solveHudLayout(
       tries++;
     }
 
-    // Final hard safe-area clamp (strictly >= safeInset from all 4 edges)
-    cur.x = Math.round(clamp(cur.x, safeInset, Math.max(safeInset, containerW - safeInset - cur.w)));
+    // Final hard safe-area clamp (strictly >= safeInset/safeRight from all 4 edges so right-edge rulers NEVER clip)
+    cur.x = Math.round(clamp(cur.x, safeInset, Math.max(safeInset, containerW - safeRight - cur.w)));
     cur.y = Math.round(clamp(cur.y, safeInset, Math.max(safeInset, containerH - safeInset - cur.h)));
 
     // Only keep if strictly non-overlapping with already placed labels
@@ -335,7 +336,16 @@ export function SafeAreaHudOverlay({
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
+    // Re-measure labels once webfonts settle (prevents CJK fallback -> Noto Sans TC width jump clipping)
+    const fontsApi = typeof document !== 'undefined' ? document.fonts : undefined;
+    let alive = true;
+    fontsApi?.ready.then(() => {
+      if (alive) setMeasureVersion((v) => v + 1);
+    });
+    return () => {
+      alive = false;
+      ro.disconnect();
+    };
   }, []);
 
   const layouts = useMemo(() => {
@@ -446,7 +456,7 @@ export function SafeAreaHudOverlay({
               style={{
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
                 opacity: item.edgeOpacity,
-                maxWidth: Math.max(64, size.w - safeInset * 2),
+                maxWidth: Math.max(64, size.w - item.x - safeInset),
                 color: 'var(--text)',
                 backgroundColor: isLight
                   ? 'rgba(247, 246, 242, 0.82)'

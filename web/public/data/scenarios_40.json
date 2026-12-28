@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0.0",
   "project": "taiwan-alley-social-nav-ehmi-bench",
-  "updated_at": "2026-12-28T09:03:18+08:00",
+  "updated_at": "2026-12-28T10:25:42+08:00",
   "total_scenarios": 40,
   "official_scope_count": 30,
   "research_extension_count": 10,
@@ -1770,8 +1770,8 @@
       "category_label": "複雜路口與路線",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "高架快速道路短距匝道匯流",
-      "description": "台北／高雄快速道路加速車道偏短且車流密集，需與主線駕駛透過車速微調與燈號快速建立匯入默契。",
+      "name": "匝道交維切換與儀控匯流（導流錐改道與綠燈釋放節奏）",
+      "description": "參考國道工程交維改道與匝道儀控實務：右側加速匝道布設導流錐縮減與儀控號誌節奏，EGO 依紅轉綠節拍起步並匹配主線錯落車流波浪安全匯入。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "ehmi_intent",
@@ -1785,8 +1785,8 @@
       },
       "source_title": "經濟日報（UDN）：北高 4 路線涵蓋快速道路與都會高架路段",
       "source_url": "https://money.udn.com/money/story/5612/9961007",
-      "template_id": "expressway_short_ramp",
-      "template_label": "2 線主幹（3.50m × 2）+ 2.50m 路肩 + 3.50m 加速匝道與禁行槽化區",
+      "template_id": "ramp_metering_workzone_merge",
+      "template_label": "2 線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
       "weather_tint": "dusk",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -1823,17 +1823,17 @@
         }
       ],
       "road_spec": {
-        "road_class": "expressway",
-        "clear_width_m": 7.0,
-        "lane_width_m": 3.5,
-        "summary": "2 線主幹（3.50m × 2）+ 2.50m 路肩 + 3.50m 加速匝道與禁行槽化區",
-        "summary_en": "2-lane mainline (3.50 m x 2) + 2.50 m shoulder + 3.50 m accel ramp & hatched gore"
+        "road_class": "freeway",
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
+        "summary": "2 線主幹（3.65m × 2）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
+        "summary_en": "2-lane mainline (3.65 m x 2) + 3.00 m shoulder + 3.65 m accel ramp & hatched gore"
       },
       "category_label_en": "Junction Geometry",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Elevated Urban Expressway Short Acceleration Ramp Merge",
-      "description_en": "A compressed elevated expressway on-ramp flanked by sound walls and gusting crosswinds requires brisk cooperative speed matching into dense mainline traffic.",
-      "source_title_en": "Economic Daily News (UDN): Taipei-Kaohsiung Routes Cover Urban Expressways",
+      "name_en": "Ramp Work-Zone Reconfiguration & Metering Merge",
+      "description_en": "Freeway ramp work-zone cone channelization and ramp-metering cadence: EGO releases on the green meter pulse and matches staggered mainline wave speeds along a 3.00 m right shoulder.",
+      "source_title_en": "Freeway Bureau / Economic Daily: Ramp Work-Zone Traffic Control & Metering",
       "climate_profile": {
         "time_of_day": "dusk_rush",
         "weather": "windy_gust",
@@ -1845,14 +1845,16 @@
         "wind_mps": 14.5
       },
       "road_blueprint": {
-        "blueprint_id": "expressway_short_ramp",
-        "road_class": "expressway",
-        "total_width_m": 9.5,
-        "clear_width_m": 7.0,
+        "blueprint_id": "ramp_metering_workzone_merge",
+        "road_class": "freeway",
+        "total_width_m": 10.3,
+        "clear_width_m": 7.3,
         "lane_count": 2,
         "has_forbidden_zone": true
       },
       "prop_manifest": {
+        "arrow_board": 1,
+        "cone": 5,
         "jersey_barrier": 2,
         "sound_wall": 3
       },
@@ -1863,7 +1865,7 @@
         "taxi": 1,
         "work_truck": 1
       },
-      "fingerprint": "1496facb17e8d334",
+      "fingerprint": "ecfa406a4e5df496",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [],
@@ -1875,16 +1877,17 @@
       "end_state": "cleared",
       "timeline_milestones": {
         "conflict_start_s": 2.0,
-        "yield_trigger_s": 3.2,
-        "cleared_s": 8.2,
-        "exit_fade_start_s": 11.9
+        "yield_trigger_s": 9.5,
+        "cleared_s": 6.5,
+        "exit_fade_start_s": 12.9
       },
       "road_width_spec": {
-        "total_width_m": 9.5,
-        "clear_width_m": 7.0,
-        "lane_width_m": 3.5,
+        "total_width_m": 10.3,
+        "clear_width_m": 7.3,
+        "lane_width_m": 3.65,
         "lane_count": 2
-      }
+      },
+      "highway_subcategory": "ramp_metering_merge"
     },
     {
       "id": "S15_freeway_interchange",
@@ -1893,8 +1896,8 @@
       "category_label": "複雜路口與路線",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "國道1號／國道3號系統交流道交織",
-      "description": "高速主線與密集下匝道車隊交織，考驗系統在高速下對變換車道空檔與後方逼近車輛之預判能力。",
+      "name": "下交流道排隊回堵（鳳山／台 88 風格主線溢流與防插隊）",
+      "description": "參考國道1號鳳山／台88系統下交流道尖峰回堵新聞：外側出口車陣溢流至主線並產生尾端連鎖煞車波，EGO 提早向左變道避開回堵同時防範鄰線強行插隊。",
       "default_params": {
         "scenario_type": "deadlock_4way",
         "policy": "fixed_priority",
@@ -1908,8 +1911,8 @@
       },
       "source_title": "中央通訊社（CNA）：台北長路線涵蓋國道1號與國道3號實測",
       "source_url": "https://www.cna.com.tw/news/ahel/202612240227.aspx",
-      "template_id": "freeway_interchange_weave",
-      "template_label": "3 線主幹（3.65m × 3）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
+      "template_id": "fengshan_exit_queue_spillback",
+      "template_label": "鳳山／台88風格下交流道排隊回堵溢流至主線外道，搭配 3.00m 最右側路肩、尾端煞車波浪與提早變道防插隊",
       "weather_tint": "rain",
       "default_policy": "fixed_priority",
       "default_ehmi": true,
@@ -1949,14 +1952,14 @@
         "road_class": "freeway",
         "clear_width_m": 10.95,
         "lane_width_m": 3.65,
-        "summary": "3 線主幹（3.65m × 3）+ 3.00m 路肩 + 3.65m 加速匝道與禁行槽化區",
-        "summary_en": "3-lane mainline (3.65 m x 3) + 3.00 m shoulder + 3.65 m accel ramp & hatched gore"
+        "summary": "鳳山／台88風格下交流道排隊回堵溢流至主線外道，搭配 3.00m 最右側路肩、尾端煞車波浪與提早變道防插隊",
+        "summary_en": "Fengshan/Prov. 88 exit queue spillback onto mainline outer lane, 3.00 m rightmost shoulder, tail brake waves & early lane change"
       },
       "category_label_en": "Junction Geometry",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "National Freeway 1/3 System Interchange Downpour Weave",
-      "description_en": "Heavy rain across a 3-lane 3.65 m freeway mainline, 3.00 m shoulder, and hatched gore tests high-speed ramp weaving alongside semi-trucks.",
-      "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
+      "name_en": "Freeway Exit Queue Spillback (Fengshan / Prov. 88 Style)",
+      "description_en": "Inspired by Freeway 1 Fengshan / Prov. 88 exit spillback: a slow outer-lane exit queue cascades brake waves upstream while EGO executes an early left lane change and guards against late cut-ins.",
+      "source_title_en": "CNA / Freeway Bureau: National Freeway 1 Fengshan & Prov. 88 Exit Queue Congestion",
       "climate_profile": {
         "time_of_day": "dusk_rush",
         "weather": "heavy_downpour",
@@ -1968,7 +1971,7 @@
         "wind_mps": 11.2
       },
       "road_blueprint": {
-        "blueprint_id": "freeway_interchange_weave",
+        "blueprint_id": "fengshan_exit_queue_spillback",
         "road_class": "freeway",
         "total_width_m": 13.95,
         "clear_width_m": 10.95,
@@ -1976,17 +1979,17 @@
         "has_forbidden_zone": true
       },
       "prop_manifest": {
-        "guardrail": 4,
-        "jersey_barrier": 1
+        "guardrail": 3,
+        "jersey_barrier": 2
       },
       "actor_manifest": {
         "ego": 1,
         "heavy_truck": 1,
-        "sedan": 2,
-        "semi_truck": 1,
-        "suv": 2
+        "sedan": 3,
+        "suv": 3,
+        "taxi": 1
       },
-      "fingerprint": "029444b003fb976d",
+      "fingerprint": "2ee421d7b841fe10",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
@@ -1998,10 +2001,10 @@
       ],
       "end_state": "cleared",
       "timeline_milestones": {
-        "conflict_start_s": 2.0,
-        "yield_trigger_s": 10.7,
-        "cleared_s": 9.2,
-        "exit_fade_start_s": 13.7,
+        "conflict_start_s": 1.4,
+        "yield_trigger_s": 2.6,
+        "cleared_s": 7.0,
+        "exit_fade_start_s": 12.3,
         "special_event_s": 5.0,
         "special_event_key": "off_tracking_blindspot"
       },
@@ -2010,7 +2013,8 @@
         "clear_width_m": 10.95,
         "lane_width_m": 3.65,
         "lane_count": 3
-      }
+      },
+      "highway_subcategory": "exit_queue_spillback"
     },
     {
       "id": "S16_mountain_blind_curve",
@@ -2557,8 +2561,8 @@
       "category_label": "混流與施工干擾",
       "is_official_scope": true,
       "scope_tag": "官方揭露核心維度",
-      "name": "國道三線塞車走走停停連鎖煞車與交流道出口插隊",
-      "description": "國道三線主線尖峰低速 Stop-and-Go 塞車引發連鎖煞車波，同時鄰線車輛於交流道出口槽化線前強行向右插隊切入。",
+      "name": "國道三線塞車走走停停連鎖煞車波浪與出口插隊",
+      "description": "國道三線主線各車道呈現錯落加減速 Stop-and-Go 煞車波浪，並配備最右側 3.00m 路肩，同時鄰線休旅車於交流道出口槽化線前強行向右插隊切入。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "fixed_priority",
@@ -2618,8 +2622,8 @@
       },
       "category_label_en": "Mixed Traffic & Workzone",
       "scope_tag_en": "Officially disclosed core dimension",
-      "name_en": "Freeway 3-Lane Stop-and-Go Traffic Jam & Exit Ramp Cut-In",
-      "description_en": "Dense 3-lane freeway stop-and-go congestion triggers cascading brake-light waves while an adjacent SUV executes a last-second cut-in toward the exit ramp ahead of the hatched gore.",
+      "name_en": "3-Lane Freeway Stop-and-Go Brake Waves & Exit Cut-In",
+      "description_en": "Asynchronous stop-and-go shockwaves ripple brake lights across all 3 freeway lanes beside a 3.00 m right shoulder while an adjacent SUV executes a last-second exit cut-in.",
       "source_title_en": "CNA: Taipei Long Route Covers National Freeway 1 and Freeway 3 Testing",
       "climate_profile": {
         "time_of_day": "noon_harsh",
@@ -2663,15 +2667,16 @@
       "timeline_milestones": {
         "conflict_start_s": 2.0,
         "yield_trigger_s": 4.5,
-        "cleared_s": 14.7,
-        "exit_fade_start_s": 35.3
+        "cleared_s": 11.2,
+        "exit_fade_start_s": 34.7
       },
       "road_width_spec": {
         "total_width_m": 13.95,
         "clear_width_m": 10.95,
         "lane_width_m": 3.65,
         "lane_count": 3
-      }
+      },
+      "highway_subcategory": "stop_and_go_wave"
     },
     {
       "id": "S21_two_stage_left_overflow",
@@ -4390,8 +4395,8 @@
       "category_label": "研究延伸場景",
       "is_official_scope": false,
       "scope_tag": "研究延伸細分情境",
-      "name": "移動式工程防撞車、箭頭板與車道驟縮閃避變道",
-      "description": "研究延伸突發情境（市集合併後補位）：快車道／幹道前方出現緩慢移動之施工防撞工程車與閃光箭頭板，迫使 EGO 提早辨識、打左方向燈禮讓中線車流並平順切道繞過。",
+      "name": "國道事故占用回堵與封道改道（防撞箭頭車與強制分流）",
+      "description": "參考國道外側事故回堵新聞：雙事故車與防撞箭頭車搭配漸變導流錐封閉外側車道，含最右側 3.00m 路肩，迫使上游回堵車流提早打燈並強制分流切入中線。",
       "default_params": {
         "scenario_type": "market_occlusion",
         "policy": "ehmi_intent",
@@ -4405,8 +4410,8 @@
       },
       "source_title": "交通部運輸研究所（運研所）：夜間人車互動與車外人機介面（eHMI）研究",
       "source_url": "https://www.iot.gov.tw/zh_tw/archive/pub/reports/-62383057",
-      "template_id": "mobile_workzone_arrow_truck",
-      "template_label": "三線幹道移動式施工防撞車與車道驟縮閃避變道（3.40m × 3）",
+      "template_id": "freeway_crash_closure_diversion",
+      "template_label": "國道三線外側事故雙車占用與防撞箭頭車封道，含 3.00m 最右側路肩與上游強制向左分流波浪",
       "weather_tint": "dusk",
       "default_policy": "ehmi_intent",
       "default_ehmi": true,
@@ -4443,17 +4448,17 @@
         }
       ],
       "road_spec": {
-        "road_class": "workzone_mobile",
-        "clear_width_m": 10.2,
-        "lane_width_m": 3.4,
-        "summary": "三線幹道移動式施工防撞車與車道驟縮閃避變道（3.40m × 3）",
-        "summary_en": "3-lane arterial mobile crash-attenuator work truck and dynamic lane-drop bypass (3.40 m x 3)"
+        "road_class": "freeway",
+        "clear_width_m": 10.95,
+        "lane_width_m": 3.65,
+        "summary": "國道三線外側事故雙車占用與防撞箭頭車封道，含 3.00m 最右側路肩與上游強制向左分流波浪",
+        "summary_en": "3-lane freeway outer-lane crash closure with arrow truck, 3.00 m rightmost shoulder & forced upstream left diversion"
       },
       "category_label_en": "Research Extension",
       "scope_tag_en": "Research extension scenario",
-      "name_en": "Mobile Workzone Crash-Attenuator Truck & Sudden Lane-Drop Bypass",
-      "description_en": "Sudden-incident stress test: a slow-moving mobile workzone truck with flashing arrow board closes the outer lane dynamically, forcing EGO to signal left and merge smoothly around adjacent traffic.",
-      "source_title_en": "MOTC IOT: Dynamic Workzone Attenuator Truck & AV Lane-Drop Safety Study",
+      "name_en": "Freeway Crash Lane Closure, Queue Spillback & Forced Diversion",
+      "description_en": "Inspired by Taiwan freeway crash queue closures: two crashed vehicles, an arrow attenuator truck, and taper cones close the outer lane beside a 3.00 m right shoulder, forcing upstream left diversion.",
+      "source_title_en": "CNA / Freeway Bureau: National Freeway Crash Lane Closure & Traffic Diversion",
       "climate_profile": {
         "time_of_day": "dusk_rush",
         "weather": "humid_haze",
@@ -4465,27 +4470,30 @@
         "wind_mps": 3.2
       },
       "road_blueprint": {
-        "blueprint_id": "mobile_workzone_arrow_truck",
-        "road_class": "workzone_mobile",
-        "total_width_m": 10.2,
-        "clear_width_m": 10.2,
+        "blueprint_id": "freeway_crash_closure_diversion",
+        "road_class": "freeway",
+        "total_width_m": 13.95,
+        "clear_width_m": 10.95,
         "lane_count": 3,
-        "has_forbidden_zone": false
+        "has_forbidden_zone": true
       },
       "prop_manifest": {
         "arrow_board": 1,
-        "guardrail": 2,
-        "tree": 2
-      },
-      "actor_manifest": {
-        "ego": 1,
-        "heavy_truck": 1,
-        "scooter": 1,
+        "cone": 8,
+        "guardrail": 3,
+        "jersey_barrier": 3,
         "sedan": 1,
         "suv": 1,
         "work_truck": 1
       },
-      "fingerprint": "2067c08c51a97ff8",
+      "actor_manifest": {
+        "ego": 1,
+        "heavy_truck": 1,
+        "sedan": 2,
+        "suv": 1,
+        "taxi": 1
+      },
+      "fingerprint": "e44627ccb92d33f1",
       "tw_markings": [],
       "tw_signals": [],
       "tw_hazards": [
@@ -4499,19 +4507,20 @@
       ],
       "end_state": "cleared",
       "timeline_milestones": {
-        "conflict_start_s": 1.7,
-        "yield_trigger_s": 3.4,
-        "cleared_s": 11.4,
-        "exit_fade_start_s": 16.1,
+        "conflict_start_s": 2.0,
+        "yield_trigger_s": 3.2,
+        "cleared_s": 8.6,
+        "exit_fade_start_s": 15.7,
         "special_event_s": 5.0,
         "special_event_key": "off_tracking_blindspot"
       },
       "road_width_spec": {
-        "total_width_m": 10.2,
-        "clear_width_m": 10.2,
-        "lane_width_m": 3.4,
+        "total_width_m": 13.95,
+        "clear_width_m": 10.95,
+        "lane_width_m": 3.65,
         "lane_count": 3
-      }
+      },
+      "highway_subcategory": "crash_lane_closure"
     },
     {
       "id": "S35_underground_ramp_meet",

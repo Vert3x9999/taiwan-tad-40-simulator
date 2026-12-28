@@ -286,6 +286,74 @@ function getStallNumberTex(label: string, theme: ThemeMode): THREE.CanvasTexture
 // 1. Open Highway Interchange Rig (Rule 6: ZERO fake tunnels; 3.65m + 3.00m shoulder + gore island)
 // ---------------------------------------------------------------------------
 
+/** Authentic compact off-road Taiwan Freeway Ramp-Metering Pole (匝道儀控燈, red->green release pulse; NOT a street signal!). */
+function RampMeterPole({
+  posPhys,
+  greenAtS,
+}: {
+  posPhys: Point2D;
+  greenAtS: number;
+}) {
+  const redMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const greenMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+
+  useFrame(() => {
+    const t = useSimStore.getState().liveFrame?.t ?? 0;
+    const isGreen = t >= greenAtS;
+    if (redMatRef.current) {
+      redMatRef.current.emissiveIntensity = isGreen ? 0.08 : 2.1;
+      redMatRef.current.color.set(isGreen ? '#3E1A1A' : '#FF3B30');
+    }
+    if (greenMatRef.current) {
+      greenMatRef.current.emissiveIntensity = isGreen ? 2.1 : 0.08;
+      greenMatRef.current.color.set(isGreen ? '#24E386' : '#143826');
+    }
+  });
+
+  const pos3 = physToThree(posPhys[0], posPhys[1], 0);
+  return (
+    <group position={pos3} rotation={[0, 0.24, 0]} name="tw-ramp-metering-pole">
+      {/* Galvanized low-profile ramp meter post strictly off-road */}
+      <mesh position={[0, 1.55, 0]} castShadow>
+        <cylinderGeometry args={[0.075, 0.09, 3.1, 12]} />
+        <meshStandardMaterial color="#6D7686" roughness={0.44} metalness={0.62} />
+      </mesh>
+      {/* Compact vertical 2-aspect ramp metering head facing approaching ramp traffic (-X) */}
+      <mesh position={[0, 2.75, 0]} castShadow>
+        <boxGeometry args={[0.26, 0.74, 0.32]} />
+        <meshStandardMaterial color="#1C2028" roughness={0.55} />
+      </mesh>
+      {/* Red lamp (upper) */}
+      <mesh position={[-0.135, 2.91, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.1, 0.1, 0.04, 16]} />
+        <meshStandardMaterial
+          ref={redMatRef}
+          color="#FF3B30"
+          emissive="#FF3B30"
+          emissiveIntensity={2.1}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Green release lamp (lower) */}
+      <mesh position={[-0.135, 2.59, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.1, 0.1, 0.04, 16]} />
+        <meshStandardMaterial
+          ref={greenMatRef}
+          color="#143826"
+          emissive="#24E386"
+          emissiveIntensity={0.08}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Yellow-black ramp-meter warning plaque below head */}
+      <mesh position={[-0.11, 2.02, 0]}>
+        <boxGeometry args={[0.05, 0.42, 0.36]} />
+        <meshStandardMaterial color="#E0AF34" roughness={0.42} />
+      </mesh>
+    </group>
+  );
+}
+
 export function OpenHighwayInterchangeRig({
   roadGeometry,
   scenario,
@@ -296,28 +364,57 @@ export function OpenHighwayInterchangeRig({
   theme: ThemeMode;
 }) {
   const b = roadGeometry.bounds;
-  const isFwy3 = scenario.code === 'S15';
-  const gantryTex = useMemo(
-    () =>
-      getFreewayGantrySignTex(
-        isFwy3 ? '國道1號 南下' : '市民大道 高架',
-        isFwy3 ? 'Freeway 1 South' : 'Expressway Mainline',
-        isFwy3 ? '內湖交流道' : '建國北路出口',
-        isFwy3 ? 'Neihu Exit 16' : 'Jianguo Exit',
-        isFwy3 ? '1' : '3'
-      ),
-    [isFwy3]
-  );
+  const code = scenario.code;
+  const gantryTex = useMemo(() => {
+    if (code === 'S15') {
+      return getFreewayGantrySignTex(
+        '國道1號 南下',
+        'Freeway 1 South',
+        '鳳山 · 台88 出口',
+        'Fengshan / Prov. 88',
+        '1'
+      );
+    }
+    if (code === 'S34') {
+      return getFreewayGantrySignTex(
+        '國道3號 北上',
+        'Freeway 3 North',
+        '外側事故封閉改道',
+        'Outer Lane Closed',
+        '3'
+      );
+    }
+    if (code === 'S14') {
+      return getFreewayGantrySignTex(
+        '國道1號 匝道交維',
+        'Ramp Workzone Meter',
+        '依儀控綠燈匯流',
+        'Metered Merge Ahead',
+        '1'
+      );
+    }
+    return getFreewayGantrySignTex(
+      '國道1號 南下',
+      'Freeway 1 South',
+      '內湖交流道',
+      'Neihu Exit 16',
+      '1'
+    );
+  }, [code]);
   const hazardTex = useMemo(() => getHazardStripeTex(), []);
+  const rampMeterPos = roadGeometry.metadata?.ramp_meter_pos as Point2D | undefined;
+  const rampMeterGreenS = Number(roadGeometry.metadata?.ramp_meter_green_s ?? 4.2);
 
-  // Build gore crash-cushion placement strictly recessed inside gore nose (merging nose at maxX vs diverging S20 exit nose at minX!)
+  // Build gore crash-cushion placement ONLY for true gore zones (NEVER on S34 FZ_CRASH_LANE!)
   const goreCushion = useMemo(() => {
-    const fz = roadGeometry.forbidden_zones?.[0];
+    const fz = (roadGeometry.forbidden_zones ?? []).find(
+      (z) => z.id === 'FZ_GORE' || z.id === 'FZ_EXIT_GORE'
+    );
     const poly = fz?.polygon;
     if (!poly || poly.length < 3) return null;
-    const isExitDiverge = fz.id === 'FZ_EXIT_GORE' || scenario.code === 'S20';
+    const isExitDiverge = fz.id === 'FZ_EXIT_GORE' || code === 'S20' || code === 'S15';
     if (isExitDiverge) {
-      // Diverging exit gore points westward (minX): recess attenuator 3.6m inside triangle clear of both mainline & exit ramp!
+      // Diverging exit gore points westward (minX): recess attenuator inside triangle clear of both mainline & exit ramp!
       let minX = Infinity;
       let noseY = -0.3;
       for (const p of poly) {
@@ -334,20 +431,20 @@ export function OpenHighwayInterchangeRig({
       if (p[0] > best[0]) best = p;
     }
     return { x: best[0] - 2.0, y: best[1] - 0.55, dirSign: 1 };
-  }, [roadGeometry.forbidden_zones, scenario.code]);
+  }, [roadGeometry.forbidden_zones, code]);
 
   const spanX = b.maxX - b.minX;
   const topEdgeY = b.maxY;
   const metaGantryX = Number(roadGeometry.metadata?.gantry_x);
   const gantryX = Number.isFinite(metaGantryX)
     ? metaGantryX
-    : scenario.code === 'S07'
+    : code === 'S07'
       ? 14.0
-      : isFwy3
-        ? 8.5
-        : scenario.code === 'S20'
-          ? -16.0
-          : 6.0;
+      : code === 'S15' || code === 'S20'
+        ? -16.0
+        : code === 'S34'
+          ? -18.0
+          : 12.0;
 
   // Use authoritative off-road gantry_posts from Python metadata (>= 1.45m clear of drivable & gore) or dynamic scan
   const { gantryCenterY, gantrySpan } = useMemo(() => {
@@ -436,6 +533,11 @@ export function OpenHighwayInterchangeRig({
             />
           </mesh>
         </group>
+      )}
+
+      {/* Compact Off-Road Taiwan Ramp-Metering Signal Pole (S14 Ramp Metering Cadence, ZERO street cantilever light!) */}
+      {rampMeterPos && Array.isArray(rampMeterPos) && rampMeterPos.length >= 2 && (
+        <RampMeterPole posPhys={rampMeterPos} greenAtS={rampMeterGreenS} />
       )}
 
       {/* Authentic Taiwan Freeway Overhead Green Portal Gantry (2048px sign, clearance 6.15m, towers strictly outside road/ramp) */}
@@ -2099,11 +2201,12 @@ export function TaiwanStructuresRig({
     );
   }
 
-  // S14 / S15 / S20: Pure Open Highway Interchange (3.65m lanes + 3.00m shoulder + gore island + off-road gantry, ZERO tunnel!)
+  // S14 / S15 / S20 / S34: Pure Open Highway Interchange / Freeway (3.65m lanes + 3.00m right shoulder + off-road gantry, ZERO tunnel!)
   if (
     code === 'S14' ||
     code === 'S15' ||
     code === 'S20' ||
+    code === 'S34' ||
     roadClass.includes('freeway') ||
     roadClass.includes('expressway')
   ) {

@@ -1891,6 +1891,58 @@ def evaluate_ledger_checks(
         reg035_errs.append("SimulationStage.tsx missing s25-severity-toggle")
     add("REG-035", "PASS" if not reg035_errs else "FAIL", "S25 3-level crash severity (minor/moderate/severe zero-collision)", reg035_errs)
 
+    # REG-036 (Self-Learned): List row zero-overlap, stage headline line-height/zero-clip & HUD meter ruler right-edge clamping
+    reg036_errs: list[str] = []
+    hud_path = ROOT / "web" / "src" / "scene" / "SafeAreaHudOverlay.tsx"
+    hud_src = hud_path.read_text(encoding="utf-8") if hud_path.exists() else ""
+    idx_css_path = ROOT / "web" / "src" / "index.css"
+    idx_css_src = idx_css_path.read_text(encoding="utf-8") if idx_css_path.exists() else ""
+    sc_idx_path = ROOT / "web" / "src" / "components" / "ScenarioIndex.tsx"
+    sc_idx_src = sc_idx_path.read_text(encoding="utf-8") if sc_idx_path.exists() else ""
+    if "size.w - item.x - safeInset" not in hud_src or "safeRight" not in hud_src:
+        reg036_errs.append("SafeAreaHudOverlay.tsx missing per-label right-edge clamp (size.w - item.x - safeInset)")
+    if "line-height: 1.08" in idx_css_src:
+        reg036_errs.append("index.css .font-display still has cramped line-height: 1.08 causing CJK title clipping")
+    if "scroll-mt-16" not in stage_src:
+        reg036_errs.append("SimulationStage.tsx missing scroll-mt-16 top-header safe offset")
+    if "min-w-0 flex-1" not in sc_idx_src:
+        reg036_errs.append("ScenarioIndex.tsx missing min-w-0 flex-1 row title anti-overlap guard")
+    add("REG-036", "PASS" if not reg036_errs else "FAIL", "UI list anti-overlap, headline line-height & HUD ruler right-edge clamping", reg036_errs)
+
+    # REG-037 (Self-Learned): Highway deduplication & Taiwan news-inspired scenarios (S14/S15/S20/S34) + right 3.00m shoulder & gantry >= 0.80m
+    reg037_errs: list[str] = []
+    req_hw_bps = {
+        "S14": "ramp_metering_workzone_merge",
+        "S15": "fengshan_exit_queue_spillback",
+        "S20": "freeway_stop_and_go_jam",
+        "S34": "freeway_crash_closure_diversion",
+    }
+    for hw_code, exp_bp in req_hw_bps.items():
+        got_bp = str(((scenarios_map.get(hw_code) or {}).get("road_blueprint") or {}).get("blueprint_id") or "")
+        if got_bp != exp_bp:
+            reg037_errs.append(f"{hw_code} blueprint_id={got_bp!r} != expected {exp_bp!r}")
+        sw_m = float(((road_geoms.get(hw_code) or {}).get("metadata") or {}).get("shoulder_width_m", 0.0))
+        if abs(sw_m - 3.00) > 0.05:
+            reg037_errs.append(f"{hw_code} rightmost shoulder_width_m={sw_m:.2f} != 3.00m")
+    if not metrics.get("highway_shoulder_is_on_right", False) or float(metrics.get("gantry_post_min_clearance_m", 0.0)) < 0.80 - 1e-4:
+        reg037_errs.append("Highway right shoulder or gantry clearance < 0.80m failed across S07/S14/S15/S20/S34")
+    add("REG-037", "PASS" if not reg037_errs else "FAIL", "Highway S14/S15/S20/S34 dedup, 3.00m right shoulder & gantry setback", reg037_errs)
+
+    # REG-038 (Self-Learned): 4 Highway dynamic subcategories & staggered brake-wave rhythm (zero rigid frozen convoys)
+    reg038_errs: list[str] = list(metrics.get("reg038_errors") or [])
+    req_subs = {"exit_queue_spillback", "crash_lane_closure", "stop_and_go_wave", "ramp_metering_merge"}
+    found_subs = {
+        str(sc.get("highway_subcategory"))
+        for sc in scenarios_map.values()
+        if sc.get("highway_subcategory")
+    }
+    missing_subs = sorted(req_subs - found_subs)
+    if missing_subs:
+        reg038_errs.append(f"Missing highway_subcategory coverage: {missing_subs}")
+    if 'data-testid="highway-subcategory-bar"' not in sc_idx_src:
+        reg038_errs.append("ScenarioIndex.tsx missing highway-subcategory-bar UI filter")
+    add("REG-038", "PASS" if not reg038_errs else "FAIL", "4 highway dynamic subcategories & staggered multi-lane wave rhythm", reg038_errs)
+
     return checks
 
 
@@ -2248,6 +2300,7 @@ def main() -> int:
     reg033_errors: list[str] = []
     reg034_errors: list[str] = []
     reg035_errors: list[str] = []
+    reg038_errors: list[str] = []
     highway_gore_is_white = False
     tunnel_pillar_road_clipping_count = 0
     overhaul_errors: list[str] = []
@@ -2349,7 +2402,7 @@ def main() -> int:
                     overhaul_errors.append(f"S40 x={sx} road width={w_slice:.3f}m != 3.05m (passing-bay bulge!)")
 
         # Gate 4B: Taiwan right-hand driving highway ramp check (on-ramp / exit-ramp MUST sit on driver's RIGHT side!)
-        if code in ("S07", "S14", "S15", "S20"):
+        if code in ("S07", "S14", "S15", "S20", "S34"):
             lanes = g.get("lanes") or []
             main_lane = next((ln for ln in lanes if "slow" in str(ln.get("id", "")).lower() or "main" in str(ln.get("kind", "")).lower()), None)
             ramp_lane = next((ln for ln in lanes if "ramp" in str(ln.get("id", "")).lower() or "exit" in str(ln.get("id", "")).lower()), None)
@@ -2359,8 +2412,8 @@ def main() -> int:
                 if len(m_pts) >= 2 and len(r_pts) >= 2:
                     vmx = float(m_pts[-1][0]) - float(m_pts[0][0])
                     vmy = float(m_pts[-1][1]) - float(m_pts[0][1])
-                    # Use outer entry end of accel ramp (r_pts[0]) or exit end of exit ramp (r_pts[-1])
-                    ref_r = r_pts[-1] if code == "S20" else r_pts[0]
+                    # Use outer entry end of accel ramp (r_pts[0]) or exit end of diverging exit ramp (r_pts[-1])
+                    ref_r = r_pts[-1] if code in ("S15", "S20") else r_pts[0]
                     dx = float(ref_r[0]) - float(m_pts[0][0])
                     dy = float(ref_r[1]) - float(m_pts[0][1])
                     # In right-handed 2D (X=East, Y=North), driver's RIGHT of heading v_main has cross(v_main, offset) < 0!
@@ -2372,7 +2425,7 @@ def main() -> int:
                         )
 
         # Gate 5: Zero gantry pillar / highway wall / tunnel wall clipping into drivable lanes
-        if code in ("S02", "S07", "S14", "S15", "S20"):
+        if code in ("S02", "S07", "S14", "S15", "S20", "S34"):
             d_poly = ensure_valid_polygon(g.get("drivable_polygon", []), g.get("drivable_holes") or [])
             fz_polys = [ensure_valid_polygon(fz["polygon"]) for fz in (g.get("forbidden_zones") or [])]
             fz_u = unary_union(fz_polys) if fz_polys else Polygon()
@@ -2404,8 +2457,8 @@ def main() -> int:
                         tunnel_pillar_road_clipping_count += 1
                         overhaul_errors.append(f"S07 {w_name} clips open drivable lanes area={clip_area:.3f}m2")
 
-            # REG-033: Verify outer 3.00m shoulder is strictly on driver's RIGHT (-Y) & gantry posts setback >= 0.80m
-            if code in ("S07", "S14", "S15", "S20"):
+            # REG-033 + REG-037: Verify outer 3.00m shoulder is strictly on driver's RIGHT (-Y) & gantry posts setback >= 0.80m
+            if code in ("S07", "S14", "S15", "S20", "S34"):
                 meta_h = g.get("metadata") or {}
                 if meta_h.get("shoulder_side") != "right":
                     highway_shoulder_is_on_right = False
@@ -2594,6 +2647,35 @@ def main() -> int:
     else:
         reg035_errors.append("S25 geometry or trajectory missing")
 
+    # REG-038: Verify staggered multi-lane wave rhythm & dynamic brake lights across S14, S15, S20, S34
+    for hw_code in ("S14", "S15", "S20", "S34"):
+        hw_tp = TRAJ_DIR / f"{hw_code}.json"
+        if not hw_tp.exists():
+            reg038_errors.append(f"{hw_code} trajectory missing")
+            continue
+        hw_t = load_json(hw_tp)
+        frames = ((hw_t.get("policies") or {}).get("ehmi_intent") or {}).get("frames") or []
+        speeds_by_actor: dict[str, list[float]] = {}
+        brake_frames = 0
+        for fr in frames:
+            for e in fr.get("entities") or []:
+                if float(e.get("v", 1.0)) <= 0.1:
+                    continue
+                aid = str(e.get("id", ""))
+                speeds_by_actor.setdefault(aid, []).append(float(e.get("speed", 0.0)))
+                if e.get("brake"):
+                    brake_frames += 1
+        non_ego_dv = [
+            max(vs) - min(vs)
+            for aid, vs in speeds_by_actor.items()
+            if aid != "EGO" and len(vs) >= 10
+        ]
+        max_non_ego_dv = max(non_ego_dv, default=0.0)
+        if max_non_ego_dv < 0.80:
+            reg038_errors.append(f"{hw_code} non-EGO traffic rigid (max dv={max_non_ego_dv:.2f} m/s < 0.80)")
+        if brake_frames < 5:
+            reg038_errors.append(f"{hw_code} lacks cascading brake-light dynamics (brake_frames={brake_frames} < 5)")
+
     # Static source-code verification of frontend prohibition, white highway gore & zero-clipping guards
     if SIGNALS_RIG_PATH.exists():
         sig_src = SIGNALS_RIG_PATH.read_text(encoding="utf-8")
@@ -2769,6 +2851,7 @@ def main() -> int:
         and len(reg033_errors) == 0
         and s39_density_modes_ok
         and s25_severity_modes_ok
+        and len(reg038_errors) == 0
         and highway_merge_from_right_side
         and highway_gore_is_white
         and unfinished_mid_road_ego_count == 0
@@ -2817,6 +2900,7 @@ def main() -> int:
         "reg033_errors": reg033_errors,
         "reg034_errors": reg034_errors,
         "reg035_errors": reg035_errors,
+        "reg038_errors": reg038_errors,
         "highway_gore_is_white": highway_gore_is_white,
         "double_roundabout_count": double_roundabout_count,
         "spiral_parking_elevation_delta_m": spiral_parking_elevation_delta_m,

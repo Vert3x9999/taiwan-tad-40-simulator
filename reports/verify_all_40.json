@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-28T01:21:21.041703+00:00",
+  "generated_at": "2026-12-28T02:25:57.244270+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "4baf0a8",
+  "commit": "d2a8335",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 35,
-    "pass": 35,
+    "total": 38,
+    "pass": 38,
     "warn": 0,
     "fail": 0
   },
@@ -221,6 +221,24 @@
       "status": "PASS",
       "summary": "S25 3-level crash severity (minor/moderate/severe zero-collision)",
       "details": []
+    },
+    {
+      "id": "REG-036",
+      "status": "PASS",
+      "summary": "UI list anti-overlap, headline line-height & HUD ruler right-edge clamping",
+      "details": []
+    },
+    {
+      "id": "REG-037",
+      "status": "PASS",
+      "summary": "Highway S14/S15/S20/S34 dedup, 3.00m right shoulder & gantry setback",
+      "details": []
+    },
+    {
+      "id": "REG-038",
+      "status": "PASS",
+      "summary": "4 highway dynamic subcategories & staggered multi-lane wave rhythm",
+      "details": []
     }
   ],
   "summary_metrics": {
@@ -259,7 +277,7 @@
     "unique_geom_hashes": 36,
     "unique_actor_vectors": 38,
     "unique_climate_combinations": 19,
-    "scenarios_index_bytes": 79376,
+    "scenarios_index_bytes": 79876,
     "s31_trajectory_gzip_bytes": 352207,
     "en_cjk_violations": 0
   },
@@ -462,14 +480,14 @@
     {
       "code": "S14",
       "passed": true,
-      "blueprint_id": "expressway_short_ramp",
+      "blueprint_id": "ramp_metering_workzone_merge",
       "weather": "windy_gust",
       "tod": "dusk_rush",
       "overlaps": 0,
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 1.5999999999999999,
+      "min_veh_veh_m": 0.694001250636077,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -477,14 +495,14 @@
     {
       "code": "S15",
       "passed": true,
-      "blueprint_id": "freeway_interchange_weave",
+      "blueprint_id": "fengshan_exit_queue_spillback",
       "weather": "heavy_downpour",
       "tod": "dusk_rush",
       "overlaps": 0,
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6902577608169587,
+      "min_veh_veh_m": 0.6983695509090172,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -559,7 +577,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6910312221893374,
+      "min_veh_veh_m": 1.1470340617426062,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -762,14 +780,14 @@
     {
       "code": "S34",
       "passed": true,
-      "blueprint_id": "mobile_workzone_arrow_truck",
+      "blueprint_id": "freeway_crash_closure_diversion",
       "weather": "humid_haze",
       "tod": "dusk_rush",
       "overlaps": 0,
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6901310175815234,
+      "min_veh_veh_m": 0.6900978065185016,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []

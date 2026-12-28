@@ -333,6 +333,11 @@ export type OpponentMode = 'yielding' | 'non_yielding';
 export type MarketPeriod = 'morning' | 'night';
 export type ParkingDensityMode = 'low' | 'high';
 export type CrashSeverityMode = 'minor' | 'moderate' | 'severe';
+export type HighwaySubcategory =
+  | 'exit_queue_spillback'
+  | 'crash_lane_closure'
+  | 'stop_and_go_wave'
+  | 'ramp_metering_merge';
 
 export interface RoadWidthSpec {
   total_width_m: number;
@@ -384,6 +389,7 @@ export interface ScenarioMeta {
   default_density?: ParkingDensityMode;
   crash_severities?: CrashSeverityMode[];
   default_crash_severity?: CrashSeverityMode;
+  highway_subcategory?: HighwaySubcategory;
   source_id?: string;
   source_title: string;
   source_title_en?: string;

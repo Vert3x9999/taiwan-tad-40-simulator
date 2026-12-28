@@ -53,10 +53,11 @@ const SIGNAL_FORBIDDEN_CODES = new Set([
   'S02', // Liling Bridge
   'S07', // Freeway Tunnel
   'S09', // Pure Unsignalized 2.70m Narrow Alley
-  'S14', // Expressway Ramp
-  'S15', // Freeway Interchange
-  'S20', // Freeway Jam
+  'S14', // Ramp Work-Zone Metering Merge (compact ramp meter pole != street traffic signal)
+  'S15', // Fengshan / Prov. 88 Exit Queue Spillback
+  'S20', // Freeway Stop-and-Go Brake Waves
   'S33', // Spiral Parking
+  'S34', // Freeway Crash Closure & Diversion
   'S35', // Underground Garage
   'S39', // Surface Parking Lot
   'S40', // Rural Ultra-Narrow Farm
@@ -223,6 +224,38 @@ function domGeometryProbe() {
       }
     }
   }
+  // REG-036: Verify ALL visible HUD meter annotations sit strictly inside canvas safe-area bounds with zero text clipping!
+  const cWrap = document.querySelector('[data-testid="stage-canvas-wrap"]');
+  if (cWrap) {
+    const cr = cWrap.getBoundingClientRect();
+    for (const ann of cWrap.querySelectorAll('[data-hud-annotation="true"]')) {
+      const r = ann.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (r.left < cr.left + 6 || r.right > cr.right - 6 || r.top < cr.top + 6 || r.bottom > cr.bottom - 6) {
+        bad.push(`HUD-RULER-CLIP "${(ann.textContent || '').trim()}" r=[${r.left.toFixed(0)},${r.right.toFixed(0)}] canvas=[${cr.left.toFixed(0)},${cr.right.toFixed(0)}]`);
+      }
+      if (ann.scrollWidth > ann.clientWidth + 1) {
+        bad.push(`HUD-RULER-ELLIPSIS "${(ann.textContent || '').trim()}" sw=${ann.scrollWidth} cw=${ann.clientWidth}`);
+      }
+    }
+  }
+  // REG-036: Verify ScenarioIndex rows have zero vertical overlap (S14/S15 regression guard)
+  const indexRows = [...document.querySelectorAll('[data-testid^="scenario-row-"]')];
+  let prevBottom = -Infinity;
+  let prevId = '';
+  for (const row of indexRows) {
+    const r = row.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    const tid = row.getAttribute('data-testid') || '';
+    if (r.top < prevBottom - 1) {
+      bad.push(`INDEX-ROW-OVERLAP ${prevId} bottom=${prevBottom.toFixed(1)} > ${tid} top=${r.top.toFixed(1)}`);
+    }
+    if (r.right > W + 1) {
+      bad.push(`INDEX-ROW-OVERFLOW ${tid} right=${r.right.toFixed(1)} > W=${W}`);
+    }
+    prevBottom = r.bottom;
+    prevId = tid;
+  }
   return { scrollWidth: document.documentElement.scrollWidth, innerWidth: W, bad };
 }
 
@@ -383,7 +416,34 @@ async function main() {
           await page.locator('[data-testid="camera-25d"]').first().click();
           await page.waitForTimeout(450);
 
-          // 4. EN-mode zero CJK check (REG-024)
+          // 4. Highway dynamic subcategory filter test (REG-038) & EN-mode zero CJK check (REG-024)
+          const hwSubIds = [
+            'exit_queue_spillback',
+            'crash_lane_closure',
+            'stop_and_go_wave',
+            'ramp_metering_merge',
+          ];
+          const hwSubCounts = {};
+          for (const subId of hwSubIds) {
+            const btn = page.locator(`[data-testid="hw-sub-${subId}"]`).first();
+            if (!(await btn.count())) {
+              addFail(`REG-038: missing hw-sub-${subId} filter button`);
+            } else {
+              await btn.click();
+              await page.waitForTimeout(140);
+              hwSubCounts[subId] = await page.locator('[data-testid^="scenario-row-"]').count();
+              if (hwSubCounts[subId] < 1) {
+                addFail(`REG-038: hw-sub-${subId} matched 0 scenarios`);
+              }
+            }
+          }
+          const hwAllBtn = page.locator('[data-testid="hw-sub-all"]').first();
+          if (await hwAllBtn.count()) {
+            await hwAllBtn.click();
+            await page.waitForTimeout(120);
+          }
+          report.interactions.highwaySubcategories = hwSubCounts;
+
           await page.locator('[data-testid="lang-toggle"]').first().click();
           await page.waitForTimeout(550);
           await page.locator('[data-testid="layers-toggle"]').first().click();
