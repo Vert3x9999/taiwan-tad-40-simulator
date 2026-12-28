@@ -7,6 +7,7 @@ import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
 import { CommandPalette } from './components/CommandPalette';
 import { TadAiWidget } from './components/TadAiWidget';
+import type { AiUiActionType } from './data/siteKnowledgeBase';
 import { useThemeTransition } from './hooks/useThemeTransition';
 import { useSimStore } from './store/simStore';
 import type {
@@ -242,6 +243,46 @@ export function App() {
     [scrollToSelector]
   );
 
+  const handleExecuteAiUiAction = useCallback(
+    (action: AiUiActionType) => {
+      switch (action) {
+        case 'camera_2d':
+          setCameraMode('2d');
+          scrollToSelector('#stage');
+          break;
+        case 'camera_25d':
+          setCameraMode('2.5d');
+          scrollToSelector('#stage');
+          break;
+        case 'camera_fsd':
+          setCameraMode('fsd');
+          scrollToSelector('#stage');
+          break;
+        case 'enable_slowmo':
+          useSimStore.getState().setAutoSlowMo(true);
+          scrollToSelector('#stage');
+          break;
+        case 'toggle_light':
+          if (theme !== 'light') toggleTheme();
+          break;
+        case 'toggle_dark':
+          if (theme !== 'dark') toggleTheme();
+          break;
+        case 'open_cmdk':
+          setCmdOpen(true);
+          break;
+        case 'toggle_obb':
+          setOverlays((prev) => ({ ...prev, obb: !prev.obb }));
+          scrollToSelector('#stage');
+          break;
+        case 'scroll_opendata':
+          scrollToSelector('#open-data');
+          break;
+      }
+    },
+    [scrollToSelector, theme, toggleTheme]
+  );
+
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopNav
@@ -318,6 +359,8 @@ export function App() {
         scenarios={scenarios}
         activeCode={activeCode}
         onApplyPreset={handleApplyAiPreset}
+        onExecuteUiAction={handleExecuteAiUiAction}
+        onScrollToSection={(selector) => scrollToSelector(selector)}
       />
     </div>
   );

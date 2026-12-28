@@ -38,7 +38,7 @@ async function queryGemini(
   question: string,
   locale: 'zh-TW' | 'en',
   activeCode: string
-): Promise<string | null> {
+): Promise<{ text: string; sources: Array<{ title: string; href: string }> } | null> {
   const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const systemText = locale === 'en' ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_ZH;
@@ -59,13 +59,32 @@ async function queryGemini(
   });
   if (!res.ok) return null;
   const data = (await res.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+      groundingMetadata?: {
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+      };
+    }>;
   };
-  const text = data.candidates?.[0]?.content?.parts
+  const cand = data.candidates?.[0];
+  const text = cand?.content?.parts
     ?.map((p) => p.text || '')
     .join('')
     .trim();
-  return text || null;
+  if (!text) return null;
+
+  const sources: Array<{ title: string; href: string }> = [];
+  const seen = new Set<string>();
+  for (const ch of cand?.groundingMetadata?.groundingChunks ?? []) {
+    const uri = ch.web?.uri?.trim();
+    const title = ch.web?.title?.trim();
+    if (uri && /^https?:\/\//i.test(uri) && !seen.has(uri)) {
+      seen.add(uri);
+      sources.push({ title: title || uri, href: uri });
+      if (sources.length >= 4) break;
+    }
+  }
+  return { text, sources };
 }
 
 async function queryOpenAiCompatible(
@@ -147,6 +166,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   let aiAnswer: string | null = null;
+  let webSources: Array<{ title: string; href: string }> = [];
   let provider = 'deterministic-fallback';
 
   try {
@@ -155,8 +175,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const openaiKey = process.env.OPENAI_API_KEY;
 
     if (geminiKey) {
-      aiAnswer = await queryGemini(geminiKey, question, locale, activeCode);
-      if (aiAnswer) provider = 'gemini-search';
+      const gemRes = await queryGemini(geminiKey, question, locale, activeCode);
+      if (gemRes) {
+        aiAnswer = gemRes.text;
+        webSources = gemRes.sources;
+        provider = 'gemini-search';
+      }
     } else if (gatewayKey) {
       aiAnswer = await queryOpenAiCompatible(
         gatewayKey,
@@ -187,6 +211,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     tier: body.tierHint ?? 3,
     provider,
     answer: aiAnswer || body.fallbackReply || '',
+    sources: webSources,
     loggedUnmapped: Boolean(unmappedRecord),
     unmappedRecord,
   });
