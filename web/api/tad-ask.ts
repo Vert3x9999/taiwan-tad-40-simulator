@@ -826,21 +826,26 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const latencyMs = Date.now() - t0;
       const isAbort = err instanceof Error && (err.name === 'AbortError' || /abort/i.test(err.message));
       const reason: FallbackReason = isAbort ? 'timeout' : 'network_error';
+      const fallbackActive = hasCloudApiKey && !usingFrontendOverride;
       res.status(200).json({
         ok: true,
-        reachable: false,
+        reachable: fallbackActive,
         channel: fallbackChannel,
-        mode: (hasCloudApiKey ? 'cloud_api' : 'local_kb') as ComputeMode,
-        model: hasCloudApiKey ? primaryCloudModel : 'Built-in KB',
+        mode: fallbackMode,
+        model: fallbackModel,
         latencyMs,
         fallback_reason: reason,
-        message: isAbort
+        message: hasGeminiKey && !usingFrontendOverride
           ? locale === 'en'
-            ? 'Connection timed out. Colab may still be loading the model or went to sleep—using built-in assistant for now.'
-            : '連線逾時，Colab 可能還在載入模型或已休眠，目前先由內建助理為您回答。'
-          : locale === 'en'
-            ? 'Could not reach that server URL. Please double-check the trycloudflare.com link from Cell 4.'
-            : '無法連上這個網址，請確認 Colab 是否還在執行、以及 trycloudflare.com 網址是否複製完整。',
+            ? `Colab GPU is offline; automatically switched to 24/7 Gemini API (${primaryCloudModel}).`
+            : `Colab 目前離線，已自動切換為 24 小時 Gemini API（${primaryCloudModel}）。`
+          : isAbort
+            ? locale === 'en'
+              ? 'Connection timed out. Colab may still be loading the model or went to sleep.'
+              : '連線逾時，Colab 可能還在載入模型或已休眠。'
+            : locale === 'en'
+              ? 'Could not reach that server URL. Please double-check the trycloudflare.com link from Cell 4.'
+              : '無法連上這個網址，請確認 Colab 是否還在執行、以及 trycloudflare.com 網址是否複製完整。',
       });
       return;
     }
