@@ -622,12 +622,12 @@ export function evaluateLocalTadQuery(
     return activeScreenReply;
   }
 
-  // --- 3. EXPLICIT UI GLOSSARY OVERRIDE (guarantees UI terms NEVER fall into unmapped_questions) ---
-  const isDefinitionQuestion = /是什麼|是指|指什麼|指甚麼|意思|幹嘛|介紹|說明|差在哪|定義|怎麼看|what\s+is|meaning|explain|difference/i.test(
+  // --- 3. EXPLICIT UI GLOSSARY & 2026 TW TESLA OVERRIDE (guarantees UI/EAP/FSD terms NEVER fall into unmapped_questions) ---
+  const isDefinitionQuestion = /是什麼|是指|指什麼|指甚麼|意思|幹嘛|介紹|說明|差在哪|定義|怎麼看|比較|選哪台|what\s+is|meaning|explain|difference|compare/i.test(
     q
   );
   const isExplicitUiGlossaryAsk =
-    /訊號靈敏度|靈敏度|敏感度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|最小\s*ttc|\bttc\b|p95\s*等待|平均脫困|死鎖率|\bcbf\b|控制障礙函數|四種策略|協商策略|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i.test(
+    /訊號靈敏度|靈敏度|敏感度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|最小\s*ttc|\bttc\b|p95\s*等待|平均脫困|死鎖率|\bcbf\b|控制障礙函數|四種策略|協商策略|\beap\b|增強版自動輔助駕駛|model\s*3|189\.99|229\.99|174\.99|22\.2|11\.1|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i.test(
       q
     ) || (isDefinitionQuestion && /\bobb\b|視線盲區|參數矩陣|衝突慢播|公開數據/i.test(q));
   if (isExplicitUiGlossaryAsk && !(parsed.code && parsed.paramCount >= 2 && !isDefinitionQuestion)) {
@@ -1065,32 +1065,19 @@ export function evaluateLocalTadQuery(
     };
   }
 
-  // --- 11. TIER 3 DEFAULT: UNMAPPED / NOVEL QUERY -> LOGGED TO unmapped_questions ---
+  // --- 11. TIER 3 DEFAULT: UNMAPPED / NOVEL QUERY -> LOGGED TO unmapped_questions (NO unrelated S25/S40 jump cards!) ---
   return {
     tier: 3,
     domain: 'unlisted',
     isUnmapped: true,
-    notStandalone: true,
+    notStandalone: false,
     answer: isEn
-      ? `This topic isn't standalone in our 40-scenario catalog and has been logged for expansion. Remember Taiwan TAD remains SAE Level 2 supervised driving requiring immediate driver takeover on unfamiliar anomalies.`
-      : `這個問題目前尚未單獨收錄在 40 題基準裡，已記錄到待擴充清單。台灣 TAD 屬於 SAE Level 2 輔助駕駛，實車遇到未建模罕見路況務必由駕駛人立即接手。`,
+      ? `This question falls outside the built-in 40-scenario index and has been logged. Connect Colab GPU or Cloud AI for open-ended reasoning, and remember Taiwan TAD remains SAE Level 2 supervised driving requiring immediate driver takeover on unfamiliar anomalies.`
+      : `這個問題超出了本機內建的 40 情境規則索引（已記下待擴充）。若已連線 Colab GPU 或雲端 AI 會直接進行開放推理；同時提醒台灣 TAD 屬 SAE Level 2 輔助駕駛，實車遇到未建模路況務必由駕駛人立即接手。`,
     sources: [
       isEn ? VERIFIED_SOURCES.saeJ3016En : VERIFIED_SOURCES.saeJ3016Zh,
       isEn ? VERIFIED_SOURCES.scenarioIndexEn : VERIFIED_SOURCES.scenarioIndexZh,
     ],
-    actions: [
-      {
-        id: 'tier3-fallback-s25',
-        kind: 'jump',
-        label: isEn ? 'Apply S25 · Severe Obstacle Bypass' : '套用 S25 · 重大突發障礙繞行',
-        preset: { code: 'S25', crashSeverity: 'severe', policy: 'ehmi_intent' },
-      },
-      {
-        id: 'tier3-fallback-s40',
-        kind: 'jump',
-        label: isEn ? 'Apply S40 · Opponent Refuses Breakout' : '套用 S40 · 對方拒讓倒車破局',
-        preset: { code: 'S40', opponentMode: 'non_yielding', policy: 'ehmi_intent' },
-      },
-    ],
+    actions: [],
   };
 }

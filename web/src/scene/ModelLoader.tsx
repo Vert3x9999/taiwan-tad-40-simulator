@@ -9,17 +9,22 @@ import type {
 } from '../types/tad';
 
 /**
- * Self-hosted asset & Draco decoder base paths built exclusively from import.meta.env.BASE_URL.
+ * Self-hosted asset & Draco decoder absolute paths (root-anchored to prevent sub-route 404s).
  * Zero external CDN or hardcoded host paths.
  */
 const rawBase = import.meta.env.BASE_URL || '/';
-const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+const leadingBase = rawBase.startsWith('/') ? rawBase : `/${rawBase}`;
+const normalizedBase = leadingBase.endsWith('/') ? leadingBase : `${leadingBase}/`;
 
 export const MODELS_BASE_URL = `${normalizedBase}models/`;
 export const DRACO_DECODER_PATH = `${normalizedBase}draco/`;
 
 // Configure drei's default Draco path globally to self-hosted /draco/ as a second safety net
 useGLTF.setDecoderPath(DRACO_DECODER_PATH);
+// Eagerly preload the hero 2025 Tesla Model Y GLB so it never stalls on scenario switch
+if (typeof window !== 'undefined') {
+  useGLTF.preload(`${MODELS_BASE_URL}ego_sedan.glb`, DRACO_DECODER_PATH);
+}
 
 export type ModelAssetKey =
   | 'ego_sedan'

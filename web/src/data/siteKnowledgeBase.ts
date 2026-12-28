@@ -615,6 +615,51 @@ export const SITE_KNOWLEDGE_ENTRIES: SiteKnowledgeEntry[] = [
       },
     ],
   },
+
+  // 5. 2026 Taiwan Tesla Model Y / Model 3 Buying Guide & EAP vs FSD (TAD)
+  {
+    id: 'kb-tesla-2026-tw',
+    domain: 'regulation',
+    patterns:
+      /\beap\b|增強版自動輔助駕駛|eap.*fsd|fsd.*eap|買斷|22\.2|11\.1|189\.99|229\.99|249\.99|174\.99|model\s*3|rwd|long\s*range|performance|選購|推薦買哪台|比較.*model|noa|自動下交流道|智慧召喚/i,
+    keywords: [
+      { term: 'eap', weight: 14 },
+      { term: '增強版自動輔助駕駛', weight: 14 },
+      { term: '買斷', weight: 10 },
+      { term: '22.2萬', weight: 11 },
+      { term: '11.1萬', weight: 11 },
+      { term: 'model3', weight: 12 },
+      { term: 'rwd', weight: 9 },
+      { term: 'longrange', weight: 9 },
+      { term: '189.99', weight: 11 },
+      { term: '229.99', weight: 11 },
+      { term: '174.99', weight: 11 },
+      { term: 'noa', weight: 10 },
+      { term: '智慧召喚', weight: 10 },
+    ],
+    answerZh:
+      '直接給結論：以 2026 台灣現行規格來看，若主要跑國道長途通勤，選 Model 3 Long Range RWD（174.99 萬、WLTP 預估 711 km）＋ 視需求加選 EAP（約 11.1 萬）最划算；若重視視野與載物空間選 Model Y（RWD 189.99 萬 / LR AWD 229.99 萬 / Performance 249.99 萬），兩者車寬皆為 1.92 m，窄巷會車死鎖壓力完全相同。\n\n軟體差異與現實邊界：\n• EAP（約 11.1 萬）：含自動變換車道、NoA 自動下交流道、自動停車與智慧召喚，主要價值集中在高速公路（例如 S20 國道車流與出口變道），但對台灣傳統市場、無號誌窄巷或 S40 極窄農路毫無幫助。\n• FSD / TAD：台灣已於 2026/06/30 停售 22.2 萬買斷制，改待後續訂閱制與車安中心 5,600 km 路測審查通過。\n• 法規底線：台灣現行所有 AP / EAP / FSD（TAD）皆屬 SAE Level 2 輔助駕駛，駕駛人須全程專注隨時接手，嚴禁放手睡覺。',
+    answerEn:
+      'Bottom line for 2026 Taiwan buyers: high-mileage freeway commuters get the best range-per-dollar from Model 3 Long Range RWD (NT$1.7499M, ~711 km WLTP est.), while drivers needing cargo space and visibility pick Model Y (RWD NT$1.8999M / 517 km / 175 kW; LR AWD NT$2.2999M / 641 km / 250 kW; Performance NT$2.4999M). All Model Y trims share identical 4.79 m × 1.92 m dimensions, so narrow-alley deadlock clearance is unchanged.\n\nSoftware & legal reality:\n• EAP (~NT$111k): Adds Auto Lane Change, Navigate on Autopilot (NoA) highway exits, Autopark, and Summon—valuable on freeways (e.g., S20), but offers zero help in Taiwan wet markets, narrow alleys, or S40 farm roads.\n• FSD / TAD: Taiwan discontinued the NT$222k one-time buyout on 2026/06/30 pending subscription launch and VSCC 5,600 km testing.\n• Legal boundary: All AP, EAP, and FSD/TAD systems in Taiwan remain SAE Level 2 supervised driving—hands-off sleeping is strictly prohibited.',
+    sourcesZh: [VERIFIED_SOURCES.teslaFsdZh, VERIFIED_SOURCES.vsccMotcZh, VERIFIED_SOURCES.saeJ3016Zh],
+    sourcesEn: [VERIFIED_SOURCES.teslaFsdEn, VERIFIED_SOURCES.vsccMotcEn, VERIFIED_SOURCES.saeJ3016En],
+    actionsZh: [
+      {
+        id: 'tw26-s20-eap',
+        kind: 'jump',
+        label: '前往 S20 · 觀察國道變道與交流道情境（EAP 主場）',
+        preset: { code: 'S20', policy: 'ehmi_intent' },
+      },
+    ],
+    actionsEn: [
+      {
+        id: 'tw26-s20-eap',
+        kind: 'jump',
+        label: 'Jump to S20 · Freeway Lane-Change Context (EAP Focus)',
+        preset: { code: 'S20', policy: 'ehmi_intent' },
+      },
+    ],
+  },
 ];
 
 /**

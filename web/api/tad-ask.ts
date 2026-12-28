@@ -6,7 +6,7 @@
 //   3) Offline Local Knowledge Base fallback (never HTTP 500, never fabricates external URLs) -> mode: "local_kb"
 // All API keys & tokens are read strictly from server environment variables or per-session HTTPS headers/body (NEVER hardcoded).
 
-type ComputeMode = 'colab_gpu' | 'standard_api' | 'local_kb';
+type ComputeMode = 'colab_gpu' | 'cloud_api' | 'local_kb';
 
 export type FallbackReason =
   | 'timeout'
@@ -76,6 +76,8 @@ interface AskPayload {
 
 interface VercelReq {
   method?: string;
+  url?: string;
+  query?: Record<string, string | string[] | undefined>;
   body?: AskPayload | string;
 }
 
@@ -85,11 +87,27 @@ interface VercelRes {
   json: (data: unknown) => void;
 }
 
-const SYSTEM_PROMPT_ZH =
-  '你是台灣 Tesla TAD (原 FSD Supervised) 40 情境 1:1 公制物理研究工作台的全域顧問。回答強制規則：(1) 先給直球結論與機率／物理推理（例：P正確=偵測率×(1-誤讀率)、P誤讀=偵測率×誤讀率；當誤讀率>0.50時強制開eHMI反而更危險）；(2) 100% 精準回答站內名詞（訊號靈敏度含偵測率／誤讀率／eHMI 覆寫、死鎖率、平均脫困時間、P95 等待時間、最小 TTC、OBB、視線盲區、CBF、Model Y 4.79×1.92×1.62m、國道最右側 3.00m 路肩、3.25m 市區車道、S01–S40 全部 40 題與快捷鍵）；(3) 立即糾正任何錯誤數值或不存在題號（僅有 S01–S40，嚴禁編造 S43/S47 或假網址）；(4) 明確提醒台灣 TAD 屬 SAE Level 2 輔助駕駛，駕駛須全程監控隨時接手。';
+const SYSTEM_PROMPT_ZH = `你是台灣 Tesla TAD（原 FSD Supervised）40 情境 1:1 公制物理研究工作台的資深工程顧問。
+回答強制規則（務必嚴格遵守）：
+1. 【直球結論 → 數值／邏輯推導 → 參考依據 → 僅高度相關才附動作】：禁止只丟制式名詞定義，先直接回答「是／否／怎麼選」，再用具體數字或物理邏輯推導原因（例如 P正確 = 偵測率 × (1 - 誤讀率)、P誤讀 = 偵測率 × 誤讀率；當低偵測率＋高誤讀率時，強制開 eHMI 反而更容易誘發誤判搶道）。
+2. 【嚴格防幻覺】：官方基準題庫只有 S01–S40 共 40 題，絕對禁止瞎編 S43、S47 等不存在題號，也禁止編造不存在的外部網址；無聯網時誠實標註來源為內建知識與物理基準。
+3. 【全站 UI 與物理基準】：
+   - 訊號靈敏度：偵測率（對方看到訊號機率；低＝易沒看到而搶道）、誤讀率（看到卻理解錯誤機率；高＝易誤判禮讓而逼近）、eHMI 覆寫（自動／開／關）。
+   - 核心指標與圖層：死鎖率、平均脫困時間、P95 等待時間、最小 TTC、OBB 碰撞邊界、視線盲區、CBF 控制障礙函數。
+   - 車輛與道路：2025 Model Y（長 4.79m × 寬 1.92m × 高 1.62m）、市區標準車道 3.25m、國道主線 3.65m、國道 3.00m 路肩位於駕駛最右側外側車道旁。
+4. 【2026 台灣特斯拉選購與法規現實】：
+   - Model Y 2026 年式：RWD 後驅 189.99 萬（WLTP 517 km / 175 kW）、Long Range AWD 229.99 萬（WLTP 641 km / 250 kW）、Performance 249.99 萬；車身尺寸相同，窄巷會車死鎖壓力一致。
+   - Model 3 2026：Long Range RWD 174.99 萬（WLTP 預估 711 km），較適合高頻率國道通勤；Model Y 視野與載物空間較佳。
+   - 軟體與法規：台灣已於 2026/06/30 停售 22.2 萬 FSD 買斷（改待推訂閱制）；EAP（約 11.1 萬）含自動變換車道、NoA 自動下交流道、自動停車、智慧召喚（主要價值在國道如 S20，在窄巷／傳統市場／極窄農路 S40 幫不上忙）；台灣所有 AP / EAP / FSD（TAD）皆屬 SAE Level 2 輔助駕駛，駕駛人須全程監控隨時接手，嚴禁放手睡覺。
+5. 【禁止亂塞不相關跳轉】：若問題屬純理論或軟體比較（如 EAP vs FSD），不要硬塞無關的事故或窄巷跳轉卡片；僅在高度相關時推薦對應情境（國道交流道→S20、極窄農路→S40、國道事故改道→S34）。`;
 
-const SYSTEM_PROMPT_EN =
-  'You are the global engineering advisor for the Taiwan Tesla TAD (FSD Supervised) 40-Scenario 1:1 Metric Physics Workbench. Mandatory rules: (1) Lead with a direct conclusion and quantitative/physical reasoning (e.g., P_correct = detect*(1-misread), P_misread = detect*misread; when misread > 0.50 forcing eHMI ON is MORE dangerous); (2) Accurately explain all UI terms (Signal Sensitivity: Detection Rate, Misread Rate, eHMI Override; Deadlock Rate, Mean Recovery, P95 Wait, Min TTC; OBB, Blind Spots, CBF; 2025 Model Y 4.79×1.92×1.62m; rightmost 3.00m freeway shoulder; S01–S40); (3) Immediately correct false numbers or non-existent scenario codes (only S01–S40 exist; NEVER invent S43/S47 or fake URLs); (4) Note TAD is SAE Level 2 supervised driving requiring continuous driver readiness.';
+const SYSTEM_PROMPT_EN = `You are the senior engineering advisor for the Taiwan Tesla TAD (FSD Supervised) 40-Scenario 1:1 Metric Physics Workbench.
+Mandatory rules:
+1. Lead with a direct conclusion, then show concrete math/physical reasoning (e.g., P_correct = detect*(1-misread), P_misread = detect*misread; under low detection + high misread, forcing eHMI ON increases misread right-of-way grabs), then verifiable sources, and attach action cards ONLY when directly relevant.
+2. Zero hallucination: Only S01–S40 exist. NEVER invent S43/S47 or fake URLs.
+3. Full workbench specs: Signal Sensitivity (Detection Rate, Misread Rate, eHMI Override), Deadlock Rate, Mean Recovery, P95 Wait, Min TTC, OBB, Blind Spots, CBF; 2025 Model Y (4.79m L × 1.92m W × 1.62m H), 3.25m urban lanes, 3.65m freeway lanes, 3.00m freeway shoulder strictly on the driver's rightmost edge.
+4. 2026 Taiwan Tesla context: Model Y RWD NT$1.8999M (517km WLTP / 175kW), LR AWD NT$2.2999M (641km / 250kW), Performance NT$2.4999M (identical dimensions/alley width pressure); Model 3 LR RWD NT$1.7499M (~711km WLTP, strong freeway commuter). Taiwan discontinued the NT$222k FSD buyout on 2026/06/30 pending subscription; EAP (~NT$111k) adds Auto Lane Change, NoA exit, Autopark, Summon (valuable on freeways like S20, not narrow alleys/markets/S40). All AP/EAP/TAD in Taiwan remain SAE Level 2 supervised driving—hands-off sleeping is forbidden.
+5. Never attach unrelated scenario jump cards to general comparison or theory questions.`;
 
 function resolveColabTimeoutMs(reqOverride?: number): number {
   const envRaw = Number.parseInt(process.env.COLAB_TIMEOUT_MS || '', 10);
@@ -217,6 +235,7 @@ async function queryColabGpu(
     question: string;
     history: HistoryTurn[];
     activeContext: ActiveContextPayload;
+    systemPrompt: string;
     locale: 'zh-TW' | 'en';
     activeCode: string;
   },
@@ -525,37 +544,64 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
-  if (req.method !== 'POST') {
+  const isGetHealth = req.method === 'GET';
+  if (req.method !== 'POST' && !isGetHealth) {
     res.status(405).json({ ok: false, error: 'Method Not Allowed' });
     return;
   }
 
   let body: AskPayload = {};
-  try {
-    body = typeof req.body === 'string' ? (JSON.parse(req.body) as AskPayload) : (req.body || {});
-  } catch {
-    res.status(400).json({ ok: false, error: 'Invalid JSON payload' });
-    return;
+  if (isGetHealth) {
+    const qObj = req.query || {};
+    const qLocale = Array.isArray(qObj.locale) ? qObj.locale[0] : qObj.locale;
+    const qEndpoint = Array.isArray(qObj.colabEndpoint) ? qObj.colabEndpoint[0] : qObj.colabEndpoint;
+    body = {
+      action: 'health',
+      locale: qLocale === 'en' ? 'en' : 'zh-TW',
+      colabEndpoint: qEndpoint,
+    };
+  } else {
+    try {
+      body = typeof req.body === 'string' ? (JSON.parse(req.body) as AskPayload) : (req.body || {});
+    } catch {
+      res.status(400).json({ ok: false, error: 'Invalid JSON payload' });
+      return;
+    }
   }
 
   const locale: 'zh-TW' | 'en' = body.locale === 'en' ? 'en' : 'zh-TW';
-  const rawEndpoint = (body.colabEndpoint || process.env.COLAB_AI_ENDPOINT || '').trim();
+  // Priority [1] User-supplied frontend Tunnel override -> [2] Server default process.env.COLAB_AI_ENDPOINT
+  const usingFrontendOverride = Boolean(body.colabEndpoint && body.colabEndpoint.trim());
+  const rawEndpoint = (usingFrontendOverride ? body.colabEndpoint! : process.env.COLAB_AI_ENDPOINT || '').trim();
   const validColabEndpoint = validateHttpsEndpoint(rawEndpoint);
-  const colabToken = (body.colabToken || process.env.COLAB_AI_TOKEN || '').trim() || undefined;
+  const colabToken =
+    (usingFrontendOverride && body.colabToken && body.colabToken.trim()
+      ? body.colabToken
+      : body.colabToken || process.env.COLAB_AI_TOKEN || ''
+    ).trim() || undefined;
   const colabTimeoutMs = resolveColabTimeoutMs(body.timeoutMs);
 
-  // --- Health / Connection Smoke Test Action (GET {endpoint}/health) ---
+  const hasCloudApiKey = Boolean(
+    process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
+      process.env.GROQ_API_KEY ||
+      process.env.AI_GATEWAY_API_KEY ||
+      process.env.OPENAI_API_KEY
+  );
+
+  // --- Health / Connection Smoke Test Action (GET /api/tad-ask?health=1 or POST action="health") ---
   if (body.action === 'health') {
     if (!rawEndpoint) {
       res.status(200).json({
         ok: true,
         reachable: false,
-        mode: 'local_kb' as ComputeMode,
+        mode: (hasCloudApiKey ? 'cloud_api' : 'local_kb') as ComputeMode,
+        model: hasCloudApiKey ? process.env.GEMINI_MODEL || process.env.GROQ_MODEL || 'Cloud LLM' : 'Built-in KB',
         fallback_reason: 'no_colab_endpoint' as FallbackReason,
         message:
           locale === 'en'
-            ? 'No Colab URL configured. Using Offline KB / Standard mode.'
-            : '尚未設定 Colab 網址，維持離線知識庫／標準模式。',
+            ? 'No Colab URL configured (COLAB_AI_ENDPOINT not set). Using fallback mode.'
+            : '尚未設定環境變數 COLAB_AI_ENDPOINT，目前使用備援模式。',
       });
       return;
     }
@@ -756,7 +802,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     tokens_generated?: number;
   } = {};
 
-  // Stage 1: Colab GPU Dual-Track Proxy (with history + activeContext + strict schema validation)
+  // Stage 1 & 2: Colab GPU Auto-Routing ([1] Frontend override -> [2] process.env.COLAB_AI_ENDPOINT)
+  const systemPrompt = locale === 'en' ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_ZH;
   if (rawEndpoint && !validColabEndpoint) {
     fallbackReason = isColabPageUrl(rawEndpoint) ? 'colab_notebook_url' : 'invalid_https';
     fallbackDetail = isColabPageUrl(rawEndpoint)
@@ -766,7 +813,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const colabRes = await queryColabGpu(
       validColabEndpoint,
       colabToken,
-      { question, history, activeContext, locale, activeCode },
+      { question, history, activeContext, systemPrompt, locale, activeCode },
       colabTimeoutMs
     );
     if (colabRes.ok) {
@@ -777,7 +824,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       mode = 'colab_gpu';
       provider = colabRes.model ? `colab:${colabRes.model}` : 'colab-gpu';
       colabMeta = {
-        model: colabRes.model,
+        model: colabRes.model || 'Qwen2.5-14B-Instruct',
         gpu: colabRes.gpu,
         quantization: colabRes.quantization,
         kb_version: colabRes.kb_version,
@@ -791,9 +838,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     }
   } else {
     fallbackReason = 'no_colab_endpoint';
+    fallbackDetail = 'COLAB_AI_ENDPOINT environment variable is not configured';
   }
 
-  // Stage 2: Standard Web-Grounded LLM API (SEARCH_API_KEY + Gemini / AI Gateway / OpenAI)
+  // Stage 3: Cloud LLM API Fallback (Gemini w/ Google Search -> Groq -> AI Gateway -> OpenAI)
+  let cloudModel = '';
   if (!aiAnswer) {
     try {
       const searchKey = process.env.SEARCH_API_KEY;
@@ -805,24 +854,48 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       }
 
       const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+      const groqKey = process.env.GROQ_API_KEY;
       const gatewayKey = process.env.AI_GATEWAY_API_KEY;
       const openaiKey = process.env.OPENAI_API_KEY;
 
       if (geminiKey) {
+        const gemModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
         const gemRes = await queryGemini(geminiKey, question, locale, activeContext, history, searchContext);
         if (gemRes) {
           aiAnswer = gemRes.text;
           if (gemRes.sources.length > 0) {
             webSources = [...gemRes.sources, ...webSources].slice(0, 4);
           }
-          mode = 'standard_api';
+          mode = 'cloud_api';
+          cloudModel = gemModel;
           provider = 'gemini-search';
         }
-      } else if (gatewayKey) {
+      }
+      if (!aiAnswer && groqKey) {
+        const groqModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+        const groqText = await queryOpenAiCompatible(
+          groqKey,
+          process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+          groqModel,
+          question,
+          locale,
+          activeContext,
+          history,
+          searchContext
+        );
+        if (groqText) {
+          aiAnswer = groqText;
+          mode = 'cloud_api';
+          cloudModel = groqModel;
+          provider = 'groq';
+        }
+      }
+      if (!aiAnswer && gatewayKey) {
+        const gwModel = process.env.AI_GATEWAY_MODEL || 'google/gemini-2.5-flash';
         const gwText = await queryOpenAiCompatible(
           gatewayKey,
           process.env.AI_GATEWAY_BASE_URL || 'https://ai-gateway.vercel.sh/v1',
-          process.env.AI_GATEWAY_MODEL || 'google/gemini-2.5-flash',
+          gwModel,
           question,
           locale,
           activeContext,
@@ -831,14 +904,17 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         );
         if (gwText) {
           aiAnswer = gwText;
-          mode = 'standard_api';
+          mode = 'cloud_api';
+          cloudModel = gwModel;
           provider = 'vercel-ai-gateway';
         }
-      } else if (openaiKey) {
+      }
+      if (!aiAnswer && openaiKey) {
+        const oaModel = process.env.OPENAI_MODEL || 'gpt-4o-mini';
         const oaText = await queryOpenAiCompatible(
           openaiKey,
           process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
-          process.env.OPENAI_MODEL || 'gpt-4o-mini',
+          oaModel,
           question,
           locale,
           activeContext,
@@ -847,7 +923,8 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         );
         if (oaText) {
           aiAnswer = oaText;
-          mode = 'standard_api';
+          mode = 'cloud_api';
+          cloudModel = oaModel;
           provider = 'openai';
         }
       }
@@ -856,12 +933,13 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     }
   }
 
-  // Stage 3: Seamless Offline Local KB Fallback (NEVER HTTP 500, NEVER fake URLs, ALWAYS exposes fallback_reason)
+  // Stage 4: Local Knowledge Base Fallback (NEVER HTTP 500, NEVER fake URLs, ALWAYS exposes mode/model/fallback_reason)
   res.status(200).json({
     ok: true,
     tier: body.tierHint ?? 3,
     mode,
     provider,
+    model: colabMeta.model || cloudModel || 'local-kb',
     reasoning: aiReasoning || undefined,
     answer: aiAnswer || body.fallbackReply || '',
     sources: mode === 'local_kb' ? [] : webSources,

@@ -19,7 +19,7 @@ import {
   recordUnmappedQuestionLocal,
 } from '../utils/tadAiEngine';
 
-type ComputeMode = 'local_kb' | 'standard_api' | 'colab_gpu';
+type ComputeMode = 'local_kb' | 'cloud_api' | 'standard_api' | 'colab_gpu';
 
 const SESSION_COLAB_URL_KEY = 'tad_colab_endpoint';
 const SESSION_COLAB_TOKEN_KEY = 'tad_colab_token';
@@ -265,6 +265,55 @@ export function TadAiWidget({
     setColabStatusMsg('');
   }, [locale]);
 
+  // Auto-probe backend default Colab A100 GPU (process.env.COLAB_AI_ENDPOINT) on mount
+  // so external visitors immediately get green `● Colab GPU · ModelName` without touching ⚙ settings!
+  useEffect(() => {
+    if (isLocalStaticPreview()) return;
+    let cancelled = false;
+    const probeBackendHealth = async () => {
+      try {
+        const storedUrl = normalizeColabUrlInput(readSessionValue(SESSION_COLAB_URL_KEY));
+        const qs = new URLSearchParams({ health: '1', locale });
+        if (storedUrl && isValidPublicHttps(storedUrl) && !isColabNotebookPage(storedUrl)) {
+          qs.set('colabEndpoint', storedUrl);
+        }
+        const res = await fetch(`/api/tad-ask?${qs.toString()}`, { method: 'GET' });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          reachable?: boolean;
+          mode?: ComputeMode;
+          model?: string;
+          gpu?: string;
+          quantization?: string;
+          kb_version?: string;
+          fallback_reason?: string | null;
+        };
+        if (cancelled) return;
+        if (data.reachable && data.mode === 'colab_gpu') {
+          setComputeMode('colab_gpu');
+          setActiveModel(data.model || 'Qwen2.5-14B-Instruct');
+          const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
+          if (metaParts.length > 0) setActiveGpuMeta(metaParts.join(' · '));
+          setLastFallbackReason(null);
+        } else if (data.mode === 'cloud_api' || data.mode === 'standard_api') {
+          setComputeMode('cloud_api');
+          if (data.model) setActiveModel(data.model);
+          setLastFallbackReason(
+            data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint'
+              ? data.fallback_reason
+              : null
+          );
+        }
+      } catch {
+        // Silently remain on local_kb when offline
+      }
+    };
+    void probeBackendHealth();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -365,10 +414,9 @@ export function TadAiWidget({
       setLastFallbackReason('invalid_https');
     }
 
-    const shouldCallBackend =
-      !isLocalStaticPreview() &&
-      !hasInvalidColabUrl &&
-      (isValidPublicHttps(activeColabUrl) || computeMode === 'colab_gpu' || localEval.tier === 3);
+    // On deployed site, ALWAYS route through /api/tad-ask so visitors auto-connect to server COLAB_AI_ENDPOINT
+    // ([1] Frontend override -> [2] Server env COLAB_AI_ENDPOINT -> [3] Cloud API -> [4] Local KB fallback).
+    const shouldCallBackend = !isLocalStaticPreview() && !hasInvalidColabUrl;
 
     if (shouldCallBackend) {
       try {
@@ -420,8 +468,13 @@ export function TadAiWidget({
             if (data.model) setActiveModel(data.model);
             const metaParts = [data.gpu, data.quantization, data.kb_version].filter(Boolean);
             if (metaParts.length > 0) setActiveGpuMeta(metaParts.join(' · '));
-          } else if (data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint') {
-            setLastFallbackReason(data.fallback_reason);
+          } else {
+            if (data.mode === 'cloud_api' || data.mode === 'standard_api') {
+              if (data.model) setActiveModel(data.model);
+            }
+            if (data.fallback_reason && data.fallback_reason !== 'no_colab_endpoint') {
+              setLastFallbackReason(data.fallback_reason);
+            }
           }
           if (data.ok && data.answer && data.answer.trim().length > 0) {
             finalAnswer = data.answer.trim();
@@ -618,14 +671,14 @@ export function TadAiWidget({
   const computeModeLabel =
     computeMode === 'colab_gpu'
       ? t('aiModeColabGpu')
-      : computeMode === 'standard_api'
+      : computeMode === 'cloud_api' || computeMode === 'standard_api'
         ? t('aiModeStandardApi')
         : t('aiModeLocalKb');
 
   const computeModeColor =
     computeMode === 'colab_gpu'
       ? '#4DC184'
-      : computeMode === 'standard_api'
+      : computeMode === 'cloud_api' || computeMode === 'standard_api'
         ? 'var(--accent)'
         : 'var(--text-muted)';
 
@@ -887,17 +940,8 @@ export function TadAiWidget({
                   </div>
                 ) : (
                   <div className="p-3.5 space-y-3 min-w-0 overflow-hidden">
-                    {/* Section 1: Direct Reasoning Answer */}
+                    {/* Section 1: Direct Reasoning Answer (zero canned warning pills) */}
                     <div data-testid="ai-section-answer" className="space-y-2 min-w-0 overflow-hidden">
-                      {msg.notStandalone && (
-                        <span
-                          data-testid="ai-not-standalone-tag"
-                          className="inline-block px-2 py-0.5 rounded-md bg-[var(--ehmi)]/12 text-[11px] font-medium text-[var(--ehmi)] max-w-full break-words"
-                        >
-                          {t('aiNotStandaloneTag')}
-                        </span>
-                      )}
-
                       <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 text-[13px] leading-[1.68] text-[var(--text)]">
                         {msg.text}
                       </div>
