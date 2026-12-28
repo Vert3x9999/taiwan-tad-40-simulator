@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Sparkles, X, Send, ArrowUpRight, SlidersHorizontal, BookOpen, ExternalLink } from 'lucide-react';
+import {
+  Sparkles,
+  X,
+  Send,
+  ArrowUpRight,
+  SlidersHorizontal,
+  BookOpen,
+  ExternalLink,
+  Settings,
+} from 'lucide-react';
 import { useT } from '../i18n/dict';
 import type { ScenarioDeepLinkPreset, ScenarioMeta } from '../types/tad';
 import type { AiActionCard, AiSourceRef, AiUiActionType } from '../data/siteKnowledgeBase';
@@ -7,6 +16,53 @@ import {
   evaluateLocalTadQuery,
   recordUnmappedQuestionLocal,
 } from '../utils/tadAiEngine';
+
+type ComputeMode = 'local_kb' | 'standard_api' | 'colab_gpu';
+
+const SESSION_COLAB_URL_KEY = 'tad_colab_endpoint';
+const SESSION_COLAB_TOKEN_KEY = 'tad_colab_token';
+
+function readSessionValue(key: string): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSessionValue(key: string, val: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (val) window.sessionStorage.setItem(key, val);
+    else window.sessionStorage.removeItem(key);
+  } catch {
+    // ignore storage quota/privacy restrictions
+  }
+}
+
+function isValidPublicHttps(raw: string): boolean {
+  const s = raw.trim();
+  if (!s.startsWith('https://')) return false;
+  try {
+    const u = new URL(s);
+    const h = u.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+      !h.includes('.')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 interface TadAiWidgetProps {
   scenarios: ScenarioMeta[];
@@ -46,8 +102,19 @@ export function TadAiWidget({
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [computeMode, setComputeMode] = useState<ComputeMode>('local_kb');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [colabUrl, setColabUrl] = useState<string>(() => readSessionValue(SESSION_COLAB_URL_KEY));
+  const [colabToken, setColabToken] = useState<string>(() => readSessionValue(SESSION_COLAB_TOKEN_KEY));
+  const [testingColab, setTestingColab] = useState(false);
+  const [colabStatusMsg, setColabStatusMsg] = useState<string>('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Clear transient status notice when switching UI locale so EN mode never shows stale ZH text
+  useEffect(() => {
+    setColabStatusMsg('');
+  }, [locale]);
 
   // Close cleanly on Escape
   useEffect(() => {
@@ -106,20 +173,27 @@ export function TadAiWidget({
       loggedUnmapped = true;
     }
 
-    // Tier 3 queries on deployed environments call backend /api/tad-ask (env-var AI + real web grounding sources + server unmapped log)
-    // On static local vite preview (127.0.0.1/localhost), stay purely deterministic with zero 404/console noise.
-    if (localEval.tier === 3 && !isLocalStaticPreview()) {
+    const activeColabUrl = colabUrl.trim();
+    const activeColabToken = colabToken.trim();
+    const shouldCallBackend =
+      !isLocalStaticPreview() && (localEval.tier === 3 || isValidPublicHttps(activeColabUrl));
+
+    // Call backend /api/tad-ask for Colab GPU proxy or Tier-3 web-grounded LLM (with seamless auto-fallback)
+    if (shouldCallBackend) {
       try {
         const res = await fetch('/api/tad-ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            action: 'ask',
             question,
             locale,
             activeCode,
             tierHint: localEval.tier,
             isUnmapped: localEval.isUnmapped,
             fallbackReply: localEval.answer,
+            colabEndpoint: isValidPublicHttps(activeColabUrl) ? activeColabUrl : undefined,
+            colabToken: activeColabToken || undefined,
             recommendations: localEval.actions
               .filter((a) => a.preset)
               .map((a) => ({
@@ -132,10 +206,14 @@ export function TadAiWidget({
         if (res.ok) {
           const data = (await res.json()) as {
             ok?: boolean;
+            mode?: ComputeMode;
             answer?: string;
             sources?: Array<{ title?: string; href?: string }>;
             loggedUnmapped?: boolean;
           };
+          if (data.mode) {
+            setComputeMode(data.mode);
+          }
           if (data.ok && data.answer && data.answer.trim().length > 0) {
             finalAnswer = data.answer.trim();
           }
@@ -158,8 +236,22 @@ export function TadAiWidget({
           }
         }
       } catch {
-        // Keep deterministic offline fallback cleanly without throwing errors
+        setComputeMode('local_kb');
       }
+    } else {
+      setComputeMode('local_kb');
+    }
+
+    // Ensure offline mode explicitly cites Offline KB if no sources exist (never fake external URLs)
+    if (finalSources.length === 0) {
+      finalSources = [
+        {
+          id: `offline-kb-${Date.now()}`,
+          title: t('aiOfflineSourceLabel'),
+          kind: 'internal',
+          scrollTarget: '#open-data',
+        },
+      ];
     }
 
     const botMsg: ChatMessage = {
@@ -176,6 +268,84 @@ export function TadAiWidget({
     setMessages((prev) => [...prev, botMsg]);
     setThinking(false);
   };
+
+  const handleTestColabConnection = async () => {
+    const trimmedUrl = colabUrl.trim();
+    const trimmedTok = colabToken.trim();
+    writeSessionValue(SESSION_COLAB_URL_KEY, trimmedUrl);
+    writeSessionValue(SESSION_COLAB_TOKEN_KEY, trimmedTok);
+
+    if (!isValidPublicHttps(trimmedUrl)) {
+      setComputeMode('local_kb');
+      setColabStatusMsg(t('aiColabInvalidHttps'));
+      return;
+    }
+
+    setTestingColab(true);
+    setColabStatusMsg(t('aiColabTesting'));
+
+    if (isLocalStaticPreview()) {
+      // Static vite preview does not run /api/tad-ask; degrade gracefully without console 404/CORS noise
+      await new Promise((r) => setTimeout(r, 180));
+      setComputeMode('local_kb');
+      setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+      setTestingColab(false);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/tad-ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'health',
+          locale,
+          colabEndpoint: trimmedUrl,
+          colabToken: trimmedTok || undefined,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          reachable?: boolean;
+          mode?: ComputeMode;
+          message?: string;
+        };
+        setComputeMode(data.reachable ? 'colab_gpu' : (data.mode ?? 'local_kb'));
+        setColabStatusMsg(data.message || t('aiColabLocalPreviewFallback'));
+      } else {
+        setComputeMode('local_kb');
+        setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+      }
+    } catch {
+      setComputeMode('local_kb');
+      setColabStatusMsg(t('aiColabLocalPreviewFallback'));
+    } finally {
+      setTestingColab(false);
+    }
+  };
+
+  const handleResetCompute = () => {
+    setColabUrl('');
+    setColabToken('');
+    writeSessionValue(SESSION_COLAB_URL_KEY, '');
+    writeSessionValue(SESSION_COLAB_TOKEN_KEY, '');
+    setComputeMode('local_kb');
+    setColabStatusMsg(t('aiColabResetDone'));
+  };
+
+  const computeModeLabel =
+    computeMode === 'colab_gpu'
+      ? t('aiModeColabGpu')
+      : computeMode === 'standard_api'
+        ? t('aiModeStandardApi')
+        : t('aiModeLocalKb');
+
+  const computeModeColor =
+    computeMode === 'colab_gpu'
+      ? '#58C48A'
+      : computeMode === 'standard_api'
+        ? 'var(--ehmi)'
+        : 'var(--text-muted)';
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -214,24 +384,106 @@ export function TadAiWidget({
           className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(510px,calc(100svh-140px))] flex flex-col border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md text-[var(--text)] shadow-lg overflow-hidden"
         >
           {/* Header */}
-          <div className="px-3.5 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--bg)]">
-            <div className="min-w-0">
-              <div className="font-mono-tech text-[11px] tracking-[0.12em] text-[var(--text)] uppercase truncate">
-                {t('aiPanelTitle')}
+          <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-mono-tech text-[11px] tracking-[0.12em] text-[var(--text)] uppercase truncate">
+                  {t('aiPanelTitle')}
+                </div>
+                <div className="flex items-center gap-2 mt-0.5 font-mono-tech text-[9.5px]">
+                  <span
+                    data-testid="ai-compute-status"
+                    data-compute-mode={computeMode}
+                    style={{ color: computeModeColor }}
+                    className="shrink-0"
+                  >
+                    ● {computeModeLabel}
+                  </span>
+                  <span className="text-[var(--text-muted)] opacity-40">·</span>
+                  <button
+                    type="button"
+                    data-testid="ai-compute-toggle"
+                    aria-expanded={settingsOpen}
+                    onClick={() => setSettingsOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition-colors duration-150"
+                  >
+                    <Settings className="w-2.5 h-2.5 shrink-0" />
+                    <span>{t('aiComputeSettingsBtn')}</span>
+                  </button>
+                </div>
               </div>
-              <div className="font-mono-tech text-[9.5px] text-[var(--text-muted)] truncate mt-0.5">
-                {t('aiPanelSubtitle')}
-              </div>
+              <button
+                type="button"
+                data-testid="tad-ai-close"
+                aria-label={t('aiCloseAria')}
+                onClick={() => setOpen(false)}
+                className="w-7 h-7 inline-flex items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer shrink-0 transition-colors duration-150"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              data-testid="tad-ai-close"
-              aria-label={t('aiCloseAria')}
-              onClick={() => setOpen(false)}
-              className="w-7 h-7 inline-flex items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer shrink-0 transition-colors duration-150"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+
+            {/* Collapsible Compute Settings Drawer (sessionStorage ONLY, strictly https://) */}
+            {settingsOpen && (
+              <div
+                data-testid="ai-compute-drawer"
+                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 font-mono-tech text-[10px]"
+              >
+                <div>
+                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
+                    {t('aiColabUrlLabel')}
+                  </label>
+                  <input
+                    type="url"
+                    data-testid="ai-colab-url"
+                    value={colabUrl}
+                    onChange={(e) => setColabUrl(e.target.value)}
+                    placeholder={t('aiColabUrlPlaceholder')}
+                    className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
+                    {t('aiColabTokenLabel')}
+                  </label>
+                  <input
+                    type="password"
+                    data-testid="ai-colab-token"
+                    value={colabToken}
+                    onChange={(e) => setColabToken(e.target.value)}
+                    placeholder={t('aiColabTokenPlaceholder')}
+                    className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="ai-colab-test"
+                    disabled={testingColab}
+                    onClick={() => void handleTestColabConnection()}
+                    className="px-2 py-1 border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--ehmi)] hover:text-[var(--ehmi)] disabled:opacity-50 cursor-pointer transition-colors duration-150"
+                  >
+                    [ {testingColab ? t('aiColabTesting') : t('aiColabTestBtn')} ]
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="ai-colab-reset"
+                    onClick={handleResetCompute}
+                    className="px-2 py-1 border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors duration-150"
+                  >
+                    [ {t('aiColabResetBtn')} ]
+                  </button>
+                </div>
+                {colabStatusMsg && (
+                  <div
+                    data-testid="ai-colab-test-msg"
+                    className="text-[9.5px] leading-snug text-[var(--text-muted)] break-words"
+                  >
+                    {colabStatusMsg}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Messages Scroll Area */}
