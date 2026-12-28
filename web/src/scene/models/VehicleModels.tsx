@@ -6,12 +6,13 @@ import type {
   DimensionsConfig,
   EntityType,
   HoveredEntity,
+  RoadGeometry,
   SimEntityState,
   SimFrame,
   ThemeMode,
   TrajectoryActor,
 } from '../../types/tad';
-import { physToThree } from '../coords';
+import { getRoadElevationPhys, hasRoadSlopeGrade, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { useSimStore } from '../../store/simStore';
@@ -20,6 +21,7 @@ import { getEntityModelKey, useClonedGlbModel } from '../ModelLoader';
 export interface VehicleModelsProps {
   actors: TrajectoryActor[];
   frame: SimFrame | null;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
@@ -232,6 +234,7 @@ const COLOR_SIREN_IDLE_BLUE = new THREE.Color('#162F5C');
  */
 function DynamicGlbVehicleActor({
   actor,
+  roadGeometry,
   dimensions,
   palette,
   climate,
@@ -240,6 +243,7 @@ function DynamicGlbVehicleActor({
   onHoverEntity,
 }: {
   actor: TrajectoryActor;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
@@ -374,11 +378,24 @@ function DynamicGlbVehicleActor({
       }
     }
 
-    const zElev = typeof ent.z === 'number' && Number.isFinite(ent.z) ? ent.z : 0;
-    const pitchRad = typeof ent.pitch === 'number' && Number.isFinite(ent.pitch) ? ent.pitch : 0;
+    const isSloped = hasRoadSlopeGrade(roadGeometry);
+    const zElev = isSloped
+      ? getRoadElevationPhys(ent.x, ent.y, roadGeometry)
+      : typeof ent.z === 'number' && Number.isFinite(ent.z)
+        ? ent.z
+        : 0;
+    const grade = isSloped ? Number(roadGeometry?.metadata?.grade_pct ?? 8.0) / 100.0 : 0;
+    const pitchRad = isSloped
+      ? Math.atan(grade * Math.cos(ent.heading))
+      : typeof ent.pitch === 'number' && Number.isFinite(ent.pitch)
+        ? ent.pitch
+        : 0;
+    // Cross-slope roll keeps all 4 tires & contact AO flush even on 70° skewed side leg of S16!
+    const rollRad = isSloped ? Math.atan(grade * Math.sin(ent.heading)) : 0;
     const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
     root.position.set(px, py, pz);
-    root.rotation.set(0, ent.heading, pitchRad);
+    root.rotation.order = 'YXZ';
+    root.rotation.set(rollRad, ent.heading, pitchRad);
 
     const simT = live?.t ?? state.clock.elapsedTime;
     const wallT = state.clock.elapsedTime;
@@ -636,6 +653,7 @@ function DynamicGlbVehicleActor({
 export function VehicleModels({
   actors,
   frame,
+  roadGeometry,
   dimensions,
   palette,
   climate,
@@ -656,6 +674,7 @@ export function VehicleModels({
         <DynamicGlbVehicleActor
           key={actor.id}
           actor={actor}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           palette={palette}
           climate={climate}

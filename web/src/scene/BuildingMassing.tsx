@@ -9,7 +9,7 @@ import type {
   ThemeMode,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import { physToThree } from './coords';
+import { getRoadElevationPhys, physToThree } from './coords';
 
 export interface BuildingMassingProps {
   roadGeometry: RoadGeometry;
@@ -833,8 +833,9 @@ function generatePerimeterBuildings(
         //   local +X (1,0,0) -> (cos, 0, -sin) = (ux, 0, -uy)
         //   local +Z (0,0,1) -> (sin, 0, cos)  = (uy, 0, ux) = outward away from road!
         //   local -Z (0,0,-1) -> (-uy, 0, -ux) = inward FACING THE ROAD (arcade front)!
-        const [wx, , wz] = physToThree(cx, cy, 0);
-        pos.set(wx, 0, wz);
+        const groundY = getRoadElevationPhys(cx, cy, roadGeometry);
+        const [wx, wy, wz] = physToThree(cx, cy, groundY);
+        pos.set(wx, wy, wz);
         quat.setFromAxisAngle(yAxis, edgeHeading);
         scl.set(width, height, depth);
         const matrix = new THREE.Matrix4().compose(pos, quat, scl);

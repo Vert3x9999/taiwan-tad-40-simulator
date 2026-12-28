@@ -310,30 +310,62 @@ export function OpenHighwayInterchangeRig({
   );
   const hazardTex = useMemo(() => getHazardStripeTex(), []);
 
-  // Build raised triangular gore island mesh from forbidden_zones[0].polygon if present
-  const goreApex = useMemo(() => {
-    const fz = roadGeometry.forbidden_zones?.[0]?.polygon;
-    if (!fz || fz.length < 3) return null;
-    // Find rightmost (highest X) vertex as diverging/merging gore nose
-    let best: Point2D = fz[0];
-    for (const p of fz) {
+  // Build gore crash-cushion placement strictly recessed inside gore nose (merging nose at maxX vs diverging S20 exit nose at minX!)
+  const goreCushion = useMemo(() => {
+    const fz = roadGeometry.forbidden_zones?.[0];
+    const poly = fz?.polygon;
+    if (!poly || poly.length < 3) return null;
+    const isExitDiverge = fz.id === 'FZ_EXIT_GORE' || scenario.code === 'S20';
+    if (isExitDiverge) {
+      // Diverging exit gore points westward (minX): recess attenuator 3.6m inside triangle clear of both mainline & exit ramp!
+      let minX = Infinity;
+      let noseY = -0.3;
+      for (const p of poly) {
+        if (p[0] < minX) {
+          minX = p[0];
+          noseY = p[1];
+        }
+      }
+      return { x: minX + 4.4, y: noseY - 1.35, dirSign: -1 };
+    }
+    // Merging on-ramp gore points eastward (maxX): recess attenuator 2.0m inside triangle
+    let best: Point2D = poly[0];
+    for (const p of poly) {
       if (p[0] > best[0]) best = p;
     }
-    return best;
-  }, [roadGeometry.forbidden_zones]);
+    return { x: best[0] - 2.0, y: best[1] - 0.55, dirSign: 1 };
+  }, [roadGeometry.forbidden_zones, scenario.code]);
 
   const spanX = b.maxX - b.minX;
   const topEdgeY = b.maxY;
-  const gantryX = scenario.code === 'S07' ? 14.0 : isFwy3 ? 8.5 : scenario.code === 'S20' ? -12.0 : 6.0;
+  const metaGantryX = Number(roadGeometry.metadata?.gantry_x);
+  const gantryX = Number.isFinite(metaGantryX)
+    ? metaGantryX
+    : scenario.code === 'S07'
+      ? 14.0
+      : isFwy3
+        ? 8.5
+        : scenario.code === 'S20'
+          ? -16.0
+          : 6.0;
 
-  // Dynamically compute ACTUAL road + ramp + gore Y extent near gantryX so BOTH steel towers sit >= 1.25m OUTSIDE drivable & forbidden zones (ZERO road/ramp clipping!)
+  // Use authoritative off-road gantry_posts from Python metadata (>= 1.45m clear of drivable & gore) or dynamic scan
   const { gantryCenterY, gantrySpan } = useMemo(() => {
+    const posts = roadGeometry.metadata?.gantry_posts as Point2D[] | undefined;
+    if (Array.isArray(posts) && posts.length >= 2) {
+      const yNorth = Math.max(posts[0][1], posts[1][1]);
+      const ySouth = Math.min(posts[0][1], posts[1][1]);
+      return {
+        gantryCenterY: (yNorth + ySouth) * 0.5,
+        gantrySpan: Math.max(14.0, yNorth - ySouth),
+      };
+    }
     let minY = Infinity;
     let maxY = -Infinity;
     const scanRing = (pts?: Point2D[]) => {
       if (!pts) return;
       for (const [px, py] of pts) {
-        if (Math.abs(px - gantryX) <= 10.0) {
+        if (Math.abs(px - gantryX) <= 12.0) {
           if (py < minY) minY = py;
           if (py > maxY) maxY = py;
         }
@@ -347,22 +379,31 @@ export function OpenHighwayInterchangeRig({
       minY = b.minY;
       maxY = b.maxY;
     }
-    const yNorth = Math.max(maxY, topEdgeY) + 1.25;
-    const ySouth = minY - 1.25;
+    const yNorth = Math.max(maxY, topEdgeY) + 1.45;
+    const ySouth = minY - 1.45;
     return {
       gantryCenterY: (yNorth + ySouth) * 0.5,
       gantrySpan: Math.max(14.0, yNorth - ySouth),
     };
-  }, [roadGeometry.drivable_polygon, roadGeometry.forbidden_zones, gantryX, b.minY, b.maxY, topEdgeY]);
+  }, [roadGeometry.metadata, roadGeometry.drivable_polygon, roadGeometry.forbidden_zones, gantryX, b.minY, b.maxY, topEdgeY]);
 
   const gantryPos = physToThree(gantryX, gantryCenterY, 0);
   const steelColor = theme === 'dark' ? '#6B7485' : '#6A717E';
 
+  // Compute exact north median barrier edge from drivable_polygon maxY so barrier hugs inner 0.65m strip cleanly
+  const northBarrierY = useMemo(() => {
+    let maxY = -Infinity;
+    for (const [, py] of roadGeometry.drivable_polygon ?? []) {
+      if (py > maxY) maxY = py;
+    }
+    return Number.isFinite(maxY) ? maxY + 0.55 : topEdgeY + 0.65;
+  }, [roadGeometry.drivable_polygon, topEdgeY]);
+
   return (
     <group name="tw-open-highway-interchange">
-      {/* Outer continuous concrete New Jersey barrier backing north edge strictly outside drivable_polygon */}
+      {/* Continuous concrete New Jersey median barrier backing driver's LEFT (North) edge strictly outside drivable_polygon */}
       <mesh
-        position={physToThree((b.minX + b.maxX) * 0.5, topEdgeY + 0.65, 0.5)}
+        position={physToThree((b.minX + b.maxX) * 0.5, northBarrierY, 0.5)}
         castShadow
         receiveShadow
       >
@@ -373,19 +414,19 @@ export function OpenHighwayInterchangeRig({
         />
       </mesh>
 
-      {/* Gore Island Crash Cushion Attenuator (黃黑防撞設施) at triangular gore nose */}
-      {goreApex && (
-        <group position={physToThree(goreApex[0] - 1.4, goreApex[1], 0)}>
+      {/* Gore Island Crash Cushion Attenuator (黃黑防撞設施) recessed strictly inside triangular gore nose */}
+      {goreCushion && (
+        <group position={physToThree(goreCushion.x, goreCushion.y, 0)}>
           <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-            <boxGeometry args={[2.1, 0.9, 1.15]} />
+            <boxGeometry args={[2.0, 0.9, 1.1]} />
             <meshStandardMaterial
               map={hazardTex ?? undefined}
               roughness={0.52}
               metalness={0.12}
             />
           </mesh>
-          {/* Reflective yellow-black gore chevron nose sign */}
-          <mesh position={[1.15, 1.15, 0]} castShadow>
+          {/* Reflective yellow-black gore chevron nose sign facing approaching traffic */}
+          <mesh position={[goreCushion.dirSign * 1.12, 1.15, 0]} castShadow>
             <boxGeometry args={[0.08, 0.62, 0.62]} />
             <meshStandardMaterial
               color="#E0AF34"
@@ -541,9 +582,9 @@ export function LongTunnelStructure({
   const portalHoodLen = 6.2; // Full 360° solid concrete arch collar at tunnel mouth
   const cutawayLen = tunnelLen - portalHoodLen;
   const portalX = -10.0; // Opens cleanly at x = -10.0 onto merge section, completely clearing ramp merge
-  const centerY = 4.425; // Inner bore encloses mainline y in [0.00, 8.85]; walls strictly outside at [-0.65, 0.00] & [8.85, 9.50]!
-  const innerHalfW = 4.425;
-  const outerHalfW = 5.075; // Strictly 0.65m solid concrete wall thickness (>= 0.60m!)
+  const centerY = 3.975; // Inner bore encloses mainline y in [0.00, 7.95]; walls strictly outside at [-0.65, 0.00] & [7.95, 8.60]!
+  const innerHalfW = 3.975;
+  const outerHalfW = 4.625; // Strictly 0.65m solid concrete wall thickness (>= 0.60m!)
   const wallH = 3.4;
   const innerCrownH = 5.85;
   const outerCrownH = 6.55;

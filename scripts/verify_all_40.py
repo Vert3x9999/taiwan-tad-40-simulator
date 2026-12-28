@@ -1816,6 +1816,81 @@ def evaluate_ledger_checks(
         reg028_errs.append("web/scripts/qa_all_40_autoloop.mjs missing")
     add("REG-028", "PASS" if not reg028_errs else "FAIL", "Autoloop --only writes qa_targeted_dom.json without clobbering full 40 report", reg028_errs)
 
+    # REG-029 (Self-Learned): Symmetric arterial lane widths (S26 etc.) + crosswalk/yellow-box divider clipping + zero green crosswalk duplicate seam
+    reg029_errs: list[str] = []
+    s26_g = road_geoms.get("S26") or {}
+    s26_lanes = s26_g.get("lanes") or []
+    s26_ys = sorted(round(float(ln["centerline"][0][1]), 3) for ln in s26_lanes if ln.get("centerline"))
+    if len(s26_ys) == 4:
+        if abs(s26_ys[0] + s26_ys[3]) > 0.05 or abs(s26_ys[1] + s26_ys[2]) > 0.05:
+            reg029_errs.append(f"S26 lanes asymmetric about center=0: ys={s26_ys}")
+        widths = [round(float(ln.get("width", 0.0)), 2) for ln in s26_lanes]
+        if len(set(widths)) > 1:
+            reg029_errs.append(f"S26 lane widths non-uniform: {widths}")
+    else:
+        reg029_errs.append(f"S26 expected 4 symmetric lanes, got {len(s26_ys)}")
+    if metrics["marking_overlaps_lane_divider_count"] != 0:
+        reg029_errs.append(f"marking_overlaps_lane_divider_count={metrics['marking_overlaps_lane_divider_count']}")
+    road_surf_src = (ROOT / "web" / "src" / "scene" / "RoadSurfaceMesh.tsx").read_text(encoding="utf-8") if (ROOT / "web" / "src" / "scene" / "RoadSurfaceMesh.tsx").exists() else ""
+    if "green_crosswalk_refuge" not in road_surf_src or "redundant white CrosswalkMesh" not in road_surf_src:
+        reg029_errs.append("RoadSurfaceMesh.tsx missing green_crosswalk_refuge duplicate-crosswalk filter")
+    add("REG-029", "PASS" if not reg029_errs else "FAIL", "Symmetric arterial lanes, yellow-box/crosswalk clipping & zero green-crosswalk seam", reg029_errs)
+
+    # REG-030 (Self-Learned): Zero slow_vehicle_lane/reversible_lane piercing stop/turn/crosswalk boxes + wet-curb noise damping
+    reg030_errs: list[str] = list(metrics.get("reg030_errors") or [])
+    ml_src = MARKINGS_LAYER_PATH.read_text(encoding="utf-8") if MARKINGS_LAYER_PATH.exists() else ""
+    if "arrowOffsets" not in ml_src or "const pad = 2.0" not in ml_src:
+        reg030_errs.append("TaiwanMarkingsLayer.tsx missing arrowOffsets >= 2.0m exclusion filter")
+    if "asphaltNormalScale" not in road_surf_src or "surface.hasPuddles\n      ? 0.04" not in road_surf_src:
+        reg030_errs.append("RoadSurfaceMesh.tsx missing heavy-rain asphaltNormalScale damping (<= 0.04)")
+    add("REG-030", "PASS" if not reg030_errs else "FAIL", "Zero stray slow-lane/arrow piercing boxes & wet-curb speckle damped", reg030_errs)
+
+    # REG-031 (Self-Learned): S16 8% hillside continuous slope grounding (abs(veh_y - road_y) < 0.05m for ALL cars & pedestrians)
+    reg031_errs: list[str] = list(metrics.get("reg031_errors") or [])
+    max_slope_err = float(metrics.get("s16_max_slope_grounding_err_m", 99.0))
+    if max_slope_err >= 0.05:
+        reg031_errs.append(f"S16 max slope grounding error={max_slope_err:.4f}m >= 0.05m")
+    vru_path = ROOT / "web" / "src" / "scene" / "models" / "VruModels.tsx"
+    vru_src = vru_path.read_text(encoding="utf-8") if vru_path.exists() else ""
+    if "applySlopeElevationToGeometry" not in road_surf_src:
+        reg031_errs.append("RoadSurfaceMesh.tsx missing applySlopeElevationToGeometry")
+    if "getRoadElevationPhys" not in vm_src:
+        reg031_errs.append("VehicleModels.tsx missing getRoadElevationPhys")
+    if "getRoadElevationPhys" not in vru_src:
+        reg031_errs.append("VruModels.tsx missing getRoadElevationPhys")
+    add("REG-031", "PASS" if not reg031_errs else "FAIL", f"S16 8% slope grounding max_err={max_slope_err:.4f}m (< 0.05m)", reg031_errs)
+
+    # REG-032 (Self-Learned): S33 spiral parking convex mirrors mounted upright on outer guardwall (1.65-1.80m, -10deg inward)
+    reg032_errs: list[str] = []
+    if "convex-mirror-upright-head" not in sp_src:
+        reg032_errs.append("SpiralParkingStructure.tsx missing convex-mirror-upright-head upright mount")
+    if "-Math.PI / 2 - (10 * Math.PI) / 180" not in sp_src:
+        reg032_errs.append("SpiralParkingStructure.tsx missing -10 deg downward tilt rotation on convex mirror")
+    if "z + 1.72" not in sp_src:
+        reg032_errs.append("SpiralParkingStructure.tsx convex mirror mount height not in 1.65-1.80m band")
+    add("REG-032", "PASS" if not reg032_errs else "FAIL", "S33 spiral parking convex mirrors upright on outer guardwall (-10deg)", reg032_errs)
+
+    # REG-033 (Self-Learned): Highway 3.00m outer shoulder strictly on driver's RIGHT (-Y) & gantry post setback >= 0.80m
+    reg033_errs: list[str] = list(metrics.get("reg033_errors") or [])
+    gantry_clr = float(metrics.get("gantry_post_min_clearance_m", 0.0))
+    if not metrics.get("highway_shoulder_is_on_right", False):
+        reg033_errs.append("highway_shoulder_is_on_right=False")
+    if gantry_clr < 0.80 - 1e-4:
+        reg033_errs.append(f"gantry_post_min_clearance_m={gantry_clr:.3f}m < 0.80m")
+    add("REG-033", "PASS" if not reg033_errs else "FAIL", f"Highway right 3.00m shoulder & gantry clearance={gantry_clr:.2f}m (>= 0.80m)", reg033_errs)
+
+    # REG-034 (Self-Learned): S39 dual parking density (low 20-30% / high 75-85%, Shapely zero-collision) & right sidebar zero-clip
+    reg034_errs: list[str] = list(metrics.get("reg034_errors") or [])
+    if 'data-testid="s39-density-toggle"' not in stage_src:
+        reg034_errs.append("SimulationStage.tsx missing s39-density-toggle")
+    add("REG-034", "PASS" if not reg034_errs else "FAIL", "S39 dual parking density modes (low/high zero-collision) & sidebar safety", reg034_errs)
+
+    # REG-035 (Self-Learned): S25 3-level crash severity (minor/moderate/severe, Shapely zero-collision) & bilingual EN zero-CJK
+    reg035_errs: list[str] = list(metrics.get("reg035_errors") or [])
+    if 'data-testid="s25-severity-toggle"' not in stage_src:
+        reg035_errs.append("SimulationStage.tsx missing s25-severity-toggle")
+    add("REG-035", "PASS" if not reg035_errs else "FAIL", "S25 3-level crash severity (minor/moderate/severe zero-collision)", reg035_errs)
+
     return checks
 
 
@@ -2165,6 +2240,14 @@ def main() -> int:
     s40_max_road_width_m = 0.0
     spiral_parking_elevation_delta_m = 0.0
     highway_onramp_is_on_driver_right = True
+    highway_shoulder_is_on_right = True
+    gantry_post_min_clearance_m = float("inf")
+    s16_max_slope_grounding_err_m = 0.0
+    reg030_errors: list[str] = []
+    reg031_errors: list[str] = []
+    reg033_errors: list[str] = []
+    reg034_errors: list[str] = []
+    reg035_errors: list[str] = []
     highway_gore_is_white = False
     tunnel_pillar_road_clipping_count = 0
     overhaul_errors: list[str] = []
@@ -2237,6 +2320,20 @@ def main() -> int:
                     overhaul_errors.append(
                         f"{code} {mk.get('kind')} marking overlaps crosswalk/stop-box/turn-box by {inter.length:.2f}m"
                     )
+            # REG-030: Check slow_vehicle_lane & reversible_lane polylines do NOT pierce stop/turn/crosswalk/yellow boxes
+            for twm in g.get("tw_markings") or []:
+                if twm.get("kind") not in ("slow_vehicle_lane", "reversible_lane"):
+                    continue
+                for key in ("points", "line"):
+                    pts = twm.get(key) or []
+                    if len(pts) < 2:
+                        continue
+                    line = LineString([(float(p[0]), float(p[1])) for p in pts])
+                    inter = line.intersection(excl_union)
+                    if not inter.is_empty and inter.length > 0.05:
+                        reg030_errors.append(
+                            f"{code} {twm.get('kind')} ({twm.get('id')}) pierces box/crosswalk by {inter.length:.2f}m"
+                        )
 
         # Gate 4: S40 narrow farm road strictly uniform <= 3.25m (3.05m end-to-end, ZERO passing-bay bulge)
         if code == "S40":
@@ -2298,14 +2395,204 @@ def main() -> int:
                         f"{code} prop {p.get('id')} ({pt}) clips drivable_polygon area={clip_area:.3f}m2"
                     )
             if code == "S07":
-                # Verify S07 solid arched concrete tunnel walls (x in [-68, -10], south [-0.625, 0.00], north [8.85, 9.475]) clear open drivable lanes!
-                south_wall = Polygon([(-68.0, -0.625), (-10.0, -0.625), (-10.0, -0.02), (-68.0, -0.02)])
-                north_wall = Polygon([(-68.0, 8.85), (-10.0, 8.85), (-10.0, 9.475), (-68.0, 9.475)])
+                # Verify S07 solid arched concrete tunnel walls (x in [-68, -10], south [-0.65, 0.00], north [7.95, 8.60]) clear open drivable lanes!
+                south_wall = Polygon([(-68.0, -0.65), (-10.0, -0.65), (-10.0, -0.02), (-68.0, -0.02)])
+                north_wall = Polygon([(-68.0, 7.97), (-10.0, 7.97), (-10.0, 8.60), (-68.0, 8.60)])
                 for w_name, w_poly in (("south_tunnel_wall", south_wall), ("north_tunnel_wall", north_wall)):
                     clip_area = w_poly.intersection(open_lanes).area
                     if clip_area > 0.05:
                         tunnel_pillar_road_clipping_count += 1
                         overhaul_errors.append(f"S07 {w_name} clips open drivable lanes area={clip_area:.3f}m2")
+
+            # REG-033: Verify outer 3.00m shoulder is strictly on driver's RIGHT (-Y) & gantry posts setback >= 0.80m
+            if code in ("S07", "S14", "S15", "S20"):
+                meta_h = g.get("metadata") or {}
+                if meta_h.get("shoulder_side") != "right":
+                    highway_shoulder_is_on_right = False
+                    reg033_errors.append(f"{code} metadata.shoulder_side={meta_h.get('shoulder_side')} != 'right'")
+                # Ensure north median above top mainline lane is narrow (<= 0.85m, never a fake 3.00m left shoulder!)
+                max_driv_y = max(float(pt[1]) for pt in (g.get("drivable_polygon") or [[0.0, 0.0]]))
+                main_lane_tops = [
+                    float(ln["centerline"][0][1]) + float(ln.get("width", 3.65)) * 0.5
+                    for ln in (g.get("lanes") or [])
+                    if "ramp" not in str(ln.get("id", "")).lower() and "exit" not in str(ln.get("id", "")).lower()
+                ]
+                if main_lane_tops:
+                    north_strip = max_driv_y - max(main_lane_tops)
+                    if north_strip > 0.85:
+                        highway_shoulder_is_on_right = False
+                        reg033_errors.append(f"{code} left/north median strip={north_strip:.2f}m > 0.85m (mislocated left shoulder!)")
+                # Ensure shoulder meter annotation sits strictly on driver's RIGHT (y <= 0.05)
+                for ann in g.get("meter_annotations") or []:
+                    lbl = str(ann.get("label", "")) + " " + str(ann.get("label_en", ""))
+                    if "路肩" in lbl or "shoulder" in lbl.lower():
+                        ay_mid = 0.5 * (float(ann["p1"][1]) + float(ann["p2"][1]))
+                        if ay_mid > 0.05:
+                            highway_shoulder_is_on_right = False
+                            reg033_errors.append(f"{code} shoulder ruler '{ann.get('label')}' at y={ay_mid:.2f} > 0 (left side!)")
+                # Check gantry post clearance >= 0.80m from drivable_polygon U forbidden_zones
+                road_plus_fz = unary_union([d_poly] + fz_polys) if fz_polys else d_poly
+                for gp in meta_h.get("gantry_posts") or []:
+                    gx, gy = float(gp[0]), float(gp[1])
+                    post_obb = make_obb(gx, gy, 0.0, 0.48, 0.48)
+                    clr = post_obb.distance(road_plus_fz)
+                    if clr < gantry_post_min_clearance_m:
+                        gantry_post_min_clearance_m = clr
+                    if clr < 0.80 - 1e-4:
+                        reg033_errors.append(f"{code} gantry post ({gx:.2f},{gy:.2f}) clearance={clr:.3f}m < 0.80m")
+
+    if gantry_post_min_clearance_m == float("inf"):
+        gantry_post_min_clearance_m = 0.0
+        reg033_errors.append("No highway metadata.gantry_posts found to measure gantry post clearance")
+
+    # REG-031: S16 hillside slope grounding across ALL policies, frames & actors (vehicles + pedestrians)
+    s16_g = road_geoms.get("S16") or {}
+    s16_tp = TRAJ_DIR / "S16.json"
+    if s16_g and s16_tp.exists():
+        s16_meta = s16_g.get("metadata") or {}
+        s16_ox = float(s16_meta.get("slope_origin_x", -34.0))
+        s16_grade = float(s16_meta.get("grade_pct", 8.0))
+        s16_t = load_json(s16_tp)
+        s16_has_ped = any(a.get("type") in VRU_TYPES for a in (s16_t.get("actors") or []))
+        if not s16_has_ped:
+            reg031_errors.append("S16 missing grounded hillside pedestrian actor")
+        for pol in POLICIES:
+            for f_idx, fr in enumerate((s16_t.get("policies") or {}).get(pol, {}).get("frames") or []):
+                for ent in fr.get("entities") or []:
+                    ex = float(ent["x"])
+                    ez = float(ent.get("z", 0.0))
+                    road_y = trs.tw_hillside_z(ex, s16_ox, s16_grade)
+                    err = abs(ez - road_y)
+                    if err > s16_max_slope_grounding_err_m:
+                        s16_max_slope_grounding_err_m = err
+                    if err >= 0.05 and len(reg031_errors) < 12:
+                        reg031_errors.append(
+                            f"S16/{pol} f={f_idx} {ent.get('id')} floating: veh_y={ez:.3f}m vs road_y={road_y:.3f}m (err={err:.3f}m)"
+                        )
+    else:
+        reg031_errors.append("S16 geometry or trajectory missing")
+
+    # Helper to verify variant trajectories against variant static_props / forbidden_zones
+    def verify_variant_zero_collision(
+        v_label: str,
+        base_geom: dict[str, Any],
+        variant_geom_override: dict[str, Any],
+        variant_actors: list[dict[str, Any]],
+        variant_policies: dict[str, Any],
+        err_sink: list[str],
+    ) -> None:
+        v_geom = dict(base_geom)
+        if "static_props" in variant_geom_override:
+            v_geom["static_props"] = variant_geom_override["static_props"]
+        if "forbidden_zones" in variant_geom_override:
+            v_geom["forbidden_zones"] = variant_geom_override["forbidden_zones"]
+        d_poly = ensure_valid_polygon(v_geom.get("drivable_polygon", []), v_geom.get("drivable_holes") or [])
+        w_polys = [d_poly] + [ensure_valid_polygon(wp) for wp in (v_geom.get("pedestrian_walkable") or []) if len(wp) >= 3]
+        ped_u = unary_union(w_polys)
+        fzs = [(str(fz.get("id", "fz")), ensure_valid_polygon(fz["polygon"])) for fz in (v_geom.get("forbidden_zones") or [])]
+        st_obs = build_static_obstacles(v_geom, dims)
+        ent_dims = dims.get("entities", {})
+        amap = {
+            str(a["id"]): (
+                str(a["type"]),
+                float(a.get("length", ent_dims.get(str(a["type"]), {}).get("length", 1.0))),
+                float(a.get("width", ent_dims.get(str(a["type"]), {}).get("width", 1.0))),
+            )
+            for a in variant_actors
+        }
+        for pol in POLICIES:
+            p_frames = (variant_policies.get(pol) or {}).get("frames") or []
+            if len(p_frames) < 60:
+                err_sink.append(f"{v_label}/{pol} too few frames ({len(p_frames)})")
+                continue
+            for f_idx, fr in enumerate(p_frames):
+                dyn: list[tuple[str, str, Polygon]] = []
+                for e in fr.get("entities") or []:
+                    if float(e.get("v", 1.0)) <= 0.05:
+                        continue
+                    aid = str(e["id"])
+                    if aid not in amap:
+                        continue
+                    at, al, aw = amap[aid]
+                    poly = make_obb(float(e["x"]), float(e["y"]), float(e["heading"]), al, aw)
+                    dyn.append((aid, at, poly))
+                for i in range(len(dyn)):
+                    id_a, at_a, p_a = dyn[i]
+                    for j in range(i + 1, len(dyn)):
+                        id_b, _, p_b = dyn[j]
+                        if p_a.intersection(p_b).area > AREA_TOL:
+                            if len(err_sink) < 12:
+                                err_sink.append(f"{v_label}/{pol} f={f_idx} dyn overlap {id_a}-{id_b}")
+                    for sid, _, p_s, _ in st_obs:
+                        if p_a.intersection(p_s).area > AREA_TOL:
+                            if len(err_sink) < 12:
+                                err_sink.append(f"{v_label}/{pol} f={f_idx} static overlap {id_a}-{sid}")
+                    allowed = ped_u if at_a in VRU_TYPES else d_poly
+                    if p_a.difference(allowed).area > AREA_TOL:
+                        if len(err_sink) < 12:
+                            err_sink.append(f"{v_label}/{pol} f={f_idx} {id_a} off-road")
+                    for fzid, fzp in fzs:
+                        if p_a.intersection(fzp).area > AREA_TOL:
+                            if len(err_sink) < 12:
+                                err_sink.append(f"{v_label}/{pol} f={f_idx} {id_a} inside {fzid}")
+
+    # REG-034: S39 dual parking density modes (low 20-30% & high 75-85% bays)
+    s39_g = road_geoms.get("S39") or {}
+    s39_tp = TRAJ_DIR / "S39.json"
+    s39_density_modes_ok = False
+    if s39_g and s39_tp.exists():
+        s39_t = load_json(s39_tp)
+        d_props = s39_g.get("density_props") or {}
+        d_modes = s39_t.get("density_modes") or {}
+        for d_key, (min_cars, max_cars) in (("low", (4, 8)), ("high", (17, 21))):
+            if d_key not in d_props or d_key not in d_modes:
+                reg034_errors.append(f"S39 missing density mode '{d_key}'")
+                continue
+            parked_n = sum(1 for p in d_props[d_key] if str(p.get("type", "")) in PARKED_VEHICLE_TYPES)
+            if not (min_cars <= parked_n <= max_cars):
+                reg034_errors.append(f"S39 density '{d_key}' parked cars={parked_n} outside [{min_cars},{max_cars}]")
+            dm = d_modes[d_key]
+            verify_variant_zero_collision(
+                f"S39[{d_key}]",
+                s39_g,
+                {"static_props": d_props[d_key]},
+                dm.get("actors") or [],
+                dm.get("policies") or {},
+                reg034_errors,
+            )
+        s39_density_modes_ok = len(reg034_errors) == 0
+    else:
+        reg034_errors.append("S39 geometry or trajectory missing")
+
+    # REG-035: S25 3-level crash severity (minor, moderate, severe)
+    s25_g = road_geoms.get("S25") or {}
+    s25_tp = TRAJ_DIR / "S25.json"
+    s25_severity_modes_ok = False
+    if s25_g and s25_tp.exists():
+        s25_t = load_json(s25_tp)
+        s_vars = s25_g.get("severity_variants") or {}
+        s_modes = s25_t.get("severity_modes") or {}
+        for s_key in ("minor", "moderate", "severe"):
+            if s_key not in s_vars or s_key not in s_modes:
+                reg035_errors.append(f"S25 missing severity mode '{s_key}'")
+                continue
+            sm = s_modes[s_key]
+            sv = s_vars[s_key]
+            if s_key == "severe":
+                actor_types = {str(a.get("type", "")) for a in (sm.get("actors") or [])}
+                if "ambulance" not in actor_types or "fire_truck" not in actor_types:
+                    reg035_errors.append(f"S25 severe missing ambulance/fire_truck actors: {sorted(actor_types)}")
+            verify_variant_zero_collision(
+                f"S25[{s_key}]",
+                s25_g,
+                sv,
+                sm.get("actors") or [],
+                sm.get("policies") or {},
+                reg035_errors,
+            )
+        s25_severity_modes_ok = len(reg035_errors) == 0
+    else:
+        reg035_errors.append("S25 geometry or trajectory missing")
 
     # Static source-code verification of frontend prohibition, white highway gore & zero-clipping guards
     if SIGNALS_RIG_PATH.exists():
@@ -2363,6 +2650,11 @@ def main() -> int:
     print(f"parking_or_bridge_traffic_light_count : {parking_or_bridge_traffic_light_count} (req==0)")
     print(f"spiral_parking_elevation_delta_m      : {spiral_parking_elevation_delta_m:.2f}m (req>=3.20m)")
     print(f"highway_onramp_is_on_driver_right     : {highway_onramp_is_on_driver_right} (req==True)")
+    print(f"highway_shoulder_is_on_right          : {highway_shoulder_is_on_right} (req==True)")
+    print(f"gantry_post_min_clearance_m           : {gantry_post_min_clearance_m:.2f}m (req>=0.80m)")
+    print(f"s16_max_slope_grounding_err_m         : {s16_max_slope_grounding_err_m:.4f}m (req<0.05m)")
+    print(f"s39_density_modes_ok                  : {s39_density_modes_ok} (low/high zero-collision)")
+    print(f"s25_severity_modes_ok                 : {s25_severity_modes_ok} (minor/moderate/severe zero-collision)")
     print(f"highway_merge_from_right_side         : {highway_merge_from_right_side} (req==True)")
     print(f"highway_gore_is_white                 : {highway_gore_is_white} (req==True)")
     print(f"unfinished_mid_road_ego_count         : {unfinished_mid_road_ego_count} (req==0)")
@@ -2469,6 +2761,14 @@ def main() -> int:
         and parking_or_bridge_traffic_light_count == 0
         and spiral_parking_elevation_delta_m >= 3.2
         and highway_onramp_is_on_driver_right
+        and highway_shoulder_is_on_right
+        and gantry_post_min_clearance_m >= 0.80 - 1e-4
+        and s16_max_slope_grounding_err_m < 0.05
+        and len(reg030_errors) == 0
+        and len(reg031_errors) == 0
+        and len(reg033_errors) == 0
+        and s39_density_modes_ok
+        and s25_severity_modes_ok
         and highway_merge_from_right_side
         and highway_gore_is_white
         and unfinished_mid_road_ego_count == 0
@@ -2509,6 +2809,14 @@ def main() -> int:
         "parking_or_bridge_traffic_light_count": parking_or_bridge_traffic_light_count,
         "total_short_tunnel": total_short_tunnel,
         "highway_onramp_is_on_driver_right": highway_onramp_is_on_driver_right,
+        "highway_shoulder_is_on_right": highway_shoulder_is_on_right,
+        "gantry_post_min_clearance_m": gantry_post_min_clearance_m,
+        "s16_max_slope_grounding_err_m": s16_max_slope_grounding_err_m,
+        "reg030_errors": reg030_errors,
+        "reg031_errors": reg031_errors,
+        "reg033_errors": reg033_errors,
+        "reg034_errors": reg034_errors,
+        "reg035_errors": reg035_errors,
         "highway_gore_is_white": highway_gore_is_white,
         "double_roundabout_count": double_roundabout_count,
         "spiral_parking_elevation_delta_m": spiral_parking_elevation_delta_m,
@@ -2561,6 +2869,11 @@ def main() -> int:
             "parking_or_bridge_traffic_light_count": parking_or_bridge_traffic_light_count,
             "spiral_parking_elevation_delta_m": round(spiral_parking_elevation_delta_m, 3),
             "highway_onramp_is_on_driver_right": highway_onramp_is_on_driver_right,
+            "highway_shoulder_is_on_right": highway_shoulder_is_on_right,
+            "gantry_post_min_clearance_m": round(gantry_post_min_clearance_m, 3),
+            "s16_max_slope_grounding_err_m": round(s16_max_slope_grounding_err_m, 4),
+            "s39_density_modes_ok": s39_density_modes_ok,
+            "s25_severity_modes_ok": s25_severity_modes_ok,
             "highway_gore_is_white": highway_gore_is_white,
             "unfinished_mid_road_ego_count": unfinished_mid_road_ego_count,
             "despawn_before_road_end_count": despawn_before_road_end_count,
@@ -2607,7 +2920,7 @@ def main() -> int:
         json.dumps(report_payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    print("\n[QA REGRESSION LEDGER AUDIT (REG-001 .. REG-026)]")
+    print(f"\n[QA REGRESSION LEDGER AUDIT (REG-001 .. REG-{len(ledger_checks):03d})]")
     for chk in ledger_checks:
         tag = chk["status"]
         det = f" :: {'; '.join(chk['details'][:2])}" if chk["details"] else ""

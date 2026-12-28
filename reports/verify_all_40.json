@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-27T23:16:53.815441+00:00",
+  "generated_at": "2026-12-28T01:21:21.041703+00:00",
   "branch": "feat/polish-sprint-1-4",
-  "commit": "8e72fa6",
+  "commit": "4baf0a8",
   "overall_physics_pass": true,
   "pass_count": 40,
   "total_scenarios": 40,
   "ledger_summary": {
-    "total": 28,
-    "pass": 28,
+    "total": 35,
+    "pass": 35,
     "warn": 0,
     "fail": 0
   },
@@ -179,6 +179,48 @@
       "status": "PASS",
       "summary": "Autoloop --only writes qa_targeted_dom.json without clobbering full 40 report",
       "details": []
+    },
+    {
+      "id": "REG-029",
+      "status": "PASS",
+      "summary": "Symmetric arterial lanes, yellow-box/crosswalk clipping & zero green-crosswalk seam",
+      "details": []
+    },
+    {
+      "id": "REG-030",
+      "status": "PASS",
+      "summary": "Zero stray slow-lane/arrow piercing boxes & wet-curb speckle damped",
+      "details": []
+    },
+    {
+      "id": "REG-031",
+      "status": "PASS",
+      "summary": "S16 8% slope grounding max_err=0.0048m (< 0.05m)",
+      "details": []
+    },
+    {
+      "id": "REG-032",
+      "status": "PASS",
+      "summary": "S33 spiral parking convex mirrors upright on outer guardwall (-10deg)",
+      "details": []
+    },
+    {
+      "id": "REG-033",
+      "status": "PASS",
+      "summary": "Highway right 3.00m shoulder & gantry clearance=1.21m (>= 0.80m)",
+      "details": []
+    },
+    {
+      "id": "REG-034",
+      "status": "PASS",
+      "summary": "S39 dual parking density modes (low/high zero-collision) & sidebar safety",
+      "details": []
+    },
+    {
+      "id": "REG-035",
+      "status": "PASS",
+      "summary": "S25 3-level crash severity (minor/moderate/severe zero-collision)",
+      "details": []
     }
   ],
   "summary_metrics": {
@@ -193,6 +235,11 @@
     "parking_or_bridge_traffic_light_count": 0,
     "spiral_parking_elevation_delta_m": 3.69,
     "highway_onramp_is_on_driver_right": true,
+    "highway_shoulder_is_on_right": true,
+    "gantry_post_min_clearance_m": 1.21,
+    "s16_max_slope_grounding_err_m": 0.0048,
+    "s39_density_modes_ok": true,
+    "s25_severity_modes_ok": true,
     "highway_gore_is_white": true,
     "unfinished_mid_road_ego_count": 0,
     "despawn_before_road_end_count": 0,
@@ -209,10 +256,10 @@
     "tw_rule_behavior_violation_count": 0,
     "unique_fingerprints": 40,
     "unique_blueprints": 40,
-    "unique_geom_hashes": 37,
+    "unique_geom_hashes": 36,
     "unique_actor_vectors": 38,
     "unique_climate_combinations": 19,
-    "scenarios_index_bytes": 79290,
+    "scenarios_index_bytes": 79376,
     "s31_trajectory_gzip_bytes": 352207,
     "en_cjk_violations": 0
   },
@@ -452,8 +499,8 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.8737320784707302,
-      "min_veh_vru_m": null,
+      "min_veh_veh_m": 1.6532225243596337,
+      "min_veh_vru_m": 1.5800000000000003,
       "tight_exception": false,
       "failures": []
     },
@@ -512,7 +559,7 @@
       "off_road": 0,
       "occl_err": 0,
       "clr_err": 0,
-      "min_veh_veh_m": 0.6945363763683972,
+      "min_veh_veh_m": 0.6910312221893374,
       "min_veh_vru_m": null,
       "tight_exception": false,
       "failures": []
@@ -603,7 +650,7 @@
       "occl_err": 0,
       "clr_err": 0,
       "min_veh_veh_m": 0.7350000000000002,
-      "min_veh_vru_m": 1.020955032028652,
+      "min_veh_vru_m": 1.0210915166159704,
       "tight_exception": false,
       "failures": []
     },

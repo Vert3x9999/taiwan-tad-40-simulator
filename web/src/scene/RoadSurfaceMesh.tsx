@@ -8,7 +8,13 @@ import type {
   RoadMarking,
   ThemeMode,
 } from '../types/tad';
-import { physToThree } from './coords';
+import {
+  applySlopeElevationToGeometry,
+  getRoadElevation,
+  getRoadElevationPhys,
+  hasRoadSlopeGrade,
+  physToThree,
+} from './coords';
 import { type ScenePalette } from './themePalette';
 import { getRoadWeatherSurface } from './WeatherClimateRig';
 
@@ -75,10 +81,10 @@ function getAsphaltMicroTextures(): AsphaltTextureSet | null {
     const v = y / baseSize;
     for (let x = 0; x < baseSize; x++) {
       const u = x / baseSize;
-      const coarse = valueNoisePeriodic(u, v, 16, 11) * 0.24;
-      const medium = valueNoisePeriodic(u, v, 48, 29) * 0.34;
+      const coarse = valueNoisePeriodic(u, v, 16, 11) * 0.28;
+      const medium = valueNoisePeriodic(u, v, 48, 29) * 0.38;
       const fine = valueNoisePeriodic(u, v, 128, 53) * 0.28;
-      const grit = hash2DPeriodic(x, y, baseSize, 97) * 0.14;
+      const grit = hash2DPeriodic(x, y, baseSize, 97) * 0.06;
       heightField[y * baseSize + x] = coarse + medium + fine + grit;
     }
   }
@@ -90,7 +96,7 @@ function getAsphaltMicroTextures(): AsphaltTextureSet | null {
   if (!bnCtx) return null;
   const nImg = bnCtx.createImageData(baseSize, baseSize);
   const nData = nImg.data;
-  const strength = 2.8;
+  const strength = 1.5;
 
   const sampleH = (px: number, py: number) => {
     const wx = (px + baseSize) & (baseSize - 1);
@@ -523,10 +529,12 @@ function buildPolylineRibbonGeometry(
 
 /** Instanced subtle Taiwan roadside cast-iron storm drain grates tucked along curb edges */
 function RoadsideDrainGratesInstanced({
+  roadGeometry,
   outerPoly,
   theme,
   roughness,
 }: {
+  roadGeometry: RoadGeometry;
   outerPoly: Point2D[];
   theme: ThemeMode;
   roughness: number;
@@ -581,7 +589,8 @@ function RoadsideDrainGratesInstanced({
     const scl = new THREE.Vector3(0.56, 0.34, 1);
 
     placements.forEach((g, idx) => {
-      const [px, py, pz] = physToThree(g.x, g.y, 0.0045);
+      const slopeZ = getRoadElevationPhys(g.x, g.y, roadGeometry);
+      const [px, py, pz] = physToThree(g.x, g.y, slopeZ + 0.0045);
       pos.set(px, py, pz);
       euler.set(-Math.PI / 2, g.heading, 0, 'YXZ');
       quat.setFromEuler(euler);
@@ -589,7 +598,7 @@ function RoadsideDrainGratesInstanced({
       mesh.setMatrixAt(idx, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
-  }, [placements]);
+  }, [placements, roadGeometry]);
 
   if (placements.length === 0) return null;
 
@@ -605,8 +614,12 @@ function RoadsideDrainGratesInstanced({
       <meshStandardMaterial
         map={grateTex ?? undefined}
         color={theme === 'dark' ? '#9BA2B0' : '#7C8088'}
-        roughness={Math.max(0.28, roughness * 0.65)}
-        metalness={0.55}
+        roughness={Math.max(0.38, roughness * 0.72)}
+        metalness={0.35}
+        depthWrite={false}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
       />
     </instancedMesh>
   );
@@ -719,13 +732,15 @@ function WetPuddlePatches({
         const seed = Math.abs(Math.sin(p[0] * 1.7 + p[1] * 2.9 + idx));
         const px = p[0] + (seed - 0.5) * 0.9;
         const py = p[1] + ((seed * 3.7) % 1 - 0.5) * (isBridge ? 0.35 : 0.75);
-        const rx = isBridge ? 1.15 + seed * 0.9 : 1.5 + seed * 1.8;
-        const rz = isBridge ? 0.45 + seed * 0.35 : 0.7 + seed * 0.85;
-        const margin = Math.max(rz, 0.55);
+        const rx = isBridge ? 1.15 + seed * 0.9 : 1.45 + seed * 1.65;
+        const rz = isBridge ? 0.45 + seed * 0.35 : 0.65 + seed * 0.75;
+        const margin = Math.max(rz + 0.35, 0.95);
         if (
           pointInPoly2D(px, py, ring) &&
           pointInPoly2D(px, py + margin, ring) &&
-          pointInPoly2D(px, py - margin, ring)
+          pointInPoly2D(px, py - margin, ring) &&
+          pointInPoly2D(px + 0.8, py, ring) &&
+          pointInPoly2D(px - 0.8, py, ring)
         ) {
           list.push({
             x: px,
@@ -809,15 +824,15 @@ export function RoadSurfaceMesh({
 
   const asphaltTextures = useMemo(() => getAsphaltMicroTextures(), []);
 
-  // Modulate micro-grain normal relief: dry asphalt shows tactile mineral tooth, wet rain smooths specular film
+  // Modulate micro-grain normal relief: damp wet rain normal amplitude strongly so wet clearcoat NEVER produces salt-and-pepper curb speckle!
   const asphaltNormalScale = useMemo(() => {
     const amp = surface.hasPuddles
-      ? 0.14
+      ? 0.04
       : surface.wetBlend > 0.3
-        ? 0.24
+        ? 0.09
         : theme === 'dark'
-          ? 0.36
-          : 0.28;
+          ? 0.24
+          : 0.2;
     return new THREE.Vector2(amp, amp);
   }, [surface.hasPuddles, surface.wetBlend, theme]);
 
@@ -866,26 +881,29 @@ export function RoadSurfaceMesh({
     return geom;
   }, [cx, cy, plinthW, plinthD]);
 
-  // 1. Drivable road polygon (with roundabout drivable_holes punched out)
+  // 1. Drivable road polygon (with roundabout drivable_holes punched out & continuous slope elevation applied on S16!)
   const drivableGeom = useMemo(() => {
     const shape = buildShape(roadGeometry.drivable_polygon, roadGeometry.drivable_holes);
     if (!shape) return null;
     const geom = new THREE.ShapeGeometry(shape, 16);
     geom.rotateX(-Math.PI / 2);
-    return geom;
-  }, [roadGeometry.drivable_polygon, roadGeometry.drivable_holes]);
+    return applySlopeElevationToGeometry(geom, roadGeometry);
+  }, [roadGeometry]);
 
-  // 2. Chamfered 3D concrete curbs along drivable perimeter & roundabout islands
+  // 2. Chamfered 3D concrete curbs along drivable perimeter & roundabout islands (continuously sloped on S16)
   const chamferedCurbGeom = useMemo(
     () =>
-      buildChamferedCurbGeometry(
-        roadGeometry.drivable_polygon,
-        roadGeometry.drivable_holes
+      applySlopeElevationToGeometry(
+        buildChamferedCurbGeometry(
+          roadGeometry.drivable_polygon,
+          roadGeometry.drivable_holes
+        ),
+        roadGeometry
       ),
-    [roadGeometry.drivable_polygon, roadGeometry.drivable_holes]
+    [roadGeometry]
   );
 
-  // 3. Pedestrian walkable raised sidewalk blocks
+  // 3. Pedestrian walkable raised sidewalk blocks (continuously sloped on S16)
   const sidewalkGeoms = useMemo(() => {
     if (!roadGeometry.pedestrian_walkable) return [];
     const list: THREE.BufferGeometry[] = [];
@@ -901,10 +919,11 @@ export function RoadSurfaceMesh({
         curveSegments: 8,
       });
       geom.rotateX(-Math.PI / 2);
+      applySlopeElevationToGeometry(geom, roadGeometry);
       list.push(geom);
     }
     return list;
-  }, [roadGeometry.pedestrian_walkable]);
+  }, [roadGeometry]);
 
   // 4. Base thermoplastic road markings (exact Z-layer y = 0.006m, depthWrite: false, polygonOffsetFactor: -1)
   // Supports explicit Taiwan double-yellow solid lines (0.10m width, 0.10m gap -> +-0.10m offset) and 4m/6m dashed lines
@@ -974,21 +993,42 @@ export function RoadSurfaceMesh({
     }
 
     return {
-      solid: buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
-      double_yellow: buildPolylineRibbonGeometry(doubleYellow, 0.1, 0.0061),
-      dashed: buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
-        dashLen: 4.0,
-        gapLen: 6.0,
-      }),
-      stop_line: buildPolylineRibbonGeometry(grouped.stop_line, 0.35, 0.0062),
-      curb: buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
-      red_line: buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.0062, {
-        dashLen: 0.8,
-        gapLen: 0.6,
-      }),
-      gore_hatch: buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.0064),
+      solid: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
+        roadGeometry
+      ),
+      double_yellow: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(doubleYellow, 0.1, 0.0061),
+        roadGeometry
+      ),
+      dashed: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
+          dashLen: 4.0,
+          gapLen: 6.0,
+        }),
+        roadGeometry
+      ),
+      stop_line: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.stop_line, 0.35, 0.0062),
+        roadGeometry
+      ),
+      curb: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
+        roadGeometry
+      ),
+      red_line: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.red_line, 0.06, 0.0062, {
+          dashLen: 0.8,
+          gapLen: 0.6,
+        }),
+        roadGeometry
+      ),
+      gore_hatch: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(grouped.gore_hatch, 0.15, 0.0064),
+        roadGeometry
+      ),
     };
-  }, [roadGeometry.markings, roadGeometry.lanes]);
+  }, [roadGeometry]);
 
   useEffect(() => () => drivableGeom?.dispose(), [drivableGeom]);
   useEffect(() => () => chamferedCurbGeom?.dispose(), [chamferedCurbGeom]);
@@ -1003,6 +1043,29 @@ export function RoadSurfaceMesh({
   const blueprintId = String(roadGeometry.metadata?.blueprint_id ?? '');
   const isSpiral3D = blueprintId === 'spiral_parking_ramp_3d';
   const isRiverBridge = blueprintId === 'river_bridge_liling';
+  const isSlopedHill = hasRoadSlopeGrade(roadGeometry);
+  const slopeGradePct = Number(roadGeometry.metadata?.grade_pct ?? 8.0);
+  const slopeGradeRad = Math.atan(slopeGradePct / 100.0);
+  const slopeOriginX = Number(roadGeometry.metadata?.slope_origin_x ?? bounds.minX);
+  const slopeCenterElev = getRoadElevation(cx, -cy, roadGeometry);
+  const hasExplicitDrainNoise = (roadGeometry.visual_noise ?? []).some(
+    (v) => v.kind === 'drain_manhole'
+  );
+  // Skip rendering a redundant white CrosswalkMesh underneath a green_crosswalk_refuge at the same position (zero seam/double-draw!)
+  const greenCwList = useMemo(
+    () => (roadGeometry.tw_markings ?? []).filter((m) => m.kind === 'green_crosswalk_refuge'),
+    [roadGeometry.tw_markings]
+  );
+  const visibleCrosswalks = useMemo(
+    () =>
+      (roadGeometry.crosswalks ?? []).filter(
+        (cw) =>
+          !greenCwList.some(
+            (g) => Math.hypot(g.x - cw.x, g.y - cw.y) < 1.2
+          )
+      ),
+    [roadGeometry.crosswalks, greenCwList]
+  );
   const isHighwayGore =
     blueprintId.includes('freeway') ||
     blueprintId.includes('expressway') ||
@@ -1012,25 +1075,46 @@ export function RoadSurfaceMesh({
 
   return (
     <group name="road-surface-root">
-      {/* Expansive matte architectural ground surround plane (omitted under river bridge so deep river channel shows) */}
+      {/* Expansive matte architectural ground surround plane (sloped continuously under S16 hillside; omitted under river bridge) */}
       {!isRiverBridge && (
         <>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={groundPos} receiveShadow>
-            <planeGeometry args={[spanX + 260, spanY + 260]} />
-            <meshStandardMaterial color={palette.ground} roughness={0.97} metalness={0} />
-          </mesh>
+          {isSlopedHill ? (
+            <group
+              position={[cx, slopeCenterElev - 0.06, -cy]}
+              rotation={[0, 0, slopeGradeRad]}
+              name="hillside-sloped-terrain"
+            >
+              <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+                <planeGeometry args={[spanX + 260, spanY + 260]} />
+                <meshStandardMaterial color={palette.ground} roughness={0.97} metalness={0} />
+              </mesh>
+              <mesh position={[0, 0.028, 0]} receiveShadow>
+                <boxGeometry args={[plinthW + 4, 0.054, plinthD + 4]} />
+                <meshStandardMaterial color={palette.plinth} roughness={0.93} metalness={0} />
+              </mesh>
+            </group>
+          ) : (
+            <>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={groundPos} receiveShadow>
+                <planeGeometry args={[spanX + 260, spanY + 260]} />
+                <meshStandardMaterial color={palette.ground} roughness={0.97} metalness={0} />
+              </mesh>
 
-          {/* Architectural scale-model presentation plinth/mat */}
-          <mesh position={plinthPos} receiveShadow>
-            <boxGeometry args={[plinthW, 0.054, plinthD]} />
-            <meshStandardMaterial color={palette.plinth} roughness={0.93} metalness={0} />
-          </mesh>
-          <lineSegments geometry={plinthBorderGeom}>
-            <lineBasicMaterial color={palette.plinthBorder} transparent opacity={0.7} />
-          </lineSegments>
-          <lineSegments geometry={draftingTicksGeom}>
-            <lineBasicMaterial color={palette.draftingTick} transparent opacity={0.055} />
-          </lineSegments>
+              {/* Architectural scale-model presentation plinth/mat */}
+              <mesh position={plinthPos} receiveShadow>
+                <boxGeometry args={[plinthW, 0.054, plinthD]} />
+                <meshStandardMaterial color={palette.plinth} roughness={0.93} metalness={0} />
+              </mesh>
+              <lineSegments geometry={plinthBorderGeom}>
+                <lineBasicMaterial color={palette.plinthBorder} transparent opacity={0.7} />
+              </lineSegments>
+              <lineSegments geometry={draftingTicksGeom}>
+                <lineBasicMaterial color={palette.draftingTick} transparent opacity={0.055} />
+              </lineSegments>
+            </>
+          )}
+          {/* Suppress unused var warning while keeping exact origin reference */}
+          {slopeOriginX === Infinity ? null : null}
         </>
       )}
 
@@ -1080,9 +1164,10 @@ export function RoadSurfaceMesh({
         </mesh>
       )}
 
-      {/* Subtle Taiwan roadside slotted storm drain grates */}
-      {!isSpiral3D && !isRiverBridge && (
+      {/* Subtle Taiwan roadside slotted storm drain grates (skipped when visual_noise already places grates to avoid Z-fighting) */}
+      {!isSpiral3D && !isRiverBridge && !hasExplicitDrainNoise && (
         <RoadsideDrainGratesInstanced
+          roadGeometry={roadGeometry}
           outerPoly={roadGeometry.drivable_polygon}
           theme={theme}
           roughness={surface.roughness}
@@ -1101,9 +1186,9 @@ export function RoadSurfaceMesh({
           </mesh>
         ))}
 
-      {/* Zebra crosswalks with raised thermoplastic stripes */}
+      {/* Zebra crosswalks with raised thermoplastic stripes (omits duplicates overlaid by green_crosswalk_refuge) */}
       {!isSpiral3D &&
-        (roadGeometry.crosswalks ?? []).map((cw, idx) => (
+        visibleCrosswalks.map((cw, idx) => (
           <CrosswalkMesh
             key={idx}
             spec={cw}

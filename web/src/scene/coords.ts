@@ -1,4 +1,5 @@
-import type { ClimateProfile, Point2D, WeatherKind } from '../types/tad';
+import * as THREE from 'three';
+import type { ClimateProfile, Point2D, RoadGeometry, WeatherKind } from '../types/tad';
 
 /**
  * Half-angle of the forward occlusion sensor FOV (±70° around EGO heading).
@@ -28,6 +29,70 @@ export function physToThree(
   elevation = 0
 ): [number, number, number] {
   return [x, elevation, -y];
+}
+
+/**
+ * Single-truth sloped road elevation z(x, y) matching Python tw_road_standard.tw_hillside_z 1:1.
+ * Returns continuous elevation (meters) for sloped hillside scenarios (e.g. S16 8.0% grade) and 0 elsewhere.
+ */
+export function getRoadElevationPhys(
+  x: number,
+  _y: number,
+  roadGeometry?: RoadGeometry | null
+): number {
+  const meta = roadGeometry?.metadata;
+  if (!meta) return 0;
+  const bpId = String(meta.blueprint_id ?? '');
+  const gradePct = Number(meta.grade_pct ?? 0);
+  if (bpId === 'hillside_8pct_skew_junction' || gradePct > 0) {
+    const grade = (gradePct > 0 ? gradePct : 8.0) / 100.0;
+    const originX = Number(meta.slope_origin_x ?? roadGeometry?.bounds?.minX ?? -34.0);
+    return Math.max(0, (x - originX) * grade);
+  }
+  return 0;
+}
+
+/** Convenience wrapper taking Three.js world (x, z) coordinates where x_phys = x, y_phys = -z. */
+export function getRoadElevation(
+  xThree: number,
+  zThree: number,
+  roadGeometry?: RoadGeometry | null
+): number {
+  return getRoadElevationPhys(xThree, -zThree, roadGeometry);
+}
+
+/** Whether a road geometry defines a continuous longitudinal slope grade (e.g. S16 8%). */
+export function hasRoadSlopeGrade(roadGeometry?: RoadGeometry | null): boolean {
+  const meta = roadGeometry?.metadata;
+  if (!meta) return false;
+  return (
+    String(meta.blueprint_id ?? '') === 'hillside_8pct_skew_junction' ||
+    Number(meta.grade_pct ?? 0) > 0
+  );
+}
+
+/**
+ * Displace every vertex Y of a Three.js BufferGeometry onto the authoritative sloped road surface.
+ * Because y(x) = (x - originX) * grade is an exact affine plane, lifting vertices yields 0.000m error across all triangles.
+ */
+export function applySlopeElevationToGeometry(
+  geom: THREE.BufferGeometry | null,
+  roadGeometry?: RoadGeometry | null
+): THREE.BufferGeometry | null {
+  if (!geom || !hasRoadSlopeGrade(roadGeometry)) return geom;
+  const pos = geom.getAttribute('position');
+  if (!pos) return geom;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    pos.setY(i, vy + getRoadElevation(vx, vz, roadGeometry));
+  }
+  pos.needsUpdate = true;
+  geom.computeVertexNormals();
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
+  return geom;
 }
 
 /**

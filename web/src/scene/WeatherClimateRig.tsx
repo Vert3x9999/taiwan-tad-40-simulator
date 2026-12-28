@@ -833,6 +833,7 @@ export function WeatherClimateRig({
   lowPower = false,
 }: WeatherClimateRigProps) {
   const { gl, scene } = useThree();
+  const cameraMode = useSimStore((s) => s.cameraMode);
   const isRiverBridge =
     String(roadGeometry?.metadata?.blueprint_id ?? '').toLowerCase() === 'river_bridge_liling';
   const cx = (bounds.minX + bounds.maxX) * 0.5;
@@ -890,17 +891,19 @@ export function WeatherClimateRig({
   }, [climate.weather, climate.fog_density, climate.time_of_day, theme]);
 
   // Attach background & smooth THREE.FogExp2 directly onto root Three.js scene (never onto a child <group>!)
+  // Gently damp fog density in high-altitude 2D CAD plan view so pavement markings stay legible without removing FogExp2.
+  const effectiveFogDensity = cameraMode === '2d' ? fogDensity * 0.22 : fogDensity;
   useEffect(() => {
     scene.background = new THREE.Color(effectiveBg);
-    if (fogDensity > 0) {
-      scene.fog = new THREE.FogExp2(fogColor, fogDensity);
+    if (effectiveFogDensity > 0) {
+      scene.fog = new THREE.FogExp2(fogColor, effectiveFogDensity);
     } else {
       scene.fog = null;
     }
     return () => {
       scene.fog = null;
     };
-  }, [scene, effectiveBg, fogColor, fogDensity]);
+  }, [scene, effectiveBg, fogColor, effectiveFogDensity]);
 
   const isSoftware = useMemo(() => isSoftwareWebGLRenderer(gl.getContext()), [gl]);
   const shadowMapSize = isSoftware ? 1024 : lowPower ? 1024 : 2048;

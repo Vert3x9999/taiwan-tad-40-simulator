@@ -4,17 +4,19 @@ import { useFrame } from '@react-three/fiber';
 import type {
   DimensionsConfig,
   EntityType,
+  RoadGeometry,
   SimEntityState,
   SimFrame,
   ThemeMode,
   TrajectoryActor,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import { computeEgoFrontBumper, physToThree } from './coords';
+import { computeEgoFrontBumper, getRoadElevationPhys, physToThree } from './coords';
 
 export interface PathRibbonProps {
   egoLength: number;
   egoWidth: number;
+  roadGeometry?: RoadGeometry | null;
   actors: TrajectoryActor[];
   dimensions: DimensionsConfig | null;
   theme: ThemeMode;
@@ -126,6 +128,7 @@ function findFrameIndexAtTime(frames: readonly SimFrame[], t: number, dt: number
 export function PathRibbon({
   egoLength,
   egoWidth,
+  roadGeometry,
   actors,
   dimensions,
   theme,
@@ -134,6 +137,8 @@ export function PathRibbon({
   egoLengthRef.current = egoLength;
   const egoWidthRef = useRef(egoWidth);
   egoWidthRef.current = egoWidth;
+  const roadGeometryRef = useRef(roadGeometry);
+  roadGeometryRef.current = roadGeometry;
   const dimensionsRef = useRef(dimensions);
   dimensionsRef.current = dimensions;
 
@@ -482,14 +487,19 @@ export function PathRibbon({
     const posArr = posAttr.array as Float32Array;
     const coordArr = coordAttr.array as Float32Array;
 
+    const activeRoad = roadGeometryRef.current;
     for (let k = 0; k < finalCount; k++) {
       const cx = sampleX[k];
       const cy = sampleY[k];
       const nx = -sampleTy[k] * corridorHalfW;
       const ny = sampleTx[k] * corridorHalfW;
 
-      const leftP = physToThree(cx + nx, cy + ny, RIBBON_Y);
-      const rightP = physToThree(cx - nx, cy - ny, RIBBON_Y);
+      const lx = cx + nx;
+      const ly = cy + ny;
+      const rx = cx - nx;
+      const ry = cy - ny;
+      const leftP = physToThree(lx, ly, RIBBON_Y + getRoadElevationPhys(lx, ly, activeRoad));
+      const rightP = physToThree(rx, ry, RIBBON_Y + getRoadElevationPhys(rx, ry, activeRoad));
 
       const pOff = k * 6;
       posArr[pOff] = leftP[0];

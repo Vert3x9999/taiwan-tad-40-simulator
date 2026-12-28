@@ -138,7 +138,7 @@ TW_OVERLAY_MAP: Dict[str, Dict[str, List[str]]] = {
     },
     "S24": {"hazards": ["off_tracking_blindspot"], "noise": ["asphalt_patch", "blacked_out_markings"]},
     "S25": {"hazards": ["double_parking_bypass"], "noise": ["blacked_out_markings", "wet_ghost_reflection"]},
-    "S26": {"markings": ["slow_vehicle_lane"], "hazards": ["off_tracking_blindspot"]},
+    "S26": {"hazards": ["off_tracking_blindspot"]},
     "S27": {
         "hazards": ["double_parking_bypass", "micro_ebike", "dooring_event"],
         "noise": ["asphalt_patch", "drain_manhole"],
@@ -2012,10 +2012,10 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         lw = float(dims["roads"]["freeway"]["lane_width"])      # 3.65
         sw = float(dims["roads"]["freeway"]["shoulder_width"])  # 3.00
         n_main = 2
-        top_y = lw * n_main + 1.50
+        top_y = r2(lw * n_main + 0.65)
         bounds = {"minX": -38.0, "maxX": 38.0, "minY": r2(-sw - 2.0), "maxY": r2(top_y + 2.5)}
         # Inside concrete tunnel bore (x <= -9.5) roadway stays strictly inside [0, top_y] between south/north tunnel walls;
-        # outside tunnel portal (x >= -9.5) the 3.00m emergency shoulder opens cleanly!
+        # outside tunnel portal (x >= -9.5) the 3.00m emergency shoulder opens cleanly on driver's RIGHT (South, -Y)!
         drivable = unary_union([box(-38.0, 0.0, 38.0, top_y), box(-9.5, -sw, 38.0, 0.0)]).buffer(0)
         l2_y = lw * 0.5
         l1_y = lw * 1.5
@@ -2042,11 +2042,11 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
             {"kind": "dashed", "points": [[-38.0, lw], [38.0, lw]]},
             {"kind": "solid", "points": [[-38.0, lw * n_main], [38.0, lw * n_main]]},
             {"kind": "solid", "points": [[-38.0, 0.0], [38.0, 0.0]]},
-            {"kind": "solid", "points": [[-38.0, -sw + 0.15], [38.0, -sw + 0.15]]},
+            {"kind": "solid", "points": [[-9.5, -sw + 0.15], [38.0, -sw + 0.15]]},
         ]
         meter_annotations = [
             {"p1": [-24.0, lw], "p2": [-24.0, lw * 2.0], "label": f"{lw:.2f} m 隧道主線車道", "label_en": f"{lw:.2f} m tunnel mainline lane"},
-            {"p1": [24.0, -sw], "p2": [24.0, 0.0], "label": f"{sw:.2f} m 路肩", "label_en": f"{sw:.2f} m shoulder"},
+            {"p1": [24.0, -sw], "p2": [24.0, 0.0], "label": f"{sw:.2f} m 外側路肩", "label_en": f"{sw:.2f} m right shoulder"},
         ]
         geom = {
             "bounds": bounds,
@@ -2059,7 +2059,14 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
             "markings": markings,
             "static_props": static_props,
             "meter_annotations": meter_annotations,
-            "metadata": {"blueprint_id": bp_id, "clear_width_m": r2(lw * n_main), "lane_width_m": lw, "shoulder_width_m": sw, "tunnel_length_m": 58.0},
+            "metadata": {
+                "blueprint_id": bp_id,
+                "clear_width_m": r2(lw * n_main),
+                "lane_width_m": lw,
+                "shoulder_width_m": sw,
+                "shoulder_side": "right",
+                "tunnel_length_m": 58.0,
+            },
         }
         actors = [
             ActorSpec("EGO", "ego", "ego", "TAD 自駕車 (EGO)", "TAD Autonomous Vehicle (EGO)", SplinePath(ego_pts), 6.4, s_init=2.0, v_init=5.8, priority=2, stop_s=28.0, turn_signal_window=(26.0, 44.0, -1)),
@@ -2095,7 +2102,7 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         rw = float(dims["roads"]["freeway"]["accel_ramp_width"])  # 3.65
         n_main = 3
 
-    top_y = lw * n_main + 1.50
+    top_y = r2(lw * n_main + 0.65)
     bounds = {"minX": -38.0, "maxX": 38.0, "minY": -14.0, "maxY": r2(top_y + 2.5)}
     bbox = box(bounds["minX"], bounds["minY"], bounds["maxX"], bounds["maxY"])
 
@@ -2189,9 +2196,14 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
     ]
     meter_annotations = [
         {"p1": [-24.0, lw], "p2": [-24.0, lw * 2.0], "label": f"{lw:.2f} m 主線車道", "label_en": f"{lw:.2f} m mainline lane"},
-        {"p1": [28.0, -sw], "p2": [28.0, 0.0], "label": f"{sw:.2f} m 路肩", "label_en": f"{sw:.2f} m shoulder"},
+        {"p1": [28.0, -sw], "p2": [28.0, 0.0], "label": f"{sw:.2f} m 外側路肩", "label_en": f"{sw:.2f} m right shoulder"},
         {"p1": [6.0, -rw], "p2": [6.0, 0.0], "label": f"{rw:.2f} m 加速匝道", "label_en": f"{rw:.2f} m accel ramp"},
     ]
+
+    gantry_x = 8.5 if bp_id == "freeway_interchange_weave" else 6.0
+    # Compute exact outer Y extent near gantry_x so BOTH steel towers clear drivable & gore by >= 1.45m
+    local_min_y = min(float(p[1]) for p in poly_to_coords(drivable) if abs(float(p[0]) - gantry_x) <= 12.0)
+    gantry_posts = [[gantry_x, r2(top_y + 1.45)], [gantry_x, r2(local_min_y - 1.45)]]
 
     geom = {
         "bounds": bounds,
@@ -2204,7 +2216,15 @@ def build_freeway_variant(code: str, bp_id: str, dims: Dict[str, Any]) -> Tuple[
         "markings": markings,
         "static_props": static_props,
         "meter_annotations": meter_annotations,
-        "metadata": {"blueprint_id": bp_id, "clear_width_m": r2(lw * n_main), "lane_width_m": lw, "shoulder_width_m": sw},
+        "metadata": {
+            "blueprint_id": bp_id,
+            "clear_width_m": r2(lw * n_main),
+            "lane_width_m": lw,
+            "shoulder_width_m": sw,
+            "shoulder_side": "right",
+            "gantry_x": gantry_x,
+            "gantry_posts": gantry_posts,
+        },
     }
 
     if bp_id == "expressway_short_ramp":
@@ -3384,13 +3404,13 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
         }
         return geom, actors, meta_ctx
 
-    # Remaining 5 crosswalk/arterial blueprints: S04, S08, S22, S23 (symmetric 4-lane 3.25m school boulevard), S26
+    # Remaining 5 crosswalk/arterial blueprints: S04, S08, S22, S23 (symmetric 4-lane 3.25m school boulevard), S26 (symmetric 4-lane 3.25m bus pocket arterial)
     cfg = {
         "commuter_arterial_dawn":   {"lane_w": 4.35, "cw_x": 3.5, "blocker": ("work_truck", -3.2, -3.32)},
         "dusk_twilight_crosswalk":  {"lane_w": 4.35, "cw_x": 2.5, "blocker": ("sedan", -3.8, -3.35)},
         "commercial_zebra_plaza":   {"lane_w": 4.95, "cw_x": 2.0, "blocker": ("taxi", -4.2, -3.85)},
         "school_zone_dropoff":      {"lane_w": 6.50, "cw_x": 3.0, "blocker": ("suv", -3.6, -5.25)},
-        "bus_stop_curb_pocket":     {"lane_w": 5.15, "cw_x": 4.5, "blocker": ("bus", -5.2, -3.75)},
+        "bus_stop_curb_pocket":     {"lane_w": 6.50, "cw_x": 4.5, "blocker": ("bus", -5.2, -4.875)},
     }[bp_id]
 
     lane_w = cfg["lane_w"]
@@ -3444,28 +3464,31 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             make_prop("ARC_1", "arcade_pillar", 16.0, -lane_w - 1.3, dims, 0.0, "concrete"),
         ])
 
-    # Strict Taiwan keep-right lane-centering: EGO strictly on y < 0 (y_max <= -0.29 < 0.0), opposing on y > 0!
-    ego_y = -1.625 if bp_id == "school_zone_dropoff" else -1.25
+    # Strict Taiwan keep-right symmetric lane-centering about center = 0:
+    is_sym_4lane = bp_id in ("school_zone_dropoff", "bus_stop_curb_pocket")
+    ego_y = -1.625 if is_sym_4lane else -1.25
     opp_y = {
         "commuter_arterial_dawn": 2.35,
         "dusk_twilight_crosswalk": 2.35,
         "commercial_zebra_plaza": 2.65,
         "school_zone_dropoff": 1.625,
-        "bus_stop_curb_pocket": 2.65,
+        "bus_stop_curb_pocket": 1.625,
     }[bp_id]
     ego_pts = make_line_pts((-24.5, ego_y), (24.5, ego_y), 95)
     opp_pts = make_line_pts((24.5, opp_y), (-24.5, opp_y), 95)
-    scoot_pts = make_line_pts((-25.5, ego_y - 0.15), (24.5, ego_y - 0.15), 95)
+    scoot_pts = make_line_pts((-25.5, ego_y if bp_id == "bus_stop_curb_pocket" else ego_y - 0.15), (24.5, ego_y if bp_id == "bus_stop_curb_pocket" else ego_y - 0.15), 95)
 
     ped1_pts = make_line_pts((cw_x - 0.8, -lane_w - 0.8), (cw_x - 0.8, lane_w + 0.8), 60)
     ped2_pts = make_line_pts((cw_x + 0.4, -lane_w - 0.9), (cw_x + 0.4, lane_w + 0.9), 60)
     ped3_pts = make_line_pts((cw_x + 1.2, lane_w + 0.9), (cw_x + 1.2, -lane_w - 0.9), 60)
 
-    lanes = [
-        {"id": "L_CW_E", "kind": "urban_mixed", "width": lane_w, "centerline": subsample_polyline(ego_pts, 6)},
-        {"id": "L_CW_W", "kind": "urban_mixed", "width": lane_w, "centerline": subsample_polyline(opp_pts, 6)},
-    ]
-    if bp_id == "school_zone_dropoff":
+    if is_sym_4lane:
+        lanes = [
+            {"id": "L_CW_E_FAST", "kind": "urban_fast", "width": 3.25, "centerline": subsample_polyline(ego_pts, 6)},
+            {"id": "L_CW_E_SLOW", "kind": "urban_mixed", "width": 3.25, "centerline": [[-24.5, -4.875], [24.5, -4.875]]},
+            {"id": "L_CW_W_FAST", "kind": "urban_fast", "width": 3.25, "centerline": subsample_polyline(opp_pts, 6)},
+            {"id": "L_CW_W_SLOW", "kind": "urban_mixed", "width": 3.25, "centerline": [[24.5, 4.875], [-24.5, 4.875]]},
+        ]
         markings = [
             {"kind": "double_yellow", "points": [[-28.0, 0.0], [r2(cw_x - 2.3), 0.0]]},
             {"kind": "double_yellow", "points": [[r2(cw_x + 2.3), 0.0], [28.0, 0.0]]},
@@ -3477,6 +3500,10 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             {"kind": "stop_line", "points": [[r2(cw_x + 2.6), 0.15], [r2(cw_x + 2.6), r2(lane_w - 0.15)]]},
         ]
     else:
+        lanes = [
+            {"id": "L_CW_E", "kind": "urban_mixed", "width": lane_w, "centerline": subsample_polyline(ego_pts, 6)},
+            {"id": "L_CW_W", "kind": "urban_mixed", "width": lane_w, "centerline": subsample_polyline(opp_pts, 6)},
+        ]
         markings = [
             {"kind": "double_yellow", "points": [[-28.0, 0.0], [r2(cw_x - 2.3), 0.0]]},
             {"kind": "double_yellow", "points": [[r2(cw_x + 2.3), 0.0], [28.0, 0.0]]},
@@ -3484,8 +3511,8 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             {"kind": "stop_line", "points": [[r2(cw_x + 2.6), 0.15], [r2(cw_x + 2.6), r2(lane_w - 0.15)]]},
         ]
     meter_annotations = [
-        {"p1": [r2(cw_x - cw["length"] * 0.5), -lane_w], "p2": [r2(cw_x + cw["length"] * 0.5), -lane_w], "label": "3.50 m 斑馬線 (0.40 m 條紋)", "label_en": "3.50 m zebra (0.40 m stripes)"},
-        {"p1": [-16.0, -lane_w], "p2": [-16.0, lane_w], "label": f"{lane_w*2:.2f} m 雙向車道", "label_en": f"{lane_w*2:.2f} m two-way road"},
+        {"p1": [r2(cw_x - cw_len * 0.5), -lane_w], "p2": [r2(cw_x + cw_len * 0.5), -lane_w], "label": "3.80 m 斑馬線 (0.40 m 條紋)", "label_en": "3.80 m zebra (0.40 m stripes)"},
+        {"p1": [-16.0, -lane_w], "p2": [-16.0, lane_w], "label": f"{lane_w*2:.2f} m 對稱雙向車道", "label_en": f"{lane_w*2:.2f} m symmetric two-way road"},
     ]
     geom = {
         "bounds": bounds, "drivable_polygon": poly_to_coords(drivable), "drivable_holes": [],
@@ -3555,14 +3582,16 @@ def build_crosswalk_and_special_corridors(code: str, bp_id: str, dims: Dict[str,
             ActorSpec("SCOOT_1", "scooter", "scooter", "公車後方鑽出機車", "Bus-Rear Filtering Scooter", SplinePath(scoot_pts), 4.9, s_init=0.8, priority=4, start_delay=1.4),
         ]
 
-    bp = make_blueprint(bp_id, "urban_crosswalk", r2(lane_w * 2.0), r2(lane_w * 2.0), 2)
+    bp_lanes = 4 if is_sym_4lane else 2
+    bp_lw = 3.25 if is_sym_4lane else lane_w
+    bp = make_blueprint(bp_id, "urban_crosswalk", r2(lane_w * 2.0), r2(lane_w * 2.0), bp_lanes)
     meta_ctx = {
         "conflict_mode": "crosswalk_dart", "primary_partner": "PED_1", "wait_cycle": [["EGO", "PED_1"]],
         "road_blueprint": bp,
         "road_spec": {
-            "road_class": "urban_crosswalk", "clear_width_m": r2(lane_w * 2.0), "lane_width_m": lane_w,
-            "summary": f"{lane_w*2:.2f}m 雙向道路與 3.50m 斑馬線（0.40m 條紋／間距），路側遮擋行人突竄",
-            "summary_en": f"{lane_w*2:.2f} m two-way arterial with 3.50 m zebra crosswalk (0.40 m stripes) and curbside occlusion",
+            "road_class": "urban_crosswalk", "clear_width_m": r2(lane_w * 2.0), "lane_width_m": bp_lw,
+            "summary": f"{lane_w*2:.2f}m 對稱雙向道路（{bp_lw:.2f}m × {bp_lanes} 車道）與 3.80m 斑馬線，路側遮擋行人突竄",
+            "summary_en": f"{lane_w*2:.2f} m symmetric two-way arterial ({bp_lw:.2f} m x {bp_lanes} lanes) with 3.80 m zebra crosswalk",
         },
     }
     return geom, actors, meta_ctx
@@ -4846,9 +4875,12 @@ def simulate_policy(
             }
             # Real 3D elevation z(s) and vehicle pitch for 8% hillside slope (S16) & helical spiral ramp (S33)
             if bp_id == "hillside_8pct_skew_junction":
-                grade = 0.08
-                ent_out["z"] = r2(max(0.0, (x + 32.0) * grade))
-                ent_out["pitch"] = r3(math.atan(grade * math.cos(h)))
+                md = geom.get("metadata") or {}
+                grade_pct = float(md.get("grade_pct", 8.0))
+                origin_x = float(md.get("slope_origin_x", (geom.get("bounds") or {}).get("minX", -34.0)))
+                grade = grade_pct / 100.0
+                ent_out["z"] = r2(trs.tw_hillside_z(x, origin_x, grade_pct))
+                ent_out["pitch"] = 0.0 if a.is_ped else r3(math.atan(grade * math.cos(h)))
             elif bp_id == "spiral_parking_ramp_3d":
                 # Single-truth monotonic helical elevation z(s) shared 1:1 with SpiralParkingStructure.tsx (zero atan2 wrap-around for >1 turn)
                 actor_thetas = (geom.get("metadata") or {}).get("helix_actor_thetas") or {}
@@ -5254,11 +5286,18 @@ def generate_all_40() -> None:
         tw_tags, special_evt = attach_taiwan_overlays(code, bp_id, geom, actors, meta_ctx, dims)
         meta_ctx["special_event"] = special_evt
 
-        # Enforce zero lane-divider / centerline overlap across ALL crosswalks, scooter stop boxes & two-stage turn boxes!
+        # Clip linear tw_markings (slow_vehicle_lane, reversible_lane) & base lane dividers strictly >= 0.15m outside
+        # ALL crosswalks, green crosswalks, yellow box junctions, scooter stop boxes & two-stage turn boxes!
+        geom["tw_markings"] = trs.clip_tw_markings_against_exclusions(
+            geom.get("tw_markings", []),
+            geom.get("crosswalks", []),
+            pad=0.15,
+        )
         geom["markings"] = trs.clip_markings_against_exclusions(
             geom.get("markings", []),
             geom.get("crosswalks", []),
             geom.get("tw_markings", []),
+            pad=0.15,
         )
 
         # Export pre-buffered road exterior polygon for lightweight frontend occlusion clipping
@@ -5316,6 +5355,12 @@ def generate_all_40() -> None:
         if "market_periods" in spec:
             sc["market_periods"] = spec["market_periods"]
             sc["default_market_period"] = "morning"
+        if code == "S39":
+            sc["density_modes"] = ["low", "high"]
+            sc["default_density"] = "low"
+        if code == "S25":
+            sc["crash_severities"] = ["minor", "moderate", "severe"]
+            sc["default_crash_severity"] = "moderate"
         sc["tw_markings"] = tw_tags["tw_markings"]
         sc["tw_signals"] = tw_tags["tw_signals"]
         sc["tw_hazards"] = tw_tags["tw_hazards"]
@@ -5365,6 +5410,80 @@ def generate_all_40() -> None:
                 "yielding": policies_out,
                 "non_yielding": non_yielding_out,
             }
+
+        # S39 Surface Parking Lot exports genuine dual density_modes ('low' = 25% bays / 'high' = 75% bays!)
+        if code == "S39":
+            _this_mod = sys.modules[__name__]
+            hi_props, hi_actors = p3b.build_surface_parking_lot_density_variant("high", dims, _this_mod)
+            populate_actor_dims(hi_actors, dims)
+            hi_geom = dict(geom)
+            hi_geom["static_props"] = hi_props
+            hi_policies: Dict[str, Any] = {}
+            for pol in POLICIES:
+                hi_policies[pol] = simulate_policy(sc, hi_geom, hi_actors, meta_ctx, climate, pol, dims, opponent_mode="yielding")
+            hi_actors_json = [
+                {
+                    "id": a.id, "type": a.type, "role": a.role,
+                    "label": a.label, "label_en": a.label_en,
+                    "length": a.length, "width": a.width, "height": a.height,
+                }
+                for a in hi_actors
+            ]
+            hi_traj_check = {"code": code, "dt": DT, "duration": hi_policies["ehmi_intent"]["duration"], "actors": hi_actors_json, "policies": hi_policies}
+            h_ov, h_or, h_oc, h_mc, h_errs = verify_scenario_shapely(code, hi_geom, hi_traj_check, climate, dims)
+            if h_ov > 0 or h_or > 0 or h_oc > 0:
+                print(f"  ! S39 high-density verify FAIL: ov={h_ov} or={h_or} oc={h_oc} min_clr={h_mc:.3f}")
+                for he in h_errs[:5]:
+                    print("   !", he)
+                all_pass = False
+            traj_file_data["density_mode"] = "low"
+            traj_file_data["density_modes"] = {
+                "low": {"actors": actors_json, "policies": policies_out},
+                "high": {"actors": hi_actors_json, "policies": hi_policies},
+            }
+
+        # S25 Road Crash Incident exports genuine 3-level severity_modes ('minor' / 'moderate' / 'severe')
+        if code == "S25":
+            _this_mod = sys.modules[__name__]
+            sev_modes: Dict[str, Any] = {
+                "moderate": {"actors": actors_json, "policies": policies_out},
+            }
+            for sev_key in ("minor", "severe"):
+                s_props, s_fz, s_actors = p3b.build_road_crash_severity_variant(sev_key, dims, _this_mod)
+                populate_actor_dims(s_actors, dims)
+                s_geom = dict(geom)
+                s_geom["static_props"] = s_props
+                s_geom["forbidden_zones"] = s_fz
+                s_ctx = dict(meta_ctx)
+                if sev_key == "minor":
+                    s_ctx["conflict_mode"] = "ramp_merge"
+                    s_ctx["primary_partner"] = "VEH_OPP"
+                    s_ctx["wait_cycle"] = [["EGO", "VEH_OPP"]]
+                else:
+                    s_ctx["conflict_mode"] = "workzone_flagger"
+                    s_ctx["primary_partner"] = "AMB_1"
+                    s_ctx["wait_cycle"] = [["EGO", "AMB_1"], ["EGO", "FLAGGER_1"]]
+                s_policies: Dict[str, Any] = {}
+                for pol in POLICIES:
+                    s_policies[pol] = simulate_policy(sc, s_geom, s_actors, s_ctx, climate, pol, dims, opponent_mode="yielding")
+                s_actors_json = [
+                    {
+                        "id": a.id, "type": a.type, "role": a.role,
+                        "label": a.label, "label_en": a.label_en,
+                        "length": a.length, "width": a.width, "height": a.height,
+                    }
+                    for a in s_actors
+                ]
+                s_traj_check = {"code": code, "dt": DT, "duration": s_policies["ehmi_intent"]["duration"], "actors": s_actors_json, "policies": s_policies}
+                s_ov, s_or, s_oc, s_mc, s_errs = verify_scenario_shapely(code, s_geom, s_traj_check, climate, dims)
+                if s_ov > 0 or s_or > 0 or s_oc > 0:
+                    print(f"  ! S25 {sev_key} severity verify FAIL: ov={s_ov} or={s_or} oc={s_oc} min_clr={s_mc:.3f}")
+                    for se in s_errs[:5]:
+                        print("   !", se)
+                    all_pass = False
+                sev_modes[sev_key] = {"actors": s_actors_json, "policies": s_policies}
+            traj_file_data["crash_severity"] = "moderate"
+            traj_file_data["severity_modes"] = sev_modes
 
         overlaps, off_road, occ_err, min_clr, errs = verify_scenario_shapely(code, geom, traj_file_data, climate, dims)
         cjk_hits = check_no_cjk_in_en(traj_file_data, f"traj.{code}")
@@ -5487,6 +5606,12 @@ def generate_all_40() -> None:
         if sc.get("market_periods"):
             idx_item["market_periods"] = sc["market_periods"]
             idx_item["default_market_period"] = "morning"
+        if sc.get("density_modes"):
+            idx_item["density_modes"] = sc["density_modes"]
+            idx_item["default_density"] = "low"
+        if sc.get("crash_severities"):
+            idx_item["crash_severities"] = sc["crash_severities"]
+            idx_item["default_crash_severity"] = "moderate"
         for tk in ("tw_markings", "tw_signals", "tw_hazards", "visual_noise", "tw_feature_tags"):
             if sc.get(tk):
                 idx_item[tk] = sc[tk]

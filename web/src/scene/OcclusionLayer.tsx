@@ -10,7 +10,7 @@ import type {
   TrajectoryActor,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import { getEffectiveOcclusionRange, physToThree } from './coords';
+import { getEffectiveOcclusionRange, getRoadElevationPhys, physToThree } from './coords';
 import {
   buildStaticOccluders,
   computeClippedFrameOcclusionWedges,
@@ -309,15 +309,28 @@ export function OcclusionLayer({
         const relL = wedge.relL;
         const relR = wedge.relR;
 
+        const activeRoad = roadGeometryRef.current;
         for (const poly of wedge.polygons) {
           const n = poly.length;
           if (n < 3) continue;
-          const v0 = physToThree(poly[0][0], poly[0][1], OCCLUSION_Y);
+          const v0 = physToThree(
+            poly[0][0],
+            poly[0][1],
+            OCCLUSION_Y + getRoadElevationPhys(poly[0][0], poly[0][1], activeRoad)
+          );
 
           for (let i = 1; i < n - 1; i++) {
             if (vertCount + 3 > MAX_OCCLUSION_VERTS) break;
-            const va = physToThree(poly[i][0], poly[i][1], OCCLUSION_Y);
-            const vb = physToThree(poly[i + 1][0], poly[i + 1][1], OCCLUSION_Y);
+            const va = physToThree(
+              poly[i][0],
+              poly[i][1],
+              OCCLUSION_Y + getRoadElevationPhys(poly[i][0], poly[i][1], activeRoad)
+            );
+            const vb = physToThree(
+              poly[i + 1][0],
+              poly[i + 1][1],
+              OCCLUSION_Y + getRoadElevationPhys(poly[i + 1][0], poly[i + 1][1], activeRoad)
+            );
 
             const pOff = vertCount * 3;
             posArr[pOff] = v0[0];

@@ -4,10 +4,11 @@ import { useFrame } from '@react-three/fiber';
 import type {
   ClimateProfile,
   DimensionsConfig,
+  RoadGeometry,
   StaticProp,
   ThemeMode,
 } from '../../types/tad';
-import { physToThree } from '../coords';
+import { getRoadElevationPhys, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
@@ -18,6 +19,7 @@ import {
 
 export interface StreetPropsInstancedProps {
   props: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
@@ -61,21 +63,23 @@ function isMarketProduceCratePart(
   return (material.name || '').toUpperCase().includes('MAT_CLAY_ACCENT_GREEN');
 }
 
-/** Compose an instanced transform at physics (x,y) + heading + local offset + scale */
+/** Compose an instanced transform at physics (x,y) + slope elevation + heading + local offset + scale */
 function composePropMatrix(
   target: THREE.Matrix4,
   prop: StaticProp,
   localPos: [number, number, number],
   scale: [number, number, number],
-  localRotEuler?: [number, number, number]
+  localRotEuler?: [number, number, number],
+  roadGeometry?: RoadGeometry | null
 ) {
-  const [wx, , wz] = physToThree(prop.x, prop.y, 0);
+  const slopeY = getRoadElevationPhys(prop.x, prop.y, roadGeometry);
+  const [wx, wy, wz] = physToThree(prop.x, prop.y, slopeY);
   const cos = Math.cos(prop.heading);
   const sin = Math.sin(prop.heading);
   const rx = localPos[0] * cos + localPos[2] * sin;
   const rz = -localPos[0] * sin + localPos[2] * cos;
 
-  const pos = new THREE.Vector3(wx + rx, localPos[1], wz + rz);
+  const pos = new THREE.Vector3(wx + rx, wy + localPos[1], wz + rz);
   const qParent = new THREE.Quaternion().setFromAxisAngle(
     new THREE.Vector3(0, 1, 0),
     prop.heading
@@ -97,6 +101,7 @@ function composePropMatrix(
 function GlbPropInstancedGroup({
   modelKey,
   items,
+  roadGeometry,
   dimensions,
   theme = 'dark',
   lit = false,
@@ -105,6 +110,7 @@ function GlbPropInstancedGroup({
 }: {
   modelKey: ModelAssetKey;
   items: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   theme?: ThemeMode;
   lit?: boolean;
@@ -254,8 +260,9 @@ function GlbPropInstancedGroup({
         yaw += yawJitter;
       }
 
-      const [wx, , wz] = physToThree(px, py, 0);
-      pos.set(wx, 0, wz);
+      const slopeY = getRoadElevationPhys(px, py, roadGeometry);
+      const [wx, wy, wz] = physToThree(px, py, slopeY);
+      pos.set(wx, wy, wz);
       quat.setFromAxisAngle(yAxis, yaw);
 
       if (scaleMode === 'uniform_radius' && def) {
@@ -445,6 +452,7 @@ function ArchitecturalStructuresInstanced({
   arrowBoards,
   convexMirrors,
   trees,
+  roadGeometry,
   dimensions,
   palette,
   lit,
@@ -459,6 +467,7 @@ function ArchitecturalStructuresInstanced({
   arrowBoards: StaticProp[];
   convexMirrors: StaticProp[];
   trees: StaticProp[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   lit: boolean;
@@ -593,11 +602,11 @@ function ArchitecturalStructuresInstanced({
       guardrails.forEach((p, i) => {
         const L = p.length ?? def.length;
         const H = p.height ?? def.height;
-        composePropMatrix(m, p, [0, H * 0.72, 0], [L, 0.28, 0.12]);
+        composePropMatrix(m, p, [0, H * 0.72, 0], [L, 0.28, 0.12], undefined, roadGeometry);
         railBeamRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [-L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1]);
+        composePropMatrix(m, p, [-L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1], undefined, roadGeometry);
         railPostRef.current?.setMatrixAt(i * 2, m);
-        composePropMatrix(m, p, [L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1]);
+        composePropMatrix(m, p, [L * 0.36, H * 0.42, 0], [0.1, H * 0.84, 0.1], undefined, roadGeometry);
         railPostRef.current?.setMatrixAt(i * 2 + 1, m);
       });
       if (railBeamRef.current) railBeamRef.current.instanceMatrix.needsUpdate = true;
@@ -681,11 +690,11 @@ function ArchitecturalStructuresInstanced({
       convexMirrors.forEach((p, i) => {
         const R = p.radius ?? def.radius;
         const H = p.height ?? def.height;
-        composePropMatrix(m, p, [0, H * 0.5, 0], [0.05, H, 0.05]);
+        composePropMatrix(m, p, [0, H * 0.5, 0], [0.05, H, 0.05], undefined, roadGeometry);
         mirrorPoleRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0.08, H - 0.12, 0], [0.14, R * 2.1, R * 2.1]);
+        composePropMatrix(m, p, [0.08, H - 0.12, 0], [0.14, R * 2.1, R * 2.1], undefined, roadGeometry);
         mirrorHoodRef.current?.setMatrixAt(i, m);
-        composePropMatrix(m, p, [0.14, H - 0.12, 0], [0.08, R * 1.85, R * 1.85]);
+        composePropMatrix(m, p, [0.14, H - 0.12, 0], [0.08, R * 1.85, R * 1.85], undefined, roadGeometry);
         mirrorGlassRef.current?.setMatrixAt(i, m);
       });
       [mirrorPoleRef, mirrorHoodRef, mirrorGlassRef].forEach((r) => {
@@ -712,7 +721,9 @@ function ArchitecturalStructuresInstanced({
           m,
           pYaw,
           [0, H * 0.25, 0],
-          [def.pole_radius * 0.92, H * 0.50, def.pole_radius * 0.92]
+          [def.pole_radius * 0.92, H * 0.50, def.pole_radius * 0.92],
+          undefined,
+          roadGeometry
         );
         treeTrunkRef.current?.setMatrixAt(i, m);
 
@@ -722,7 +733,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [R * 0.22, H * 0.48, R * 0.08],
           [def.pole_radius * 0.46, H * 0.28, def.pole_radius * 0.46],
-          [0.14, 0, -0.52]
+          [0.14, 0, -0.52],
+          roadGeometry
         );
         treeBranchRef.current?.setMatrixAt(i * 2, m);
 
@@ -731,7 +743,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [-R * 0.20, H * 0.45, -R * 0.14],
           [def.pole_radius * 0.42, H * 0.25, def.pole_radius * 0.42],
-          [-0.22, 0.3, 0.48]
+          [-0.22, 0.3, 0.48],
+          roadGeometry
         );
         treeBranchRef.current?.setMatrixAt(i * 2 + 1, m);
 
@@ -741,7 +754,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [-R * 0.26, H * 0.62, R * 0.18],
           [R * 0.72, H * 0.27, R * 0.68],
-          [0.12, 0.6, -0.08]
+          [0.12, 0.6, -0.08],
+          roadGeometry
         );
         treeCanopyRef.current?.setMatrixAt(i * 2, m);
 
@@ -750,7 +764,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [R * 0.30, H * 0.59, -R * 0.20],
           [R * 0.68, H * 0.24, R * 0.64],
-          [-0.1, 1.4, 0.14]
+          [-0.1, 1.4, 0.14],
+          roadGeometry
         );
         treeCanopyRef.current?.setMatrixAt(i * 2 + 1, m);
 
@@ -760,7 +775,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [R * 0.06, H * 0.78, R * 0.04],
           [R * 0.66, H * 0.26, R * 0.64],
-          [0.08, 2.1, 0.06]
+          [0.08, 2.1, 0.06],
+          roadGeometry
         );
         treeCanopyLightRef.current?.setMatrixAt(i * 2, m);
 
@@ -769,7 +785,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [-R * 0.16, H * 0.70, -R * 0.24],
           [R * 0.54, H * 0.22, R * 0.52],
-          [-0.14, 0.9, -0.1]
+          [-0.14, 0.9, -0.1],
+          roadGeometry
         );
         treeCanopyLightRef.current?.setMatrixAt(i * 2 + 1, m);
 
@@ -778,7 +795,8 @@ function ArchitecturalStructuresInstanced({
           pYaw,
           [0, 0.008, 0],
           [R * 2.35, R * 2.35, 1],
-          [-Math.PI / 2, 0, 0]
+          [-Math.PI / 2, 0, 0],
+          roadGeometry
         );
         treeShadowRef.current?.setMatrixAt(i, m);
       });
@@ -803,6 +821,7 @@ function ArchitecturalStructuresInstanced({
     arrowBoards,
     convexMirrors,
     trees,
+    roadGeometry,
     dimensions,
   ]);
 
@@ -1179,6 +1198,7 @@ function IslandProp({ prop, palette }: { prop: StaticProp; palette: ScenePalette
 
 export function StreetPropsInstanced({
   props,
+  roadGeometry,
   dimensions,
   palette,
   climate,
@@ -1425,6 +1445,7 @@ export function StreetPropsInstanced({
         arrowBoards={grouped.arrow_board}
         convexMirrors={grouped.convex_mirror}
         trees={grouped.tree}
+        roadGeometry={roadGeometry}
         dimensions={dimensions}
         palette={palette}
         lit={lit}

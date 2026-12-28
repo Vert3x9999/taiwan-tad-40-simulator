@@ -16,7 +16,12 @@ import type {
   TrajectoryActor,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import { physToThree } from './coords';
+import {
+  applySlopeElevationToGeometry,
+  getRoadElevationPhys,
+  hasRoadSlopeGrade,
+  physToThree,
+} from './coords';
 
 export interface OverlayLayersProps {
   overlays: OverlayFlags;
@@ -87,7 +92,8 @@ function buildPolygonShape(pts: Point2D[]): THREE.Shape | null {
 function buildClippedDiagonalHatchGeometry(
   polygon: Point2D[],
   spacing: number,
-  elevation: number
+  elevation: number,
+  roadGeometry?: RoadGeometry
 ): THREE.BufferGeometry | null {
   if (!polygon || polygon.length < 3) return null;
   const c = Math.SQRT1_2;
@@ -126,8 +132,8 @@ function buildClippedDiagonalHatchGeometry(
       const wy1 = x1r * s + scanY * c;
       const wx2 = x2r * c - scanY * s;
       const wy2 = x2r * s + scanY * c;
-      const p1 = physToThree(wx1, wy1, elevation);
-      const p2 = physToThree(wx2, wy2, elevation);
+      const p1 = physToThree(wx1, wy1, getRoadElevationPhys(wx1, wy1, roadGeometry) + elevation);
+      const p2 = physToThree(wx2, wy2, getRoadElevationPhys(wx2, wy2, roadGeometry) + elevation);
       positions.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
     }
   }
@@ -140,17 +146,16 @@ function buildClippedDiagonalHatchGeometry(
 
 function buildPolygonOutlineGeometry(
   pts: Point2D[],
-  elevation: number
+  elevation: number,
+  roadGeometry?: RoadGeometry
 ): THREE.BufferGeometry | null {
   if (!pts || pts.length < 3) return null;
   const positions: number[] = [];
   for (let i = 0; i < pts.length; i++) {
-    const a = physToThree(pts[i][0], pts[i][1], elevation);
-    const b = physToThree(
-      pts[(i + 1) % pts.length][0],
-      pts[(i + 1) % pts.length][1],
-      elevation
-    );
+    const [ax, ay] = pts[i];
+    const [bx, by] = pts[(i + 1) % pts.length];
+    const a = physToThree(ax, ay, getRoadElevationPhys(ax, ay, roadGeometry) + elevation);
+    const b = physToThree(bx, by, getRoadElevationPhys(bx, by, roadGeometry) + elevation);
     positions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
   }
   const geom = new THREE.BufferGeometry();
@@ -197,15 +202,19 @@ function buildDashedLaneGeometry(
           const remSeg = segLen - localPos;
           const step = Math.min(remDash, remSeg);
           if (step > 0.08) {
+            const sx1 = ax + ux * localPos;
+            const sy1 = ay + uy * localPos;
+            const sx2 = ax + ux * (localPos + step);
+            const sy2 = ay + uy * (localPos + step);
             const p1 = physToThree(
-              ax + ux * localPos,
-              ay + uy * localPos,
-              elevation
+              sx1,
+              sy1,
+              getRoadElevationPhys(sx1, sy1, roadGeometry) + elevation
             );
             const p2 = physToThree(
-              ax + ux * (localPos + step),
-              ay + uy * (localPos + step),
-              elevation
+              sx2,
+              sy2,
+              getRoadElevationPhys(sx2, sy2, roadGeometry) + elevation
             );
             pos.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
           }
@@ -235,16 +244,22 @@ function buildDashedLaneGeometry(
       const uy = dy / len;
       const mx = (a[0] + b[0]) * 0.5;
       const my = (a[1] + b[1]) * 0.5;
-      const tip = physToThree(mx + ux * 0.4, my + uy * 0.4, elevation + 0.002);
+      const tipX = mx + ux * 0.4;
+      const tipY = my + uy * 0.4;
+      const leftX = mx - ux * 0.22 - uy * 0.22;
+      const leftY = my - uy * 0.22 + ux * 0.22;
+      const rightX = mx - ux * 0.22 + uy * 0.22;
+      const rightY = my - uy * 0.22 - ux * 0.22;
+      const tip = physToThree(tipX, tipY, getRoadElevationPhys(tipX, tipY, roadGeometry) + elevation + 0.002);
       const left = physToThree(
-        mx - ux * 0.22 - uy * 0.22,
-        my - uy * 0.22 + ux * 0.22,
-        elevation + 0.002
+        leftX,
+        leftY,
+        getRoadElevationPhys(leftX, leftY, roadGeometry) + elevation + 0.002
       );
       const right = physToThree(
-        mx - ux * 0.22 + uy * 0.22,
-        my - uy * 0.22 - ux * 0.22,
-        elevation + 0.002
+        rightX,
+        rightY,
+        getRoadElevationPhys(rightX, rightY, roadGeometry) + elevation + 0.002
       );
       pos.push(
         tip[0], tip[1], tip[2], left[0], left[1], left[2],
@@ -262,7 +277,8 @@ function buildDashedLaneGeometry(
 /** Build ground-plane CAD dimension ticks for [ meters ]. */
 function buildMeterDimensionGeometry(
   annotations: MeterAnnotation[] | undefined,
-  elevation: number
+  elevation: number,
+  roadGeometry?: RoadGeometry
 ): THREE.BufferGeometry | null {
   if (!annotations || annotations.length === 0) return null;
   const pos: number[] = [];
@@ -276,18 +292,18 @@ function buildMeterDimensionGeometry(
     if (len < 1e-4) continue;
 
     // Main span line
-    const p1 = physToThree(x1, y1, elevation);
-    const p2 = physToThree(x2, y2, elevation);
+    const p1 = physToThree(x1, y1, getRoadElevationPhys(x1, y1, roadGeometry) + elevation);
+    const p2 = physToThree(x2, y2, getRoadElevationPhys(x2, y2, roadGeometry) + elevation);
     pos.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
 
     // Perpendicular end ticks (0.34m half-width)
     const nx = (-dy / len) * 0.34;
     const ny = (dx / len) * 0.34;
 
-    const t1a = physToThree(x1 - nx, y1 - ny, elevation);
-    const t1b = physToThree(x1 + nx, y1 + ny, elevation);
-    const t2a = physToThree(x2 - nx, y2 - ny, elevation);
-    const t2b = physToThree(x2 + nx, y2 + ny, elevation);
+    const t1a = physToThree(x1 - nx, y1 - ny, getRoadElevationPhys(x1 - nx, y1 - ny, roadGeometry) + elevation);
+    const t1b = physToThree(x1 + nx, y1 + ny, getRoadElevationPhys(x1 + nx, y1 + ny, roadGeometry) + elevation);
+    const t2a = physToThree(x2 - nx, y2 - ny, getRoadElevationPhys(x2 - nx, y2 - ny, roadGeometry) + elevation);
+    const t2b = physToThree(x2 + nx, y2 + ny, getRoadElevationPhys(x2 + nx, y2 + ny, roadGeometry) + elevation);
     pos.push(
       t1a[0], t1a[1], t1a[2], t1b[0], t1b[1], t1b[2],
       t2a[0], t2a[1], t2a[2], t2b[0], t2b[1], t2b[2]
@@ -346,12 +362,16 @@ function writeObbIntoBuffer(
   entity: SimEntityState,
   L: number,
   W: number,
-  H: number
+  H: number,
+  roadGeometry?: RoadGeometry
 ): number {
   const hl = L * 0.5;
   const hw = W * 0.5;
-  const y0 = 0.015;
-  const y1 = H + 0.015;
+  const baseZ = hasRoadSlopeGrade(roadGeometry)
+    ? getRoadElevationPhys(entity.x, entity.y, roadGeometry)
+    : (entity.z ?? 0);
+  const y0 = baseZ + 0.015;
+  const y1 = baseZ + H + 0.015;
   const c = Math.cos(entity.heading);
   const s = Math.sin(entity.heading);
 
@@ -511,12 +531,13 @@ export function OverlayLayers({
       if (shape) {
         fillGeom = new THREE.ShapeGeometry(shape);
         fillGeom.rotateX(-Math.PI / 2);
+        applySlopeElevationToGeometry(fillGeom, roadGeometry);
       }
-      const hatchGeom = buildClippedDiagonalHatchGeometry(fz.polygon, 0.85, 0.021);
-      const outlineGeom = buildPolygonOutlineGeometry(fz.polygon, 0.023);
+      const hatchGeom = buildClippedDiagonalHatchGeometry(fz.polygon, 0.85, 0.021, roadGeometry);
+      const outlineGeom = buildPolygonOutlineGeometry(fz.polygon, 0.023, roadGeometry);
       return { id: fz.id, fillGeom, hatchGeom, outlineGeom };
     });
-  }, [roadGeometry.forbidden_zones]);
+  }, [roadGeometry]);
 
   useEffect(() => {
     return () => {
@@ -530,8 +551,8 @@ export function OverlayLayers({
 
   // Static [ meters ] ground CAD dimension ticks
   const meterDimGeom = useMemo(
-    () => buildMeterDimensionGeometry(roadGeometry.meter_annotations, 0.025),
-    [roadGeometry.meter_annotations]
+    () => buildMeterDimensionGeometry(roadGeometry.meter_annotations, 0.025, roadGeometry),
+    [roadGeometry]
   );
   useEffect(() => () => meterDimGeom?.dispose(), [meterDimGeom]);
 
@@ -641,15 +662,15 @@ export function OverlayLayers({
 
           if (ent.state === 'deadlock') {
             if (dCount + OBB_VERTS_PER_ENTITY <= MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY) {
-              dCount = writeObbIntoBuffer(deadlockArr, dCount, ent, L, W, H);
+              dCount = writeObbIntoBuffer(deadlockArr, dCount, ent, L, W, H, rg);
             }
           } else if (ent.ehmi || ent.state === 'yielding') {
             if (yCount + OBB_VERTS_PER_ENTITY <= MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY) {
-              yCount = writeObbIntoBuffer(yieldArr, yCount, ent, L, W, H);
+              yCount = writeObbIntoBuffer(yieldArr, yCount, ent, L, W, H, rg);
             }
           } else {
             if (nCount + OBB_VERTS_PER_ENTITY <= MAX_OBB_ENTITIES * OBB_VERTS_PER_ENTITY) {
-              nCount = writeObbIntoBuffer(normalArr, nCount, ent, L, W, H);
+              nCount = writeObbIntoBuffer(normalArr, nCount, ent, L, W, H, rg);
             }
           }
         }
@@ -682,16 +703,18 @@ export function OverlayLayers({
           const b = entityMapScratch.get(toId);
           if (!a || !b) continue;
 
+          const baseZA = hasRoadSlopeGrade(rg) ? getRoadElevationPhys(a.x, a.y, rg) : (a.z ?? 0);
+          const baseZB = hasRoadSlopeGrade(rg) ? getRoadElevationPhys(b.x, b.y, rg) : (b.z ?? 0);
           const baseY = 0.85;
           const dist = Math.hypot(b.x - a.x, b.y - a.y);
-          const peakY = baseY + Math.min(1.6, Math.max(0.55, dist * 0.14));
+          const arcLift = Math.min(1.6, Math.max(0.55, dist * 0.14));
 
-          let prevP = physToThree(a.x, a.y, baseY);
+          let prevP = physToThree(a.x, a.y, baseZA + baseY);
           for (let s = 1; s <= WAIT_ARC_SEGMENTS; s++) {
             const t = s / WAIT_ARC_SEGMENTS;
             const px = a.x + (b.x - a.x) * t;
             const py = a.y + (b.y - a.y) * t;
-            const elev = baseY + 4 * t * (1 - t) * (peakY - baseY);
+            const elev = (baseZA + (baseZB - baseZA) * t) + baseY + 4 * t * (1 - t) * arcLift;
             const curP = physToThree(px, py, elev);
 
             const o = vCount * 3;
@@ -707,7 +730,7 @@ export function OverlayLayers({
             const uy = (b.y - a.y) / dist;
             const tipX = b.x - ux * 0.9;
             const tipY = b.y - uy * 0.9;
-            const tipElev = baseY + 0.28;
+            const tipElev = baseZB + baseY + 0.28;
             const tip = physToThree(tipX, tipY, tipElev);
             const wingL = physToThree(
               tipX - ux * 0.48 - uy * 0.26,
@@ -807,8 +830,11 @@ export function OverlayLayers({
         for (let ly = -1; ly <= 1; ly += 2) {
           const px = ent.x + lx * hl * cosH - ly * hw * sinH;
           const py = ent.y + lx * hl * sinH + ly * hw * cosH;
+          const baseElev = hasRoadSlopeGrade(rg)
+            ? getRoadElevationPhys(px, py, rg)
+            : (ent.z ?? 0);
           for (let iz = 0; iz <= 1; iz++) {
-            const elev = iz === 0 ? 0.05 : vH + 0.15;
+            const elev = baseElev + (iz === 0 ? 0.05 : vH + 0.15);
             const cornerWorld = physToThree(px, py, elev);
             scratchWorld.set(cornerWorld[0], cornerWorld[1], cornerWorld[2]);
             scratchView.copy(scratchWorld).applyMatrix4(camera.matrixWorldInverse);
@@ -844,7 +870,7 @@ export function OverlayLayers({
     for (let idx = 0; idx < anns.length; idx++) {
       const ann = anns[idx];
       const [ax, ay] = computeOuterEndpointAnchor(ann, rg.bounds);
-      const worldPt = physToThree(ax, ay, 0.08);
+      const worldPt = physToThree(ax, ay, getRoadElevationPhys(ax, ay, rg) + 0.08);
 
       scratchWorld.set(worldPt[0], worldPt[1], worldPt[2]);
       scratchView.copy(scratchWorld).applyMatrix4(camera.matrixWorldInverse);

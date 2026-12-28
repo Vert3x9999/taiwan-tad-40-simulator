@@ -25,6 +25,7 @@ import { useSimStore } from '../store/simStore';
 import type {
   CameraMode,
   ClimateProfile,
+  CrashSeverityMode,
   DimensionsConfig,
   EgoStatusKey,
   EhmiMode,
@@ -36,6 +37,7 @@ import type {
   MarketPeriod,
   OpponentMode,
   OverlayFlags,
+  ParkingDensityMode,
   PlaybackSpeed,
   PolicyId,
   PolicyKpis,
@@ -406,6 +408,8 @@ export function SimulationStage({
   const [ehmiOverride, setEhmiOverride] = useState<EhmiOverrideMode>('auto');
   const [opponentMode, setOpponentMode] = useState<OpponentMode>('yielding');
   const [marketPeriod, setMarketPeriod] = useState<MarketPeriod>('morning');
+  const [parkingDensity, setParkingDensity] = useState<ParkingDensityMode>('low');
+  const [crashSeverity, setCrashSeverity] = useState<CrashSeverityMode>('moderate');
 
   const code = scenario?.code ?? 'S31';
   const playheadRef = useRef<number>(2.8);
@@ -489,6 +493,8 @@ export function SimulationStage({
     setEhmiOverride('auto');
     setOpponentMode('yielding');
     setMarketPeriod('morning');
+    setParkingDensity(scenario?.default_density ?? 'low');
+    setCrashSeverity(scenario?.default_crash_severity ?? 'moderate');
     handleHoverEntity(null);
   }, [code, scenario, handleHoverEntity]);
 
@@ -538,8 +544,39 @@ export function SimulationStage({
     };
   }, [code]);
 
+  const effectiveRoadGeometry = useMemo<RoadGeometry | null>(() => {
+    if (!roadGeometry) return null;
+    if (code === 'S39' && roadGeometry.density_props?.[parkingDensity]) {
+      return {
+        ...roadGeometry,
+        static_props: roadGeometry.density_props[parkingDensity],
+      };
+    }
+    if (code === 'S25' && roadGeometry.severity_variants?.[crashSeverity]) {
+      const sv = roadGeometry.severity_variants[crashSeverity];
+      return {
+        ...roadGeometry,
+        static_props: sv.static_props,
+        forbidden_zones: sv.forbidden_zones,
+      };
+    }
+    return roadGeometry;
+  }, [roadGeometry, code, parkingDensity, crashSeverity]);
+
+  const activeVariant = useMemo(() => {
+    if (code === 'S39' && trajectory?.density_modes?.[parkingDensity]) {
+      return trajectory.density_modes[parkingDensity];
+    }
+    if (code === 'S25' && trajectory?.severity_modes?.[crashSeverity]) {
+      return trajectory.severity_modes[crashSeverity];
+    }
+    return null;
+  }, [code, trajectory, parkingDensity, crashSeverity]);
+
   const activePoliciesMap =
-    trajectory?.opponent_modes?.[opponentMode] ?? trajectory?.policies;
+    activeVariant?.policies ??
+    trajectory?.opponent_modes?.[opponentMode] ??
+    trajectory?.policies;
   const policyData = activePoliciesMap?.[policy] ?? null;
   const duration = policyData?.duration ?? trajectory?.duration ?? 18.0;
   const dt = trajectory?.dt ?? 0.1;
@@ -581,8 +618,8 @@ export function SimulationStage({
     useSimStore.getState().setSpeed(speed);
   }, [speed]);
   const stableActors = useMemo(
-    () => trajectory?.actors ?? EMPTY_ACTORS,
-    [trajectory]
+    () => activeVariant?.actors ?? trajectory?.actors ?? EMPTY_ACTORS,
+    [activeVariant, trajectory]
   );
   const initialCanvasFrame = useMemo(
     () => policyData?.frames?.[0] ?? null,
@@ -593,7 +630,7 @@ export function SimulationStage({
   const pushSnapshot = useCallback(
     (sec: number, syncReact: boolean) => {
       const store = useSimStore.getState();
-      const actors = trajectory?.actors ?? EMPTY_ACTORS;
+      const actors = stableActors;
       const frames = policyData?.frames ?? [];
       if (!frames.length) {
         store.setLiveSnapshot(null, actors, [], dt);
@@ -612,7 +649,7 @@ export function SimulationStage({
         setUiFrame(frame);
       }
     },
-    [policyData, trajectory, dt, ehmiOverride]
+    [policyData, stableActors, dt, ehmiOverride]
   );
 
   // Sync immediately when policy, trajectory, or ehmiOverride updates
@@ -638,7 +675,7 @@ export function SimulationStage({
     }
 
     let rafId = 0;
-    const actors = trajectory?.actors ?? EMPTY_ACTORS;
+    const actors = stableActors;
     const frames = policyData.frames;
 
     const tick = (now: number) => {
@@ -723,7 +760,7 @@ export function SimulationStage({
       cancelAnimationFrame(rafId);
       lastRafRef.current = null;
     };
-  }, [playing, speed, duration, dt, policyData, trajectory, ehmiOverride]);
+  }, [playing, speed, duration, dt, policyData, stableActors, ehmiOverride]);
 
   const handleTogglePlay = useCallback(() => {
     if (endHoldRemainingRef.current > 0 || completionHold) {
@@ -1065,6 +1102,12 @@ export function SimulationStage({
   const hasMarketPeriodToggle = Boolean(
     code === 'S31' || scenario?.market_periods?.length
   );
+  const hasParkingDensityToggle = Boolean(
+    code === 'S39' || scenario?.density_modes?.length || trajectory?.density_modes
+  );
+  const hasCrashSeverityToggle = Boolean(
+    code === 'S25' || scenario?.crash_severities?.length || trajectory?.severity_modes
+  );
 
   const handleSelectOpponentMode = useCallback(
     (nextMode: OpponentMode) => {
@@ -1076,6 +1119,22 @@ export function SimulationStage({
     },
     []
   );
+
+  const handleSelectParkingDensity = useCallback((nextMode: ParkingDensityMode) => {
+    setParkingDensity(nextMode);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
+
+  const handleSelectCrashSeverity = useCallback((nextMode: CrashSeverityMode) => {
+    setCrashSeverity(nextMode);
+    endHoldRemainingRef.current = 0;
+    setCompletionHold(false);
+    playheadRef.current = 0.0;
+    setPlayheadSec(0.0);
+  }, []);
 
   const handleScrubberPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -1173,20 +1232,20 @@ export function SimulationStage({
 
   // Shared Inspector Body (used in wide rail, compact rail, tablet floating drawer, and mobile bottom sheet)
   const renderInspectorBody = (includeEgoSpeedRow: boolean) => (
-    <div className="flex flex-col min-w-0 break-words">
+    <div className="flex flex-col min-w-0 max-w-full break-words box-border">
       {/* Scenario Summary */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border)] min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
-          <span className="break-words">
+      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase min-w-0">
+          <span className="break-words min-w-0">
             {t('railTelemetryPrefix')}
             {code}
           </span>
           <span className="shrink-0">{t('railZeroCollisions')}</span>
         </div>
-        <div className="mt-1 text-[12.5px] text-[var(--text)] leading-snug break-words">
+        <div className="mt-1 text-[12.5px] text-[var(--text)] leading-snug break-words min-w-0">
           {scenarioTitle}
         </div>
-        <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] break-words">
+        <div className="mt-0.5 font-mono-tech text-[10px] text-[var(--text-muted)] break-words min-w-0">
           {locale === 'en'
             ? scenario?.road_blueprint?.blueprint_id ?? scenario?.template_id ?? code
             : pickText(locale, scenario?.category_label_en, scenario?.category_label, code)}
@@ -1197,13 +1256,13 @@ export function SimulationStage({
         {twFeatureTags.length > 0 && (
           <div
             data-testid="tw-feature-tags"
-            className="mt-1.5 flex flex-wrap items-center gap-1"
+            className="mt-1.5 flex flex-wrap items-center gap-1 min-w-0"
           >
             {twFeatureTags.map((tag) => (
               <span
                 key={tag.key}
                 data-testid="tw-feature-tag"
-                className="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] font-mono-tech text-[9.5px] leading-tight text-[var(--text-muted)]"
+                className="px-1.5 py-0.5 border border-[var(--border)] bg-[var(--surface)] font-mono-tech text-[9.5px] leading-tight text-[var(--text-muted)] break-words"
               >
                 {tag.label}
               </span>
@@ -1212,12 +1271,93 @@ export function SimulationStage({
         )}
       </div>
 
+      {/* S39 Interactive Surface Parking Density Toggle: [ 車很少（離峰） ] / [ 車很多（尖峰） ] */}
+      {hasParkingDensityToggle && (
+        <div
+          data-testid="s39-density-toggle"
+          className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full"
+        >
+          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
+            {t('densityModeLabel')}
+          </div>
+          <div className="grid grid-cols-2 gap-1 font-mono-tech text-[10px] min-w-0">
+            <button
+              type="button"
+              data-testid="density-low"
+              aria-pressed={parkingDensity === 'low'}
+              onClick={() => handleSelectParkingDensity('low')}
+              className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                parkingDensity === 'low'
+                  ? 'border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)]'
+                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              {t('densityLow')}
+            </button>
+            <button
+              type="button"
+              data-testid="density-high"
+              aria-pressed={parkingDensity === 'high'}
+              onClick={() => handleSelectParkingDensity('high')}
+              className={`px-1.5 py-1.5 border text-center leading-tight cursor-pointer transition-colors min-w-0 break-words ${
+                parkingDensity === 'high'
+                  ? 'border-[var(--ehmi)]/70 bg-[var(--surface)] text-[var(--ehmi)]'
+                  : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+              }`}
+            >
+              {t('densityHigh')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* S25 Interactive 3-Level Road Crash Severity Toggle: 輕微 / 中度 / 重大 */}
+      {hasCrashSeverityToggle && (
+        <div
+          data-testid="s25-severity-toggle"
+          className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full"
+        >
+          <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
+            {t('crashSeverityLabel')}
+          </div>
+          <div className="flex flex-col gap-1 font-mono-tech text-[10px] min-w-0">
+            {(
+              [
+                ['minor', t('crashMinor'), 'var(--text)'],
+                ['moderate', t('crashModerate'), 'var(--ehmi)'],
+                ['severe', t('crashSevere'), 'var(--alert)'],
+              ] as const
+            ).map(([sevKey, label, accent]) => {
+              const active = crashSeverity === sevKey;
+              return (
+                <button
+                  key={sevKey}
+                  type="button"
+                  data-testid={`severity-${sevKey}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelectCrashSeverity(sevKey)}
+                  style={active ? { color: accent } : undefined}
+                  className={`w-full px-2 py-1.5 border text-left leading-snug cursor-pointer transition-colors min-w-0 break-words ${
+                    active
+                      ? 'border-[var(--border-strong)] bg-[var(--surface)]'
+                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {active ? '● ' : '○ '}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Tabular-Nums KPIs */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border)] min-w-0">
-        <div className="flex items-center justify-between font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-2">
-          <span>{t('railMetricsHeading')}</span>
+      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
+        <div className="flex items-center justify-between gap-1 font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-2 min-w-0">
+          <span className="min-w-0 break-words">{t('railMetricsHeading')}</span>
           {isAdjusted && (
-            <span className="text-[var(--ehmi)]">{t('railMetricsAdjusted')}</span>
+            <span className="text-[var(--ehmi)] shrink-0">{t('railMetricsAdjusted')}</span>
           )}
         </div>
 
@@ -1261,13 +1401,13 @@ export function SimulationStage({
 
         {/* Live EGO Speed Readout — Single Source of Truth from telemetrySnapshot */}
         {includeEgoSpeedRow && (
-          <div className="mt-2 pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono-tech text-[10.5px] min-w-0">
+          <div className="mt-2 pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-mono-tech text-[10px] min-w-0 max-w-full">
             <span className="text-[var(--text-muted)] shrink-0">
               {t('kpiLiveEgoSpeed')}
             </span>
             <span
               data-testid="rail-ego-speed"
-              className="text-[var(--text)] tabular-nums text-right break-words"
+              className="text-[var(--text)] tabular-nums text-right min-w-0 break-words"
             >
               {egoSpeedFormatted}
             </span>
@@ -1276,7 +1416,7 @@ export function SimulationStage({
       </div>
 
       {/* 4-Policy Selector */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border)] min-w-0">
+      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] min-w-0 max-w-full">
         <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
           {t('railPolicyHeading')}
         </div>
@@ -1310,7 +1450,7 @@ export function SimulationStage({
       </div>
 
       {/* Signal Sensitivity & eHMI Override Controls */}
-      <div className="px-3.5 py-2.5 border-b border-[var(--border)] space-y-1.5 min-w-0">
+      <div className="px-3 pr-4 py-2.5 border-b border-[var(--border)] space-y-1.5 min-w-0 max-w-full">
         <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase">
           {t('railSignalHeading')}
         </div>
@@ -1387,7 +1527,7 @@ export function SimulationStage({
       </div>
 
       {/* Structured Event Log */}
-      <div className="px-3.5 py-2.5 flex-1 min-w-0">
+      <div className="px-3 pr-4 py-2.5 flex-1 min-w-0 max-w-full">
         <div className="font-mono-tech text-[10px] tracking-[0.14em] text-[var(--text-muted)] uppercase mb-1.5">
           {t('railEventLogPrefix')}
           {policyData?.events?.length ?? 0}
@@ -1488,7 +1628,7 @@ export function SimulationStage({
       data-testid="stage-section"
       data-scenario-code={code}
       data-camera-mode={cameraMode}
-      className="w-full max-w-[100vw] overflow-x-hidden pt-6 pb-12 md:pt-8 md:pb-20 lg:pt-10 lg:pb-24 border-b border-[var(--border)]"
+      className="w-full max-w-full overflow-x-hidden pt-6 pb-12 md:pt-8 md:pb-20 lg:pt-10 lg:pb-24 border-b border-[var(--border)]"
     >
       {/* Stage Top Header */}
       <div
@@ -1575,7 +1715,7 @@ export function SimulationStage({
               cameraMode={cameraMode}
               overlays={overlays}
               scenario={scenario}
-              roadGeometry={roadGeometry}
+              roadGeometry={effectiveRoadGeometry}
               actors={stableActors}
               frame={initialCanvasFrame}
               dimensions={dimensions}
@@ -2257,14 +2397,14 @@ export function SimulationStage({
             </div>
           </div>
 
-          {/* Breakpoints >=1440px (320px wide) & 1280–1439px (272px compact) Docked Right Telemetry Rail */}
+          {/* Breakpoints >=1440px (328px wide) & 1280–1439px (288px compact) Docked Right Telemetry Rail */}
           {isDesktopRail && railOpen && (
             <aside
               data-lenis-prevent
               data-testid="telemetry-rail"
               className={`${
-                tier === 'wide' ? 'w-[320px]' : 'w-[272px]'
-              } shrink-0 border-l border-[var(--border)] bg-[var(--bg)] flex flex-col min-w-0 break-words overflow-y-auto overflow-x-hidden tad-scroll`}
+                tier === 'wide' ? 'w-[328px]' : 'w-[288px]'
+              } shrink-0 box-border border-l border-[var(--border)] bg-[var(--bg)] flex flex-col min-w-0 max-w-full break-words overflow-y-auto overflow-x-hidden tad-scroll`}
             >
               {renderInspectorBody(true)}
             </aside>

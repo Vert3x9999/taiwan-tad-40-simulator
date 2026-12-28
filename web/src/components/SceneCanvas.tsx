@@ -734,6 +734,7 @@ export function SceneCanvas({
                 <PathRibbon
                   egoLength={egoDim.length}
                   egoWidth={egoDim.width}
+                  roadGeometry={roadGeometry}
                   actors={actors}
                   dimensions={dimensions}
                   theme={theme}
@@ -754,6 +755,7 @@ export function SceneCanvas({
                 <Suspense fallback={null}>
                   <StreetPropsInstanced
                     props={roadGeometry.static_props ?? []}
+                    roadGeometry={roadGeometry}
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}
@@ -762,6 +764,7 @@ export function SceneCanvas({
                   <VehicleModels
                     actors={actors}
                     frame={frame}
+                    roadGeometry={roadGeometry}
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}
@@ -771,6 +774,7 @@ export function SceneCanvas({
                   <VruModels
                     actors={actors}
                     frame={frame}
+                    roadGeometry={roadGeometry}
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}

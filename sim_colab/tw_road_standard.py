@@ -97,6 +97,15 @@ def tw_helix_z(
     return ((theta - theta_start) / (2.0 * math.pi)) * rise_per_turn
 
 
+def tw_hillside_z(
+    x: float,
+    origin_x: float = -34.0,
+    grade_pct: float = 8.0,
+) -> float:
+    """Single-truth linear hillside slope elevation z(x) shared 1:1 by Python & Three.js."""
+    return max(0.0, (float(x) - float(origin_x)) * (float(grade_pct) / 100.0))
+
+
 def unwrap_spiral_theta(x: float, y: float) -> float:
     """Unwrap atan2(y, x) continuously with branch cut at -0.55*pi (outside [-0.48*pi, +1.38*pi])."""
     th = math.atan2(y, x)
@@ -308,9 +317,9 @@ def build_standard_4way_intersection_markings(
 def build_marking_exclusion_polygons(
     crosswalks: Sequence[Dict[str, Any]],
     tw_markings: Sequence[Dict[str, Any]],
-    pad: float = 0.08,
+    pad: float = 0.15,
 ) -> List[Polygon]:
-    """Build Shapely polygons for all crosswalks, scooter stop boxes, and two-stage turn boxes."""
+    """Build Shapely exclusion polygons for all crosswalks, green crosswalks, yellow grid boxes, scooter stop boxes, and two-stage turn boxes."""
     polys: List[Polygon] = []
     for cw in crosswalks or []:
         polys.append(
@@ -347,6 +356,34 @@ def build_marking_exclusion_polygons(
                     pad=pad,
                 )
             )
+        elif kind == "green_crosswalk_refuge":
+            polys.append(
+                build_oriented_box_polygon(
+                    float(m["x"]),
+                    float(m["y"]),
+                    float(m.get("heading", 0.0)),
+                    float(m.get("length", CROSSWALK_DEPTH_M)),
+                    float(m.get("width", 10.5)),
+                    pad=pad,
+                )
+            )
+        elif kind == "yellow_box_junction":
+            raw_poly = m.get("polygon")
+            if raw_poly and len(raw_poly) >= 3:
+                yp = Polygon([(float(p[0]), float(p[1])) for p in raw_poly]).buffer(pad)
+                if not yp.is_empty:
+                    polys.append(yp)
+            else:
+                polys.append(
+                    build_oriented_box_polygon(
+                        float(m["x"]),
+                        float(m["y"]),
+                        float(m.get("heading", 0.0)),
+                        float(m.get("length", 6.5)),
+                        float(m.get("width", 6.5)),
+                        pad=pad,
+                    )
+                )
     return polys
 
 
@@ -354,12 +391,13 @@ def clip_markings_against_exclusions(
     markings: Sequence[Dict[str, Any]],
     crosswalks: Sequence[Dict[str, Any]],
     tw_markings: Sequence[Dict[str, Any]],
-    pad: float = 0.08,
+    pad: float = 0.15,
     min_seg_len: float = 0.60,
 ) -> List[Dict[str, Any]]:
     """
     Clip ALL solid / double_yellow / dashed lane divider polylines cleanly outside
-    every crosswalk, scooter_stop_box, and two_stage_turn_box polygon.
+    every crosswalk, green crosswalk, yellow box junction, scooter_stop_box,
+    and two_stage_turn_box polygon (with >= 0.15m setback).
     """
     excl_polys = build_marking_exclusion_polygons(crosswalks, tw_markings, pad=pad)
     if not excl_polys:
@@ -400,3 +438,78 @@ def clip_markings_against_exclusions(
                 clipped.append({"kind": kind, "points": coords})
 
     return clipped
+
+
+def clip_tw_markings_against_exclusions(
+    tw_markings: Sequence[Dict[str, Any]],
+    crosswalks: Sequence[Dict[str, Any]],
+    pad: float = 0.15,
+    min_seg_len: float = 3.20,
+) -> List[Dict[str, Any]]:
+    """
+    Clip linear Taiwan overlay markings (`slow_vehicle_lane`, `reversible_lane`)
+    so neither their white solid/dashed lines nor their floor arrows can EVER
+    pierce scooter_stop_box, crosswalk, two_stage_turn_box, or yellow_box_junction.
+    """
+    excl_polys = build_marking_exclusion_polygons(crosswalks, tw_markings, pad=pad)
+    if not excl_polys:
+        return list(tw_markings)
+
+    excl_union = unary_union(excl_polys)
+    # Slightly expanded corridor check for arrow-bearing slow_vehicle_lane so arrows never graze boxes
+    arrow_excl = unary_union(build_marking_exclusion_polygons(crosswalks, tw_markings, pad=pad + 0.35))
+    out: List[Dict[str, Any]] = []
+
+    for m in tw_markings:
+        kind = m.get("kind")
+        if kind not in ("slow_vehicle_lane", "reversible_lane"):
+            out.append(m)
+            continue
+
+        pts = m.get("points")
+        if not pts or len(pts) < 2:
+            c = math.cos(float(m.get("heading", 0.0)))
+            s = math.sin(float(m.get("heading", 0.0)))
+            hl = float(m.get("length", 24.0)) * 0.5
+            cx, cy = float(m["x"]), float(m["y"])
+            pts = [[cx - hl * c, cy - hl * s], [cx + hl * c, cy + hl * s]]
+
+        line = LineString([(float(p[0]), float(p[1])) for p in pts])
+        active_excl = arrow_excl if kind == "slow_vehicle_lane" else excl_union
+        if not line.intersects(active_excl):
+            out.append(m)
+            continue
+
+        diff = line.difference(active_excl)
+        if diff.is_empty:
+            continue
+
+        geoms: List[LineString] = []
+        if isinstance(diff, LineString):
+            geoms = [diff]
+        elif isinstance(diff, MultiLineString):
+            geoms = list(diff.geoms)
+        elif hasattr(diff, "geoms"):
+            geoms = [g for g in diff.geoms if isinstance(g, LineString)]
+
+        # Also drop any short tail segment downstream of a crosswalk/turn box if it's < 6.0m on slow_vehicle_lane
+        seg_idx = 0
+        for seg in geoms:
+            min_req = 6.0 if kind == "slow_vehicle_lane" else min_seg_len
+            if seg.length < min_req:
+                continue
+            coords = [[_r2(x), _r2(y)] for x, y in seg.coords]
+            if len(coords) < 2:
+                continue
+            mx = 0.5 * (coords[0][0] + coords[-1][0])
+            my = 0.5 * (coords[0][1] + coords[-1][1])
+            seg_copy = dict(m)
+            seg_copy["id"] = f"{m.get('id', 'TWM')}_{seg_idx}" if seg_idx > 0 else m.get("id", "TWM")
+            seg_copy["x"] = _r2(mx)
+            seg_copy["y"] = _r2(my)
+            seg_copy["length"] = _r2(seg.length)
+            seg_copy["points"] = coords
+            out.append(seg_copy)
+            seg_idx += 1
+
+    return out

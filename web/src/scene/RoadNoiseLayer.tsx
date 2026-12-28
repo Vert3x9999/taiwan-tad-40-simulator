@@ -519,10 +519,10 @@ export function RoadNoiseLayer({
           items={grouped.wetGhosts}
           elevation={NOISE_Y + 0.0004}
           texture={wetGhostTex}
-          color={theme === 'dark' ? '#B9D0EE' : '#D8E3F2'}
-          opacity={climate.weather === 'heavy_downpour' ? 0.42 : 0.28}
-          roughness={0.08}
-          metalness={0.32}
+          color={theme === 'dark' ? '#A4B9D4' : '#CFDCEB'}
+          opacity={climate.weather === 'heavy_downpour' ? 0.2 : 0.14}
+          roughness={0.28}
+          metalness={0.05}
         />
       )}
 

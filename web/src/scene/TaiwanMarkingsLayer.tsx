@@ -11,7 +11,11 @@ import type {
   TwMarkingItem,
 } from '../types/tad';
 import { useSimStore } from '../store/simStore';
-import { physToThree } from './coords';
+import {
+  applySlopeElevationToGeometry,
+  getRoadElevationPhys,
+  physToThree,
+} from './coords';
 
 export interface TaiwanMarkingsLayerProps {
   roadGeometry: RoadGeometry;
@@ -764,12 +768,14 @@ function ScooterStopBox({
   );
 }
 
-/** Slow vehicle priority lane (outer solid line + worn directional priority arrows). */
+/** Slow vehicle priority lane (outer solid line + worn directional priority arrows, strictly clear of stop/turn boxes & crosswalks). */
 function SlowVehicleLane({
   item,
+  roadGeometry,
   theme,
 }: {
   item: TwMarkingItem;
+  roadGeometry: RoadGeometry;
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
@@ -796,15 +802,61 @@ function SlowVehicleLane({
 
   useEffect(() => () => borderGeom?.dispose(), [borderGeom]);
 
+  // Filter every arrow placement strictly clear (>= 2.1m margin) of ALL crosswalks, stop boxes, turn boxes, and yellow boxes!
   const arrowOffsets = useMemo(() => {
     const step = 11.0;
     const count = Math.max(1, Math.min(4, Math.floor(laneLen / step)));
+    const cosH = Math.cos(item.heading);
+    const sinH = Math.sin(item.heading);
+    const cws = roadGeometry.crosswalks ?? [];
+    const tws = roadGeometry.tw_markings ?? [];
+
+    const overlapsBox = (ax: number, ay: number): boolean => {
+      const pad = 2.0; // Arrow half-length (1.5m) + 0.5m setback
+      for (const cw of cws) {
+        const hl = (cw.length || 3.8) * 0.5 + pad;
+        const hw = (cw.width || 6.0) * 0.5 + 0.8;
+        const dx = ax - cw.x;
+        const dy = ay - cw.y;
+        const c = Math.cos(cw.heading || 0);
+        const s = Math.sin(cw.heading || 0);
+        const lx = Math.abs(dx * c + dy * s);
+        const ly = Math.abs(-dx * s + dy * c);
+        if (lx < hl && ly < hw) return true;
+      }
+      for (const m of tws) {
+        if (
+          m.kind !== 'scooter_stop_box' &&
+          m.kind !== 'two_stage_turn_box' &&
+          m.kind !== 'yellow_box_junction' &&
+          m.kind !== 'green_crosswalk_refuge'
+        ) {
+          continue;
+        }
+        const hl = (m.length ?? 3.0) * 0.5 + pad;
+        const hw = (m.width ?? 4.6) * 0.5 + 0.8;
+        const dx = ax - m.x;
+        const dy = ay - m.y;
+        const c = Math.cos(m.heading || 0);
+        const s = Math.sin(m.heading || 0);
+        const lx = Math.abs(dx * c + dy * s);
+        const ly = Math.abs(-dx * s + dy * c);
+        if (lx < hl && ly < hw) return true;
+      }
+      return false;
+    };
+
     const arr: number[] = [];
     for (let i = 0; i < count; i++) {
-      arr.push(((i + 0.5) / count - 0.5) * laneLen * 0.72);
+      const along = ((i + 0.5) / count - 0.5) * laneLen * 0.72;
+      const ax = item.x + cosH * along;
+      const ay = item.y + sinH * along;
+      if (!overlapsBox(ax, ay)) {
+        arr.push(along);
+      }
     }
     return arr;
-  }, [laneLen]);
+  }, [laneLen, item.x, item.y, item.heading, roadGeometry.crosswalks, roadGeometry.tw_markings]);
 
   return (
     <group name={`tw-slow-lane-${item.id ?? 'lane'}`}>
@@ -824,7 +876,7 @@ function SlowVehicleLane({
       {arrowOffsets.map((along, idx) => {
         const ax = item.x + Math.cos(item.heading) * along;
         const ay = item.y + Math.sin(item.heading) * along;
-        const p = physToThree(ax, ay, MARKING_Y_TOP);
+        const p = physToThree(ax, ay, MARKING_Y_TOP + getRoadElevationPhys(ax, ay, roadGeometry));
         return (
           <group key={idx} position={p} rotation={[0, item.heading, 0]}>
             <group rotation={[0, -Math.PI / 2, 0]}>
@@ -1158,12 +1210,14 @@ function DooringEventPanel({
 // P1 Extended Markings & Off-Tracking Blindspot Overlay
 // ---------------------------------------------------------------------------
 
-/** Optical speed bars (wedge bars 1.0m x 0.25m, 45° backward slant, 0.08m edge offset, 1.0m pitch). */
+/** Optical speed bars (wedge bars 1.0m x 0.25m, 45° backward slant, 0.08m edge offset, 1.0m pitch; grounded onto sloped hillside roads). */
 function OpticalSpeedBars({
   item,
+  roadGeometry,
   theme,
 }: {
   item: TwMarkingItem;
+  roadGeometry: RoadGeometry;
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
@@ -1229,8 +1283,8 @@ function OpticalSpeedBars({
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     g.setIndex(indices);
-    return g;
-  }, [item.x, item.y, item.heading, item.width, item.length]);
+    return applySlopeElevationToGeometry(g, roadGeometry);
+  }, [item.x, item.y, item.heading, item.width, item.length, roadGeometry]);
 
   useEffect(() => () => geom?.dispose(), [geom]);
   if (!geom) return null;
@@ -1800,7 +1854,14 @@ export function TaiwanMarkingsLayer({
           case 'scooter_stop_box':
             return <ScooterStopBox key={key} item={item} theme={theme} />;
           case 'slow_vehicle_lane':
-            return <SlowVehicleLane key={key} item={item} theme={theme} />;
+            return (
+              <SlowVehicleLane
+                key={key}
+                item={item}
+                roadGeometry={roadGeometry}
+                theme={theme}
+              />
+            );
           case 'yellow_box_junction':
             return <YellowBoxJunction key={key} item={item} theme={theme} />;
           case 'green_crosswalk_refuge':
@@ -1814,7 +1875,14 @@ export function TaiwanMarkingsLayer({
           case 'offset_left_turn':
             return <OffsetLeftTurn key={key} item={item} theme={theme} />;
           case 'optical_speed_bars':
-            return <OpticalSpeedBars key={key} item={item} theme={theme} />;
+            return (
+              <OpticalSpeedBars
+                key={key}
+                item={item}
+                roadGeometry={roadGeometry}
+                theme={theme}
+              />
+            );
           case 'reversible_lane':
             return <ReversibleLane key={key} item={item} theme={theme} />;
           case 'divider_gap':

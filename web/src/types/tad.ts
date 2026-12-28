@@ -331,6 +331,8 @@ export interface ScenarioDefaultParams {
 
 export type OpponentMode = 'yielding' | 'non_yielding';
 export type MarketPeriod = 'morning' | 'night';
+export type ParkingDensityMode = 'low' | 'high';
+export type CrashSeverityMode = 'minor' | 'moderate' | 'severe';
 
 export interface RoadWidthSpec {
   total_width_m: number;
@@ -378,6 +380,10 @@ export interface ScenarioMeta {
   opponent_mode?: OpponentMode;
   market_periods?: MarketPeriod[];
   default_market_period?: MarketPeriod;
+  density_modes?: ParkingDensityMode[];
+  default_density?: ParkingDensityMode;
+  crash_severities?: CrashSeverityMode[];
+  default_crash_severity?: CrashSeverityMode;
   source_id?: string;
   source_title: string;
   source_title_en?: string;
@@ -491,6 +497,11 @@ export interface RoadGeometry {
   crosswalks: CrosswalkSpec[];
   markings: RoadMarking[];
   static_props: StaticProp[];
+  density_props?: Record<ParkingDensityMode, StaticProp[]>;
+  severity_variants?: Record<
+    CrashSeverityMode,
+    { static_props: StaticProp[]; forbidden_zones: ForbiddenZone[] }
+  >;
   meter_annotations: MeterAnnotation[];
   tw_markings?: TwMarkingItem[];
   tw_signals?: TwSignalItem[];
@@ -585,6 +596,11 @@ export interface PolicyTrajectoryData {
   frames: SimFrame[];
 }
 
+export interface ScenarioTrajectoryVariant {
+  actors: TrajectoryActor[];
+  policies: Record<PolicyId, PolicyTrajectoryData>;
+}
+
 export interface ScenarioTrajectoryFile {
   code: string;
   dt: number;
@@ -593,6 +609,10 @@ export interface ScenarioTrajectoryFile {
   policies: Record<PolicyId, PolicyTrajectoryData>;
   opponent_mode?: OpponentMode;
   opponent_modes?: Record<OpponentMode, Record<PolicyId, PolicyTrajectoryData>>;
+  density_mode?: ParkingDensityMode;
+  density_modes?: Record<ParkingDensityMode, ScenarioTrajectoryVariant>;
+  crash_severity?: CrashSeverityMode;
+  severity_modes?: Record<CrashSeverityMode, ScenarioTrajectoryVariant>;
 }
 
 export interface SampleResultRow {

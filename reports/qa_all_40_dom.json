@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T23:17:42.966Z",
+  "generated_at": "2026-12-28T01:21:27.196Z",
   "base_url": "http://127.0.0.1:4173",
   "target_codes": [
     "S01",
@@ -79,12 +79,12 @@
     "rightmostTooltip": {
       "entity": "VEH_E",
       "tip": {
-        "left": 831,
-        "right": 1059,
+        "left": 827,
+        "right": 1055,
         "top": 455.828125,
         "bottom": 566.828125
       },
-      "canvasRight": 1087
+      "canvasRight": 1079
     },
     "fsdClearance": {
       "dockTop": 783.828125,
@@ -368,8 +368,8 @@
       "warnings": []
     },
     "S16": {
-      "midSec": 8.2,
-      "durationSec": 18.3,
+      "midSec": 8.5,
+      "durationSec": 18.8,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
@@ -540,7 +540,7 @@
       "badgeGapPx": 15,
       "endState": "cleared",
       "replayResetOk": null,
-      "extraToggleOk": null,
+      "extraToggleOk": true,
       "midImage": "renders/autoloop_40/S25_mid.png",
       "endImage": "renders/autoloop_40/S25_end.png",
       "status": "PASS",
@@ -548,8 +548,8 @@
       "warnings": []
     },
     "S26": {
-      "midSec": 8.4,
-      "durationSec": 18.7,
+      "midSec": 9.6,
+      "durationSec": 21.3,
       "domOffenders": 0,
       "signalCount": 2,
       "fogVeilCount": 0,
@@ -783,7 +783,7 @@
     },
     "S39": {
       "midSec": 11.2,
-      "durationSec": 24.8,
+      "durationSec": 24.9,
       "domOffenders": 0,
       "signalCount": 0,
       "fogVeilCount": 0,
@@ -792,7 +792,7 @@
       "badgeGapPx": 15,
       "endState": "parked_complete",
       "replayResetOk": true,
-      "extraToggleOk": null,
+      "extraToggleOk": true,
       "midImage": "renders/autoloop_40/S39_mid.png",
       "endImage": "renders/autoloop_40/S39_end.png",
       "status": "PASS",

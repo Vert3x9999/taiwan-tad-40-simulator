@@ -5,12 +5,13 @@ import type {
   ClimateProfile,
   DimensionsConfig,
   HoveredEntity,
+  RoadGeometry,
   SimEntityState,
   SimFrame,
   ThemeMode,
   TrajectoryActor,
 } from '../../types/tad';
-import { physToThree } from '../coords';
+import { getRoadElevationPhys, hasRoadSlopeGrade, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
@@ -24,6 +25,7 @@ import {
 export interface VruModelsProps {
   actors: TrajectoryActor[];
   frame: SimFrame | null;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   palette: ScenePalette;
   climate: ClimateProfile;
@@ -40,12 +42,14 @@ const COLOR_BATON_RED = new THREE.Color('#FF3B30');
  */
 function PedestrianCrowdGlbInstanced({
   pedestrians,
+  roadGeometry,
   dimensions,
   theme = 'dark',
   fallbackFrameRef,
   onHoverEntity,
 }: {
   pedestrians: TrajectoryActor[];
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   theme?: ThemeMode;
   fallbackFrameRef: React.MutableRefObject<SimFrame | null>;
@@ -119,7 +123,12 @@ function PedestrianCrowdGlbInstanced({
         0.85,
         1.15
       );
-      const [px, py, pz] = physToThree(ent.x, ent.y, 0);
+      const zElev = hasRoadSlopeGrade(roadGeometry)
+        ? getRoadElevationPhys(ent.x, ent.y, roadGeometry)
+        : typeof ent.z === 'number' && Number.isFinite(ent.z)
+          ? ent.z
+          : 0;
+      const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
       const speed = Math.max(0, ent.speed);
       const walkAmp = Math.min(1.0, speed * 0.72);
       const stridePhase = t * 6.2 + ent.phase;
@@ -242,6 +251,7 @@ function PedestrianCrowdGlbInstanced({
  */
 function SpecialVruGlbActor({
   actor,
+  roadGeometry,
   dimensions,
   climate,
   theme = 'dark',
@@ -249,6 +259,7 @@ function SpecialVruGlbActor({
   onHoverEntity,
 }: {
   actor: TrajectoryActor;
+  roadGeometry?: RoadGeometry | null;
   dimensions: DimensionsConfig | null;
   climate: ClimateProfile;
   theme?: ThemeMode;
@@ -303,7 +314,12 @@ function SpecialVruGlbActor({
     }
 
     root.visible = true;
-    const [px, py, pz] = physToThree(ent.x, ent.y, 0);
+    const zElev = hasRoadSlopeGrade(roadGeometry)
+      ? getRoadElevationPhys(ent.x, ent.y, roadGeometry)
+      : typeof ent.z === 'number' && Number.isFinite(ent.z)
+        ? ent.z
+        : 0;
+    const [px, py, pz] = physToThree(ent.x, ent.y, zElev);
     root.position.set(px, py, pz);
     root.rotation.set(0, ent.heading, 0);
 
@@ -447,6 +463,7 @@ function SpecialVruGlbActor({
 export function VruModels({
   actors,
   frame,
+  roadGeometry,
   dimensions,
   palette: _palette,
   climate,
@@ -477,6 +494,7 @@ export function VruModels({
       {pedestrians.length > 0 && (
         <PedestrianCrowdGlbInstanced
           pedestrians={pedestrians}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           theme={theme}
           fallbackFrameRef={fallbackFrameRef}
@@ -487,6 +505,7 @@ export function VruModels({
         <SpecialVruGlbActor
           key={actor.id}
           actor={actor}
+          roadGeometry={roadGeometry}
           dimensions={dimensions}
           climate={climate}
           theme={theme}

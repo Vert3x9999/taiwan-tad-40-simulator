@@ -538,13 +538,16 @@ export function SpiralParkingStructure({
     return out;
   }, [thetaStart, risePerTurn]);
 
-  // REG-016: Blind-corner convex mirrors strictly mounted atop outer concrete guardwall / perimeter columns (ZERO lane encroachment!)
+  // REG-016 + REG-032: Blind-corner convex mirrors strictly mounted UPRIGHT on solid outer concrete guardwall/columns
+  // (height 1.72m, pitched -10° down toward oncoming curve traffic; strictly outside South foreground cutaway window so NEVER floating/back-facing!)
   const convexMirrors = useMemo(() => {
-    const thetas = [-Math.PI * 0.1, Math.PI * 0.38, Math.PI * 0.9, Math.PI * 1.45];
+    const thetas = [Math.PI * 0.12, Math.PI * 0.72, Math.PI * 1.05];
     return thetas.map((th) => {
       const z = helixHeight(th, thetaStart, risePerTurn);
-      const p = physToThree((outerR - 0.08) * Math.cos(th), (outerR - 0.08) * Math.sin(th), z + 1.52);
-      return { pos: p, yaw: th + Math.PI };
+      const rMount = outerR - 0.12;
+      const p = physToThree(rMount * Math.cos(th), rMount * Math.sin(th), z + 1.72);
+      // Local +X points radially inward toward center core; shift yaw -0.34 rad to face oncoming CCW traffic along the curve!
+      return { pos: p, yaw: th + Math.PI - 0.34, wallYaw: th + Math.PI };
     });
   }, [outerR, thetaStart, risePerTurn]);
 
@@ -679,21 +682,46 @@ export function SpiralParkingStructure({
         <meshStandardMaterial color={concreteWallColor} roughness={0.86} />
       </mesh>
 
-      {/* Blind-corner convex mirrors mounted atop outer concrete guardwall rim (REG-016: outer wall/pillar only, facing inward) */}
+      {/* REG-016 + REG-032: Upright blind-corner convex mirrors wall-mounted on outer guardwall (height 1.72m, pitched -10° downward facing oncoming curve traffic; NEVER facing +Y sky!) */}
       {convexMirrors.map((m, idx) => (
-        <group key={idx} position={m.pos} rotation={[0, m.yaw, 0]} name="outer-wall-convex-mirror">
-          <mesh position={[-0.1, -0.22, 0]}>
-            <cylinderGeometry args={[0.032, 0.036, 0.44, 8]} />
-            <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.65} />
-          </mesh>
-          <mesh rotation={[0, Math.PI / 2, 0]}>
-            <cylinderGeometry args={[0.38, 0.4, 0.09, 20]} />
-            <meshStandardMaterial color="#D96828" roughness={0.45} />
-          </mesh>
-          <mesh position={[0.045, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <sphereGeometry args={[0.34, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
-            <meshStandardMaterial color="#E5EDF5" roughness={0.08} metalness={0.92} />
-          </mesh>
+        <group key={idx} position={m.pos} name="outer-wall-convex-mirror">
+          {/* Wall anchor flange & galvanized L-bracket bolted cleanly into outer concrete guardwall */}
+          <group rotation={[0, m.wallYaw, 0]}>
+            <mesh position={[-0.16, 0, 0]} castShadow>
+              <boxGeometry args={[0.06, 0.24, 0.2]} />
+              <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.68} />
+            </mesh>
+            <mesh position={[-0.08, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+              <cylinderGeometry args={[0.028, 0.032, 0.2, 8]} />
+              <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.65} />
+            </mesh>
+            {/* Vertical support stem tying down cleanly into guardwall top */}
+            <mesh position={[-0.14, -0.32, 0]}>
+              <cylinderGeometry args={[0.03, 0.034, 0.64, 8]} />
+              <meshStandardMaterial color={louverColor} roughness={0.45} metalness={0.65} />
+            </mesh>
+          </group>
+
+          {/* Upright mirror head aimed inward along curve, pitched -10° downward so dome normal points horizontally toward oncoming headlights */}
+          <group rotation={[0, m.yaw, 0]} name="convex-mirror-upright-head">
+            <group rotation={[0, 0, -Math.PI / 2 - (10 * Math.PI) / 180]}>
+              {/* Reflective safety orange hood rim (local +Y axis now points along +X inward & -10° downward!) */}
+              <mesh castShadow>
+                <cylinderGeometry args={[0.42, 0.44, 0.1, 24]} />
+                <meshStandardMaterial color="#E06D28" roughness={0.42} />
+              </mesh>
+              {/* Dark back shell */}
+              <mesh position={[0, -0.055, 0]}>
+                <cylinderGeometry args={[0.4, 0.36, 0.04, 24]} />
+                <meshStandardMaterial color="#2A303C" roughness={0.62} metalness={0.35} />
+              </mesh>
+              {/* Convex wide-angle specular mirror dome protruding along local +Y (world inward -10° down) */}
+              <mesh position={[0, 0.02, 0]}>
+                <sphereGeometry args={[0.37, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
+                <meshStandardMaterial color="#EAF2FA" roughness={0.05} metalness={0.95} />
+              </mesh>
+            </group>
+          </group>
         </group>
       ))}
     </group>

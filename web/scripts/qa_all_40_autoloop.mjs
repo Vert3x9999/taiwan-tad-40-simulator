@@ -494,9 +494,54 @@ async function main() {
       const endPath = path.join(outDir, `${code}_end.png`);
       await canvasWrap.screenshot({ path: endPath });
 
-      // Interactive scenario-specific toggles (S31 Market Period & S40 Non-Yielding Reverse)
+      // Interactive scenario-specific toggles (S25 Crash Severity, S31 Market Period, S39 Parking Density, S40 Non-Yielding)
       let extraToggleOk = null;
-      if (code === 'S31') {
+      if (code === 'S25') {
+        const minorBtn = page.locator('[data-testid="severity-minor"]').first();
+        const modBtn = page.locator('[data-testid="severity-moderate"]').first();
+        const sevBtn = page.locator('[data-testid="severity-severe"]').first();
+        if ((await minorBtn.count()) && (await modBtn.count()) && (await sevBtn.count())) {
+          await minorBtn.click();
+          await page.waitForTimeout(250);
+          const okMinor = (await minorBtn.getAttribute('aria-pressed')) === 'true';
+          await sevBtn.click();
+          await page.waitForTimeout(250);
+          const okSev = (await sevBtn.getAttribute('aria-pressed')) === 'true';
+          const geoSev = await page.evaluate(domGeometryProbe);
+          if (geoSev.bad.length > 0) {
+            const msg = `REG-035 S25 severe: sidebar/DOM clipping offenders=${geoSev.bad.length} (${geoSev.bad[0]})`;
+            scFailures.push(msg);
+            addFail(msg);
+          }
+          // Verify EN mode zero CJK on S25 severity toggle labels
+          await page.locator('[data-testid="lang-toggle"]').first().click();
+          await page.waitForTimeout(250);
+          const enCjkS25 = await page.evaluate(() => {
+            const txt = document.querySelector('[data-testid="telemetry-rail"]')?.innerText || '';
+            const m = txt.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || [];
+            return m.length;
+          });
+          if (enCjkS25 !== 0) {
+            const msg = `REG-035 S25 EN sidebar has ${enCjkS25} CJK chars`;
+            scFailures.push(msg);
+            addFail(msg);
+          }
+          await page.locator('[data-testid="lang-toggle"]').first().click();
+          await page.waitForTimeout(200);
+          await modBtn.click();
+          await page.waitForTimeout(220);
+          extraToggleOk = okMinor && okSev && enCjkS25 === 0;
+          if (!okMinor || !okSev) {
+            const msg = 'REG-035 S25: severity-minor/severe toggles did not activate';
+            scFailures.push(msg);
+            addFail(msg);
+          }
+        } else {
+          const msg = 'REG-035 S25: missing s25-severity-toggle controls';
+          scFailures.push(msg);
+          addFail(msg);
+        }
+      } else if (code === 'S31') {
         const nightBtn = page.locator('[data-testid="market-period-night"]').first();
         const morningBtn = page.locator('[data-testid="market-period-morning"]').first();
         if ((await nightBtn.count()) && (await morningBtn.count())) {
@@ -513,6 +558,48 @@ async function main() {
           }
         } else {
           const msg = 'REG-025 S31: missing s31-market-period-toggle controls';
+          scFailures.push(msg);
+          addFail(msg);
+        }
+      } else if (code === 'S39') {
+        const lowBtn = page.locator('[data-testid="density-low"]').first();
+        const highBtn = page.locator('[data-testid="density-high"]').first();
+        if ((await lowBtn.count()) && (await highBtn.count())) {
+          await lowBtn.click();
+          await page.waitForTimeout(250);
+          const okLow = (await lowBtn.getAttribute('aria-pressed')) === 'true';
+          await highBtn.click();
+          await page.waitForTimeout(250);
+          const okHigh = (await highBtn.getAttribute('aria-pressed')) === 'true';
+          const geoHigh = await page.evaluate(domGeometryProbe);
+          if (geoHigh.bad.length > 0) {
+            const msg = `REG-034 S39 high: sidebar/DOM clipping offenders=${geoHigh.bad.length} (${geoHigh.bad[0]})`;
+            scFailures.push(msg);
+            addFail(msg);
+          }
+          // Verify EN mode zero CJK on S39 density toggle labels
+          await page.locator('[data-testid="lang-toggle"]').first().click();
+          await page.waitForTimeout(250);
+          const enCjkS39 = await page.evaluate(() => {
+            const txt = document.querySelector('[data-testid="telemetry-rail"]')?.innerText || '';
+            const m = txt.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || [];
+            return m.length;
+          });
+          if (enCjkS39 !== 0) {
+            const msg = `REG-034 S39 EN sidebar has ${enCjkS39} CJK chars`;
+            scFailures.push(msg);
+            addFail(msg);
+          }
+          await page.locator('[data-testid="lang-toggle"]').first().click();
+          await page.waitForTimeout(200);
+          extraToggleOk = okLow && okHigh && enCjkS39 === 0;
+          if (!okLow || !okHigh) {
+            const msg = 'REG-034 S39: density-low/high toggles did not activate';
+            scFailures.push(msg);
+            addFail(msg);
+          }
+        } else {
+          const msg = 'REG-034 S39: missing s39-density-toggle controls';
           scFailures.push(msg);
           addFail(msg);
         }
