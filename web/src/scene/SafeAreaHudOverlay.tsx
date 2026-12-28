@@ -457,10 +457,10 @@ export function SafeAreaHudOverlay({
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
                 opacity: item.edgeOpacity,
                 maxWidth: Math.max(64, size.w - item.x - safeInset),
-                color: 'var(--text)',
+                color: isLight ? '#111827' : '#EDEAF4',
                 backgroundColor: isLight
-                  ? 'rgba(247, 246, 242, 0.82)'
-                  : 'rgba(11, 10, 16, 0.72)',
+                  ? 'rgba(247, 246, 242, 0.86)'
+                  : 'rgba(11, 10, 16, 0.78)',
                 backdropFilter: 'blur(2px)',
                 borderLeft: `1px solid ${tickStroke}`,
               }}

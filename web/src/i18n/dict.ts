@@ -78,6 +78,15 @@ export const DICT = {
     heroSpecMatrixLabel: '基準 // 評測矩陣',
     heroSpecMatrixValueSuffix: ' 情境 × 4 策略',
     heroScrollCue: '捲動至情境索引',
+    heroCardHeader: 'TW-40 // 1:1 公制路口架構預覽',
+    heroCardSvgAria: '台灣標準十字路口與 2025 Model Y 1:1 俯視架構示意圖',
+    heroCardStat1Label: 'OBB 碰撞邊界',
+    heroCardStat1Value: 'OK · 0 碰撞',
+    heroCardStat2Label: '基準情境覆蓋',
+    heroCardStat2Suffix: '基準情境',
+    heroCardStat3Label: '即時物理求解',
+    heroCardStat3Value: '10 Hz · 1:1',
+    heroCardFooterAction: '立即進入 1:1 互動模擬舞台',
 
     // ScenarioIndex
     indexWatermark: 'TAD-40',
@@ -246,6 +255,9 @@ export const DICT = {
     aiModeStandardApi: '標準模式',
     aiModeColabGpu: 'Colab GPU',
     aiComputeSettingsBtn: '算力設定',
+    aiComputeSettingsAria: '展開進階算力設定（Colab GPU）',
+    aiColabAdvancedNotice:
+      '進階選項（一般使用者無需填寫）：可選填 Google Colab GPU 推論網址以啟用更強大的開源模型；未設定時自動使用內建知識庫／標準 AI。',
     aiColabUrlLabel: 'COLAB TUNNEL 網址 (HTTPS)',
     aiColabUrlPlaceholder: 'https://xxxx.trycloudflare.com',
     aiColabTokenLabel: 'BEARER TOKEN（選填，僅存於本次分頁）',
@@ -437,6 +449,15 @@ export const DICT = {
     heroSpecMatrixLabel: 'BENCHMARK // MATRIX',
     heroSpecMatrixValueSuffix: ' SCENARIOS × 4 POLICIES',
     heroScrollCue: 'SCROLL TO INDEX',
+    heroCardHeader: 'TW-40 // 1:1 METRIC JUNCTION PREVIEW',
+    heroCardSvgAria: 'Taiwan standard intersection and 2025 Model Y 1:1 vector schematic',
+    heroCardStat1Label: 'OBB BOUNDARY',
+    heroCardStat1Value: 'OK · 0 Ovlp',
+    heroCardStat2Label: 'BASELINE SCOPE',
+    heroCardStat2Suffix: 'Scenarios',
+    heroCardStat3Label: 'PHYSICS SOLVER',
+    heroCardStat3Value: '10 Hz · 1:1',
+    heroCardFooterAction: 'Launch 1:1 Interactive Stage',
 
     // ScenarioIndex
     indexWatermark: 'SCENARIOS',
@@ -605,6 +626,9 @@ export const DICT = {
     aiModeStandardApi: 'Standard API',
     aiModeColabGpu: 'Colab GPU',
     aiComputeSettingsBtn: 'Compute',
+    aiComputeSettingsAria: 'Toggle Advanced Compute Settings (Colab GPU)',
+    aiColabAdvancedNotice:
+      'Advanced option (not required for normal use): optionally enter a Google Colab GPU endpoint to enable a larger open-source model; defaults automatically to the built-in Knowledge Base / Standard AI.',
     aiColabUrlLabel: 'COLAB TUNNEL URL (HTTPS)',
     aiColabUrlPlaceholder: 'https://xxxx.trycloudflare.com',
     aiColabTokenLabel: 'BEARER TOKEN (OPTIONAL, SESSION ONLY)',

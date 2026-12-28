@@ -2,17 +2,17 @@
 
 :root,
 [data-theme="dark"] {
-  --font-sans-zh: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-sans-ui: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-sans-zh: "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-sans-ui: "Nunito", "Plus Jakarta Sans", "Zen Maru Gothic", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "PingFang TC", sans-serif;
   --font-mono-data: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --bg: #0B0A10;
   --surface: #121119;
-  --surface-elevated: rgba(18, 17, 25, 0.86);
-  --border: rgba(237, 234, 244, 0.08);
-  --border-strong: rgba(237, 234, 244, 0.16);
+  --surface-elevated: rgba(18, 17, 25, 0.88);
+  --border: rgba(237, 234, 244, 0.10);
+  --border-strong: rgba(237, 234, 244, 0.20);
   --text: #EDEAF4;
   --text-data: #EDEAF4;
-  --text-muted: #7C778E;
+  --text-muted: #938EA6;
   --watermark: rgba(237, 234, 244, 0.045);
   --alert: #E06C62;
   --ehmi: #D99B52;
@@ -22,7 +22,7 @@
 [data-theme="light"] {
   --bg: #ECEFF3;
   --surface: #FFFFFF;
-  --surface-elevated: rgba(255, 255, 255, 0.88);
+  --surface-elevated: rgba(255, 255, 255, 0.90);
   --border: #CBD2DC;
   --border-strong: #94A3B8;
   --text: #111827;
@@ -39,6 +39,7 @@
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--font-sans-ui);
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -50,6 +51,7 @@
     background-color: var(--bg);
     color: var(--text);
     font-family: var(--font-sans-zh);
+    font-weight: 400;
     overflow-x: hidden;
   }
 
@@ -61,14 +63,15 @@
 
 .font-display {
   font-family: var(--font-sans-ui);
-  font-weight: 300;
-  letter-spacing: -0.025em;
-  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
 }
 
 .font-mono-tech {
   font-family: var(--font-mono-data);
   font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .tabular-nums {

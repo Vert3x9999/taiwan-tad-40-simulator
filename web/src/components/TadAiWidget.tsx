@@ -381,13 +381,13 @@ export function TadAiWidget({
         <div
           data-testid="tad-ai-panel"
           data-lenis-prevent
-          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(510px,calc(100svh-140px))] flex flex-col border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md text-[var(--text)] shadow-lg overflow-hidden"
+          className="pointer-events-auto mb-2.5 w-[min(380px,calc(100vw-24px))] max-h-[min(360px,calc(100svh-336px))] md:max-h-[min(520px,calc(100svh-140px))] rounded-xl flex flex-col border border-[var(--border-strong)] bg-[var(--surface-elevated)] backdrop-blur-md text-[var(--text)] shadow-xl overflow-hidden"
         >
-          {/* Header */}
+          {/* Header: clean title + status dot + tiny gear icon (Colab settings strictly collapsed by default) */}
           <div className="px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg)] space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-mono-tech text-[11px] tracking-[0.12em] text-[var(--text)] uppercase truncate">
+                <div className="font-mono-tech text-[11px] tracking-[0.10em] text-[var(--text)] uppercase truncate">
                   {t('aiPanelTitle')}
                 </div>
                 <div className="flex items-center gap-2 mt-0.5 font-mono-tech text-[9.5px]">
@@ -399,37 +399,49 @@ export function TadAiWidget({
                   >
                     ● {computeModeLabel}
                   </span>
-                  <span className="text-[var(--text-muted)] opacity-40">·</span>
-                  <button
-                    type="button"
-                    data-testid="ai-compute-toggle"
-                    aria-expanded={settingsOpen}
-                    onClick={() => setSettingsOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer transition-colors duration-150"
-                  >
-                    <Settings className="w-2.5 h-2.5 shrink-0" />
-                    <span>{t('aiComputeSettingsBtn')}</span>
-                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                data-testid="tad-ai-close"
-                aria-label={t('aiCloseAria')}
-                onClick={() => setOpen(false)}
-                className="w-7 h-7 inline-flex items-center justify-center border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer shrink-0 transition-colors duration-150"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-testid="ai-compute-toggle"
+                  aria-expanded={settingsOpen}
+                  aria-label={t('aiComputeSettingsAria')}
+                  title={t('aiComputeSettingsBtn')}
+                  onClick={() => setSettingsOpen((prev) => !prev)}
+                  className={`w-7 h-7 inline-flex items-center justify-center rounded border cursor-pointer transition-colors duration-150 ${
+                    settingsOpen
+                      ? 'border-[var(--ehmi)] text-[var(--ehmi)] bg-[var(--surface)]'
+                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="tad-ai-close"
+                  aria-label={t('aiCloseAria')}
+                  onClick={() => setOpen(false)}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] cursor-pointer transition-colors duration-150"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
-            {/* Collapsible Compute Settings Drawer (sessionStorage ONLY, strictly https://) */}
+            {/* Collapsible Advanced Compute Settings Drawer (hidden by default, sessionStorage ONLY, strictly https://) */}
             {settingsOpen && (
               <div
                 data-testid="ai-compute-drawer"
-                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 font-mono-tech text-[10px]"
+                className="pt-2 mt-1.5 border-t border-[var(--border)] space-y-2 text-[10.5px]"
               >
-                <div>
+                <p
+                  data-testid="ai-colab-advanced-notice"
+                  className="text-[10.5px] leading-snug text-[var(--text-muted)] bg-[var(--surface)]/80 border border-[var(--border)] rounded px-2 py-1.5"
+                >
+                  {t('aiColabAdvancedNotice')}
+                </p>
+                <div className="font-mono-tech">
                   <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
                     {t('aiColabUrlLabel')}
                   </label>
@@ -442,7 +454,7 @@ export function TadAiWidget({
                     className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </div>
-                <div>
+                <div className="font-mono-tech">
                   <label className="block text-[9px] tracking-[0.1em] uppercase text-[var(--text-muted)] mb-1">
                     {t('aiColabTokenLabel')}
                   </label>
@@ -455,7 +467,7 @@ export function TadAiWidget({
                     className="w-full px-2 py-1 border border-[var(--border)] bg-[var(--surface)] text-[10.5px] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
                   <button
                     type="button"
                     data-testid="ai-colab-test"
@@ -477,7 +489,7 @@ export function TadAiWidget({
                 {colabStatusMsg && (
                   <div
                     data-testid="ai-colab-test-msg"
-                    className="text-[9.5px] leading-snug text-[var(--text-muted)] break-words"
+                    className="font-mono-tech text-[9.5px] leading-snug text-[var(--text-muted)] break-words"
                   >
                     {colabStatusMsg}
                   </div>

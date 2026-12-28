@@ -1991,16 +1991,17 @@ export function SimulationStage({
               : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
           } overflow-hidden`}
         >
-          {/* WebGL 1:1 Metric Canvas Viewport */}
+          {/* WebGL 1:1 Metric Canvas Viewport (decoupled unified low-fatigue dark slate canvas regardless of UI light/dark shell) */}
           <div
             ref={canvasWrapRef}
             data-testid="stage-canvas-wrap"
+            data-canvas-theme="unified-dark"
             data-lenis-prevent
             onPointerMove={handleCanvasPointerMove}
-            className="relative flex-1 min-w-0 h-full overflow-hidden bg-[var(--bg)]"
+            className="relative flex-1 min-w-0 h-full overflow-hidden bg-[#0E1118]"
           >
             <MemoSceneCanvas
-              theme={theme}
+              theme="dark"
               cameraMode={cameraMode}
               overlays={overlays}
               scenario={scenario}

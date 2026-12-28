@@ -140,6 +140,112 @@ export const VERIFIED_SOURCES = {
  * 3. Taiwan TAD Road-Test Background & Regulatory Facts (Level 2 supervision, 40-scenario framework, US/EU comparison)
  */
 export const SITE_KNOWLEDGE_ENTRIES: SiteKnowledgeEntry[] = [
+  // 0a. Signal Sensitivity / Detection Rate / Misread Rate / eHMI Override (HIGHEST PRIORITY UI PARAMETER KB)
+  {
+    id: 'kb-signal-sensitivity',
+    domain: 'guide',
+    patterns:
+      /訊號靈敏度|靈敏度|偵測率|誤讀率|誤判率|ehmi\s*覆寫|覆寫|招手|閃燈禮讓|辨識率|signal\s*sensitivity|detect(?:ion)?\s*rate|misread\s*rate|ehmi\s*override/i,
+    answerZh:
+      '右側欄的「訊號靈敏度（Signal Sensitivity）」用來模擬對向與周圍用路人辨識 EGO 意圖訊號（如車頭 eHMI 琥珀色退讓燈條、方向燈或減速動作）的可靠度，包含三項核心參數：\n• 偵測率（Detection Rate）：對方成功「看到」訊號的機率（晴天高、雨夜或前擋反光低）；調低時對方更容易沒注意到、遲疑或直接搶道，導致等待時間上升。\n• 誤讀率（Misread Rate）：對方看到訊號卻「理解錯誤」的機率（例如把閃燈誤認成催促而非禮讓）；調高時會顯著提高衝突與危險逼近機率。\n• eHMI 覆寫（自動／開／關）：可強制開啟或關閉 EGO 外部溝通燈號，直接對照「有開燈 vs 不開燈」在相同情境下的死鎖率與最小 TTC 差異。',
+    answerEn:
+      'The right-rail "Signal Sensitivity" controls model how reliably surrounding road users perceive and interpret EGO intent cues (eHMI amber yield bar, turn indicators, and deceleration):\n• Detection Rate: Probability that oncoming drivers notice the signal (high in clear weather, lower in rain/glare); lower values increase hesitation and right-of-way conflicts.\n• Misread Rate: Probability of misinterpreting a detected signal (e.g., mistaking a courtesy flash for urgency); higher values raise risk and shrink Min TTC.\n• eHMI Override (auto / on / off): Forces external intent lights on or off so you can directly benchmark deadlock rate and wait time with vs. without eHMI.',
+    sourcesZh: [VERIFIED_SOURCES.stageGuideZh, VERIFIED_SOURCES.openDataZh],
+    sourcesEn: [VERIFIED_SOURCES.stageGuideEn, VERIFIED_SOURCES.openDataEn],
+    actionsZh: [
+      {
+        id: 'sig-s40-ehmi',
+        kind: 'jump',
+        label: '前往 S40 · 對照 eHMI 協商破局',
+        preset: { code: 'S40', opponentMode: 'non_yielding', policy: 'ehmi_intent' },
+      },
+      {
+        id: 'sig-s31-market',
+        kind: 'jump',
+        label: '前往 S31 · 菜市場高誤讀混流測試',
+        preset: { code: 'S31', policy: 'ehmi_intent' },
+      },
+    ],
+    actionsEn: [
+      {
+        id: 'sig-s40-ehmi',
+        kind: 'jump',
+        label: 'Jump to S40 · Test eHMI Breakout',
+        preset: { code: 'S40', opponentMode: 'non_yielding', policy: 'ehmi_intent' },
+      },
+      {
+        id: 'sig-s31-market',
+        kind: 'jump',
+        label: 'Jump to S31 · High-Misread Market Flow',
+        preset: { code: 'S31', policy: 'ehmi_intent' },
+      },
+    ],
+  },
+
+  // 0b. Run Metrics / KPIs (Deadlock Rate, Mean Recovery, P95 Wait, Min TTC)
+  {
+    id: 'kb-kpi-metrics',
+    domain: 'engineering',
+    patterns:
+      /死鎖率|平均脫困|脫困時間|p95|等待時間|最小\s*ttc|ttc|碰撞時間|執行指標|即時\s*ego\s*車速|deadlock\s*rate|mean\s*recovery|p95\s*wait|min\s*ttc|time\s*to\s*collision|run\s*metrics|kpi/i,
+    answerZh:
+      '右側欄「執行指標（Run Metrics）」即時反映所選策略與訊號靈敏度下的四項安全與效率指標：\n• 死鎖率（Deadlock Rate）：在多回合壓力測試中陷入循環僵持（停滯 >= 6s）的比例，數值越低越好。\n• 平均脫困時間（Mean Recovery）：從進入衝突區到完成禮讓／破局所需的平均秒數。\n• P95 等待時間（P95 Wait）：95% 情境下的最長停等延遲上界，用來觀察極端長尾卡關風險。\n• 最小 TTC（Min TTC，Time-to-Collision）：全程與對向車或弱勢用路人之間的最小碰撞餘裕秒數，數值越大代表安全邊際越寬。',
+    answerEn:
+      'The right-rail "Run Metrics" display four live safety & efficiency benchmarks modulated by policy and Signal Sensitivity:\n• Deadlock Rate: Percentage of episodes stalling into cyclic deadlock (>= 6s); lower is better.\n• Mean Recovery: Average seconds required from conflict entry until clean clearance.\n• P95 Wait: 95th-percentile worst-case tail delay.\n• Min TTC (Time-to-Collision): Smallest temporal safety margin to surrounding vehicles/VRUs across the episode; higher means safer clearance.',
+    sourcesZh: [VERIFIED_SOURCES.openDataZh, VERIFIED_SOURCES.stageGuideZh],
+    sourcesEn: [VERIFIED_SOURCES.openDataEn, VERIFIED_SOURCES.stageGuideEn],
+    actionsZh: [
+      { id: 'kpi-opendata', kind: 'ui_action', label: '前往公開數據總表對照', uiAction: 'scroll_opendata' },
+      {
+        id: 'kpi-s09',
+        kind: 'jump',
+        label: '前往 S09 · 窄巷死鎖率對照',
+        preset: { code: 'S09', policy: 'ehmi_intent' },
+      },
+    ],
+    actionsEn: [
+      { id: 'kpi-opendata', kind: 'ui_action', label: 'Jump to Open Data Table', uiAction: 'scroll_opendata' },
+      {
+        id: 'kpi-s09',
+        kind: 'jump',
+        label: 'Jump to S09 · Narrow Alley Deadlock',
+        preset: { code: 'S09', policy: 'ehmi_intent' },
+      },
+    ],
+  },
+
+  // 0c. OBB / Blind Spots / CBF Control Barrier Function
+  {
+    id: 'kb-obb-blindspot-cbf',
+    domain: 'engineering',
+    patterns:
+      /obb|有向包圍盒|碰撞框|包圍盒|視線盲區|遮擋扇形|遮蔽區|cbf|控制障礙函數|control\s*barrier|blind\s*spot|occlusion\s*sector/i,
+    answerZh:
+      '工作台採三項核心幾何與安全驗收機制：\n• OBB（Oriented Bounding Box，有向邊界框）：依 1:1 實車長寬與航向角建構的精確旋轉矩形（Model Y 為 4.79×1.92m），透過 Shapely 逐幀驗證 0 碰撞重疊。\n• 視線盲區（Blind Spots）：以 EGO 前保險桿為起點、±70° 視野與天候能見度計算 2D Visibility Polygon，並以道路外擴 2.5m 多邊形裁切，只呈現真實路幅內被攤販／車輛遮蔽的盲區。\n• CBF 控制障礙函數（Control Barrier Function）：在 10Hz 軌跡求解中即時強制維持車與車／車與行人安全淨距與剛體障礙（庇護島、柱體、拒馬）零穿越。',
+    answerEn:
+      'The workbench enforces three spatial safety primitives:\n• OBB (Oriented Bounding Box): Exact rotated 1:1 metric footprints (Model Y 4.79×1.92m) verified frame-by-frame via Shapely for zero overlap.\n• Blind Spots: 2D Visibility Polygons cast from EGO front bumper (±70° FOV, weather-bounded range) and clipped to the road+2.5m corridor.\n• CBF (Control Barrier Function): 10Hz trajectory safety filter enforcing vehicle/VRU clearance floors and zero rigid-obstacle encroachment.',
+    sourcesZh: [VERIFIED_SOURCES.openDataZh, VERIFIED_SOURCES.twRoadSpecZh],
+    sourcesEn: [VERIFIED_SOURCES.openDataEn, VERIFIED_SOURCES.twRoadSpecEn],
+    actionsZh: [
+      { id: 'cbf-obb', kind: 'ui_action', label: '開啟 OBB 碰撞框檢視', uiAction: 'toggle_obb' },
+      {
+        id: 'cbf-s31',
+        kind: 'jump',
+        label: '前往 S31 · 檢視市場視線盲區',
+        preset: { code: 'S31', policy: 'ehmi_intent' },
+      },
+    ],
+    actionsEn: [
+      { id: 'cbf-obb', kind: 'ui_action', label: 'Toggle OBB Wireframes', uiAction: 'toggle_obb' },
+      {
+        id: 'cbf-s31',
+        kind: 'jump',
+        label: 'Jump to S31 · Inspect Blind Spots',
+        preset: { code: 'S31', policy: 'ehmi_intent' },
+      },
+    ],
+  },
+
   // 1. Camera Modes & Shortcuts & Playback Operations
   {
     id: 'kb-camera-shortcuts',
