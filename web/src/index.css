@@ -2,8 +2,8 @@
 
 :root,
 [data-theme="dark"] {
-  --font-sans-zh: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans-ui: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans-zh: "Zen Maru Gothic", "Noto Sans TC", "Plus Jakarta Sans", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans-ui: "Plus Jakarta Sans", "Zen Maru Gothic", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono-data: "JetBrains Mono", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", ui-monospace, SFMono-Regular, Menlo, monospace;
   --bg: #090A0D;
   --surface: #111318;

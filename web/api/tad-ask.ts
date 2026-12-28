@@ -553,8 +553,17 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   let body: AskPayload = {};
   if (isGetHealth) {
     const qObj = req.query || {};
-    const qLocale = Array.isArray(qObj.locale) ? qObj.locale[0] : qObj.locale;
-    const qEndpoint = Array.isArray(qObj.colabEndpoint) ? qObj.colabEndpoint[0] : qObj.colabEndpoint;
+    let qLocale = Array.isArray(qObj.locale) ? qObj.locale[0] : qObj.locale;
+    let qEndpoint = Array.isArray(qObj.colabEndpoint) ? qObj.colabEndpoint[0] : qObj.colabEndpoint;
+    if ((!qLocale || !qEndpoint) && req.url) {
+      try {
+        const sp = new URL(req.url, 'http://localhost').searchParams;
+        if (!qLocale) qLocale = sp.get('locale') ?? undefined;
+        if (!qEndpoint) qEndpoint = sp.get('colabEndpoint') ?? undefined;
+      } catch {
+        // ignore malformed URL
+      }
+    }
     body = {
       action: 'health',
       locale: qLocale === 'en' ? 'en' : 'zh-TW',
@@ -633,12 +642,13 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       const contentType = (hRes.headers.get('content-type') || '').toLowerCase();
       const rawBody = await hRes.text();
 
+      const fallbackMode: ComputeMode = hasCloudApiKey ? 'cloud_api' : 'local_kb';
       if (!hRes.ok) {
         const reason: FallbackReason = `http_${hRes.status}`;
         res.status(200).json({
           ok: true,
           reachable: false,
-          mode: 'local_kb' as ComputeMode,
+          mode: fallbackMode,
           latencyMs,
           fallback_reason: reason,
           message:
@@ -745,7 +755,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       res.status(200).json({
         ok: true,
         reachable: false,
-        mode: 'local_kb' as ComputeMode,
+        mode: (hasCloudApiKey ? 'cloud_api' : 'local_kb') as ComputeMode,
         latencyMs,
         fallback_reason: reason,
         message: isAbort
