@@ -36,16 +36,18 @@ const THEME_BUILDING_STYLE: Record<
   { fill: string; fillOpacity: number; edge: string; edgeOpacity: number }
 > = {
   dark: {
-    fill: '#222631',
-    fillOpacity: 0.93,
-    edge: '#3D4456',
-    edgeOpacity: 0.55,
+    // Refined graphite concrete & dark stone massing (harmonized with Portoro studio)
+    fill: '#262628',
+    fillOpacity: 0.94,
+    edge: '#474440',
+    edgeOpacity: 0.58,
   },
   light: {
-    fill: '#E4E8EE',
-    fillOpacity: 0.95,
-    edge: '#B8C1CE',
-    edgeOpacity: 0.62,
+    // Warm architectural limestone-concrete massing (distinct from #DED9CE backdrop & #7D7B76 asphalt)
+    fill: '#CFC9BC',
+    fillOpacity: 0.96,
+    edge: '#ABA394',
+    edgeOpacity: 0.64,
   },
 };
 
@@ -195,8 +197,8 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
         float h = hash21(cell + vec2(bSeed * 1.37 + faceId * 7.13, bSeed * 2.11));
         float h2 = hash21(cell + vec2(7.1 + faceId, bSeed * 3.17));
 
-        // Architectural recessed glazing in daylight (#5D6673 dark gray frames) & night
-        vec3 darkGlass = mix(vec3(0.365, 0.400, 0.451), vec3(0.052, 0.064, 0.092), uIsDark);
+        // Architectural recessed smoked bronze-charcoal glazing (warm stone harmony)
+        vec3 darkGlass = mix(vec3(0.34, 0.33, 0.30), vec3(0.068, 0.065, 0.060), uIsDark);
         // Clean uniform warm-amber interior windows at night/dusk in Dark theme
         vec3 warmLit = vec3(0.76, 0.60, 0.36) * (0.82 + 0.18 * h2);
         float litProb = uNightWindows * uIsDark * 0.28;

@@ -477,9 +477,9 @@ export function App() {
               />
             </>
           ) : (
-            <div data-testid="simulator-workspace-view" className="pt-14">
-              {/* Focused Simulator Context Strip */}
-              <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+            <div data-testid="simulator-workspace-view" className="tad-marble-canvas pt-14">
+              {/* Focused Simulator Context Strip (Honed Matte Stone) */}
+              <div className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95">
                 <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center justify-between gap-3 text-[12px]">
                   <button
                     type="button"

@@ -20,7 +20,7 @@ export function FooterSection({
   return (
     <footer
       data-testid="site-footer"
-      className="tad-specular-top bg-[var(--bg-surface)] border-t border-[var(--border-default)]"
+      className="tad-marble-panel tad-specular-top border-x-0 border-b-0"
     >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">

@@ -72,7 +72,7 @@ export function AboutPlatformSection() {
             <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
               {isEn ? '01 // About the Platform' : '01 // 認識平台'}
             </div>
-            <h2 className="font-display text-[clamp(1.7rem,2.9vw,2.4rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+            <h2 className="font-editorial-serif text-[clamp(1.65rem,2.7vw,2.15rem)] text-[var(--text-primary)] mt-3 leading-[1.26]">
               {isEn
                 ? 'Built to make Taiwan’s complex road interactions readable at a glance.'
                 : '把台灣最複雜的路況交互，轉化為看得見的空間物理。'}
@@ -108,7 +108,7 @@ export function AboutPlatformSection() {
 
           {/* Right 6 Columns: 1:1 Automotive CAD Blueprint + Metric Engineering Ledger */}
           <div className="lg:col-span-6 min-w-0 lg:pt-4">
-            <div className="tad-mineral-panel tad-specular-top rounded-[14px] overflow-hidden">
+            <div className="tad-marble-panel tad-specular-top rounded-[14px] overflow-hidden">
               <AutomotiveBlueprintSvg />
 
               <div className="px-5 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-3 bg-[var(--bg-surface)]">

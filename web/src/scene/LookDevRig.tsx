@@ -29,12 +29,12 @@ function resolveStudioEnvRecipe(
 ): StudioEnvRecipe {
   const isDark = theme === 'dark';
 
-  // Baseline Obsidian / Limestone Automotive Studio 3-light softbox balance
-  let overheadColor = isDark ? '#F3F1EB' : '#F7F5EF';
+  // Baseline Portoro / Calacatta Automotive Showroom 3-light softbox balance
+  let overheadColor = isDark ? '#F4EFE6' : '#F7F3EA';
   let overheadIntensity = isDark ? 1.82 : 1.44;
-  let rimColor = isDark ? '#C5D1E0' : '#CBD4DF';
+  let rimColor = isDark ? '#D2C8B6' : '#D5CEC0';
   let rimIntensity = isDark ? 1.32 : 1.04;
-  let bounceColor = isDark ? '#4A4D52' : '#C2BEB4';
+  let bounceColor = isDark ? '#45433F' : '#C2BBAE';
   let bounceIntensity = isDark ? 0.56 : 0.72;
   let exposure = 1.05;
 
@@ -216,8 +216,8 @@ export function LookDevRig({
         {/* (c) Opposite warm-champagne specular strip for balanced 360-deg clearcoat wrap */}
         <Lightformer
           form="rect"
-          intensity={recipe.rimIntensity * 0.92}
-          color={theme === 'dark' ? '#D9CBAF' : '#EFE8D8'}
+          intensity={recipe.rimIntensity * 0.94}
+          color={theme === 'dark' ? '#D8C7A4' : '#E8DFCE'}
           position={[18, 8.5, 11]}
           rotation={[0, -Math.PI * 0.72, 0]}
           scale={[22, 3.6, 1]}

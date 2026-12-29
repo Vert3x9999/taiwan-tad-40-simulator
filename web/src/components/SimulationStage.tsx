@@ -1526,7 +1526,7 @@ export function SimulationStage({
       pushTick('special', ms.special_event_s, spLabel, 'var(--alert)');
     }
     pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#38A169');
-    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#B49A6A');
+    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#B69A68');
     return items;
   }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration, t, locale]);
 
@@ -2426,14 +2426,14 @@ export function SimulationStage({
               : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
           } overflow-hidden`}
         >
-          {/* WebGL 1:1 Metric Canvas Viewport (live theme-synced Obsidian / Limestone studio finish) */}
+          {/* WebGL 1:1 Metric Canvas Viewport (live theme-synced Portoro / Calacatta studio finish) */}
           <div
             ref={canvasWrapRef}
             data-testid="stage-canvas-wrap"
             data-canvas-theme={theme}
             data-lenis-prevent
             onPointerMove={handleCanvasPointerMove}
-            style={{ backgroundColor: theme === 'dark' ? '#222529' : '#E2DFD7' }}
+            style={{ backgroundColor: theme === 'dark' ? '#1B1B1C' : '#DED9CE' }}
             className="relative flex-1 min-w-0 h-full overflow-hidden"
           >
             <MemoSceneCanvas

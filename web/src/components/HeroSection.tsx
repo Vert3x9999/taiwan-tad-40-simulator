@@ -81,21 +81,21 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--border-default)]"
+      className="tad-marble-canvas relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--border-default)]"
     >
-      {/* Automotive vehicle-dynamics & mineral architecture backdrop */}
-      <div className="absolute inset-0 z-0 pointer-events-auto">
+      {/* Transparent automotive vehicle-dynamics overlay directly over real Portoro / Calacatta marble slab */}
+      <div className="absolute inset-0 z-[1] pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Calm Obsidian / Limestone readability wash behind editorial headline */}
+      {/* Gentle asymmetric readability wash behind left typography (leaves marble veining crisp on right) */}
       <div
-        className="absolute inset-0 z-[1] pointer-events-none"
+        className="absolute inset-0 z-[2] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 70% 78% at 24% 48%, rgba(34,37,41,0.96) 0%, rgba(34,37,41,0.74) 56%, rgba(34,37,41,0.18) 100%)'
-              : 'radial-gradient(ellipse 70% 78% at 24% 48%, rgba(229,226,218,0.97) 0%, rgba(229,226,218,0.76) 56%, rgba(229,226,218,0.22) 100%)',
+              ? 'radial-gradient(ellipse 56% 74% at 20% 48%, rgba(27,27,28,0.88) 0%, rgba(27,27,28,0.52) 55%, rgba(27,27,28,0.08) 100%)'
+              : 'radial-gradient(ellipse 56% 74% at 20% 48%, rgba(222,217,206,0.88) 0%, rgba(222,217,206,0.50) 55%, rgba(222,217,206,0.06) 100%)',
         }}
       />
 
@@ -109,8 +109,8 @@ export function HeroSection({
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-5 min-w-0"
           >
-            <div className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.06em] text-[var(--accent-metallic)] mb-4">
-              <span className="w-6 h-[1.5px] bg-[var(--accent-metallic)] shrink-0" />
+            <div className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.08em] text-[var(--gold-light)] mb-4">
+              <span className="w-7 h-[1.5px] bg-[var(--gold-base)] shrink-0" />
               <span>
                 {isEn
                   ? 'Taiwan Road Risk & Level 2 Physics Workbench'
@@ -118,7 +118,7 @@ export function HeroSection({
               </span>
             </div>
 
-            <h1 className="font-display font-bold text-[clamp(2rem,3.5vw,3.1rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.18]">
+            <h1 className="font-editorial-serif text-[clamp(2.45rem,3.6vw,3rem)] text-[var(--text-primary)] leading-[1.2]">
               {isEn ? (
                 <>
                   See Taiwan road risks.
@@ -215,7 +215,7 @@ export function HeroSection({
           >
             <div
               data-testid="hero-architecture-card"
-              className="tad-mineral-panel tad-specular-top rounded-2xl overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--border-strong)]"
+              className="tad-marble-panel tad-specular-top rounded-2xl overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--border-strong)]"
             >
               {/* Layered Mineral Viewport Header (Obsidian #343940 / Limestone #E3E0D8 — zero pure white) */}
               <div

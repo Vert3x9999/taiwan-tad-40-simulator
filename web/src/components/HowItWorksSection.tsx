@@ -60,7 +60,7 @@ export function HowItWorksSection({
           <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
             {isEn ? '04 // How It Works' : '04 // 使用指南'}
           </div>
-          <h2 className="font-display text-[clamp(1.7rem,2.9vw,2.4rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+          <h2 className="font-editorial-serif text-[clamp(1.65rem,2.7vw,2.15rem)] text-[var(--text-primary)] mt-3 leading-[1.26]">
             {isEn
               ? 'Three deliberate steps from overview to interactive analysis.'
               : '三步驟上手，從認識路況進入 3D 物理驗證。'}

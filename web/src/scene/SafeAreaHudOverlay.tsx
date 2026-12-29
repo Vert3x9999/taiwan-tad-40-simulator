@@ -398,11 +398,11 @@ export function SafeAreaHudOverlay({
     ? 'rgba(27, 32, 42, 0.34)'
     : 'rgba(231, 235, 242, 0.34)';
   const dotFill = isLight
-    ? 'rgba(40, 43, 46, 0.62)'
-    : 'rgba(233, 232, 227, 0.65)';
+    ? 'rgba(41, 41, 39, 0.65)'
+    : 'rgba(232, 227, 216, 0.68)';
   const accentLeftBorder = isLight
-    ? '2px solid rgba(165, 140, 97, 0.75)'
-    : '2px solid rgba(180, 154, 106, 0.72)';
+    ? '2px solid rgba(170, 141, 93, 0.85)'
+    : '2px solid rgba(182, 154, 104, 0.84)';
 
   return (
     <div
@@ -460,10 +460,10 @@ export function SafeAreaHudOverlay({
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
                 opacity: item.edgeOpacity,
                 maxWidth: Math.max(64, size.w - item.x - safeInset),
-                color: isLight ? '#282B2E' : '#E9E8E3',
+                color: isLight ? '#292927' : '#E8E3D8',
                 backgroundColor: isLight
-                  ? 'rgba(236, 233, 226, 0.90)'
-                  : 'rgba(34, 37, 41, 0.88)',
+                  ? 'rgba(232, 227, 216, 0.92)'
+                  : 'rgba(27, 27, 28, 0.88)',
                 backdropFilter: 'blur(8px)',
                 borderLeft: accentLeftBorder,
                 borderRadius: '4px',

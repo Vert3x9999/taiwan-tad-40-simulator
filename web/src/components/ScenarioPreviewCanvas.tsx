@@ -32,44 +32,44 @@ interface PreviewPalette {
 
 const PREVIEW_PALETTES: Record<ThemeMode, PreviewPalette> = {
   dark: {
-    plate: '#25292E',
-    asphalt: '#30353D',
-    sidewalk: '#3A4049',
-    curb: '#525862',
-    markingPrimary: '#E3E1DA',
-    markingSecondary: '#868B92',
-    metallic: '#B49A6A',
+    plate: '#202123',
+    asphalt: '#2E3033',
+    sidewalk: '#383838',
+    curb: '#52504C',
+    markingPrimary: '#E8E3D8',
+    markingSecondary: '#8F8D87',
+    metallic: '#B69A68',
     redLine: '#C4554C',
     alert: '#E05252',
     ehmi: '#DF7326',
-    textPrimary: '#E9E8E3',
-    textMuted: '#90949A',
+    textPrimary: '#E8E3D8',
+    textMuted: '#8F8D87',
     stallCounter: '#64594F',
-    workTruckCab: '#6A7682',
-    sedanBody: '#92969C',
+    workTruckCab: '#6B7278',
+    sedanBody: '#95918A',
     coneBody: '#DF7326',
-    islandFill: '#2C3A31',
-    islandCurb: '#494F57',
+    islandFill: '#2C382F',
+    islandCurb: '#474440',
   },
   light: {
-    plate: '#DDDAD1',
-    asphalt: '#8B8E94',
-    sidewalk: '#CECBC2',
-    curb: '#A7A49B',
-    markingPrimary: '#F3F1EB',
-    markingSecondary: '#6F737A',
-    metallic: '#A58C61',
+    plate: '#D7D1C5',
+    asphalt: '#7D7B76',
+    sidewalk: '#C9C3B6',
+    curb: '#9E978A',
+    markingPrimary: '#F3EFE6',
+    markingSecondary: '#6A6760',
+    metallic: '#AA8D5D',
     redLine: '#C23B3B',
     alert: '#C23B3B',
     ehmi: '#C45A14',
-    textPrimary: '#282B2E',
-    textMuted: '#62666B',
+    textPrimary: '#292927',
+    textMuted: '#62615B',
     stallCounter: '#7A6D60',
-    workTruckCab: '#5A6673',
-    sedanBody: '#6E7278',
+    workTruckCab: '#5D636A',
+    sedanBody: '#6E6C66',
     coneBody: '#C45A14',
-    islandFill: '#9AA694',
-    islandCurb: '#A7A49B',
+    islandFill: '#96A08E',
+    islandCurb: '#9E978A',
   },
 };
 
@@ -474,7 +474,7 @@ export function ScenarioPreviewCanvas({
       ctx.stroke();
 
       ctx.fillStyle = palette.metallic;
-      ctx.font = "10px 'JetBrains Mono', 'Noto Sans TC', ui-monospace, monospace";
+      ctx.font = "10px 'IBM Plex Mono', 'Noto Sans TC', ui-monospace, monospace";
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`${barMeters}.0 m`, bx + barPx + 6, by + 2);

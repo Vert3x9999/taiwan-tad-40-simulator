@@ -114,7 +114,7 @@ export function FeaturedScenariosSection({
             <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
               {isEn ? '02 // Scenario Explorer' : '02 // 精選代表情境'}
             </div>
-            <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+            <h2 className="font-editorial-serif text-[clamp(1.65rem,2.7vw,2.15rem)] text-[var(--text-primary)] mt-3 leading-[1.26]">
               {isEn
                 ? 'Start with 6 iconic Taiwan road conflicts—or explore all 40.'
                 : '先從 6 個最具代表性的台灣路況開始，隨時展開全部 40 題。'}
@@ -159,7 +159,7 @@ export function FeaturedScenariosSection({
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left 7 Columns: Live 1:1 Spotlight Preview */}
           <div className="lg:col-span-7 min-w-0">
-            <div className="tad-mineral-panel tad-specular-top rounded-[14px] overflow-hidden">
+            <div className="tad-marble-panel tad-specular-top rounded-[14px] overflow-hidden">
               <div className="px-5 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface-secondary)]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-functional)] tabular-nums">
@@ -233,7 +233,7 @@ export function FeaturedScenariosSection({
                   key={item.code}
                   className={`py-3.5 px-3 -mx-3 rounded-[10px] transition-colors duration-200 flex items-start justify-between gap-3 ${
                     isSelected
-                      ? 'bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-functional)]'
+                      ? 'bg-[var(--bg-surface)] border-l-2 border-l-[var(--gold-base)]'
                       : 'hover:bg-[var(--bg-subtle)]'
                   }`}
                 >

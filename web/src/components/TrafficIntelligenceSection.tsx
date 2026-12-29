@@ -134,7 +134,7 @@ export function TrafficIntelligenceSection({
             <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
               {isEn ? '03 // Traffic Intelligence' : '03 // 道路安全與法規動態'}
             </div>
-            <h2 className="font-display text-[clamp(1.7rem,2.9vw,2.4rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+            <h2 className="font-editorial-serif text-[clamp(1.65rem,2.7vw,2.15rem)] text-[var(--text-primary)] mt-3 leading-[1.26]">
               {isEn
                 ? 'Official Taiwan legal baselines paired with live road-safety tracking.'
                 : '台灣官方常設法規基準，結合即時道路安全新聞追蹤。'}
@@ -196,7 +196,7 @@ export function TrafficIntelligenceSection({
             {leadBaseline && (
               <article
                 data-testid={`official-baseline-${leadBaseline.id}`}
-                className="lg:col-span-5 tad-mineral-panel tad-specular-top rounded-[14px] p-6 flex flex-col justify-between gap-6 transition-colors duration-200 hover:border-[var(--border-strong)]"
+                className="lg:col-span-5 tad-marble-panel tad-specular-top rounded-[14px] p-6 flex flex-col justify-between gap-6 transition-colors duration-200 hover:border-[var(--border-strong)]"
               >
                 <div>
                   <div className="font-mono-tech text-[10.5px] font-semibold tracking-[0.06em] text-[var(--accent-metallic)]">
@@ -378,7 +378,7 @@ export function TrafficIntelligenceSection({
           ) : !degraded && leadArticle ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Magazine Lead Story */}
-              <article className="lg:col-span-5 tad-mineral-panel tad-specular-top rounded-[14px] p-6 flex flex-col justify-between gap-6">
+              <article className="lg:col-span-5 tad-marble-panel tad-specular-top rounded-[14px] p-6 flex flex-col justify-between gap-6">
                 <div>
                   <div className="flex items-center justify-between gap-2 font-mono-tech text-[10.5px]">
                     <span className="text-[var(--accent-metallic)] font-semibold">
