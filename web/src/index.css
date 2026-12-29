@@ -12,75 +12,119 @@
   --motion-fast: 180ms;
   --motion-base: 240ms;
 
-  /* Semantic Design Tokens — Soft Matte Charcoal Dark */
-  --bg-canvas: #12151B;
-  --bg-surface: #181C24;
-  --bg-surface-solid: #181C24;
-  --bg-surface-translucent: rgba(24, 28, 36, 0.86);
-  --bg-elevated: #212632;
-  --bg-subtle: rgba(255, 255, 255, 0.04);
-  --border-hairline: rgba(235, 240, 248, 0.09);
-  --border-strong: rgba(235, 240, 248, 0.18);
-  --text-primary: #E7EBF2;
-  --text-secondary: #98A2B3;
-  --text-muted: #6C778A;
-  --accent-primary: #D97724;
-  --accent-primary-soft: rgba(217, 119, 36, 0.14);
-  --accent: #4E85F6;
-  --accent-soft: rgba(78, 133, 246, 0.14);
-  --status-safe: #30A46C;
-  --status-warn: #D99B26;
-  --status-danger: #E05252;
-  --shadow-panel: 0 12px 32px -8px rgba(0, 0, 0, 0.42), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
+  /* 70/22/6/2 Obsidian & Graphite Material System (Dark — zero #000000) */
+  --bg-canvas: #222529;
+  --bg-canvas-alt: #282C31;
+  --bg-surface: #2F343A;
+  --bg-surface-solid: #2F343A;
+  --bg-surface-elevated: #383D43;
+  --bg-surface-secondary: #343940;
+  --bg-elevated: #383D43;
+  --bg-surface-translucent: rgba(34, 37, 41, 0.88);
+  --bg-subtle: rgba(233, 232, 227, 0.04);
 
-  /* Legacy Token Aliases (mapped cleanly to semantic tokens) */
+  --text-primary: #E9E8E3;
+  --text-secondary: #B9BAB7;
+  --text-muted: #90949A;
+
+  --border-default: #46494C;
+  --border-subtle: rgba(233, 232, 227, 0.08);
+  --border-hairline: #46494C;
+  --border-strong: #5A5E63;
+
+  /* 6% Champagne Gold — Precision Hairlines, Indices & Scale Ticks ONLY */
+  --accent-metallic: #B49A6A;
+  --accent-metallic-hairline: rgba(180, 154, 106, 0.28);
+  --accent-metallic-soft: rgba(180, 154, 106, 0.12);
+
+  /* 2% TAD Functional Orange — Primary Actions & Active States ONLY */
+  --accent-functional: #DF7326;
+  --accent-functional-hover: #EA843B;
+  --accent-functional-soft: rgba(223, 115, 38, 0.14);
+  --accent-ink: #F5F2EC;
+
+  /* Unified Active Accent Aliases (eliminates off-brand blue collision) */
+  --accent-primary: var(--accent-functional);
+  --accent-primary-soft: var(--accent-functional-soft);
+  --accent: var(--accent-functional);
+  --accent-soft: var(--accent-functional-soft);
+
+  --status-safe: #38A169;
+  --status-warn: #D69E2E;
+  --status-danger: #E05252;
+  --shadow-panel: 0 14px 34px -10px rgba(10, 12, 14, 0.45), 0 1px 0 0 rgba(180, 154, 106, 0.14) inset;
+
+  /* Legacy Token Aliases */
   --bg: var(--bg-canvas);
   --surface: var(--bg-surface);
   --surface-elevated: var(--bg-surface-translucent);
-  --border: var(--border-hairline);
+  --border: var(--border-default);
   --text: var(--text-primary);
   --text-data: var(--text-primary);
   --alert: var(--status-danger);
   --ehmi: var(--status-warn);
   --ok: var(--status-safe);
-  --watermark: rgba(235, 240, 248, 0.028);
+  --watermark: rgba(233, 232, 227, 0.028);
+  --grain-opacity: 0.028;
   color-scheme: dark;
 }
 
 :root[data-theme="light"],
 .light {
-  /* Semantic Design Tokens — Warm Paper Matte Lab Light */
-  --bg-canvas: #ECEEF2;
-  --bg-surface: #F7F8FA;
-  --bg-surface-solid: #F7F8FA;
-  --bg-surface-translucent: rgba(247, 248, 250, 0.88);
-  --bg-elevated: #E3E6EC;
-  --bg-subtle: rgba(15, 23, 42, 0.035);
-  --border-hairline: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.18);
-  --text-primary: #1B202A;
-  --text-secondary: #535E70;
-  --text-muted: #7A8496;
-  --accent-primary: #C25E12;
-  --accent-primary-soft: rgba(194, 94, 18, 0.11);
-  --accent: #2B66E3;
-  --accent-soft: rgba(43, 102, 227, 0.10);
-  --status-safe: #1F7A52;
-  --status-warn: #B57614;
-  --status-danger: #C53A3A;
-  --shadow-panel: 0 10px 28px -10px rgba(15, 23, 42, 0.12), 0 1px 0 0 rgba(255, 255, 255, 0.7) inset;
+  /* 70/22/6/2 Limestone & Warm Greige Material System (Light — zero #FFFFFF) */
+  --bg-canvas: #E5E2DA;
+  --bg-canvas-alt: #DEDCD4;
+  --bg-surface: #ECE9E2;
+  --bg-surface-solid: #ECE9E2;
+  --bg-surface-elevated: #F0EDE5;
+  --bg-surface-secondary: #E3E0D8;
+  --bg-elevated: #E3E0D8;
+  --bg-surface-translucent: rgba(229, 226, 218, 0.90);
+  --bg-subtle: rgba(40, 43, 46, 0.04);
 
-  /* Legacy Token Aliases (mapped cleanly to semantic tokens) */
+  --text-primary: #282B2E;
+  --text-secondary: #62666B;
+  --text-muted: #858780;
+
+  --border-default: #CFCDC5;
+  --border-subtle: rgba(40, 43, 46, 0.08);
+  --border-hairline: #CFCDC5;
+  --border-strong: #B6B3A9;
+
+  /* 6% Brushed Champagne Bronze — Precision Hairlines, Indices & Scale Ticks ONLY */
+  --accent-metallic: #A58C61;
+  --accent-metallic-hairline: rgba(165, 140, 97, 0.30);
+  --accent-metallic-soft: rgba(165, 140, 97, 0.12);
+
+  /* 2% TAD Functional Orange — High-Contrast WCAG AA+ Action & Active States */
+  --accent-functional: #C45A14;
+  --accent-functional-hover: #A8490D;
+  --accent-functional-soft: rgba(196, 90, 20, 0.12);
+  --accent-ink: #F5F2EC;
+
+  /* Unified Active Accent Aliases */
+  --accent-primary: var(--accent-functional);
+  --accent-primary-soft: var(--accent-functional-soft);
+  --accent: var(--accent-functional);
+  --accent-soft: var(--accent-functional-soft);
+
+  --status-safe: #227A50;
+  --status-warn: #AE7214;
+  --status-danger: #C23B3B;
+  --shadow-panel: 0 12px 28px -12px rgba(40, 43, 46, 0.12), 0 1px 0 0 rgba(255, 252, 245, 0.55) inset;
+
+  /* Legacy Token Aliases */
   --bg: var(--bg-canvas);
   --surface: var(--bg-surface);
   --surface-elevated: var(--bg-surface-translucent);
-  --border: var(--border-hairline);
+  --border: var(--border-default);
   --text: var(--text-primary);
   --text-data: var(--text-primary);
   --alert: var(--status-danger);
   --ehmi: var(--status-warn);
   --ok: var(--status-safe);
-  --watermark: rgba(27, 32, 42, 0.032);
+  --watermark: rgba(40, 43, 46, 0.032);
+  --grain-opacity: 0.024;
   color-scheme: light;
 }
 
@@ -108,23 +152,68 @@
   button:focus-visible,
   a:focus-visible,
   input:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-functional);
     outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--accent);
-    color: #F7F8FA;
+    background: var(--accent-functional);
+    color: var(--accent-ink);
   }
 }
 
-/* Precision Matte Frosted Glass Utility */
+/* Tactile Obsidian / Limestone Mineral Surface Utilities */
 .tad-glass {
   background-color: var(--bg-surface-translucent);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid var(--border-hairline);
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  border: 1px solid var(--border-default);
   box-shadow: var(--shadow-panel);
+}
+
+.tad-mineral-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Champagne 1px top specular light catch (automotive brushed metal trim) */
+.tad-specular-top {
+  position: relative;
+}
+
+.tad-specular-top::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 5%,
+    var(--accent-metallic-hairline) 35%,
+    transparent 95%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Ultra-fine procedural SVG mineral stone micro-grain (2.4%–2.8% opacity) */
+.tad-mineral-grain {
+  position: relative;
+}
+
+.tad-mineral-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  z-index: 0;
 }
 
 .font-display {
@@ -178,8 +267,8 @@ input[type="range"].tad-slider::-webkit-slider-runnable-track {
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    var(--accent) 0%,
-    var(--accent) var(--slider-pct, 0%),
+    var(--accent-functional) 0%,
+    var(--accent-functional) var(--slider-pct, 0%),
     var(--border-strong) var(--slider-pct, 0%),
     var(--border-strong) 100%
   );
@@ -201,9 +290,9 @@ input[type="range"].tad-slider::-webkit-slider-thumb {
 input[type="range"].tad-slider:hover::-webkit-slider-thumb,
 input[type="range"].tad-slider:active::-webkit-slider-thumb,
 input[type="range"].tad-slider:focus-visible::-webkit-slider-thumb {
-  background: var(--accent);
+  background: var(--accent-functional);
   transform: scale(1.18);
-  box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 4px var(--accent-functional-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 input[type="range"].tad-slider::-moz-range-track {
@@ -215,7 +304,7 @@ input[type="range"].tad-slider::-moz-range-track {
 input[type="range"].tad-slider::-moz-range-progress {
   height: 3px;
   border-radius: 9999px;
-  background: var(--accent);
+  background: var(--accent-functional);
 }
 
 input[type="range"].tad-slider::-moz-range-thumb {
@@ -230,9 +319,9 @@ input[type="range"].tad-slider::-moz-range-thumb {
 
 input[type="range"].tad-slider:hover::-moz-range-thumb,
 input[type="range"].tad-slider:active::-moz-range-thumb {
-  background: var(--accent);
+  background: var(--accent-functional);
   transform: scale(1.18);
-  box-shadow: 0 0 0 4px var(--accent-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 4px var(--accent-functional-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 /* Subtle custom scrollbars for telemetry rail & cmdk */
@@ -265,13 +354,13 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(12, 15, 22, 0.56);
+  background: rgba(20, 22, 26, 0.56);
   backdrop-filter: blur(8px);
 }
 
 :root[data-theme="light"] [cmdk-overlay],
 .light [cmdk-overlay] {
-  background: rgba(27, 32, 42, 0.24);
+  background: rgba(40, 43, 46, 0.24);
 }
 
 [cmdk-group-heading] {
@@ -289,15 +378,15 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
 }
 
 [cmdk-item][data-selected="true"] {
-  background-color: var(--bg-elevated);
+  background-color: var(--bg-surface-elevated);
   color: var(--text-primary);
 }
 
 /* Restrained 600ms AI Auto-Apply Focus Highlight */
 @keyframes tad-ai-focus-pulse {
   0% {
-    box-shadow: 0 0 0 2px var(--accent), 0 0 0 6px var(--accent-soft);
-    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 2px var(--accent-functional), 0 0 0 6px var(--accent-functional-soft);
+    background-color: var(--accent-functional-soft);
   }
   100% {
     box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;

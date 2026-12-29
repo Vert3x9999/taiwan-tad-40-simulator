@@ -81,25 +81,25 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--border-hairline)]"
+      className="relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--border-default)]"
     >
-      {/* Restrained low-contrast topographic contour backdrop */}
+      {/* Automotive vehicle-dynamics & mineral architecture backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Calm readability wash behind editorial headline */}
+      {/* Calm Obsidian / Limestone readability wash behind editorial headline */}
       <div
         className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 72% 78% at 24% 48%, rgba(18,21,27,0.96) 0%, rgba(18,21,27,0.72) 56%, rgba(18,21,27,0.20) 100%)'
-              : 'radial-gradient(ellipse 72% 78% at 24% 48%, rgba(236,238,242,0.97) 0%, rgba(236,238,242,0.76) 56%, rgba(236,238,242,0.24) 100%)',
+              ? 'radial-gradient(ellipse 70% 78% at 24% 48%, rgba(34,37,41,0.96) 0%, rgba(34,37,41,0.74) 56%, rgba(34,37,41,0.18) 100%)'
+              : 'radial-gradient(ellipse 70% 78% at 24% 48%, rgba(229,226,218,0.97) 0%, rgba(229,226,218,0.76) 56%, rgba(229,226,218,0.22) 100%)',
         }}
       />
 
-      {/* Asymmetric 5 / 7 Swiss Editorial Split */}
+      {/* Asymmetric 5 / 7 Swiss Automotive Editorial Split */}
       <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left 5 Columns: Crisp Editorial Positioning & Clear Next Step */}
@@ -109,8 +109,8 @@ export function HeroSection({
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-5 min-w-0"
           >
-            <div className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.04em] text-[var(--accent-primary)] mb-4">
-              <span className="w-5 h-[1.5px] bg-[var(--accent-primary)] shrink-0" />
+            <div className="inline-flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.06em] text-[var(--accent-metallic)] mb-4">
+              <span className="w-6 h-[1.5px] bg-[var(--accent-metallic)] shrink-0" />
               <span>
                 {isEn
                   ? 'Taiwan Road Risk & Level 2 Physics Workbench'
@@ -118,7 +118,7 @@ export function HeroSection({
               </span>
             </div>
 
-            <h1 className="font-display font-bold text-[clamp(2rem,3.6vw,3.15rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.18]">
+            <h1 className="font-display font-bold text-[clamp(2rem,3.5vw,3.1rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.18]">
               {isEn ? (
                 <>
                   See Taiwan road risks.
@@ -145,7 +145,7 @@ export function HeroSection({
                 type="button"
                 data-testid="hero-start-sim"
                 onClick={onStartSimulator}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent-primary)] text-[#F7F8FA] text-[14px] font-semibold tracking-tight hover:brightness-110 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] text-[14px] font-semibold tracking-tight active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
                 <span>{isEn ? 'Start Simulation' : '開始模擬'}</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -155,27 +155,33 @@ export function HeroSection({
                 type="button"
                 data-testid="hero-learn-more"
                 onClick={onJumpAbout}
-                className="inline-flex items-center gap-1.5 h-11 px-4 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)]/80 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-11 px-4 rounded-[8px] border border-[var(--border-default)] bg-[var(--bg-surface)] text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
                 <span>{isEn ? 'About Platform' : '認識平台'}</span>
-                <ArrowDownRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                <ArrowDownRight className="w-4 h-4 text-[var(--accent-metallic)] shrink-0" />
               </button>
             </div>
 
-            {/* Restrained 3-Column Benchmark Anchor Row */}
-            <div className="mt-8 pt-6 border-t border-[var(--border-hairline)] grid grid-cols-3 gap-4 max-w-[440px]">
+            {/* Restrained 3-Column Benchmark Anchor Row (Champagne Hairline Separators) */}
+            <div
+              className="mt-8 pt-6 grid grid-cols-3 gap-4 max-w-[440px]"
+              style={{ borderTop: '1px solid var(--accent-metallic-hairline)' }}
+            >
               <div>
                 <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
                   {totalScenarios}
                   <span className="text-[11px] font-normal text-[var(--text-muted)] ml-0.5">
-                    {isEn ? ' scenes' : ' 題'}
+                    {isEn ? ' scenes' : ' 種'}
                   </span>
                 </div>
                 <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
-                  {isEn ? 'Taiwan Scenarios' : '台灣實測情境'}
+                  {isEn ? 'Taiwan Scenarios' : '台灣真實情境'}
                 </div>
               </div>
-              <div>
+              <div
+                className="pl-4"
+                style={{ borderLeft: '1px solid var(--accent-metallic-hairline)' }}
+              >
                 <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
                   4.79
                   <span className="text-[11px] font-normal text-[var(--text-muted)] ml-0.5">
@@ -186,7 +192,10 @@ export function HeroSection({
                   {isEn ? 'Model Y 1:1 Scale' : 'Model Y 1:1 比例'}
                 </div>
               </div>
-              <div>
+              <div
+                className="pl-4"
+                style={{ borderLeft: '1px solid var(--accent-metallic-hairline)' }}
+              >
                 <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
                   L2
                 </div>
@@ -197,7 +206,7 @@ export function HeroSection({
             </div>
           </motion.div>
 
-          {/* Right 7 Columns: Live 1:1 Interactive Road Geometry Viewport */}
+          {/* Right 7 Columns: Live 1:1 Interactive Road Geometry Viewport (Zero Pure-White Strips) */}
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -206,14 +215,16 @@ export function HeroSection({
           >
             <div
               data-testid="hero-architecture-card"
-              style={{ boxShadow: 'var(--shadow-panel)' }}
-              className="rounded-2xl border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface)] overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="tad-mineral-panel tad-specular-top rounded-2xl overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--border-strong)]"
             >
-              {/* Slim Viewport Header */}
-              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
+              {/* Layered Mineral Viewport Header (Obsidian #343940 / Limestone #E3E0D8 — zero pure white) */}
+              <div
+                data-testid="hero-preview-header"
+                className="px-4 sm:px-5 py-3 bg-[var(--bg-surface-secondary)] border-b border-[var(--border-default)] flex items-center justify-between gap-3"
+              >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] shrink-0" />
-                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-primary)] shrink-0 tabular-nums">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent-functional)] shrink-0" />
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-functional)] shrink-0 tabular-nums">
                     {previewCode}
                   </span>
                   <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
@@ -230,7 +241,7 @@ export function HeroSection({
                 <button
                   type="button"
                   onClick={() => onSelectScenario(previewCode)}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-functional)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>{t('heroLiveLaunch')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -258,11 +269,12 @@ export function HeroSection({
                 />
               </div>
 
-              {/* Interactive 4-Scenario Live Switcher Strip */}
+              {/* Layered Mineral 4-Scenario Switcher Strip (TAD Orange Active Indicator, Zero Blue) */}
               <div
                 role="tablist"
+                data-testid="hero-preview-tabs"
                 aria-label={t('heroLiveTabsAria')}
-                className="grid grid-cols-2 sm:grid-cols-4 border-t border-[var(--border-hairline)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]"
+                className="grid grid-cols-2 sm:grid-cols-4 bg-[var(--bg-surface-secondary)] border-t border-[var(--border-default)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-default)]"
               >
                 {FEATURED_TABS.map((tab) => {
                   const selected = tab.code === previewCode;
@@ -271,22 +283,23 @@ export function HeroSection({
                       key={tab.code}
                       type="button"
                       role="tab"
+                      data-testid={`hero-tab-${tab.code}`}
                       aria-selected={selected}
                       onClick={() => setPreviewCode(tab.code)}
                       className={`relative px-3.5 py-2.5 text-left transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer min-w-0 ${
-                        selected ? '' : 'hover:bg-[var(--bg-subtle)]'
+                        selected ? '' : 'hover:bg-[var(--bg-surface)]/70'
                       }`}
                     >
                       {selected && (
                         <motion.span
                           layoutId="hero-tab-indicator"
                           transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
-                          className="pointer-events-none absolute inset-0 bg-[var(--accent-soft)] border-t-2 border-t-[var(--accent)]"
+                          className="pointer-events-none absolute inset-0 bg-[var(--bg-surface-elevated)] border-t-2 border-t-[var(--accent-functional)]"
                         />
                       )}
                       <div
                         className={`relative z-10 font-mono-tech text-[11px] font-semibold tabular-nums ${
-                          selected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+                          selected ? 'text-[var(--accent-functional)]' : 'text-[var(--text-muted)]'
                         }`}
                       >
                         {tab.code}

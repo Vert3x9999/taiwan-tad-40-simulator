@@ -29,13 +29,13 @@ function resolveStudioEnvRecipe(
 ): StudioEnvRecipe {
   const isDark = theme === 'dark';
 
-  // Baseline Tesla Studio-Clay 3-light softbox balance
-  let overheadColor = isDark ? '#F5F7FC' : '#FFFFFF';
-  let overheadIntensity = isDark ? 1.85 : 1.45;
-  let rimColor = isDark ? '#A8C4EC' : '#BCD2EE';
-  let rimIntensity = isDark ? 1.35 : 1.05;
-  let bounceColor = isDark ? '#58545C' : '#B8B4AA';
-  let bounceIntensity = isDark ? 0.55 : 0.72;
+  // Baseline Obsidian / Limestone Automotive Studio 3-light softbox balance
+  let overheadColor = isDark ? '#F3F1EB' : '#F7F5EF';
+  let overheadIntensity = isDark ? 1.82 : 1.44;
+  let rimColor = isDark ? '#C5D1E0' : '#CBD4DF';
+  let rimIntensity = isDark ? 1.32 : 1.04;
+  let bounceColor = isDark ? '#4A4D52' : '#C2BEB4';
+  let bounceIntensity = isDark ? 0.56 : 0.72;
   let exposure = 1.05;
 
   switch (climate.time_of_day) {
@@ -213,11 +213,11 @@ export function LookDevRig({
           rotation={[0, Math.PI / 4, 0]}
           scale={[24, 4.2, 1]}
         />
-        {/* (c) Opposite warm-neutral urban specular strip for balanced 360-deg clearcoat wrap */}
+        {/* (c) Opposite warm-champagne specular strip for balanced 360-deg clearcoat wrap */}
         <Lightformer
           form="rect"
           intensity={recipe.rimIntensity * 0.92}
-          color={theme === 'dark' ? '#DCE6F8' : '#FFF7EB'}
+          color={theme === 'dark' ? '#D9CBAF' : '#EFE8D8'}
           position={[18, 8.5, 11]}
           rotation={[0, -Math.PI * 0.72, 0]}
           scale={[22, 3.6, 1]}

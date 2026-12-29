@@ -103,7 +103,7 @@ export function WebGLErrorBoundary({ children, onRetry }: WebGLErrorBoundaryProp
           <button
             type="button"
             onClick={retryFn}
-            className="mt-5 px-4 py-2 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] font-mono-tech text-[11px] font-semibold hover:brightness-110 transition-all cursor-pointer"
+            className="mt-5 px-4 py-2 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] font-mono-tech text-[11px] font-semibold transition-all cursor-pointer"
           >
             {t('webglRetry')}
           </button>

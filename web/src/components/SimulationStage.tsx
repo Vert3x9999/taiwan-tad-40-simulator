@@ -1525,8 +1525,8 @@ export function SimulationStage({
         : t('milestoneSpecial');
       pushTick('special', ms.special_event_s, spLabel, 'var(--alert)');
     }
-    pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#58C48A');
-    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#52B8FF');
+    pushTick('cleared', ms.cleared_s, t('milestoneCleared'), '#38A169');
+    pushTick('exit_fade', ms.exit_fade_start_s, t('milestoneExitFade'), '#B49A6A');
     return items;
   }, [policyData?.timeline_milestones, scenario?.timeline_milestones, duration, t, locale]);
 
@@ -2418,22 +2418,22 @@ export function SimulationStage({
       >
         <div
           style={{ boxShadow: 'var(--shadow-panel)' }}
-          className={`relative flex ${
+          className={`tad-specular-top relative flex ${
             isDesktopRail ? 'flex-row' : 'flex-col'
-          } rounded-none md:rounded-2xl border-y md:border border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] ${
+          } rounded-none md:rounded-2xl border-y md:border border-[var(--border-default)] bg-[var(--bg-surface-solid)] ${
             isMobile
               ? 'h-[calc(100svh-196px)] min-h-[530px] max-h-[720px]'
               : 'min-h-[510px] h-[calc(100svh-188px)] max-h-[820px]'
           } overflow-hidden`}
         >
-          {/* WebGL 1:1 Metric Canvas Viewport (live theme-synced matte dark slate / soft cool lab mist) */}
+          {/* WebGL 1:1 Metric Canvas Viewport (live theme-synced Obsidian / Limestone studio finish) */}
           <div
             ref={canvasWrapRef}
             data-testid="stage-canvas-wrap"
             data-canvas-theme={theme}
             data-lenis-prevent
             onPointerMove={handleCanvasPointerMove}
-            style={{ backgroundColor: theme === 'dark' ? '#141821' : '#DDE2EA' }}
+            style={{ backgroundColor: theme === 'dark' ? '#222529' : '#E2DFD7' }}
             className="relative flex-1 min-w-0 h-full overflow-hidden"
           >
             <MemoSceneCanvas
@@ -2666,15 +2666,18 @@ export function SimulationStage({
                     <span>{t('legendBlindSpots')}</span>
                   </div>
                   <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[#4E85F6]" />
+                    <span
+                      className="w-3 h-[2.5px] shrink-0 rounded-full"
+                      style={{ backgroundColor: theme === 'dark' ? '#64A4D8' : '#3A78B4' }}
+                    />
                     <span>{t('legendPathProceed')}</span>
                   </div>
                   <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[#D99B26]" />
+                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[var(--status-warn)]" />
                     <span>{t('legendPathYield')}</span>
                   </div>
                   <div className="flex items-center gap-2 text-[var(--text-secondary)]">
-                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[#E05252]" />
+                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[var(--status-danger)]" />
                     <span>{t('legendPathHold')}</span>
                   </div>
                 </motion.div>

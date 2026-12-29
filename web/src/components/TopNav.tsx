@@ -53,9 +53,9 @@ export function TopNav({
           type="button"
           onClick={() => handleNavClick('hero')}
           aria-label={t('navScrollTopAria')}
-          className="inline-flex items-center gap-2.5 text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--accent-primary)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--accent-functional)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
         >
-          <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] shrink-0" />
+          <span className="w-2 h-2 rounded-full bg-[var(--accent-functional)] shrink-0" />
           <span>TAD Taiwan</span>
         </button>
 
@@ -83,8 +83,10 @@ export function TopNav({
                   <motion.span
                     layoutId="topnav-active-pill"
                     transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
-                    className="pointer-events-none absolute inset-0 rounded-[8px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)]"
-                  />
+                    className="pointer-events-none absolute inset-0 rounded-[8px] bg-[var(--bg-surface-elevated)] border border-[var(--accent-metallic-hairline)]"
+                  >
+                    <span className="absolute bottom-0 inset-x-3 h-[1.5px] rounded-full bg-[var(--accent-functional)]" />
+                  </motion.span>
                 )}
                 <span className="relative z-10">{isEn ? item.en : item.zh}</span>
               </button>
@@ -141,8 +143,8 @@ export function TopNav({
             }}
             className={`inline-flex items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-[8px] text-[12.5px] font-semibold active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap ${
               viewMode === 'simulator'
-                ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/30'
-                : 'bg-[var(--accent-primary)] text-[#F7F8FA] hover:brightness-110'
+                ? 'bg-[var(--accent-functional-soft)] text-[var(--accent-functional)] border border-[var(--accent-functional)]/35'
+                : 'bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)]'
             }`}
           >
             <span>

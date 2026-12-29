@@ -10,11 +10,13 @@ export interface ScenarioPreviewCanvasProps {
 }
 
 interface PreviewPalette {
+  plate: string;
   asphalt: string;
   sidewalk: string;
   curb: string;
   markingPrimary: string;
   markingSecondary: string;
+  metallic: string;
   redLine: string;
   alert: string;
   ehmi: string;
@@ -30,40 +32,44 @@ interface PreviewPalette {
 
 const PREVIEW_PALETTES: Record<ThemeMode, PreviewPalette> = {
   dark: {
-    asphalt: '#242B38',
-    sidewalk: '#2E3645',
-    curb: '#434E61',
-    markingPrimary: '#E7EBF2',
-    markingSecondary: '#697487',
+    plate: '#25292E',
+    asphalt: '#30353D',
+    sidewalk: '#3A4049',
+    curb: '#525862',
+    markingPrimary: '#E3E1DA',
+    markingSecondary: '#868B92',
+    metallic: '#B49A6A',
     redLine: '#C4554C',
     alert: '#E05252',
-    ehmi: '#4E85F6',
-    textPrimary: '#E7EBF2',
-    textMuted: '#98A2B3',
+    ehmi: '#DF7326',
+    textPrimary: '#E9E8E3',
+    textMuted: '#90949A',
     stallCounter: '#64594F',
-    workTruckCab: '#627991',
-    sedanBody: '#8E97A8',
-    coneBody: '#DC6540',
-    islandFill: '#24352B',
-    islandCurb: '#3B4558',
+    workTruckCab: '#6A7682',
+    sedanBody: '#92969C',
+    coneBody: '#DF7326',
+    islandFill: '#2C3A31',
+    islandCurb: '#494F57',
   },
   light: {
-    asphalt: '#98A0AE',
-    sidewalk: '#D3D9E3',
-    curb: '#A7B0BF',
-    markingPrimary: '#F7F8FA',
-    markingSecondary: '#64748B',
-    redLine: '#C53A3A',
-    alert: '#C53A3A',
-    ehmi: '#2B66E3',
-    textPrimary: '#1B202A',
-    textMuted: '#535E70',
+    plate: '#DDDAD1',
+    asphalt: '#8B8E94',
+    sidewalk: '#CECBC2',
+    curb: '#A7A49B',
+    markingPrimary: '#F3F1EB',
+    markingSecondary: '#6F737A',
+    metallic: '#A58C61',
+    redLine: '#C23B3B',
+    alert: '#C23B3B',
+    ehmi: '#C45A14',
+    textPrimary: '#282B2E',
+    textMuted: '#62666B',
     stallCounter: '#7A6D60',
-    workTruckCab: '#4B637A',
-    sedanBody: '#64748B',
-    coneBody: '#D15532',
-    islandFill: '#9AA895',
-    islandCurb: '#A7B0BF',
+    workTruckCab: '#5A6673',
+    sedanBody: '#6E7278',
+    coneBody: '#C45A14',
+    islandFill: '#9AA694',
+    islandCurb: '#A7A49B',
   },
 };
 
@@ -170,8 +176,8 @@ export function ScenarioPreviewCanvas({
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Clean architectural plate background
-      ctx.fillStyle = curTheme === 'dark' ? '#141821' : '#E4E7ED';
+      // Clean Obsidian / Limestone architectural plate background
+      ctx.fillStyle = palette.plate;
       ctx.fillRect(0, 0, w, h);
 
       if (!curGeom) {
@@ -453,26 +459,27 @@ export function ScenarioPreviewCanvas({
         ctx.restore();
       }
 
-      // 8. Subtle architectural scale bar (10m) & CAD corner caption
+      // 8. Champagne-gold architectural scale bar (10m) & CAD corner caption
       const barMeters = spanX > 36 ? 10 : 5;
       const barPx = barMeters * scale;
       const bx = 14;
       const by = h - 14;
-      ctx.strokeStyle = palette.textMuted;
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = palette.metallic;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(bx, by - 3);
+      ctx.moveTo(bx, by - 4);
       ctx.lineTo(bx, by);
       ctx.lineTo(bx + barPx, by);
-      ctx.lineTo(bx + barPx, by - 3);
+      ctx.lineTo(bx + barPx, by - 4);
       ctx.stroke();
 
-      ctx.fillStyle = palette.textMuted;
+      ctx.fillStyle = palette.metallic;
       ctx.font = "10px 'JetBrains Mono', 'Noto Sans TC', ui-monospace, monospace";
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(`${barMeters}.0 m`, bx + barPx + 6, by + 2);
 
+      ctx.fillStyle = palette.textMuted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText(

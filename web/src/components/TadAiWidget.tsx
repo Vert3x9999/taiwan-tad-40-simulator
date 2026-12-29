@@ -733,7 +733,7 @@ export function TadAiWidget({
             data-testid="tad-ai-panel"
             data-lenis-prevent
             style={{ boxShadow: 'var(--shadow-panel)' }}
-            className="pointer-events-auto mb-3 w-[min(420px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(580px,calc(100svh-120px))] rounded-2xl flex flex-col border border-[var(--border-strong)] bg-[var(--bg-surface-solid)] text-[var(--text-primary)] overflow-hidden origin-bottom-right"
+            className="tad-specular-top pointer-events-auto mb-3 w-[min(420px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(580px,calc(100svh-120px))] rounded-2xl flex flex-col border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] overflow-hidden origin-bottom-right"
           >
           {/* Clean Header */}
           <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] space-y-2 min-w-0">
@@ -908,7 +908,7 @@ export function TadAiWidget({
                     data-testid="ai-colab-test"
                     disabled={testingColab}
                     onClick={() => void handleTestColabConnection()}
-                    className="h-8 px-3 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] text-[11.5px] font-semibold hover:brightness-110 active:scale-[0.98] disabled:opacity-50 cursor-pointer transition-all"
+                    className="h-8 px-3 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] text-[11.5px] font-semibold active:scale-[0.98] disabled:opacity-50 cursor-pointer transition-all"
                   >
                     {testingColab ? t('aiColabTesting') : t('aiColabTestBtn')}
                   </button>
@@ -1140,7 +1140,7 @@ export function TadAiWidget({
               data-testid="tad-ai-send"
               disabled={!input.trim() || thinking}
               aria-label={t('aiSendLabel')}
-              className="h-9 px-3.5 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] hover:brightness-110 active:scale-[0.98] disabled:opacity-35 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all duration-150"
+              className="h-9 px-3.5 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] active:scale-[0.98] disabled:opacity-35 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-all duration-150"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{t('aiSendLabel')}</span>
@@ -1168,8 +1168,8 @@ export function TadAiWidget({
         }}
         className={`pointer-events-auto group relative w-[46px] h-[46px] rounded-full tad-glass flex items-center justify-center active:scale-[0.96] cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           open
-            ? 'border-[var(--accent)] text-[var(--accent)]'
-            : 'border-[var(--border-strong)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+            ? 'border-[var(--accent-functional)] text-[var(--accent-functional)]'
+            : 'border-[var(--accent-metallic-hairline)] text-[var(--text-primary)] hover:border-[var(--accent-functional)] hover:text-[var(--accent-functional)]'
         }`}
       >
         {open ? <X className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}

@@ -73,9 +73,9 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
     titleZh: '交通部道安總動員 — 2026 台灣輔助駕駛與路口安全現況',
     titleEn: 'MOTC Road Safety Portal — 2026 Taiwan ADAS & Junction Safety Baseline',
     summaryZh:
-      '整合交通部官方道安宣導、路口停讓行人與國道緩衝車防撞提醒。截至 2026 年基準，台灣市售 Tesla 全車系維持 Level 2 輔助駕駛且 FSD 買斷制已停售，切勿誤信「可放手自駕」。',
+      '整合交通部道安總動員與公路局官方宣導，強化路口停讓行人與國道緩衝車防撞意識。截至 2026 年基準，台灣市售 Tesla 全車系維持 Level 2 輔助駕駛（原 FSD 22.2 萬買斷制已停售），切勿誤信「可放手自駕」。',
     summaryEn:
-      'Official MOTC road-safety portal covering pedestrian crosswalk yielding and freeway attenuator-truck awareness. As of 2026, consumer Tesla vehicles in Taiwan remain Level 2 supervised ADAS and outright FSD purchase has been discontinued.',
+      'Official MOTC Road Safety & Highway Bureau portal covering crosswalk yielding and freeway attenuator-truck awareness. As of 2026, consumer Tesla vehicles in Taiwan remain SAE Level 2 supervised ADAS (the NT$222,000 outright FSD purchase option has been discontinued).',
     sourceZh: '交通部道安總動員官方入口網',
     sourceEn: 'MOTC Road Safety Portal (Taiwan)',
     href: 'https://roadsafety.tw/',

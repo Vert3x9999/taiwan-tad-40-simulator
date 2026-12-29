@@ -20,7 +20,7 @@ export function FooterSection({
   return (
     <footer
       data-testid="site-footer"
-      className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)]"
+      className="tad-specular-top bg-[var(--bg-surface)] border-t border-[var(--border-default)]"
     >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
@@ -135,11 +135,11 @@ export function FooterSection({
         </div>
 
         {/* Legal & Educational Disclaimer Bar */}
-        <div className="mt-10 pt-6 border-t border-[var(--border-hairline)] flex flex-col md:flex-row md:items-center justify-between gap-4 text-[11.5px] text-[var(--text-muted)] leading-relaxed">
-          <p className="max-w-[78ch]">
+        <div className="mt-10 pt-6 border-t border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-4 text-[11.5px] text-[var(--text-muted)] leading-relaxed">
+          <p className="max-w-[82ch]">
             {isEn
-              ? 'Disclaimer: This simulator is built for spatial research and road-safety education only and does not constitute legal advice. All consumer ADAS systems in Taiwan remain SAE Level 2; human drivers bear full legal responsibility at all times.'
-              : '聲明：本模擬台僅供空間物理研究與道路安全教育用途，不構成任何法律意見。台灣現行市售輔助駕駛系統均屬 Level 2，駕駛人行車期間仍須全程監控路況並負完全法律責任。'}
+              ? 'Disclaimer: TAD Taiwan is an independent spatial-physics & road-safety research platform and is not affiliated with Tesla, Inc. The 2025 Model Y (4.79 × 1.92 m) serves solely as a public physical dimension benchmark. All consumer ADAS systems in Taiwan remain SAE Level 2; drivers bear full legal responsibility.'
+              : '聲明：TAD Taiwan 為獨立建置之空間物理研究與道路安全教育平台，非 Tesla 官方或附屬服務；2025 Model Y（4.79 × 1.92 m）僅作為公開物理尺寸基準車型。台灣現行市售輔助駕駛均屬 Level 2，駕駛人行車期間仍須全程監控路況並負完全法律責任。'}
           </p>
           <span className="font-mono-tech text-[11px] shrink-0 tabular-nums">
             © 2026 TAD Taiwan

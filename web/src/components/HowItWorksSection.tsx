@@ -57,24 +57,25 @@ export function HowItWorksSection({
     >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-[54ch]">
-          <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+          <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
             {isEn ? '04 // How It Works' : '04 // 使用指南'}
           </div>
-          <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+          <h2 className="font-display text-[clamp(1.7rem,2.9vw,2.4rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
             {isEn
               ? 'Three deliberate steps from overview to interactive analysis.'
               : '三步驟上手，從認識路況進入 3D 物理驗證。'}
           </h2>
         </div>
 
-        {/* Clean 3-Step Swiss Horizontal Timeline */}
+        {/* Clean 3-Step Editorial Horizontal Timeline (Champagne Metallic Step Numerals) */}
         <ol className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
           {steps.map((item) => (
             <li
               key={item.step}
-              className="pt-5 border-t border-[var(--border-strong)] min-w-0"
+              className="pt-5 min-w-0"
+              style={{ borderTop: '1px solid var(--accent-metallic-hairline)' }}
             >
-              <div className="font-mono-tech text-[13px] font-semibold text-[var(--accent-primary)] tabular-nums">
+              <div className="font-mono-tech text-[13px] font-semibold text-[var(--accent-metallic)] tabular-nums">
                 {item.step} —
               </div>
               <h3 className="mt-2.5 text-[17px] font-semibold text-[var(--text-primary)]">
@@ -108,7 +109,7 @@ export function HowItWorksSection({
             <button
               type="button"
               onClick={onStartSimulator}
-              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-[8px] bg-[var(--accent-primary)] text-[#F7F8FA] text-[13.5px] font-semibold hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] text-[13.5px] font-semibold active:scale-[0.98] transition-all cursor-pointer"
             >
               <span>{isEn ? 'Launch 3D Workbench' : '前往 3D 模擬工作台'}</span>
               <ArrowUpRight className="w-4 h-4 shrink-0" />

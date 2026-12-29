@@ -1,3 +1,4 @@
+import { AutomotiveBlueprintSvg } from './AutomotiveBlueprintSvg';
 import { useT } from '../i18n/dict';
 
 export function AboutPlatformSection() {
@@ -14,7 +15,7 @@ export function AboutPlatformSection() {
         {
           num: '02',
           title: '1:1 Metric Fidelity Over Schematic Guesswork',
-          body: 'Every road width, curb setback, signal cantilever, and vehicle envelope is anchored to real metric specs—starting from a 4.79 × 1.92 m 2025 Model Y and a 3.00 m freeway rightmost shoulder.',
+          body: 'Every road width, curb setback, signal cantilever, and vehicle envelope is anchored to real metric specs—starting from a 4.79 × 1.92 m 2025 Model Y public dimension anchor and a 3.00 m freeway rightmost shoulder.',
         },
         {
           num: '03',
@@ -31,7 +32,7 @@ export function AboutPlatformSection() {
         {
           num: '02',
           title: '以 1:1 真實公制尺度取代示意動畫',
-          body: '所有車道寬度、號誌位置與車輛體積皆依台灣道路工程基準建立：以 2025 Model Y（4.79 × 1.92 m）為公制錨點，對齊市區 3.25 m 車道與國道右側 3.00 m 路肩，避免比例失真誤判空間感。',
+          body: '所有車道寬度、號誌位置與車輛體積皆依台灣道路工程基準建立：以 2025 Model Y（4.79 × 1.92 m）為公開物理尺寸基準車型，對齊市區 3.25 m 車道與國道右側 3.00 m 路肩，避免比例失真誤判空間感。',
         },
         {
           num: '03',
@@ -42,7 +43,7 @@ export function AboutPlatformSection() {
 
   const ledgerRows = isEn
     ? [
-        { label: 'Reference Ego Vehicle', value: '4.79 × 1.92 × 1.62', unit: 'm', note: '2025 Tesla Model Y (1:1 GLB)' },
+        { label: 'Reference Vehicle Benchmark', value: '4.79 × 1.92 × 1.62', unit: 'm', note: '2025 Model Y public metric dimensions (1:1 GLB)' },
         { label: 'Freeway Right Shoulder', value: '3.00', unit: 'm', note: 'Beside 3.65 m mainline lanes' },
         { label: 'Urban Standard Lane', value: '3.25', unit: 'm', note: 'Symmetric center=0 & 4-corner turn boxes' },
         { label: 'Evaluation Matrix', value: '40 × 4', unit: 'runs', note: '160 reproducible policy trajectories' },
@@ -50,7 +51,7 @@ export function AboutPlatformSection() {
         { label: 'Legal Scope', value: 'Level 2', unit: '', note: 'Supervised ADAS — driver fully liable' },
       ]
     : [
-        { label: '主角基準車型', value: '4.79 × 1.92 × 1.62', unit: 'm', note: '2025 Tesla Model Y 1:1 實車比例' },
+        { label: '公開尺寸基準車型', value: '4.79 × 1.92 × 1.62', unit: 'm', note: '2025 Model Y 公開物理尺度（1:1 GLB）' },
         { label: '國道右側路肩基準', value: '3.00', unit: 'm', note: '對應 3.65 m 主線車道與門架退縮' },
         { label: '市區標準車道寬度', value: '3.25', unit: 'm', note: '對稱切分＋標準 4 角機車待轉區' },
         { label: '完整評測實驗矩陣', value: '40 × 4', unit: '組', note: '40 情境 × 4 種協商策略（160 組可重現）' },
@@ -62,31 +63,34 @@ export function AboutPlatformSection() {
     <section
       id="about"
       data-testid="about-platform-section"
-      className="py-20 lg:py-24 border-b border-[var(--border-hairline)] scroll-mt-16"
+      className="tad-mineral-grain bg-[var(--bg-canvas-alt)] py-20 lg:py-24 border-b border-[var(--border-default)] scroll-mt-16"
     >
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+      <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
           {/* Left 6 Columns: Editorial Narrative (Zero Generic Cards) */}
           <div className="lg:col-span-6 min-w-0">
-            <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+            <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
               {isEn ? '01 // About the Platform' : '01 // 認識平台'}
             </div>
-            <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
+            <h2 className="font-display text-[clamp(1.7rem,2.9vw,2.4rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
               {isEn
                 ? 'Built to make Taiwan’s complex road interactions readable at a glance.'
                 : '把台灣最複雜的路況交互，轉化為看得見的空間物理。'}
             </h2>
             <p className="mt-4 text-[14.5px] text-[var(--text-secondary)] leading-[1.8] max-w-[52ch]">
               {isEn
-                ? 'TAD Taiwan is an interactive road-safety and ADAS research platform. Whether you are a driver curious about Level 2 limits, a student, or a transport reviewer, you can inspect real metric geometry and test edge cases directly in the browser.'
-                : 'TAD Taiwan 是一個結合台灣真實道路工程尺度與 3D 物理模擬的互動研究平台。無論你是想了解輔助駕駛極限的一般車主、道安教育者或交通研究者，都能在瀏覽器直接觀察路權互動與極端風險。'}
+                ? 'TAD Taiwan is an independent road-safety and ADAS spatial research workbench. Whether you are a driver curious about Level 2 limits, an educator, or a transport reviewer, you can inspect real metric geometry and test edge cases directly in the browser.'
+                : 'TAD Taiwan 是一個獨立建置的台灣道路工程尺度與 3D 物理模擬研究平台。無論你是想了解輔助駕駛極限的一般車主、道安教育者或交通研究者，都能在瀏覽器直接觀察路權互動與極端風險。'}
             </p>
 
-            {/* Hairline Editorial Numbered List */}
-            <div className="mt-8 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+            {/* Hairline Editorial Numbered List (Champagne Precision Indices) */}
+            <div
+              className="mt-8 divide-y divide-[var(--border-subtle)]"
+              style={{ borderTop: '1px solid var(--accent-metallic-hairline)' }}
+            >
               {pillars.map((item) => (
                 <div key={item.num} className="py-5 grid grid-cols-12 gap-4 items-start">
-                  <span className="col-span-2 sm:col-span-1 font-mono-tech text-[12px] font-semibold text-[var(--accent-primary)] tabular-nums pt-0.5">
+                  <span className="col-span-2 sm:col-span-1 font-mono-tech text-[12px] font-semibold text-[var(--accent-metallic)] tabular-nums pt-0.5">
                     {item.num}
                   </span>
                   <div className="col-span-10 sm:col-span-11 min-w-0">
@@ -102,14 +106,13 @@ export function AboutPlatformSection() {
             </div>
           </div>
 
-          {/* Right 6 Columns: Swiss Metric Benchmark Specification Ledger */}
-          <div className="lg:col-span-6 min-w-0 lg:pt-8">
-            <div
-              style={{ boxShadow: 'var(--shadow-panel)' }}
-              className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
-            >
-              <div className="px-5 py-3.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 bg-[var(--bg-subtle)]">
-                <span className="font-mono-tech text-[11px] tracking-[0.14em] uppercase text-[var(--text-secondary)]">
+          {/* Right 6 Columns: 1:1 Automotive CAD Blueprint + Metric Engineering Ledger */}
+          <div className="lg:col-span-6 min-w-0 lg:pt-4">
+            <div className="tad-mineral-panel tad-specular-top rounded-[14px] overflow-hidden">
+              <AutomotiveBlueprintSvg />
+
+              <div className="px-5 py-3 border-b border-[var(--border-default)] flex items-center justify-between gap-3 bg-[var(--bg-surface)]">
+                <span className="font-mono-tech text-[11px] tracking-[0.14em] uppercase text-[var(--accent-metallic)]">
                   {isEn ? 'Metric Engineering Baseline' : '平台物理與工程基準表'}
                 </span>
                 <span className="font-mono-tech text-[10.5px] text-[var(--status-safe)] tabular-nums">
@@ -117,11 +120,11 @@ export function AboutPlatformSection() {
                 </span>
               </div>
 
-              <div className="divide-y divide-[var(--border-hairline)]">
+              <div className="divide-y divide-[var(--border-subtle)]">
                 {ledgerRows.map((row) => (
                   <div
                     key={row.label}
-                    className="px-5 py-4 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5 sm:gap-4"
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-1.5 sm:gap-4"
                   >
                     <div className="min-w-0">
                       <div className="text-[13px] font-medium text-[var(--text-primary)]">
@@ -131,7 +134,7 @@ export function AboutPlatformSection() {
                         {row.note}
                       </div>
                     </div>
-                    <div className="font-mono-tech text-[15px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap shrink-0">
+                    <div className="font-mono-tech text-[14.5px] font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap shrink-0">
                       {row.value}
                       {row.unit && (
                         <span className="text-[11px] font-normal text-[var(--text-muted)] ml-1">

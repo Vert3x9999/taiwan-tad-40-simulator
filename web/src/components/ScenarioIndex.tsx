@@ -286,7 +286,7 @@ export function ScenarioIndex({
         {/* Section Header + Keyword Search */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-[var(--border-hairline)]">
           <div>
-            <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--accent-primary)] uppercase">
+            <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--accent-metallic)] uppercase">
               {t('indexEyebrow')}
             </div>
             <h2 className="font-display text-[clamp(1.5rem,2.6vw,2.2rem)] text-[var(--text-primary)] mt-2">

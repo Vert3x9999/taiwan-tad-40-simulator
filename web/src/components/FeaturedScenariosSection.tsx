@@ -109,9 +109,9 @@ export function FeaturedScenariosSection({
     >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--border-hairline)]">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--border-default)]">
           <div className="max-w-[58ch]">
-            <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-primary)]">
+            <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
               {isEn ? '02 // Scenario Explorer' : '02 // 精選代表情境'}
             </div>
             <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] text-[var(--text-primary)] mt-3 leading-[1.22]">
@@ -159,13 +159,10 @@ export function FeaturedScenariosSection({
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left 7 Columns: Live 1:1 Spotlight Preview */}
           <div className="lg:col-span-7 min-w-0">
-            <div
-              style={{ boxShadow: 'var(--shadow-panel)' }}
-              className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
-            >
-              <div className="px-5 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-subtle)]">
+            <div className="tad-mineral-panel tad-specular-top rounded-[14px] overflow-hidden">
+              <div className="px-5 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface-secondary)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-primary)] tabular-nums">
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-functional)] tabular-nums">
                     {activePick.code}
                   </span>
                   <span className="text-[12px] text-[var(--text-secondary)]">
@@ -192,7 +189,7 @@ export function FeaturedScenariosSection({
                   }
                 }}
                 aria-label={`${activePick.code} ${activeTitle}`}
-                className="relative aspect-[16/10] w-full cursor-pointer border-b border-[var(--border-hairline)]"
+                className="relative aspect-[16/10] w-full cursor-pointer border-b border-[var(--border-default)]"
               >
                 <ScenarioPreviewCanvas
                   theme={theme}
@@ -215,7 +212,7 @@ export function FeaturedScenariosSection({
                   type="button"
                   data-testid={`featured-launch-${activePick.code}`}
                   onClick={() => onSelectScenario(activePick.code)}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] text-[13px] font-semibold hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] text-[13px] font-semibold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>{isEn ? 'Launch 3D' : '進入 3D 模擬'}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -225,7 +222,7 @@ export function FeaturedScenariosSection({
           </div>
 
           {/* Right 5 Columns: Crisp 6-Item Editorial Index */}
-          <div className="lg:col-span-5 min-w-0 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
+          <div className="lg:col-span-5 min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-default)]">
             {curatedEntries.map((item) => {
               const isSelected = item.code === activePick.code;
               const title = item.meta
@@ -235,7 +232,9 @@ export function FeaturedScenariosSection({
                 <div
                   key={item.code}
                   className={`py-3.5 px-3 -mx-3 rounded-[10px] transition-colors duration-200 flex items-start justify-between gap-3 ${
-                    isSelected ? 'bg-[var(--bg-surface)]' : 'hover:bg-[var(--bg-subtle)]'
+                    isSelected
+                      ? 'bg-[var(--bg-surface)] border-l-2 border-l-[var(--accent-functional)]'
+                      : 'hover:bg-[var(--bg-subtle)]'
                   }`}
                 >
                   <button
