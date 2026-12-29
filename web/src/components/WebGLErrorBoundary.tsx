@@ -85,22 +85,25 @@ export function WebGLErrorBoundary({ children, onRetry }: WebGLErrorBoundaryProp
       <div
         data-testid="webgl-fallback"
         role="alert"
-        className="flex h-full w-full flex-col items-center justify-center bg-[var(--bg)] px-6 text-center"
+        className="flex h-full w-full flex-col items-center justify-center bg-[var(--bg-canvas)] px-6 text-center"
       >
-        <div className="max-w-md border border-[var(--border-strong)] bg-[var(--surface)] p-6">
-          <div className="font-mono-tech text-[10px] tracking-[0.16em] uppercase text-[var(--alert)]">
+        <div
+          style={{ boxShadow: 'var(--shadow-panel)' }}
+          className="max-w-md rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] p-6"
+        >
+          <div className="font-mono-tech text-[10px] tracking-[0.16em] uppercase text-[var(--status-danger)]">
             {t('webglEyebrow')}
           </div>
-          <h3 className="mt-2 font-display text-[18px] text-[var(--text)]">
+          <h3 className="mt-2 font-display text-[18px] text-[var(--text-primary)]">
             {t('webglTitle')}
           </h3>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--text-muted)]">
+          <p className="mt-2 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
             {kind === 'context' ? t('webglContextLost') : t('webglRenderError')}
           </p>
           <button
             type="button"
             onClick={retryFn}
-            className="mt-5 font-mono-tech text-[11px] text-[var(--text)] pb-0.5 border-b border-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
+            className="mt-5 px-4 py-2 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] font-mono-tech text-[11px] font-semibold hover:brightness-110 transition-all cursor-pointer"
           >
             {t('webglRetry')}
           </button>

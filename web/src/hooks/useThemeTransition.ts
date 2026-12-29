@@ -27,11 +27,19 @@ function getInitialTheme(): ThemeMode {
   return 'dark';
 }
 
+function applyTheme(next: ThemeMode) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-theme', next);
+  root.classList.remove('dark', 'light');
+  root.classList.add(next);
+}
+
 export function useThemeTransition() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    applyTheme(theme);
     try {
       localStorage.setItem('tad-theme', theme);
     } catch {
@@ -51,7 +59,7 @@ export function useThemeTransition() {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       if (!startTransition || prefersReducedMotion) {
-        document.documentElement.setAttribute('data-theme', next);
+        applyTheme(next);
         setTheme(next);
         return;
       }
@@ -72,7 +80,7 @@ export function useThemeTransition() {
       try {
         const transition = startTransition(() => {
           flushSync(() => {
-            document.documentElement.setAttribute('data-theme', next);
+            applyTheme(next);
             setTheme(next);
           });
         });
@@ -97,7 +105,7 @@ export function useThemeTransition() {
             // fallback already applied
           });
       } catch {
-        document.documentElement.setAttribute('data-theme', next);
+        applyTheme(next);
         setTheme(next);
       }
     },

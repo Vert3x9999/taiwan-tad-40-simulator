@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="dark">
+<html lang="zh-Hant" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -37,11 +37,10 @@
       (function () {
         try {
           var saved = localStorage.getItem('tad-theme');
-          if (saved === 'light' || saved === 'dark') {
-            document.documentElement.setAttribute('data-theme', saved);
-          } else {
-            document.documentElement.setAttribute('data-theme', 'dark');
-          }
+          var t = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.classList.remove('dark', 'light');
+          document.documentElement.classList.add(t);
           var savedLocale = localStorage.getItem('tad-locale');
           if (savedLocale === 'en') {
             document.documentElement.lang = 'en';
@@ -50,6 +49,8 @@
           }
         } catch (e) {
           document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
         }
       })();
     </script>

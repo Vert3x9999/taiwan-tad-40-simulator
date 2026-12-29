@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import type { RoadGeometry, ScenarioMeta, ThemeMode, TwSignalItem } from '../types/tad';
+import type {
+  RoadGeometry,
+  ScenarioMeta,
+  SignalAxis,
+  ThemeMode,
+  TwSignalItem,
+} from '../types/tad';
 import { useSimStore } from '../store/simStore';
 import { physToThree } from './coords';
+import {
+  resolvePrimaryAxisWorld,
+  resolveSignalPhase,
+} from './signalPhaseController';
 
 export interface TaiwanSignalsRigProps {
   roadGeometry: RoadGeometry;
@@ -380,11 +390,12 @@ function FlashingYellowRedSignal({
     const t = useSimStore.getState().liveFrame?.t ?? 0;
     const on = Math.sin(((t + phaseOff) / Math.max(0.2, cycleS)) * Math.PI * 2) > 0;
 
+    const onBoost = theme === 'light' ? 2.55 : 2.3;
     if (majorMatRef.current) {
-      majorMatRef.current.emissiveIntensity = on ? 2.3 : 0.14;
+      majorMatRef.current.emissiveIntensity = on ? onBoost : 0.14;
     }
     if (minorMatRef.current) {
-      minorMatRef.current.emissiveIntensity = !on ? 2.4 : 0.14;
+      minorMatRef.current.emissiveIntensity = !on ? onBoost + 0.08 : 0.14;
     }
   });
 
@@ -718,6 +729,8 @@ export interface CantileverSignalSpec {
   armDirZ: 1 | -1;
   armLength: number;
   aspectCount: 3 | 4 | 5;
+  /** Authoritative axis role driven by SignalPhaseController ('primary' vs 'cross'). */
+  axis: SignalAxis;
   phaseOffsetS: number;
   roadNameZh: string;
   roadNameEn: string;
@@ -726,9 +739,13 @@ export interface CantileverSignalSpec {
 
 export function StandardTaiwanCantileverSignal({
   spec,
+  roadGeometry,
+  scenario,
   theme,
 }: {
   spec: CantileverSignalSpec;
+  roadGeometry: RoadGeometry;
+  scenario?: ScenarioMeta | null;
   theme: ThemeMode;
 }) {
   const redRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -771,28 +788,32 @@ export function StandardTaiwanCantileverSignal({
   }, [spec.aspectCount]);
 
   useFrame(() => {
-    const t = useSimStore.getState().liveFrame?.t ?? 0;
-    const cycle = 16.0;
-    const phase = ((t + spec.phaseOffsetS) % cycle + cycle) % cycle;
+    const store = useSimStore.getState();
+    const t = store.liveFrame?.t ?? 0;
+    const liveSig = store.liveSignalPhase;
+    // Read single authoritative SignalPhaseController output (100% synced with NPCs & HUD)
+    const snap =
+      liveSig && liveSig.active && Math.abs(liveSig.simTime - t) < 0.05
+        ? liveSig
+        : resolveSignalPhase(t, scenario, roadGeometry);
 
-    // Taiwan standard phase:
-    //   0.0–4.0s : Green + Protected Left Arrow (on 4/5-aspect)
-    //   4.0–9.0s : Full Green (Through + Right)
-    //   9.0–11.0s: Yellow
-    //  11.0–16.0s: Red
-    const isRed = phase >= 11.0;
-    const isYellow = phase >= 9.0 && phase < 11.0;
-    const isGreen = phase < 9.0;
-    const isLeftArrow = phase < 4.8;
+    const aspect = spec.axis === 'primary' ? snap.primary : snap.cross;
+    const isRed = aspect === 'RED';
+    const isYellow = aspect === 'YELLOW';
+    const isGreen = aspect === 'GREEN';
+    const isLeftArrow =
+      isGreen &&
+      (spec.axis === 'primary' ? snap.primaryLeftArrow : snap.crossLeftArrow);
 
-    if (redRef.current) redRef.current.emissiveIntensity = isRed ? 2.45 : 0.06;
-    if (yellowRef.current) yellowRef.current.emissiveIntensity = isYellow ? 2.35 : 0.06;
-    if (greenRef.current) greenRef.current.emissiveIntensity = isGreen ? 2.35 : 0.06;
+    const isLightTheme = theme === 'light';
+    if (redRef.current) redRef.current.emissiveIntensity = isRed ? (isLightTheme ? 2.65 : 2.4) : 0.06;
+    if (yellowRef.current) yellowRef.current.emissiveIntensity = isYellow ? (isLightTheme ? 2.55 : 2.3) : 0.06;
+    if (greenRef.current) greenRef.current.emissiveIntensity = isGreen ? (isLightTheme ? 2.55 : 2.3) : 0.06;
     if (leftArrowRef.current) {
-      leftArrowRef.current.emissiveIntensity = isLeftArrow ? 2.35 : 0.05;
+      leftArrowRef.current.emissiveIntensity = isLeftArrow ? (isLightTheme ? 2.5 : 2.3) : 0.05;
     }
     if (rightArrowRef.current) {
-      rightArrowRef.current.emissiveIntensity = isGreen ? 2.25 : 0.05;
+      rightArrowRef.current.emissiveIntensity = isGreen ? (isLightTheme ? 2.45 : 2.25) : 0.05;
     }
   });
 
@@ -1073,6 +1094,9 @@ function buildStandardCantileverSignals(
   const hasTwoStage = marks.some((m) => m.kind === 'two_stage_turn_box');
   const hasOffsetLeft = marks.some((m) => m.kind === 'offset_left_turn');
   const isWideArterial = (roadGeometry.lanes?.length ?? 0) >= 4 || spanY >= 16;
+  const primaryWorld = resolvePrimaryAxisWorld(scenario, roadGeometry);
+  const ewAxis: SignalAxis = primaryWorld === 'ew' ? 'primary' : 'cross';
+  const nsAxis: SignalAxis = primaryWorld === 'ns' ? 'primary' : 'cross';
 
   // Multi-leg wide intersections (S01 standard 4-way, S10 6-way Zuoying, S12 5-way Neihu, S11 66° skewed)
   if (spanY >= 36 && cws.length >= 2) {
@@ -1100,6 +1124,7 @@ function buildStandardCantileverSignals(
         armDirZ: 1, // +Z in Three = South (-Y) reaching across eastbound/westbound lanes
         armLength: Math.min(6.4, halfW * 0.92),
         aspectCount: majorAspects,
+        axis: ewAxis,
         phaseOffsetS: 0,
         roadNameZh: majorRoadZh,
         roadNameEn: majorRoadEn,
@@ -1114,6 +1139,7 @@ function buildStandardCantileverSignals(
         armDirZ: 1,
         armLength: Math.min(6.4, halfW * 0.92),
         aspectCount: majorAspects,
+        axis: ewAxis,
         phaseOffsetS: 0,
         roadNameZh: majorRoadZh,
         roadNameEn: majorRoadEn,
@@ -1133,7 +1159,8 @@ function buildStandardCantileverSignals(
         armDirZ: -1, // reaches West (-X) over northbound lane
         armLength: Math.min(6.0, southHalfW * 0.9),
         aspectCount: code === 'S01' ? 4 : 3,
-        phaseOffsetS: 8.5, // Orthogonal phase (Red while EW is Green)
+        axis: nsAxis,
+        phaseOffsetS: 0,
         roadNameZh: crossRoadZh,
         roadNameEn: crossRoadEn,
         includeTwoStageSign: false,
@@ -1151,7 +1178,8 @@ function buildStandardCantileverSignals(
         armDirZ: -1,
         armLength: Math.min(6.0, northHalfW * 0.9),
         aspectCount: code === 'S01' ? 4 : 3,
-        phaseOffsetS: 8.5,
+        axis: nsAxis,
+        phaseOffsetS: 0,
         roadNameZh: crossRoadZh,
         roadNameEn: crossRoadEn,
         includeTwoStageSign: false,
@@ -1205,6 +1233,7 @@ function buildStandardCantileverSignals(
       armDirZ: -1, // reaches North (+Y -> -Z) over eastbound lanes
       armLength: corridorArmLen,
       aspectCount: aspects,
+      axis: ewAxis,
       phaseOffsetS: 0,
       roadNameZh: roadZh,
       roadNameEn: roadEn,
@@ -1218,6 +1247,7 @@ function buildStandardCantileverSignals(
       armDirZ: -1, // reaches South (-Y) over westbound lanes
       armLength: corridorArmLen,
       aspectCount: aspects,
+      axis: ewAxis,
       phaseOffsetS: 0,
       roadNameZh: roadZh,
       roadNameEn: roadEn,
@@ -1257,7 +1287,13 @@ export function TaiwanSignalsRig({
   return (
     <group name="taiwan-signals-rig-root">
       {cantileverSignals.map((spec) => (
-        <StandardTaiwanCantileverSignal key={spec.id} spec={spec} theme={theme} />
+        <StandardTaiwanCantileverSignal
+          key={spec.id}
+          spec={spec}
+          roadGeometry={roadGeometry}
+          scenario={scenario}
+          theme={theme}
+        />
       ))}
 
       {signals.map((item, idx) => {

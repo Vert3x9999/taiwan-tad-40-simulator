@@ -302,14 +302,21 @@ export function ScenarioIndex({
                     }
                     setHoveredCode(null);
                   }}
-                  className={`pb-1.5 border-b transition-colors cursor-pointer ${
+                  className={`relative pb-1.5 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer ${
                     isActive
-                      ? 'text-[var(--text)] border-[var(--text)]'
-                      : 'text-[var(--text-muted)] border-transparent hover:text-[var(--text)]'
+                      ? 'text-[var(--text-primary)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <span>{t(f.labelKey)}</span>
                   <span className="ml-1.5 opacity-60 tabular-nums">{count}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="index-filter-underline"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[var(--accent)]"
+                    />
+                  )}
                 </button>
               );
             })}
@@ -319,7 +326,7 @@ export function ScenarioIndex({
         {/* Highway Dynamic Sub-Category Filter Bar (出口排隊回堵 / 事故封道變道 / 走走停停波浪 / 匝道儀控匯流) */}
         <div
           data-testid="highway-subcategory-bar"
-          className="flex flex-wrap items-center gap-2 pt-3 pb-4 border-b border-[var(--border)] font-mono-tech text-[10.5px]"
+          className="flex flex-wrap items-center gap-2 pt-3 pb-4 border-b border-[var(--border-hairline)] font-mono-tech text-[10.5px]"
         >
           <span className="text-[var(--text-muted)] tracking-[0.12em] uppercase mr-1 shrink-0">
             {t('hwSubLabel')} //
@@ -332,13 +339,20 @@ export function ScenarioIndex({
               setHwSubFilter(null);
               setHoveredCode(null);
             }}
-            className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+            className={`relative px-2.5 py-1 rounded-[8px] transition-colors duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
               hwSubFilter === null
-                ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
+                ? 'text-[var(--accent)] font-semibold'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            {t('hwSubAll')}
+            {hwSubFilter === null && (
+              <motion.span
+                layoutId="index-hw-sub-pill"
+                transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+                className="pointer-events-none absolute inset-0 rounded-[8px] bg-[var(--accent-soft)]"
+              />
+            )}
+            <span className="relative z-10">{t('hwSubAll')}</span>
           </button>
           {HIGHWAY_SUB_FILTERS.map((sub) => {
             const active = hwSubFilter === sub.id;
@@ -355,14 +369,21 @@ export function ScenarioIndex({
                   if (next) setFilter('bridge_freeway');
                   setHoveredCode(null);
                 }}
-                className={`px-2.5 py-1 rounded-lg transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                className={`relative px-2.5 py-1 rounded-[8px] transition-colors duration-200 active:scale-[0.98] cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)]'
+                    ? 'text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
                 }`}
               >
-                <span>{t(sub.labelKey)}</span>
-                <span className="ml-1 opacity-60 tabular-nums">{subCount}</span>
+                {active && (
+                  <motion.span
+                    layoutId="index-hw-sub-pill"
+                    transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+                    className="pointer-events-none absolute inset-0 rounded-[8px] bg-[var(--accent-soft)]"
+                  />
+                )}
+                <span className="relative z-10">{t(sub.labelKey)}</span>
+                <span className="relative z-10 ml-1 opacity-60 tabular-nums">{subCount}</span>
               </button>
             );
           })}
@@ -404,7 +425,7 @@ export function ScenarioIndex({
                     damping: 32,
                     mass: 0.7,
                   }}
-                  className="w-full min-w-0 py-3.5 pr-2 border-b border-[var(--border)] flex items-start sm:items-center gap-3 text-left cursor-pointer group focus:outline-none"
+                  className="w-full min-w-0 py-3 px-2 -mx-2 rounded-[8px] border-b border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] flex items-start sm:items-center gap-3 text-left cursor-pointer group focus:outline-none transition-colors duration-150"
                 >
                   <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-6 shrink-0 tabular-nums pt-0.5 sm:pt-0">
                     {numLabel}
@@ -412,20 +433,20 @@ export function ScenarioIndex({
 
                   <span
                     className={`font-mono-tech text-[11px] w-9 shrink-0 tabular-nums pt-0.5 sm:pt-0 ${
-                      isSelected ? 'text-[var(--ehmi)]' : 'text-[var(--text-muted)]'
+                      isSelected ? 'text-[var(--accent)] font-semibold' : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     {sc.code}
                   </span>
 
-                  <span className="min-w-0 flex-1 text-[14.5px] lg:text-[15.5px] font-normal text-[var(--text)] leading-[1.45] break-words pr-1">
+                  <span className="min-w-0 flex-1 text-[14.5px] lg:text-[15px] font-normal text-[var(--text-primary)] leading-[1.45] break-words pr-1">
                     {rowName}
                   </span>
 
                   {hwBadgeKey && (
                     <span
                       data-testid="highway-sub-badge"
-                      className="hidden md:inline-block font-mono-tech text-[10px] px-1.5 py-0.5 border border-[var(--border-strong)] text-[var(--ehmi)] shrink-0 whitespace-nowrap"
+                      className="hidden md:inline-block font-mono-tech text-[10px] px-2 py-0.5 rounded-[6px] bg-[var(--bg-elevated)] text-[var(--status-warn)] shrink-0 whitespace-nowrap"
                     >
                       {t(hwBadgeKey)}
                     </span>
@@ -438,7 +459,7 @@ export function ScenarioIndex({
                   <span
                     className={`font-mono-tech text-[13px] w-4 text-right shrink-0 transition-opacity duration-150 ${
                       isHovered || isSelected
-                        ? 'opacity-100 text-[var(--text)]'
+                        ? 'opacity-100 text-[var(--accent)]'
                         : 'opacity-0'
                     }`}
                   >
@@ -453,19 +474,20 @@ export function ScenarioIndex({
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20">
             {activePreview ? (
               <div
-                className="border border-[var(--border)] bg-[var(--surface)]"
+                style={{ boxShadow: 'var(--shadow-panel)' }}
+                className="rounded-[14px] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-solid)] overflow-hidden transition-colors duration-200"
                 data-testid="scenario-preview-panel"
               >
                 {/* Top Metadata Hairline */}
-                <div className="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
-                  <span className="text-[var(--text)] truncate">
+                <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
+                  <span className="text-[var(--text-primary)] truncate tabular-nums">
                     {activePreview.code} // {previewHeaderMeta}
                   </span>
                   <span
                     className={`shrink-0 ${
                       activePreview.is_official_scope
-                        ? 'text-[var(--text-muted)]'
-                        : 'text-[var(--ehmi)]'
+                        ? 'text-[var(--text-secondary)]'
+                        : 'text-[var(--status-warn)]'
                     }`}
                   >
                     {scopeBadgeLabel}
@@ -473,7 +495,7 @@ export function ScenarioIndex({
                 </div>
 
                 {/* High-DPI 2D Schematic Canvas */}
-                <div className="relative aspect-[16/10] w-full border-b border-[var(--border)] bg-[var(--bg)] overflow-hidden">
+                <div className="relative aspect-[16/10] w-full border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
                   <ScenarioPreviewCanvas
                     theme={theme}
                     scenario={activePreview}
@@ -484,24 +506,29 @@ export function ScenarioIndex({
                 {/* Metric Specs & Citation */}
                 <div className="p-4 space-y-3">
                   <div>
-                    <h3 className="text-[16px] font-semibold text-[var(--text)] leading-snug">
+                    <h3 className="text-[16px] font-semibold text-[var(--text-primary)] leading-snug">
                       {previewTitle}
                     </h3>
-                    <p className="mt-1.5 text-[12.5px] text-[var(--text-muted)] leading-relaxed font-normal line-clamp-2">
+                    <p className="mt-1.5 text-[12.5px] text-[var(--text-secondary)] leading-relaxed font-normal line-clamp-2">
                       {previewDesc}
                     </p>
                   </div>
 
                   {/* Exact Metric Road Spec Row */}
-                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[var(--border)] font-mono-tech">
+                  <div className="grid grid-cols-3 gap-3 pt-3 border-t border-[var(--border-hairline)] font-mono-tech">
                     <div>
                       <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                         {t('specClearWidth')}
                       </div>
-                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
-                        {typeof clearWidth === 'number'
-                          ? `${clearWidth.toFixed(2)} m`
-                          : '—'}
+                      <div className="text-[12.5px] text-[var(--text-primary)] mt-0.5 tabular-nums">
+                        {typeof clearWidth === 'number' ? (
+                          <>
+                            {clearWidth.toFixed(2)}
+                            <span className="text-[var(--text-muted)] text-[10.5px] ml-0.5 font-normal">m</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </div>
                     </div>
 
@@ -511,12 +538,23 @@ export function ScenarioIndex({
                           ? t('specAxisAngle')
                           : t('specLaneWidth')}
                       </div>
-                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums">
-                        {typeof angleDeg === 'number'
-                          ? `${angleDeg.toFixed(1)}°`
-                          : typeof laneWidth === 'number'
-                          ? `${laneWidth.toFixed(2)} m`
-                          : '3.25 m'}
+                      <div className="text-[12.5px] text-[var(--text-primary)] mt-0.5 tabular-nums">
+                        {typeof angleDeg === 'number' ? (
+                          <>
+                            {angleDeg.toFixed(1)}
+                            <span className="text-[var(--text-muted)] text-[10.5px] ml-0.5 font-normal">°</span>
+                          </>
+                        ) : typeof laneWidth === 'number' ? (
+                          <>
+                            {laneWidth.toFixed(2)}
+                            <span className="text-[var(--text-muted)] text-[10.5px] ml-0.5 font-normal">m</span>
+                          </>
+                        ) : (
+                          <>
+                            3.25
+                            <span className="text-[var(--text-muted)] text-[10.5px] ml-0.5 font-normal">m</span>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -524,16 +562,21 @@ export function ScenarioIndex({
                       <div className="text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                         {typeof offsetM === 'number' ? t('specOffset') : t('specClass')}
                       </div>
-                      <div className="text-[12px] text-[var(--text)] mt-0.5 tabular-nums truncate">
-                        {typeof offsetM === 'number'
-                          ? `${offsetM.toFixed(2)} m`
-                          : previewRoadClass}
+                      <div className="text-[12.5px] text-[var(--text-primary)] mt-0.5 tabular-nums truncate">
+                        {typeof offsetM === 'number' ? (
+                          <>
+                            {offsetM.toFixed(2)}
+                            <span className="text-[var(--text-muted)] text-[10.5px] ml-0.5 font-normal">m</span>
+                          </>
+                        ) : (
+                          previewRoadClass
+                        )}
                       </div>
                     </div>
                   </div>
 
                   {/* Verified Source Citation */}
-                  <div className="pt-3 border-t border-[var(--border)] flex flex-col gap-2">
+                  <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono-tech text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
                         {t('verifiedSource')}
@@ -541,7 +584,7 @@ export function ScenarioIndex({
                       <button
                         type="button"
                         onClick={() => onSelectScenario(activePreview.code)}
-                        className="font-mono-tech text-[11px] text-[var(--text)] hover:opacity-70 transition-opacity cursor-pointer"
+                        className="font-mono-tech text-[11px] text-[var(--accent)] hover:brightness-110 transition-all cursor-pointer"
                       >
                         {t('openScenarioPrefix')}
                         {activePreview.code}
@@ -552,7 +595,7 @@ export function ScenarioIndex({
                       href={activePreview.source_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[11.5px] text-[var(--text)] hover:opacity-70 transition-opacity leading-snug underline decoration-[var(--border-strong)] underline-offset-4 truncate"
+                      className="text-[11.5px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors leading-snug underline decoration-[var(--border-strong)] underline-offset-4 truncate"
                       title={previewSourceTitle}
                     >
                       {previewSourceTitle} ↗
@@ -561,7 +604,7 @@ export function ScenarioIndex({
                 </div>
               </div>
             ) : (
-              <div className="border border-[var(--border)] bg-[var(--surface)] p-8 font-mono-tech text-[12px] text-[var(--text-muted)]">
+              <div className="rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] p-8 font-mono-tech text-[12px] text-[var(--text-secondary)]">
                 {t('loadingCatalog')}
               </div>
             )}

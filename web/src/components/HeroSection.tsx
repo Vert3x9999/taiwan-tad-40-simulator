@@ -58,7 +58,6 @@ export function HeroSection({
 }: HeroSectionProps) {
   const { t, locale } = useT();
   const isEn = locale === 'en';
-  const isLight = theme === 'light';
   const [previewCode, setPreviewCode] = useState<string>('S01');
 
   const activeTab =
@@ -82,7 +81,7 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="relative min-h-[680px] lg:min-h-[min(860px,100dvh)] flex items-center pt-20 pb-14 lg:pt-24 lg:pb-16 overflow-hidden border-b border-[var(--border)]"
+      className="relative min-h-[600px] lg:min-h-[min(760px,92dvh)] flex items-center pt-20 pb-12 lg:pt-24 lg:pb-14 overflow-hidden border-b border-[var(--border-hairline)]"
     >
       {/* Subtle topographic contour backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
@@ -95,8 +94,8 @@ export function HeroSection({
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(9,10,13,0.95) 0%, rgba(9,10,13,0.65) 56%, rgba(9,10,13,0.18) 100%)'
-              : 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(248,249,251,0.97) 0%, rgba(248,249,251,0.72) 56%, rgba(248,249,251,0.22) 100%)',
+              ? 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(18,21,27,0.95) 0%, rgba(18,21,27,0.68) 56%, rgba(18,21,27,0.18) 100%)'
+              : 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(236,238,242,0.96) 0%, rgba(236,238,242,0.72) 56%, rgba(236,238,242,0.20) 100%)',
         }}
       />
 
@@ -114,13 +113,13 @@ export function HeroSection({
               {t('heroBadgeMinimal')}
             </p>
 
-            <h1 className="font-display font-bold text-[clamp(2.2rem,3.8vw,3.45rem)] text-[var(--text)] tracking-[-0.03em] leading-[1.16]">
+            <h1 className="font-display font-bold text-[clamp(2.2rem,3.8vw,3.35rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.16]">
               {t('heroTitleLine1Prefix')}
               <br />
               {t('heroTitleLine2')}
             </h1>
 
-            <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-muted)] max-w-[38ch] leading-[1.75] font-normal">
+            <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-secondary)] max-w-[38ch] leading-[1.75] font-normal">
               {t('heroBodyConcise')}
             </p>
 
@@ -128,7 +127,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onJumpStage}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[var(--text)] text-[var(--bg)] text-[14px] font-semibold tracking-tight hover:opacity-90 active:translate-y-[1px] transition-all duration-150 cursor-pointer"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] text-[14px] font-semibold tracking-tight hover:brightness-110 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
                 <span>{t('heroPrimaryCta')}</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
@@ -137,7 +136,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onJumpIndex}
-                className="inline-flex items-center gap-1.5 h-11 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text)] transition-colors duration-150 cursor-pointer tabular-nums"
+                className="inline-flex items-center gap-1.5 h-11 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer tabular-nums"
               >
                 <span>
                   {t('heroSecondaryCtaPrefix')}
@@ -148,7 +147,7 @@ export function HeroSection({
               </button>
             </div>
 
-            <p className="mt-8 pt-6 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] leading-relaxed max-w-[40ch] tabular-nums">
+            <p className="mt-8 pt-6 border-t border-[var(--border-hairline)] text-[12.5px] text-[var(--text-secondary)] leading-relaxed max-w-[40ch] tabular-nums">
               {t('heroFootnoteClean')}
             </p>
           </motion.div>
@@ -162,25 +161,23 @@ export function HeroSection({
           >
             <div
               data-testid="hero-architecture-card"
-              className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden ${
-                isLight
-                  ? 'shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)]'
-                  : 'shadow-[0_28px_70px_-20px_rgba(0,0,0,0.65)]'
-              }`}
+              style={{ boxShadow: 'var(--shadow-panel)' }}
+              className="rounded-2xl border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-solid)] overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               {/* Slim Viewport Header */}
-              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border)] flex items-center justify-between gap-3">
+              <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
-                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent)] shrink-0">
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent)] shrink-0 tabular-nums">
                     {previewCode}
                   </span>
-                  <span className="text-[13px] font-medium text-[var(--text)] truncate">
+                  <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
                     {activeTitle}
                   </span>
                   {typeof clearWidth === 'number' && (
-                    <span className="hidden sm:inline font-mono-tech text-[11.5px] text-[var(--text-muted)] shrink-0">
-                      · {clearWidth.toFixed(2)} m
+                    <span className="hidden sm:inline font-mono-tech text-[11.5px] text-[var(--text-secondary)] shrink-0 tabular-nums">
+                      · {clearWidth.toFixed(2)}
+                      <span className="text-[var(--text-muted)] ml-0.5 font-normal">m</span>
                     </span>
                   )}
                 </div>
@@ -188,7 +185,7 @@ export function HeroSection({
                 <button
                   type="button"
                   onClick={() => onSelectScenario(previewCode)}
-                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>{t('heroLiveLaunch')}</span>
                   <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -207,21 +204,20 @@ export function HeroSection({
                   }
                 }}
                 aria-label={`${previewCode} ${activeTitle}`}
-                className="relative h-[280px] sm:h-[340px] lg:h-[380px] w-full cursor-pointer group"
+                className="relative h-[268px] sm:h-[328px] lg:h-[364px] w-full cursor-pointer group"
               >
                 <ScenarioPreviewCanvas
                   theme={theme}
                   scenario={activeScenario}
                   roadGeometry={activeGeometry}
                 />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
               </div>
 
               {/* Interactive 4-Scenario Live Switcher Strip */}
               <div
                 role="tablist"
                 aria-label={t('heroLiveTabsAria')}
-                className="grid grid-cols-2 sm:grid-cols-4 border-t border-[var(--border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]"
+                className="grid grid-cols-2 sm:grid-cols-4 border-t border-[var(--border-hairline)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)]"
               >
                 {FEATURED_TABS.map((tab) => {
                   const selected = tab.code === previewCode;
@@ -232,24 +228,29 @@ export function HeroSection({
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setPreviewCode(tab.code)}
-                      className={`px-3.5 py-3 text-left transition-colors duration-150 cursor-pointer min-w-0 ${
-                        selected
-                          ? 'bg-[var(--accent-soft)]'
-                          : 'hover:bg-[var(--border)]/60'
+                      className={`relative px-3.5 py-3 text-left transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer min-w-0 ${
+                        selected ? '' : 'hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
+                      {selected && (
+                        <motion.span
+                          layoutId="hero-tab-indicator"
+                          transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
+                          className="pointer-events-none absolute inset-0 bg-[var(--accent-soft)] border-t-2 border-t-[var(--accent)]"
+                        />
+                      )}
                       <div
-                        className={`font-mono-tech text-[11px] font-semibold ${
+                        className={`relative z-10 font-mono-tech text-[11px] font-semibold tabular-nums ${
                           selected ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                         }`}
                       >
                         {tab.code}
                       </div>
                       <div
-                        className={`text-[12.5px] mt-0.5 truncate ${
+                        className={`relative z-10 text-[12.5px] mt-0.5 truncate ${
                           selected
-                            ? 'text-[var(--text)] font-semibold'
-                            : 'text-[var(--text-muted)] font-medium'
+                            ? 'text-[var(--text-primary)] font-semibold'
+                            : 'text-[var(--text-secondary)] font-medium'
                         }`}
                       >
                         {isEn ? tab.shortEn : tab.shortZh}

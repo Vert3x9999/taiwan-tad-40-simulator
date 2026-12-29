@@ -30,40 +30,40 @@ interface PreviewPalette {
 
 const PREVIEW_PALETTES: Record<ThemeMode, PreviewPalette> = {
   dark: {
-    asphalt: '#1B1E26',
-    sidewalk: '#232732',
-    curb: '#323846',
-    markingPrimary: '#E2E8F0',
-    markingSecondary: '#64748B',
+    asphalt: '#242B38',
+    sidewalk: '#2E3645',
+    curb: '#434E61',
+    markingPrimary: '#E7EBF2',
+    markingSecondary: '#697487',
     redLine: '#C4554C',
-    alert: '#E06C62',
-    ehmi: '#38BDF8',
-    textPrimary: '#F4F5F7',
-    textMuted: '#8B95A7',
+    alert: '#E05252',
+    ehmi: '#4E85F6',
+    textPrimary: '#E7EBF2',
+    textMuted: '#98A2B3',
     stallCounter: '#64594F',
     workTruckCab: '#627991',
     sedanBody: '#8E97A8',
     coneBody: '#DC6540',
     islandFill: '#24352B',
-    islandCurb: '#323846',
+    islandCurb: '#3B4558',
   },
   light: {
-    asphalt: '#D9DEE6',
-    sidewalk: '#E7EBF0',
-    curb: '#B8C0CC',
-    markingPrimary: '#334155',
+    asphalt: '#98A0AE',
+    sidewalk: '#D3D9E3',
+    curb: '#A7B0BF',
+    markingPrimary: '#F7F8FA',
     markingSecondary: '#64748B',
-    redLine: '#C84337',
-    alert: '#DC2626',
-    ehmi: '#0284C7',
-    textPrimary: '#0F172A',
-    textMuted: '#64748B',
+    redLine: '#C53A3A',
+    alert: '#C53A3A',
+    ehmi: '#2B66E3',
+    textPrimary: '#1B202A',
+    textMuted: '#535E70',
     stallCounter: '#7A6D60',
     workTruckCab: '#4B637A',
     sedanBody: '#64748B',
     coneBody: '#D15532',
     islandFill: '#9AA895',
-    islandCurb: '#B8C0CC',
+    islandCurb: '#A7B0BF',
   },
 };
 
@@ -171,7 +171,7 @@ export function ScenarioPreviewCanvas({
       ctx.scale(dpr, dpr);
 
       // Clean architectural plate background
-      ctx.fillStyle = curTheme === 'dark' ? '#0D0F14' : '#F2F4F7';
+      ctx.fillStyle = curTheme === 'dark' ? '#141821' : '#E4E7ED';
       ctx.fillRect(0, 0, w, h);
 
       if (!curGeom) {

@@ -12,6 +12,9 @@ import { getRoadElevationPhys, physToThree } from '../coords';
 import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { getSoftShadowTexture } from './VehicleModels';
+import { computeGlobalBlinkPhase } from '../vehicleLights';
+import { isRoadsideHazardStaticProp } from '../taiwanTrafficRules';
+import { useSimStore } from '../../store/simStore';
 import {
   type ModelAssetKey,
   useInstancedGlbParts,
@@ -483,9 +486,10 @@ function CrashHazardLightsInstanced({
     beaconRef.current.instanceMatrix.needsUpdate = true;
   }, [items, count, roadGeometry, dimensions]);
 
-  useFrame((state) => {
+  useFrame(() => {
     if (!matRef.current || count === 0) return;
-    const on = Math.sin(state.clock.elapsedTime * Math.PI * 3.0) > 0;
+    const simT = useSimStore.getState().liveFrame?.t ?? 0;
+    const on = computeGlobalBlinkPhase(simT);
     matRef.current.emissiveIntensity = on ? 2.6 : 0.18;
   });
 
@@ -1411,7 +1415,7 @@ export function StreetPropsInstanced({
 
     for (const prop of props) {
       const t = prop.type as string;
-      if (prop.color_variant === 'crash_hazard') {
+      if (isRoadsideHazardStaticProp(prop)) {
         g.crash_hazard_vehicles.push(prop);
       }
       switch (t) {

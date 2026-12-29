@@ -292,13 +292,13 @@ export function OpenDataSection({
                 key={dl.label}
                 href={`${DATA_BASE}${dl.file}`}
                 download
-                className="group border border-[var(--border)] hover:border-[var(--border-strong)] bg-[var(--surface)] p-4 flex flex-col justify-between transition-colors"
+                className="group rounded-[10px] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-solid)] hover:bg-[var(--bg-elevated)]/60 p-4 flex flex-col justify-between active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
               >
-                <div className="font-mono-tech text-[11px] text-[var(--text)] break-all leading-relaxed flex items-start justify-between gap-2">
+                <div className="font-mono-tech text-[11px] text-[var(--text-primary)] break-all leading-relaxed flex items-start justify-between gap-2">
                   <span>{dl.label}</span>
-                  <span className="shrink-0 opacity-60 group-hover:opacity-100">↗</span>
+                  <span className="shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors">↗</span>
                 </div>
-                <div className="font-mono-tech text-[10px] text-[var(--text-muted)] mt-3">
+                <div className="font-mono-tech text-[10px] text-[var(--text-secondary)] mt-3">
                   {t(dl.metaKey)}
                 </div>
               </a>
@@ -307,16 +307,18 @@ export function OpenDataSection({
         </div>
 
         {/* Filterable 160-Run Table */}
-        <div className="py-12 border-b border-[var(--border)]">
+        <div className="py-12 border-b border-[var(--border-hairline)]">
           <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div className="flex flex-wrap items-center gap-4 font-mono-tech text-[11px]">
               <input
+                id="opendata-table-search"
+                name="opendata-table-search"
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('tableSearchPlaceholder')}
                 aria-label={t('tableSearchAria')}
-                className="w-60 bg-transparent border-b border-[var(--border-strong)] py-1 text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--text)]"
+                className="w-60 rounded-[8px] bg-[var(--bg-elevated)] border border-[var(--border-hairline)] px-3 py-1.5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
               />
 
               <div className="flex items-center gap-2">
@@ -378,10 +380,10 @@ export function OpenDataSection({
 
           <div
             data-lenis-prevent
-            className="border border-[var(--border)] bg-[var(--surface)] max-h-[460px] overflow-auto tad-scroll"
+            className="rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] max-h-[460px] overflow-auto tad-scroll"
           >
             <table className="w-full text-left border-collapse font-mono-tech text-[11px] tabular-nums">
-              <thead className="sticky top-0 bg-[var(--bg)] border-b border-[var(--border)] text-[10px] tracking-[0.12em] text-[var(--text-muted)] uppercase">
+              <thead className="sticky top-0 bg-[var(--bg-elevated)] border-b border-[var(--border-hairline)] text-[10px] tracking-[0.12em] text-[var(--text-secondary)] uppercase">
                 <tr>
                   <th className="py-3 px-4 font-normal">{t('thCode')}</th>
                   <th className="py-3 px-4 font-normal">{t('thScenario')}</th>
@@ -398,16 +400,16 @@ export function OpenDataSection({
                   <tr
                     key={`${row.code}-${row.policy}-${row.ehmi_enabled ? '1' : '0'}`}
                     onClick={() => onInspectRun(row.code, row.policy)}
-                    className="border-b border-[var(--border)] hover:bg-[var(--border)] transition-colors cursor-pointer"
+                    className="border-b border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
                   >
-                    <td className="py-2.5 px-4 text-[var(--text)] whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-[var(--text-primary)] whitespace-nowrap">
                       {row.code}
                     </td>
-                    <td className="py-2.5 px-4 text-[var(--text)] font-sans text-[12px] max-w-[300px] truncate">
+                    <td className="py-2.5 px-4 text-[var(--text-primary)] font-sans text-[12px] max-w-[300px] truncate">
                       {pickText(locale, row.name_en, row.name, row.code)}
                     </td>
                     <td
-                      className="py-2.5 px-4 text-[var(--text-muted)] whitespace-nowrap"
+                      className="py-2.5 px-4 text-[var(--text-secondary)] whitespace-nowrap"
                       title={row.policy}
                     >
                       {formatPolicy(row.policy)}
@@ -416,21 +418,25 @@ export function OpenDataSection({
                       className="py-2.5 px-4 text-right whitespace-nowrap"
                       style={{
                         color:
-                          row.deadlock_rate >= 20 ? 'var(--alert)' : 'var(--text)',
+                          row.deadlock_rate >= 20 ? 'var(--status-danger)' : 'var(--text-primary)',
                       }}
                     >
-                      {row.deadlock_rate.toFixed(1)}%
+                      {row.deadlock_rate.toFixed(1)}
+                      <span className="text-[var(--text-muted)] text-[10px] ml-0.5">%</span>
                     </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--text)] whitespace-nowrap">
-                      {row.mean_recovery_sec.toFixed(2)}s
+                    <td className="py-2.5 px-4 text-right text-[var(--text-primary)] whitespace-nowrap">
+                      {row.mean_recovery_sec.toFixed(2)}
+                      <span className="text-[var(--text-muted)] text-[10px] ml-0.5">s</span>
                     </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--text)] whitespace-nowrap">
-                      {row.p95_wait_sec.toFixed(2)}s
+                    <td className="py-2.5 px-4 text-right text-[var(--text-primary)] whitespace-nowrap">
+                      {row.p95_wait_sec.toFixed(2)}
+                      <span className="text-[var(--text-muted)] text-[10px] ml-0.5">s</span>
                     </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--text)] whitespace-nowrap">
-                      {row.min_ttc_sec.toFixed(2)}s
+                    <td className="py-2.5 px-4 text-right text-[var(--text-primary)] whitespace-nowrap">
+                      {row.min_ttc_sec.toFixed(2)}
+                      <span className="text-[var(--text-muted)] text-[10px] ml-0.5">s</span>
                     </td>
-                    <td className="py-2.5 px-4 text-right text-[var(--text-muted)] whitespace-nowrap">
+                    <td className="py-2.5 px-4 text-right text-[var(--text-secondary)] whitespace-nowrap">
                       {row.overlap_count ?? 0} / {row.off_road_count ?? 0}
                     </td>
                   </tr>
@@ -445,13 +451,13 @@ export function OpenDataSection({
           {/* Drag-and-Drop Reconciliation */}
           <div className="lg:col-span-7">
             <div className="flex items-center justify-between mb-4">
-              <div className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-muted)] uppercase">
+              <div className="font-mono-tech text-[10px] tracking-[0.16em] text-[var(--text-secondary)] uppercase">
                 {t('reconHeading')}
               </div>
               <button
                 type="button"
                 onClick={handleLoadTemplatePreview}
-                className="font-mono-tech text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                className="font-mono-tech text-[11px] text-[var(--accent)] hover:brightness-110 transition-all cursor-pointer"
               >
                 {t('reconLoadTemplate')}
               </button>
@@ -469,25 +475,28 @@ export function OpenDataSection({
                 handleFiles(e.dataTransfer.files);
               }}
               onClick={() => fileInputRef.current?.click()}
-              className={`border border-dashed p-8 text-center cursor-pointer transition-colors ${
+              className={`rounded-[12px] border border-dashed p-8 text-center cursor-pointer transition-colors ${
                 dragActive
-                  ? 'border-[var(--text)] bg-[var(--surface)]'
-                  : 'border-[var(--border-strong)] hover:border-[var(--text)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
               }`}
             >
               <input
                 ref={fileInputRef}
+                id="opendata-evidence-csv"
+                name="opendata-evidence-csv"
+                aria-label={t('reconHeading')}
                 type="file"
                 accept=".csv,text/csv"
                 className="hidden"
                 onChange={(e) => handleFiles(e.target.files)}
               />
-              <div className="font-mono-tech text-[12px] text-[var(--text)]">
+              <div className="font-mono-tech text-[12px] text-[var(--text-primary)]">
                 {t('reconDropPromptPrefix')}
                 <span className="underline">evidence_log.csv</span>
                 {t('reconDropPromptSuffix')}
               </div>
-              <div className="font-mono-tech text-[10px] text-[var(--text-muted)] mt-2">
+              <div className="font-mono-tech text-[10px] text-[var(--text-secondary)] mt-2">
                 {t('reconDropSub')}
               </div>
             </div>
@@ -495,14 +504,14 @@ export function OpenDataSection({
             {parseErrorKey && (
               <div
                 className="mt-3 font-mono-tech text-[11px]"
-                style={{ color: 'var(--alert)' }}
+                style={{ color: 'var(--status-danger)' }}
               >
                 {t(parseErrorKey)}
               </div>
             )}
 
             {reconciliation && (
-              <div className="mt-5 border border-[var(--border)] bg-[var(--surface)] p-4 font-mono-tech text-[11px]">
+              <div className="mt-5 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] p-4 font-mono-tech text-[11px]">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
                   <span className="text-[var(--text)]">
                     {t('reconFilePrefix')}
@@ -566,7 +575,7 @@ export function OpenDataSection({
               {t('dataCardHeading')}
             </div>
 
-            <div className="border-t border-[var(--border)] pt-4 space-y-3 text-[13px] text-[var(--text-muted)] leading-relaxed font-normal">
+            <div className="border-t border-[var(--border-hairline)] pt-4 space-y-3 text-[13px] text-[var(--text-secondary)] leading-relaxed font-normal">
               <p>
                 <strong className="font-semibold text-[var(--text)]">
                   {t('dataCardEngineTitle')}

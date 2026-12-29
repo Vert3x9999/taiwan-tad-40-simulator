@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import Lenis from 'lenis';
 import { TopNav } from './components/TopNav';
 import { HeroSection } from './components/HeroSection';
@@ -308,7 +309,8 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopNav
         theme={theme}
         onToggleTheme={toggleTheme}
@@ -386,7 +388,8 @@ export function App() {
         onExecuteUiAction={handleExecuteAiUiAction}
         onScrollToSection={(selector) => scrollToSelector(selector)}
       />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }
 

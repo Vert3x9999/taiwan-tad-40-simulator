@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
+import { OrbitControls, PerspectiveCamera, useProgress } from '@react-three/drei';
 import { damp, damp3 } from 'maath/easing';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type {
@@ -45,6 +45,7 @@ import { SafeAreaHudOverlay } from '../scene/SafeAreaHudOverlay';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 import { isLowPowerDevice, isSoftwareWebGLRenderer } from '../utils/device';
 import { useSimStore } from '../store/simStore';
+import { resolveVehicleLightState } from '../scene/vehicleLights';
 
 export interface SceneCanvasProps {
   theme: ThemeMode;
@@ -226,17 +227,25 @@ interface SmoothCameraRigProps {
   scenarioCode: string;
   presetKey: CameraPresetKey;
   bounds: RoadBounds;
+  transitioningRef: React.MutableRefObject<boolean>;
+  orbitTargetRef: React.MutableRefObject<THREE.Vector3>;
 }
 
 /**
- * Smooth 2D-plan <-> 2.5D-isometric camera transition powered by maath/easing damp
- * (zero camera-swap popping; auto-frames cleanly to road bounds and special scenario presets).
+ * Smooth 2D-plan <-> 2.5D-isometric <-> FSD chase camera transition powered by maath/easing damp
+ * (frame-rate independent exponential damping; immediately yields 100% control on user drag/pan/wheel).
  */
-function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: SmoothCameraRigProps) {
-  const { camera, size } = useThree();
+function SmoothCameraRig({
+  cameraMode,
+  scenarioCode,
+  presetKey,
+  bounds,
+  transitioningRef,
+  orbitTargetRef,
+}: SmoothCameraRigProps) {
+  const { camera, size, gl } = useThree();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const initializedRef = useRef(false);
-  const transitioningRef = useRef(false);
 
   const fit2d = useMemo(
     () => computeTopDownPlanFit(bounds, size.width, size.height, FOV_2D_NEAR_ORTHO),
@@ -255,13 +264,36 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
   const fsdSnappedRef = useRef(false);
   const prevCameraModeRef = useRef<CameraMode>(cameraMode);
 
+  // Immediately cancel any automated camera glide on raw pointerdown / wheel / touchstart
+  // so OrbitControls NEVER fights the user for even a single frame.
+  useEffect(() => {
+    const dom = gl.domElement;
+    const cancelTransition = () => {
+      transitioningRef.current = false;
+    };
+    dom.addEventListener('pointerdown', cancelTransition, { passive: true });
+    dom.addEventListener('wheel', cancelTransition, { passive: true });
+    dom.addEventListener('touchstart', cancelTransition, { passive: true });
+    return () => {
+      dom.removeEventListener('pointerdown', cancelTransition);
+      dom.removeEventListener('wheel', cancelTransition);
+      dom.removeEventListener('touchstart', cancelTransition);
+    };
+  }, [gl, transitioningRef]);
+
   useEffect(() => {
     const controls = controlsRef.current;
     const prevMode = prevCameraModeRef.current;
     prevCameraModeRef.current = cameraMode;
 
     if (cameraMode === 'fsd') {
-      fsdSnappedRef.current = false;
+      // Smoothly glide into FSD when transitioning from 2D/2.5D; snap only if first mount
+      if (initializedRef.current && controls) {
+        fsdLookCurrentRef.current.copy(controls.target);
+        fsdSnappedRef.current = true;
+      } else {
+        fsdSnappedRef.current = false;
+      }
       transitioningRef.current = false;
       return;
     }
@@ -269,6 +301,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
     if (prevMode === 'fsd' && controls) {
       // Seed OrbitControls target from FSD look target for a smooth exit glide
       controls.target.copy(fsdLookCurrentRef.current);
+      orbitTargetRef.current.copy(fsdLookCurrentRef.current);
       controls.update();
     }
 
@@ -281,6 +314,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
         camera.updateProjectionMatrix();
       }
       camera.lookAt(goal.target);
+      orbitTargetRef.current.copy(goal.target);
       if (controls) {
         controls.target.copy(goal.target);
         controls.update();
@@ -290,7 +324,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
     }
 
     transitioningRef.current = true;
-  }, [camera, cameraMode, scenarioCode, goal]);
+  }, [camera, cameraMode, scenarioCode, goal, transitioningRef, orbitTargetRef]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.16);
@@ -318,6 +352,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
         if (!fsdSnappedRef.current) {
           camera.position.copy(fsdPosTarget);
           fsdLookCurrentRef.current.copy(fsdLookTarget);
+          orbitTargetRef.current.copy(fsdLookTarget);
           if (camera instanceof THREE.PerspectiveCamera) {
             camera.fov = 44;
             camera.updateProjectionMatrix();
@@ -325,11 +360,12 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
           camera.lookAt(fsdLookCurrentRef.current);
           fsdSnappedRef.current = true;
         } else {
-          damp3(camera.position, fsdPosTarget, 0.18, dt);
-          damp3(fsdLookCurrentRef.current, fsdLookTarget, 0.18, dt);
+          damp3(camera.position, fsdPosTarget, 0.2, dt);
+          damp3(fsdLookCurrentRef.current, fsdLookTarget, 0.2, dt);
+          orbitTargetRef.current.copy(fsdLookCurrentRef.current);
           camera.lookAt(fsdLookCurrentRef.current);
           if (camera instanceof THREE.PerspectiveCamera) {
-            damp(camera, 'fov', 44, 0.18, dt);
+            damp(camera, 'fov', 44, 0.2, dt);
             camera.updateProjectionMatrix();
           }
         }
@@ -337,19 +373,25 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
       return;
     }
 
+    if (controls) {
+      orbitTargetRef.current.copy(controls.target);
+    }
+
     if (!transitioningRef.current) return;
 
-    damp3(camera.position, goal.position, 0.2, dt);
+    damp3(camera.position, goal.position, 0.22, dt);
 
     if (controls) {
-      damp3(controls.target, goal.target, 0.2, dt);
+      damp3(controls.target, goal.target, 0.22, dt);
+      orbitTargetRef.current.copy(controls.target);
       controls.update();
     } else {
       camera.lookAt(goal.target);
+      orbitTargetRef.current.copy(goal.target);
     }
 
     if (camera instanceof THREE.PerspectiveCamera) {
-      damp(camera, 'fov', goal.fov, 0.2, dt);
+      damp(camera, 'fov', goal.fov, 0.22, dt);
       camera.updateProjectionMatrix();
     }
 
@@ -364,6 +406,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
       camera.position.copy(goal.position);
       if (controls) {
         controls.target.copy(goal.target);
+        orbitTargetRef.current.copy(goal.target);
         controls.update();
       }
       if (camera instanceof THREE.PerspectiveCamera) {
@@ -376,7 +419,7 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
 
   const handleControlStart = useCallback(() => {
     transitioningRef.current = false;
-  }, []);
+  }, [transitioningRef]);
 
   return (
     <>
@@ -405,13 +448,39 @@ function SmoothCameraRig({ cameraMode, scenarioCode, presetKey, bounds }: Smooth
   );
 }
 
+/** Ultra-slim top-edge GLB decode progress hairline (zero black-screen flicker). */
+function GlbProgressBar() {
+  const { active, progress } = useProgress();
+  const visible = active && progress < 100;
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="glb-progress-bar"
+      className={`pointer-events-none absolute top-0 inset-x-0 z-30 h-[2px] overflow-hidden transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        visible ? 'opacity-100' : 'opacity-0'
+      }`}
+    >
+      <div
+        className="h-full bg-[var(--accent)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        style={{ width: `${Math.max(8, Math.min(100, Math.round(progress)))}%` }}
+      />
+    </div>
+  );
+}
+
 /** Read-only Three.js scene-tree audit bridge for Playwright verification of zero forbidden traffic signals & fog cleanliness. */
 function SceneAuditBridge({
   scenarioCode,
   presetKey,
+  cameraMode,
+  cameraTransitioningRef,
+  orbitTargetRef,
 }: {
   scenarioCode: string;
   presetKey: CameraPresetKey;
+  cameraMode: CameraMode;
+  cameraTransitioningRef: React.MutableRefObject<boolean>;
+  orbitTargetRef: React.MutableRefObject<THREE.Vector3>;
 }) {
   const { scene, camera, gl } = useThree();
   useEffect(() => {
@@ -499,11 +568,91 @@ function SceneAuditBridge({
         entities,
       };
     };
+    win.__TAD_STAGE1_AUDIT__ = () => {
+      const st = useSimStore.getState();
+      const liveFrame = st.liveFrame;
+      const simTime = liveFrame?.t ?? 0;
+      const dur = st.duration > 0 ? st.duration : 1;
+      const progress = Math.max(0, Math.min(1, simTime / dur));
+      const actorMap = new Map(st.liveActors.map((a) => [a.id, a]));
+      const vehicleLights: Record<
+        string,
+        {
+          turnSignal: string;
+          brakeLight: boolean;
+          reverseLight: boolean;
+          headLight: boolean;
+          blinkOn: boolean;
+          trafficRole?: string;
+          isScriptedViolator?: boolean;
+          x: number;
+          y: number;
+          heading: number;
+          speed: number;
+          state: string;
+        }
+      > = {};
+      if (liveFrame) {
+        for (let i = 0; i < liveFrame.entities.length; i++) {
+          const ent = liveFrame.entities[i];
+          const act = actorMap.get(ent.id);
+          if (!act) continue;
+          const ls = resolveVehicleLightState({
+            actor: act,
+            entity: ent,
+            simTime,
+            policyFrames: st.livePolicyFrames,
+            dt: st.liveDt,
+            accelMps2: 0,
+            headlightsActive: false,
+            actorIndexHint: i,
+          });
+          vehicleLights[ent.id] = {
+            ...ls,
+            trafficRole: act.trafficRole,
+            isScriptedViolator: act.isScriptedViolator,
+            x: ent.x,
+            y: ent.y,
+            heading: ent.heading,
+            speed: ent.speed,
+            state: ent.state,
+          };
+        }
+      }
+      return {
+        scenarioCode,
+        simTime,
+        duration: dur,
+        progress,
+        signalPhase: st.liveSignalPhase,
+        hudSignalPhase: st.hudSignalPhase,
+        vehicleLights,
+      };
+    };
+    win.__TAD_STAGE2_AUDIT__ = win.__TAD_STAGE1_AUDIT__;
+    win.__TAD_CAMERA_AUDIT__ = () => ({
+      cameraMode,
+      scenarioCode,
+      transitioning: cameraTransitioningRef.current,
+      pos: [
+        Number(camera.position.x.toFixed(2)),
+        Number(camera.position.y.toFixed(2)),
+        Number(camera.position.z.toFixed(2)),
+      ],
+      target: [
+        Number(orbitTargetRef.current.x.toFixed(2)),
+        Number(orbitTargetRef.current.y.toFixed(2)),
+        Number(orbitTargetRef.current.z.toFixed(2)),
+      ],
+    });
     return () => {
       delete win.__TAD_SCENE_AUDIT__;
       delete win.__TAD_PROJECT_ENTITIES__;
+      delete win.__TAD_STAGE1_AUDIT__;
+      delete win.__TAD_STAGE2_AUDIT__;
+      delete win.__TAD_CAMERA_AUDIT__;
     };
-  }, [scene, camera, gl, scenarioCode, presetKey]);
+  }, [scene, camera, gl, scenarioCode, presetKey, cameraMode, cameraTransitioningRef, orbitTargetRef]);
   return null;
 }
 
@@ -540,6 +689,8 @@ export function SceneCanvas({
   const [lowPower, setLowPower] = useState<boolean>(() => isLowPowerDevice());
   const [softwareRenderer, setSoftwareRenderer] = useState<boolean>(false);
   const [remountKey, setRemountKey] = useState(0);
+  const cameraTransitioningRef = useRef<boolean>(false);
+  const orbitTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
   const resolvedQuality = useSimStore((s) => s.resolvedQuality);
   const effectiveLowPower = lowPower || resolvedQuality === 'eco';
 
@@ -672,11 +823,16 @@ export function SceneCanvas({
             scenarioCode={scenarioCode}
             presetKey={cameraPresetKey}
             bounds={bounds}
+            transitioningRef={cameraTransitioningRef}
+            orbitTargetRef={orbitTargetRef}
           />
 
           <SceneAuditBridge
             scenarioCode={scenarioCode}
             presetKey={cameraPresetKey}
+            cameraMode={cameraMode}
+            cameraTransitioningRef={cameraTransitioningRef}
+            orbitTargetRef={orbitTargetRef}
           />
 
           {isStructureShowcase ? (
@@ -803,6 +959,9 @@ export function SceneCanvas({
           )}
         </Canvas>
       </WebGLErrorBoundary>
+
+      {/* Ultra-slim GLB loading progress hairline (zero black-screen flicker) */}
+      <GlbProgressBar />
 
       {/* Safe-Area clamped HTML HUD overlay for metric annotations */}
       <SafeAreaHudOverlay

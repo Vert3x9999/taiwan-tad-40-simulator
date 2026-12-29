@@ -118,18 +118,26 @@ function resolveStudioEnvRecipe(
 function StudioPostFX({
   isSoftware,
   isEco,
+  theme,
 }: {
   isSoftware: boolean;
   isEco: boolean;
+  theme: ThemeMode;
 }) {
   if (isSoftware) {
     return null;
   }
 
+  // Keep Bloom threshold high in Light mode so white Model Y clearcoat & light lab ground NEVER wash out,
+  // while HDR toneMapped={false} turn signals, brake lights, and traffic signals remain sharp and vivid.
+  const isLight = theme === 'light';
+  const bloomThreshold = isLight ? 1.65 : 1.25;
+  const bloomIntensity = isLight ? (isEco ? 0.18 : 0.22) : isEco ? 0.32 : 0.38;
+
   if (isEco) {
     return (
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.36} />
+        <Bloom mipmapBlur luminanceThreshold={bloomThreshold} intensity={bloomIntensity} />
       </EffectComposer>
     );
   }
@@ -137,7 +145,7 @@ function StudioPostFX({
   return (
     <EffectComposer multisampling={4}>
       <N8AO halfRes aoRadius={0.55} intensity={1.3} />
-      <Bloom mipmapBlur luminanceThreshold={1.2} intensity={0.42} />
+      <Bloom mipmapBlur luminanceThreshold={bloomThreshold} intensity={bloomIntensity} />
     </EffectComposer>
   );
 }
@@ -225,7 +233,7 @@ export function LookDevRig({
         />
       </Environment>
 
-      <StudioPostFX isSoftware={isSoftware} isEco={isEco} />
+      <StudioPostFX isSoftware={isSoftware} isEco={isEco} theme={theme} />
     </group>
   );
 }

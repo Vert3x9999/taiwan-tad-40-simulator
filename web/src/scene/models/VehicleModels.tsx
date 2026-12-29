@@ -17,6 +17,7 @@ import { getMetricDim, type ScenePalette } from '../themePalette';
 import { isHeadlightsOn } from '../WeatherClimateRig';
 import { useSimStore } from '../../store/simStore';
 import { getEntityModelKey, useClonedGlbModel } from '../ModelLoader';
+import { resolveVehicleLightState } from '../vehicleLights';
 
 export interface VehicleModelsProps {
   actors: TrajectoryActor[];
@@ -318,11 +319,23 @@ function DynamicGlbVehicleActor({
   }, [model, actor.id, baseShadowOpacity, baseBeamOpacity]);
 
   useFrame((state) => {
-    const live = useSimStore.getState().liveFrame ?? fallbackFrameRef.current;
+    const storeState = useSimStore.getState();
+    const live = storeState.liveFrame ?? fallbackFrameRef.current;
     const root = rootRef.current;
     if (!root) return;
 
-    const ent = live?.entities.find((e) => e.id === actor.id) ?? null;
+    const entitiesList = live?.entities;
+    let ent: SimEntityState | null = null;
+    let entIdx = -1;
+    if (entitiesList) {
+      for (let i = 0; i < entitiesList.length; i++) {
+        if (entitiesList[i].id === actor.id) {
+          ent = entitiesList[i];
+          entIdx = i;
+          break;
+        }
+      }
+    }
     latestStateRef.current = ent;
     if (!ent) {
       root.visible = false;
@@ -436,22 +449,35 @@ function DynamicGlbVehicleActor({
       leanRef.current.rotation.z = microBob;
     }
 
-    // 1. Brake lights: explicit `ent.brake` OR decel < -0.4 m/s^2 OR stopped / deadlock / yielding -> deep crimson HDR 2.8
-    const isBraking =
-      Boolean(ent.brake) ||
-      smoothedAccelRef.current < -0.4 ||
-      ent.state === 'stopped' ||
-      ent.state === 'deadlock' ||
-      ent.state === 'yielding';
+    // Single authoritative vehicle light state resolver (shared by EGO & all NPCs)
+    const lightState = resolveVehicleLightState({
+      actor,
+      entity: ent,
+      simTime: simT,
+      policyFrames: storeState.livePolicyFrames,
+      dt: storeState.liveDt,
+      accelMps2: smoothedAccelRef.current,
+      headlightsActive,
+      actorIndexHint: entIdx >= 0 ? entIdx : undefined,
+    });
+
+    // 1. Brake lights (independent of turn signals): decel < -0.45 m/s^2 OR red-light/following/yielding stop -> deep crimson HDR 2.8
+    const isBraking = lightState.brakeLight;
 
     const brakeList = model.emissives.brakelights;
     if (brakeList.length > 0) {
       const brakeColor = isBraking
         ? COLOR_BRAKE_ACTIVE
-        : headlightsActive
+        : lightState.headLight
           ? COLOR_BRAKE_RUNNING
           : COLOR_BRAKE_IDLE;
-      const brakeIntensity = isBraking ? 2.8 : headlightsActive ? 0.85 : 0.25;
+      const brakeIntensity = isBraking
+        ? theme === 'light'
+          ? 3.1
+          : 2.8
+        : lightState.headLight
+          ? 0.85
+          : 0.25;
       for (let i = 0; i < brakeList.length; i++) {
         brakeList[i].color.copy(brakeColor);
         brakeList[i].emissive.copy(brakeColor);
@@ -461,19 +487,23 @@ function DynamicGlbVehicleActor({
 
     // 1B. White reverse lights (lightweight rear-inner emissive lenses, zero .glb change)
     if (reverseGroupRef.current) {
-      const isReversing =
-        Boolean(ent.reverse) || ent.speed < -0.1 || ent.state === 'reversing';
-      reverseGroupRef.current.visible = isReversing && vis > 0.12;
+      reverseGroupRef.current.visible = lightState.reverseLight && vis > 0.12;
     }
 
-    // 1C. Low-key amber turn signals (~1.5 Hz blink, -1 = left / -Z, +1 = right / +Z)
-    const turnDir = ent.turn ?? ent.turn_signal ?? 0;
-    const blinkOn = Math.sin(wallT * Math.PI * 3.0) > 0;
+    // 1C. Local-frame synchronized amber turn signals & hazard flashers (1.5Hz simTime sync: -Z = left, +Z = right)
+    const showLeft =
+      (lightState.turnSignal === 'left' || lightState.turnSignal === 'hazard') &&
+      lightState.blinkOn &&
+      vis > 0.12;
+    const showRight =
+      (lightState.turnSignal === 'right' || lightState.turnSignal === 'hazard') &&
+      lightState.blinkOn &&
+      vis > 0.12;
     if (turnLeftGroupRef.current) {
-      turnLeftGroupRef.current.visible = turnDir === -1 && blinkOn && vis > 0.12;
+      turnLeftGroupRef.current.visible = showLeft;
     }
     if (turnRightGroupRef.current) {
-      turnRightGroupRef.current.visible = turnDir === 1 && blinkOn && vis > 0.12;
+      turnRightGroupRef.current.visible = showRight;
     }
 
     // 2. EGO eHMI breathing amber strip (always readable even at wave trough)
@@ -614,9 +644,9 @@ function DynamicGlbVehicleActor({
               <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), -W * 0.39]}>
                 <boxGeometry args={[0.018, 0.042, 0.1]} />
                 <meshStandardMaterial
-                  color="#F5A63B"
-                  emissive="#F59E2D"
-                  emissiveIntensity={2.1}
+                  color="#FF981A"
+                  emissive="#FF8C00"
+                  emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
                   toneMapped={false}
                 />
               </mesh>
@@ -627,9 +657,9 @@ function DynamicGlbVehicleActor({
               <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), W * 0.39]}>
                 <boxGeometry args={[0.018, 0.042, 0.1]} />
                 <meshStandardMaterial
-                  color="#F5A63B"
-                  emissive="#F59E2D"
-                  emissiveIntensity={2.1}
+                  color="#FF981A"
+                  emissive="#FF8C00"
+                  emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
                   toneMapped={false}
                 />
               </mesh>

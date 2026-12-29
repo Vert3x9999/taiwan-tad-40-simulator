@@ -13,6 +13,7 @@ import type {
   QualityMode,
   ResolvedQuality,
   ScenarioDeepLinkPreset,
+  SignalPhaseSnapshot,
   SimFrame,
   TelemetrySnapshot,
   TrajectoryActor,
@@ -105,6 +106,14 @@ export interface SimStoreState {
   // Unified reactive telemetry snapshot (written at <=20Hz or immediately on pause/scrub)
   telemetrySnapshot: TelemetrySnapshot | null;
   setTelemetrySnapshot: (snap: TelemetrySnapshot | null) => void;
+
+  // Single authoritative traffic signal phase state machine output:
+  // `liveSignalPhase` is mutated in-place for zero-re-render useFrame consumers;
+  // `hudSignalPhase` updates reactively only when visible aspect/phase changes.
+  liveSignalPhase: SignalPhaseSnapshot | null;
+  setLiveSignalPhase: (snap: SignalPhaseSnapshot | null) => void;
+  hudSignalPhase: SignalPhaseSnapshot | null;
+  setHudSignalPhase: (snap: SignalPhaseSnapshot | null) => void;
 
   // Active climate & imperative high-frequency frame data
   // (read via useSimStore.getState() inside useFrame => zero React re-renders)
@@ -235,6 +244,31 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
 
   telemetrySnapshot: null,
   setTelemetrySnapshot: (telemetrySnapshot) => set({ telemetrySnapshot }),
+
+  liveSignalPhase: null,
+  setLiveSignalPhase: (liveSignalPhase) => {
+    // Mutate in place (no set()) so useFrame signal heads never trigger React re-renders.
+    get().liveSignalPhase = liveSignalPhase;
+  },
+  hudSignalPhase: null,
+  setHudSignalPhase: (next) =>
+    set((s) => {
+      const prev = s.hudSignalPhase;
+      if (prev === next) return s;
+      if (
+        prev &&
+        next &&
+        prev.active === next.active &&
+        prev.primary === next.primary &&
+        prev.cross === next.cross &&
+        prev.isAllRed === next.isAllRed &&
+        prev.phaseLabel === next.phaseLabel &&
+        prev.primaryAxisWorld === next.primaryAxisWorld
+      ) {
+        return s;
+      }
+      return { hudSignalPhase: next };
+    }),
 
   activeClimate: null,
   setActiveClimate: (activeClimate) => set({ activeClimate }),

@@ -395,11 +395,14 @@ export function SafeAreaHudOverlay({
       document.documentElement.dataset.theme === 'light');
 
   const tickStroke = isLight
-    ? 'rgba(20, 20, 22, 0.36)'
-    : 'rgba(237, 234, 244, 0.36)';
+    ? 'rgba(27, 32, 42, 0.34)'
+    : 'rgba(231, 235, 242, 0.34)';
   const dotFill = isLight
-    ? 'rgba(20, 20, 22, 0.65)'
-    : 'rgba(237, 234, 244, 0.68)';
+    ? 'rgba(27, 32, 42, 0.62)'
+    : 'rgba(231, 235, 242, 0.65)';
+  const accentLeftBorder = isLight
+    ? '2px solid rgba(43, 102, 227, 0.55)'
+    : '2px solid rgba(78, 133, 246, 0.55)';
 
   return (
     <div
@@ -441,7 +444,7 @@ export function SafeAreaHudOverlay({
             })}
           </svg>
 
-          {/* Safe-area clamped monospace 11px labels (subtle theme backing, hairline left tick, no loud pills) */}
+          {/* Safe-area clamped monospace 11px labels (matte frosted engineering chip, hairline accent bar) */}
           {layouts.map((item) => (
             <div
               key={item.id}
@@ -457,12 +460,13 @@ export function SafeAreaHudOverlay({
                 transform: `translate3d(${item.x}px, ${item.y}px, 0)`,
                 opacity: item.edgeOpacity,
                 maxWidth: Math.max(64, size.w - item.x - safeInset),
-                color: isLight ? '#111827' : '#EDEAF4',
+                color: isLight ? '#1B202A' : '#E7EBF2',
                 backgroundColor: isLight
-                  ? 'rgba(247, 246, 242, 0.86)'
-                  : 'rgba(11, 10, 16, 0.78)',
-                backdropFilter: 'blur(2px)',
-                borderLeft: `1px solid ${tickStroke}`,
+                  ? 'rgba(247, 248, 250, 0.88)'
+                  : 'rgba(24, 28, 36, 0.84)',
+                backdropFilter: 'blur(8px)',
+                borderLeft: accentLeftBorder,
+                borderRadius: '4px',
               }}
               className="absolute top-0 left-0 pl-1.5 pr-1.5 py-0.5 font-mono-tech text-[11px] leading-[16px] tracking-[0.03em] whitespace-nowrap overflow-hidden text-ellipsis tabular-nums transition-opacity duration-150"
             >

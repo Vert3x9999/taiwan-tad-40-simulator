@@ -35,7 +35,7 @@ export function TopNav({
     <header
       className={`fixed top-0 inset-x-0 z-50 h-14 transition-colors duration-200 ${
         scrolled
-          ? 'bg-[var(--surface-elevated)] backdrop-blur-xl border-b border-[var(--border)]'
+          ? 'tad-glass border-x-0 border-t-0'
           : 'bg-transparent border-b border-transparent'
       }`}
     >
@@ -43,12 +43,12 @@ export function TopNav({
         <button
           type="button"
           onClick={onScrollTop}
-          className="inline-flex items-center gap-2.5 text-[14px] font-semibold tracking-tight text-[var(--text)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 text-[14px] font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
           aria-label={t('navScrollTopAria')}
         >
           <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
           <span>TAD Taiwan</span>
-          <span className="hidden sm:inline text-[12px] font-normal text-[var(--text-muted)]">
+          <span className="hidden sm:inline text-[12px] font-normal text-[var(--text-secondary)]">
             {locale === 'en' ? '40 Scenarios' : '40 情境模擬'}
           </span>
         </button>
@@ -58,7 +58,7 @@ export function TopNav({
             type="button"
             onClick={onOpenCommandPalette}
             data-testid="open-cmdk"
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)]/70 text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--border-strong)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap shrink-0"
             aria-label={t('navOpenCmdkAria')}
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
@@ -74,7 +74,7 @@ export function TopNav({
             type="button"
             onClick={onJumpOpenData}
             data-testid="nav-open-data"
-            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center h-8 px-2.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap shrink-0"
           >
             {t('navOpenData')}
           </button>
@@ -85,7 +85,7 @@ export function TopNav({
             onClick={() => onToggleTheme(themeBtnRef.current)}
             data-testid="theme-toggle"
             aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap shrink-0"
           >
             {theme === 'dark' ? (
               <Moon className="w-3.5 h-3.5 shrink-0" />
@@ -102,7 +102,7 @@ export function TopNav({
             onClick={toggleLocale}
             data-testid="lang-toggle"
             aria-label={t('navLangAria')}
-            className="inline-flex items-center h-8 px-2.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--border)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 font-mono-tech text-[11.5px]"
+            className="inline-flex items-center h-8 px-2.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap shrink-0 font-mono-tech text-[11.5px]"
           >
             {t('navLangLabel')}
           </button>

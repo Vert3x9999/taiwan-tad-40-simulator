@@ -255,22 +255,6 @@ function getClearanceBarTex(text = '限高 2.1M · 慢行'): THREE.CanvasTexture
   });
 }
 
-/** Bridge emergency pull-over bay ground label (「緊急避車帶」). */
-function getEmergencyBayTex(theme: ThemeMode): THREE.CanvasTexture | null {
-  return getStructTex(`tw_bridge_emerg_bay_${theme}`, 2048, 512, (ctx, w, h) => {
-    const paint = theme === 'dark' ? '#D2D8E0' : '#ECEAE2';
-    ctx.strokeStyle = paint;
-    ctx.fillStyle = paint;
-    ctx.lineWidth = 28;
-    ctx.strokeRect(26, 26, w - 52, h - 52);
-
-    ctx.font = '800 190px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('緊急避車帶  SOS', w * 0.5, h * 0.52);
-  });
-}
-
 /** Subtle light-grey painted parking stall number decal (e.g. A01..A12, B01..B12). */
 function getStallNumberTex(label: string, theme: ThemeMode): THREE.CanvasTexture | null {
   return getStructTex(`tw_stall_num_${label}_${theme}`, 256, 256, (ctx, w, h) => {
@@ -1043,8 +1027,6 @@ export function LongRiverBridgeStructure({
   width?: number;
   theme?: ThemeMode;
 }) {
-  const emergBayTex = useMemo(() => getEmergencyBayTex(theme), [theme]);
-  const hazardTex = useMemo(() => getHazardStripeTex(), []);
   const deckColor = theme === 'dark' ? '#252933' : '#96989E';
   const concreteColor = theme === 'dark' ? '#586070' : '#C6C3BB';
   const steelColor = theme === 'dark' ? '#7D8798' : '#737B88';

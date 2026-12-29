@@ -52,18 +52,22 @@ export function CommandPalette({
     >
       <div
         data-lenis-prevent
-        className="w-[min(640px,92vw)] mx-auto border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text)] overflow-hidden"
+        style={{ boxShadow: 'var(--shadow-panel)' }}
+        className="w-[min(640px,92vw)] mx-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-solid)] text-[var(--text-primary)] overflow-hidden"
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-hairline)]">
           <Command.Input
+            id="cmdk-scenario-search"
+            name="cmdk-scenario-search"
+            aria-label={t('cmdkPlaceholder')}
             placeholder={t('cmdkPlaceholder')}
             data-testid="cmdk-input"
-            className="w-full bg-transparent text-[13px] font-mono-tech text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            className="w-full bg-transparent text-[13px] font-mono-tech text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
           />
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="ml-3 font-mono-tech text-[10px] text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 cursor-pointer"
+            className="ml-3 px-1.5 py-0.5 rounded-[6px] bg-[var(--bg-elevated)] font-mono-tech text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
           >
             {t('cmdkClose')}
           </button>
@@ -73,7 +77,7 @@ export function CommandPalette({
           data-lenis-prevent
           className="max-h-[420px] overflow-y-auto tad-scroll py-2"
         >
-          <Command.Empty className="py-10 text-center font-mono-tech text-[12px] text-[var(--text-muted)]">
+          <Command.Empty className="py-10 text-center font-mono-tech text-[12px] text-[var(--text-secondary)]">
             {t('cmdkEmpty')}
           </Command.Empty>
 
@@ -107,23 +111,23 @@ export function CommandPalette({
                   key={sc.code}
                   value={`${sc.code} ${nameText} ${catText} ${hwSubText} ${sc.template_id} ${scopeText}`}
                   onSelect={() => runAndClose(() => onSelectScenario(sc.code))}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px] min-w-0"
+                  className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between gap-3 text-[13px] min-w-0"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-9 shrink-0">
+                    <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-9 shrink-0 tabular-nums">
                       {sc.code}
                     </span>
-                    <span className="truncate text-[var(--text)] leading-snug">{nameText}</span>
+                    <span className="truncate text-[var(--text-primary)] leading-snug">{nameText}</span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 font-mono-tech text-[10px] text-[var(--text-muted)]">
+                  <div className="flex items-center gap-2 shrink-0 font-mono-tech text-[10px] text-[var(--text-secondary)]">
                     {hwSubText && (
-                      <span className="hidden sm:inline px-1.5 py-0.5 border border-[var(--border-strong)] text-[var(--ehmi)] whitespace-nowrap">
+                      <span className="hidden sm:inline px-1.5 py-0.5 rounded-[6px] bg-[var(--bg-elevated)] text-[var(--status-warn)] whitespace-nowrap">
                         {hwSubText}
                       </span>
                     )}
                     <span className="hidden md:inline whitespace-nowrap">{catText}</span>
                     {isCurrent && (
-                      <span className="text-[var(--ehmi)] whitespace-nowrap">{t('cmdkActiveTag')}</span>
+                      <span className="text-[var(--accent)] font-semibold whitespace-nowrap">{t('cmdkActiveTag')}</span>
                     )}
                   </div>
                 </Command.Item>
@@ -140,10 +144,10 @@ export function CommandPalette({
                   : '切換介面語言 繁體中文 英文 language locale zh en'
               }
               onSelect={() => runAndClose(toggleLocale)}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleLang')}</span>
-              <span className="text-[var(--text-muted)]">{t('cmdkToggleLangHint')}</span>
+              <span className="text-[var(--text-secondary)]">{t('cmdkToggleLangHint')}</span>
             </Command.Item>
 
             <Command.Item
@@ -153,10 +157,10 @@ export function CommandPalette({
                   : '切換深色 淺色 主題 外觀 dark light theme'
               }
               onSelect={() => runAndClose(onToggleTheme)}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleTheme')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {theme === 'dark' ? t('cmdkThemeDarkToLight') : t('cmdkThemeLightToDark')}
               </span>
             </Command.Item>
@@ -168,10 +172,10 @@ export function CommandPalette({
                   : '切換 2D 平面 2.5D 等角 FSD 追尾 視角 相機 camera'
               }
               onSelect={() => runAndClose(onToggleCameraMode)}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleCamera')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {cameraMode === '2.5d'
                   ? t('cmdkCam25To2')
                   : cameraMode === 'fsd'
@@ -187,10 +191,10 @@ export function CommandPalette({
                   : '切換 OBB 碰撞邊界框線 wireframe'
               }
               onSelect={() => runAndClose(() => onToggleOverlay('obb'))}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleObb')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {overlays.obb ? t('dockObbOn') : t('dockObbOff')}
               </span>
             </Command.Item>
@@ -202,10 +206,10 @@ export function CommandPalette({
                   : '切換 車道線 禁行區 圖層 lanes'
               }
               onSelect={() => runAndClose(() => onToggleOverlay('lanes'))}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleLanes')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')}
               </span>
             </Command.Item>
@@ -217,10 +221,10 @@ export function CommandPalette({
                   : '切換 視線遮蔽扇形 盲區 occlusion'
               }
               onSelect={() => runAndClose(() => onToggleOverlay('occlusion'))}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleOcclusion')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff')}
               </span>
             </Command.Item>
@@ -232,10 +236,10 @@ export function CommandPalette({
                   : '切換 公尺標尺 標註 meters'
               }
               onSelect={() => runAndClose(() => onToggleOverlay('meters'))}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleMeters')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {overlays.meters ? t('dockMetersOn') : t('dockMetersOff')}
               </span>
             </Command.Item>
@@ -248,10 +252,10 @@ export function CommandPalette({
                   : '切換 渲染畫質 自動 高 輕量 效能 quality auto high eco'
               }
               onSelect={() => runAndClose(cycleQualityMode)}
-              className="px-4 py-2.5 flex items-center justify-between text-[12px] font-mono-tech"
+              className="mx-2 px-3 py-2 rounded-[8px] flex items-center justify-between text-[12px] font-mono-tech"
             >
               <span>{t('cmdkToggleQuality')}</span>
-              <span className="text-[var(--text-muted)]">
+              <span className="text-[var(--text-secondary)]">
                 {qualityMode === 'auto'
                   ? t('dockQualityAuto')
                   : qualityMode === 'high'

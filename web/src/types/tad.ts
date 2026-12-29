@@ -557,15 +557,27 @@ export interface RoadGeometry {
 
 export type RoadGeometriesMap = Record<string, RoadGeometry>;
 
+export type TrafficParticipantRole =
+  | 'ego'
+  | 'scripted_hazard'
+  | 'ambient_traffic'
+  | 'vru';
+
 export interface TrajectoryActor {
   id: string;
   type: EntityType;
   role: string;
+  /** Semantic Stage 2/4 traffic participant role distinguishing scripted hazards from law-abiding ambient traffic. */
+  trafficRole?: TrafficParticipantRole;
   label: string;
   label_en?: string;
   length: number;
   width: number;
   height: number;
+  /** Explicit flag for scripted red-light runners / cut-in / violator / priority emergency NPCs. */
+  isScriptedViolator?: boolean;
+  /** Explicit flag for stalled/accident/shoulder hazard vehicles emitting double-amber hazard flashers. */
+  isHazard?: boolean;
 }
 
 export type EntityMotionState =
@@ -589,11 +601,29 @@ export interface SimEntityState {
   v?: number;
   brake?: boolean;
   reverse?: boolean;
+  hazard?: boolean;
   turn?: -1 | 0 | 1;
   ehmi: boolean;
   siren: boolean;
   turn_signal: -1 | 0 | 1;
   phase: number;
+}
+
+export type SignalAspect = 'GREEN' | 'YELLOW' | 'RED';
+
+export type SignalAxis = 'primary' | 'cross';
+
+export interface SignalPhaseSnapshot {
+  active: boolean;
+  simTime: number;
+  primaryAxisWorld: 'ew' | 'ns';
+  primary: SignalAspect;
+  cross: SignalAspect;
+  isAllRed: boolean;
+  primaryLeftArrow: boolean;
+  crossLeftArrow: boolean;
+  phaseLabel: string;
+  remainingSec: number;
 }
 
 export interface OcclusionSector {

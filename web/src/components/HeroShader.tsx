@@ -137,17 +137,17 @@ const FRAGMENT_SHADER = /* glsl */ `
 
 const THEME_COLORS = {
   dark: {
-    bg: new THREE.Color('#0A0B0E'),
-    ink: new THREE.Color('#F4F4F5'),
-    muted: new THREE.Color('#A1A1AA'),
-    accent: new THREE.Color('#38BDF8'),
+    bg: new THREE.Color('#12151B'),
+    ink: new THREE.Color('#E7EBF2'),
+    muted: new THREE.Color('#98A2B3'),
+    accent: new THREE.Color('#4E85F6'),
     isLight: 0.0,
   },
   light: {
-    bg: new THREE.Color('#F7F8FA'),
-    ink: new THREE.Color('#0F172A'),
-    muted: new THREE.Color('#475569'),
-    accent: new THREE.Color('#0369A1'),
+    bg: new THREE.Color('#ECEEF2'),
+    ink: new THREE.Color('#1B202A'),
+    muted: new THREE.Color('#535E70'),
+    accent: new THREE.Color('#2B66E3'),
     isLight: 1.0,
   },
 };

@@ -68,7 +68,7 @@ function getHelixArrowTex(
   label: string,
   theme: ThemeMode
 ): THREE.CanvasTexture | null {
-  return getSpiralTex(`${key}_${theme}`, 512, 1024, (ctx, w, h) => {
+  return getSpiralTex(`${key}_${theme}`, 512, 1024, (ctx, w, _h) => {
     const paint = theme === 'dark' ? '#E4EAF2' : '#FFFFFF';
     ctx.fillStyle = paint;
     // Bold Taiwan parking ramp pavement arrow pointing UP (-Y on canvas -> forward along travel heading)
