@@ -14,15 +14,18 @@
 
   /* Semantic Design Tokens — Soft Matte Charcoal Dark */
   --bg-canvas: #12151B;
-  --bg-surface: rgba(24, 28, 36, 0.84);
+  --bg-surface: #181C24;
   --bg-surface-solid: #181C24;
+  --bg-surface-translucent: rgba(24, 28, 36, 0.86);
   --bg-elevated: #212632;
   --bg-subtle: rgba(255, 255, 255, 0.04);
-  --border-hairline: rgba(235, 240, 248, 0.08);
-  --border-strong: rgba(235, 240, 248, 0.16);
+  --border-hairline: rgba(235, 240, 248, 0.09);
+  --border-strong: rgba(235, 240, 248, 0.18);
   --text-primary: #E7EBF2;
   --text-secondary: #98A2B3;
-  --text-muted: #697487;
+  --text-muted: #6C778A;
+  --accent-primary: #D97724;
+  --accent-primary-soft: rgba(217, 119, 36, 0.14);
   --accent: #4E85F6;
   --accent-soft: rgba(78, 133, 246, 0.14);
   --status-safe: #30A46C;
@@ -32,8 +35,8 @@
 
   /* Legacy Token Aliases (mapped cleanly to semantic tokens) */
   --bg: var(--bg-canvas);
-  --surface: var(--bg-surface-solid);
-  --surface-elevated: var(--bg-surface);
+  --surface: var(--bg-surface);
+  --surface-elevated: var(--bg-surface-translucent);
   --border: var(--border-hairline);
   --text: var(--text-primary);
   --text-data: var(--text-primary);
@@ -48,15 +51,18 @@
 .light {
   /* Semantic Design Tokens — Warm Paper Matte Lab Light */
   --bg-canvas: #ECEEF2;
-  --bg-surface: rgba(247, 248, 250, 0.86);
+  --bg-surface: #F7F8FA;
   --bg-surface-solid: #F7F8FA;
-  --bg-elevated: #E4E7ED;
+  --bg-surface-translucent: rgba(247, 248, 250, 0.88);
+  --bg-elevated: #E3E6EC;
   --bg-subtle: rgba(15, 23, 42, 0.035);
-  --border-hairline: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.16);
+  --border-hairline: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
   --text-primary: #1B202A;
   --text-secondary: #535E70;
-  --text-muted: #7B8596;
+  --text-muted: #7A8496;
+  --accent-primary: #C25E12;
+  --accent-primary-soft: rgba(194, 94, 18, 0.11);
   --accent: #2B66E3;
   --accent-soft: rgba(43, 102, 227, 0.10);
   --status-safe: #1F7A52;
@@ -66,8 +72,8 @@
 
   /* Legacy Token Aliases (mapped cleanly to semantic tokens) */
   --bg: var(--bg-canvas);
-  --surface: var(--bg-surface-solid);
-  --surface-elevated: var(--bg-surface);
+  --surface: var(--bg-surface);
+  --surface-elevated: var(--bg-surface-translucent);
   --border: var(--border-hairline);
   --text: var(--text-primary);
   --text-data: var(--text-primary);
@@ -114,7 +120,7 @@
 
 /* Precision Matte Frosted Glass Utility */
 .tad-glass {
-  background-color: var(--bg-surface);
+  background-color: var(--bg-surface-translucent);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--border-hairline);

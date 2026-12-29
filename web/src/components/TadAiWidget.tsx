@@ -159,6 +159,8 @@ interface TadAiWidgetProps {
   onApplyPreset: (preset: ScenarioDeepLinkPreset) => void;
   onExecuteUiAction?: (action: AiUiActionType) => void;
   onScrollToSection?: (selector: string) => void;
+  externalPrompt?: { id: number; text: string } | null;
+  onConsumeExternalPrompt?: () => void;
 }
 
 interface ChatMessage {
@@ -244,10 +246,13 @@ export function TadAiWidget({
   onApplyPreset,
   onExecuteUiAction,
   onScrollToSection,
+  externalPrompt = null,
+  onConsumeExternalPrompt,
 }: TadAiWidgetProps) {
   const { t, locale } = useT();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const lastExternalPromptIdRef = useRef<number>(0);
   const [thinking, setThinking] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [computeMode, setComputeMode] = useState<ComputeMode>('local_kb');
@@ -556,6 +561,16 @@ export function TadAiWidget({
     setMessages((prev) => [...prev, botMsg]);
     setThinking(false);
   };
+
+  // External "Ask TAD AI" handoff (e.g. from Traffic Intelligence baselines & live news)
+  useEffect(() => {
+    if (!externalPrompt || !externalPrompt.text.trim()) return;
+    if (lastExternalPromptIdRef.current === externalPrompt.id) return;
+    lastExternalPromptIdRef.current = externalPrompt.id;
+    setOpen(true);
+    void handleAsk(externalPrompt.text);
+    onConsumeExternalPrompt?.();
+  }, [externalPrompt, onConsumeExternalPrompt]);
 
   const handleTestColabConnection = async () => {
     const cleanedUrl = normalizeColabUrlInput(colabUrl);

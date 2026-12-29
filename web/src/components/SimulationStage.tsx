@@ -2325,7 +2325,7 @@ export function SimulationStage({
       data-testid="stage-section"
       data-scenario-code={code}
       data-camera-mode={cameraMode}
-      className="w-full max-w-full overflow-x-hidden scroll-mt-16 pt-8 pb-12 md:pt-10 md:pb-20 lg:pt-12 lg:pb-24 border-b border-[var(--border)]"
+      className="w-full max-w-full overflow-x-hidden scroll-mt-16 pt-4 pb-10 md:pt-5 md:pb-14 lg:pt-5 lg:pb-16 border-b border-[var(--border)]"
     >
       {/* Stage Top Header */}
       <div

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { HeroShader } from './HeroShader';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
 import { pickText, useT } from '../i18n/dict';
@@ -11,8 +11,8 @@ interface HeroSectionProps {
   totalScenarios: number;
   scenarios: ScenarioMeta[];
   roadGeometries: RoadGeometriesMap;
-  onJumpIndex: () => void;
-  onJumpStage: () => void;
+  onJumpAbout: () => void;
+  onStartSimulator: () => void;
   onSelectScenario: (code: string) => void;
 }
 
@@ -52,8 +52,8 @@ export function HeroSection({
   totalScenarios,
   scenarios,
   roadGeometries,
-  onJumpIndex,
-  onJumpStage,
+  onJumpAbout,
+  onStartSimulator,
   onSelectScenario,
 }: HeroSectionProps) {
   const { t, locale } = useT();
@@ -81,94 +81,139 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="relative min-h-[600px] lg:min-h-[min(760px,92dvh)] flex items-center pt-20 pb-12 lg:pt-24 lg:pb-14 overflow-hidden border-b border-[var(--border-hairline)]"
+      className="relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--border-hairline)]"
     >
-      {/* Subtle topographic contour backdrop */}
+      {/* Restrained low-contrast topographic contour backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-auto">
         <HeroShader theme={theme} />
       </div>
 
-      {/* Calm readability wash behind the editorial headline */}
+      {/* Calm readability wash behind editorial headline */}
       <div
         className="absolute inset-0 z-[1] pointer-events-none"
         style={{
           background:
             theme === 'dark'
-              ? 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(18,21,27,0.95) 0%, rgba(18,21,27,0.68) 56%, rgba(18,21,27,0.18) 100%)'
-              : 'radial-gradient(ellipse 70% 75% at 24% 50%, rgba(236,238,242,0.96) 0%, rgba(236,238,242,0.72) 56%, rgba(236,238,242,0.20) 100%)',
+              ? 'radial-gradient(ellipse 72% 78% at 24% 48%, rgba(18,21,27,0.96) 0%, rgba(18,21,27,0.72) 56%, rgba(18,21,27,0.20) 100%)'
+              : 'radial-gradient(ellipse 72% 78% at 24% 48%, rgba(236,238,242,0.97) 0%, rgba(236,238,242,0.76) 56%, rgba(236,238,242,0.24) 100%)',
         }}
       />
 
-      {/* Asymmetric 5 / 7 Editorial Split: Left Story + Right Live 1:1 Road Canvas */}
-      <div className="relative z-10 max-w-[1440px] w-full mx-auto px-6 lg:px-10">
+      {/* Asymmetric 5 / 7 Swiss Editorial Split */}
+      <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left 5 Columns: Crisp Editorial Typography + Singular Primary CTA */}
+          {/* Left 5 Columns: Crisp Editorial Positioning & Clear Next Step */}
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-5 min-w-0"
           >
-            <p className="text-[12.5px] font-semibold tracking-[0.02em] text-[var(--accent)] mb-4">
-              {t('heroBadgeMinimal')}
-            </p>
+            <div className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.04em] text-[var(--accent-primary)] mb-4">
+              <span className="w-5 h-[1.5px] bg-[var(--accent-primary)] shrink-0" />
+              <span>
+                {isEn
+                  ? 'Taiwan Road Risk & Level 2 Physics Workbench'
+                  : '台灣道路風險與 Level 2 物理模擬研究平台'}
+              </span>
+            </div>
 
-            <h1 className="font-display font-bold text-[clamp(2.2rem,3.8vw,3.35rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.16]">
-              {t('heroTitleLine1Prefix')}
-              <br />
-              {t('heroTitleLine2')}
+            <h1 className="font-display font-bold text-[clamp(2rem,3.6vw,3.15rem)] text-[var(--text-primary)] tracking-[-0.03em] leading-[1.18]">
+              {isEn ? (
+                <>
+                  See Taiwan road risks.
+                  <br />
+                  Understand Level 2 limits.
+                </>
+              ) : (
+                <>
+                  看見台灣路況，
+                  <br />
+                  理解輔助駕駛邊界。
+                </>
+              )}
             </h1>
 
-            <p className="mt-5 text-[15px] lg:text-[16px] text-[var(--text-secondary)] max-w-[38ch] leading-[1.75] font-normal">
-              {t('heroBodyConcise')}
+            <p className="mt-5 text-[15px] lg:text-[15.5px] text-[var(--text-secondary)] max-w-[40ch] leading-[1.8] font-normal">
+              {isEn
+                ? 'Built to 1:1 metric scale around the 2025 Model Y (4.79 × 1.92 m) and 40 real Taiwan road scenarios—turning traffic risks from abstract guidelines into observable, interactive physics.'
+                : '以 2025 Model Y（4.79 × 1.92 m）與台灣真實道路比例打造的 40 情境 3D 物理模擬台，讓道路風險不再只是紙上知識，而是可觀察、可調參的互動體驗。'}
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-5">
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
-                onClick={onJumpStage}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent)] text-[#F7F8FA] text-[14px] font-semibold tracking-tight hover:brightness-110 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                data-testid="hero-start-sim"
+                onClick={onStartSimulator}
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent-primary)] text-[#F7F8FA] text-[14px] font-semibold tracking-tight hover:brightness-110 active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
-                <span>{t('heroPrimaryCta')}</span>
+                <span>{isEn ? 'Start Simulation' : '開始模擬'}</span>
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
               </button>
 
               <button
                 type="button"
-                onClick={onJumpIndex}
-                className="inline-flex items-center gap-1.5 h-11 text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer tabular-nums"
+                data-testid="hero-learn-more"
+                onClick={onJumpAbout}
+                className="inline-flex items-center gap-1.5 h-11 px-4 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-surface)]/80 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
-                <span>
-                  {t('heroSecondaryCtaPrefix')}
-                  {totalScenarios}
-                  {t('heroSecondaryCtaSuffix')}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                <span>{isEn ? 'About Platform' : '認識平台'}</span>
+                <ArrowDownRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
               </button>
             </div>
 
-            <p className="mt-8 pt-6 border-t border-[var(--border-hairline)] text-[12.5px] text-[var(--text-secondary)] leading-relaxed max-w-[40ch] tabular-nums">
-              {t('heroFootnoteClean')}
-            </p>
+            {/* Restrained 3-Column Benchmark Anchor Row */}
+            <div className="mt-8 pt-6 border-t border-[var(--border-hairline)] grid grid-cols-3 gap-4 max-w-[440px]">
+              <div>
+                <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
+                  {totalScenarios}
+                  <span className="text-[11px] font-normal text-[var(--text-muted)] ml-0.5">
+                    {isEn ? ' scenes' : ' 題'}
+                  </span>
+                </div>
+                <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                  {isEn ? 'Taiwan Scenarios' : '台灣實測情境'}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
+                  4.79
+                  <span className="text-[11px] font-normal text-[var(--text-muted)] ml-0.5">
+                    m
+                  </span>
+                </div>
+                <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                  {isEn ? 'Model Y 1:1 Scale' : 'Model Y 1:1 比例'}
+                </div>
+              </div>
+              <div>
+                <div className="font-mono-tech text-[17px] font-semibold text-[var(--text-primary)] tabular-nums">
+                  L2
+                </div>
+                <div className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
+                  {isEn ? 'Driver-Supervised' : '輔助駕駛邊界'}
+                </div>
+              </div>
+            </div>
           </motion.div>
 
           {/* Right 7 Columns: Live 1:1 Interactive Road Geometry Viewport */}
           <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.6, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-7 min-w-0"
           >
             <div
               data-testid="hero-architecture-card"
               style={{ boxShadow: 'var(--shadow-panel)' }}
-              className="rounded-2xl border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-solid)] overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="rounded-2xl border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface)] overflow-hidden transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
             >
               {/* Slim Viewport Header */}
               <div className="px-4 sm:px-5 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
-                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent)] shrink-0 tabular-nums">
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] shrink-0" />
+                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-primary)] shrink-0 tabular-nums">
                     {previewCode}
                   </span>
                   <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
@@ -204,7 +249,7 @@ export function HeroSection({
                   }
                 }}
                 aria-label={`${previewCode} ${activeTitle}`}
-                className="relative h-[268px] sm:h-[328px] lg:h-[364px] w-full cursor-pointer group"
+                className="relative h-[250px] sm:h-[310px] lg:h-[340px] w-full cursor-pointer group"
               >
                 <ScenarioPreviewCanvas
                   theme={theme}
@@ -228,7 +273,7 @@ export function HeroSection({
                       role="tab"
                       aria-selected={selected}
                       onClick={() => setPreviewCode(tab.code)}
-                      className={`relative px-3.5 py-3 text-left transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer min-w-0 ${
+                      className={`relative px-3.5 py-2.5 text-left transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer min-w-0 ${
                         selected ? '' : 'hover:bg-[var(--bg-subtle)]'
                       }`}
                     >
@@ -247,7 +292,7 @@ export function HeroSection({
                         {tab.code}
                       </div>
                       <div
-                        className={`relative z-10 text-[12.5px] mt-0.5 truncate ${
+                        className={`relative z-10 text-[12px] mt-0.5 truncate ${
                           selected
                             ? 'text-[var(--text-primary)] font-semibold'
                             : 'text-[var(--text-secondary)] font-medium'

@@ -10,6 +10,7 @@ interface ScenarioIndexProps {
   roadGeometries: RoadGeometriesMap;
   activeCode: string;
   onSelectScenario: (code: string) => void;
+  embedded?: boolean;
 }
 
 type CategoryFilterId =
@@ -166,20 +167,27 @@ export function ScenarioIndex({
   roadGeometries,
   activeCode,
   onSelectScenario,
+  embedded = false,
 }: ScenarioIndexProps) {
   const { t, locale } = useT();
   const [filter, setFilter] = useState<CategoryFilterId>('all');
   const [hwSubFilter, setHwSubFilter] = useState<HighwaySubcategory | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
   const filteredScenarios = useMemo(() => {
     const def = FILTERS.find((f) => f.id === filter) ?? FILTERS[0];
+    const q = searchQuery.trim().toLowerCase();
     return scenarios.filter((sc) => {
       if (!def.match(sc)) return false;
       if (hwSubFilter && sc.highway_subcategory !== hwSubFilter) return false;
+      if (q) {
+        const hay = `${sc.code} ${sc.name} ${sc.name_en ?? ''} ${sc.category_label ?? ''} ${sc.category_label_en ?? ''} ${sc.road_blueprint?.blueprint_id ?? ''} ${sc.template_id}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [scenarios, filter, hwSubFilter]);
+  }, [scenarios, filter, hwSubFilter, searchQuery]);
 
   const activePreview = useMemo<ScenarioMeta | null>(() => {
     if (hoveredCode) {
@@ -257,35 +265,59 @@ export function ScenarioIndex({
   return (
     <section
       id="index"
-      className="relative py-24 lg:py-28 border-b border-[var(--border)] overflow-x-clip"
+      className={
+        embedded
+          ? 'relative overflow-x-clip'
+          : 'relative py-20 lg:py-24 border-b border-[var(--border-hairline)] overflow-x-clip'
+      }
     >
-      {/* Giant Ultra-Low-Contrast Monospace Watermark */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute top-10 -right-6 font-mono-tech font-medium tracking-[0.06em] leading-none text-[clamp(5.5rem,16vw,15rem)] whitespace-nowrap z-0"
-        style={{ color: 'var(--watermark)' }}
-      >
-        {t('indexWatermark')}
-      </div>
+      {/* Giant Ultra-Low-Contrast Monospace Watermark (standalone view only) */}
+      {!embedded && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-10 -right-6 font-mono-tech font-medium tracking-[0.06em] leading-none text-[clamp(5.5rem,16vw,15rem)] whitespace-nowrap z-0"
+          style={{ color: 'var(--watermark)' }}
+        >
+          {t('indexWatermark')}
+        </div>
+      )}
 
-      <div className="relative z-10 max-w-[1440px] mx-auto px-6 lg:px-10">
-        {/* Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-[var(--border)]">
+      <div className={embedded ? 'relative z-10' : 'relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8'}>
+        {/* Section Header + Keyword Search */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-[var(--border-hairline)]">
           <div>
-            <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--text-muted)] uppercase">
+            <div className="font-mono-tech text-[11px] tracking-[0.18em] text-[var(--accent-primary)] uppercase">
               {t('indexEyebrow')}
             </div>
-            <h2 className="font-display text-[clamp(2rem,3.6vw,3.1rem)] text-[var(--text)] mt-3">
+            <h2 className="font-display text-[clamp(1.5rem,2.6vw,2.2rem)] text-[var(--text-primary)] mt-2">
               {t('indexHeading')}
             </h2>
           </div>
 
-          {/* Minimal Horizontal Category Filter Row */}
-          <div
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono-tech text-[11px]"
-            role="tablist"
-            aria-label={t('indexFilterAria')}
-          >
+          <div className="w-full lg:w-72 shrink-0">
+            <input
+              id="index-scenario-search"
+              name="scenarioSearch"
+              type="text"
+              data-testid="index-scenario-search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setHoveredCode(null);
+              }}
+              aria-label={locale === 'en' ? 'Search 40 scenarios by code or keyword' : '依題號或關鍵字搜尋 40 情境'}
+              placeholder={locale === 'en' ? 'Filter 40 scenarios (e.g. S30, bridge)…' : '搜尋 40 情境（如 S30、夜市、國道）…'}
+              className="w-full h-9 px-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+        </div>
+
+        {/* Minimal Horizontal Category Filter Row */}
+        <div
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-4 pb-3 border-b border-[var(--border-hairline)] font-mono-tech text-[11px]"
+          role="tablist"
+          aria-label={t('indexFilterAria')}
+        >
             {FILTERS.map((f) => {
               const count = scenarios.filter(f.match).length;
               const isActive = filter === f.id;
@@ -321,7 +353,6 @@ export function ScenarioIndex({
               );
             })}
           </div>
-        </div>
 
         {/* Highway Dynamic Sub-Category Filter Bar (出口排隊回堵 / 事故封道變道 / 走走停停波浪 / 匝道儀控匯流) */}
         <div
