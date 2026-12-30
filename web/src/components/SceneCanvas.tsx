@@ -14,11 +14,11 @@ import type {
   RoadGeometry,
   ScenarioMeta,
   SimFrame,
-  ThemeMode,
   TrajectoryActor,
 } from '../types/tad';
 import { physToThree } from '../scene/coords';
-import { SCENE_PALETTES, getMetricDim } from '../scene/themePalette';
+import { getMetricDim } from '../scene/themePalette';
+import { SIMULATION_SCENE_VISUAL_CONFIG } from '../scene/sceneVisualConfig';
 import {
   resolveClimateProfile,
   WeatherClimateRig,
@@ -48,7 +48,6 @@ import { useSimStore } from '../store/simStore';
 import { resolveVehicleLightState } from '../scene/vehicleLights';
 
 export interface SceneCanvasProps {
-  theme: ThemeMode;
   cameraMode: CameraMode;
   overlays: OverlayFlags;
   scenario: ScenarioMeta | null;
@@ -698,7 +697,6 @@ function CaptureBridge({
 }
 
 export function SceneCanvas({
-  theme,
   cameraMode,
   overlays,
   scenario,
@@ -711,7 +709,11 @@ export function SceneCanvas({
   climate,
   sceneVariantKey = '',
 }: SceneCanvasProps) {
-  const palette = SCENE_PALETTES[theme];
+  // Architecturally decoupled from UI Dark/Light ThemeMode:
+  // 3D viewport background, materials, lighting, shadows & exposure depend ONLY
+  // on SIMULATION_SCENE_VISUAL_CONFIG + physical scenario climate (weather / time_of_day).
+  const sceneTheme = SIMULATION_SCENE_VISUAL_CONFIG.renderProfile;
+  const palette = SIMULATION_SCENE_VISUAL_CONFIG.palette;
   const isStructureShowcase = useMemo(() => {
     if (typeof window === 'undefined') return false;
     return new URLSearchParams(window.location.search).get('showcase') === 'tw-structures';
@@ -784,7 +786,7 @@ export function SceneCanvas({
       powerPreference: 'high-performance' as const,
       preserveDrawingBuffer: true,
       toneMapping: THREE.ACESFilmicToneMapping,
-      toneMappingExposure: 1.05,
+      toneMappingExposure: SIMULATION_SCENE_VISUAL_CONFIG.toneMappingExposure,
     }),
     [lowPower]
   );
@@ -792,7 +794,7 @@ export function SceneCanvas({
   const handleCreated = useCallback(
     ({ gl }: { gl: THREE.WebGLRenderer }) => {
       gl.toneMapping = THREE.ACESFilmicToneMapping;
-      gl.toneMappingExposure = 1.05;
+      gl.toneMappingExposure = SIMULATION_SCENE_VISUAL_CONFIG.toneMappingExposure;
       gl.outputColorSpace = THREE.SRGBColorSpace;
 
       const ctx = gl.getContext();
@@ -849,13 +851,13 @@ export function SceneCanvas({
             roadGeometry={roadGeometry}
             climate={activeClimate}
             palette={palette}
-            theme={theme}
+            theme={sceneTheme}
             lowPower={effectiveLowPower}
           />
 
           {/* Studio Look-Dev Rig: ACESFilmic + SRGB + 3-Lightformer IBL + N8AO/Bloom */}
           <LookDevRig
-            theme={theme}
+            theme={sceneTheme}
             climate={activeClimate}
             lowPower={effectiveLowPower}
           />
@@ -880,7 +882,7 @@ export function SceneCanvas({
           <CaptureBridge onRegisterCapture={onRegisterCapture} />
 
           {isStructureShowcase ? (
-            <TaiwanStructuresShowcase theme={theme} />
+            <TaiwanStructuresShowcase theme={sceneTheme} />
           ) : (
             roadGeometry && (
               <>
@@ -888,7 +890,7 @@ export function SceneCanvas({
                   roadGeometry={roadGeometry}
                   palette={palette}
                   climate={activeClimate}
-                  theme={theme}
+                  theme={sceneTheme}
                   lowPower={effectiveLowPower}
                 />
 
@@ -896,13 +898,13 @@ export function SceneCanvas({
                 <RoadNoiseLayer
                   roadGeometry={roadGeometry}
                   climate={activeClimate}
-                  theme={theme}
+                  theme={sceneTheme}
                 />
 
                 {/* Taiwan-specific road markings (y = 0.009m), refuge islands, rail tracks, dooring & off-tracking */}
                 <TaiwanMarkingsLayer
                   roadGeometry={roadGeometry}
-                  theme={theme}
+                  theme={sceneTheme}
                   overlays={overlays}
                 />
 
@@ -910,7 +912,7 @@ export function SceneCanvas({
                 <TaiwanSignalsRig
                   roadGeometry={roadGeometry}
                   scenario={scenario}
-                  theme={theme}
+                  theme={sceneTheme}
                 />
 
                 {/* Real Taiwan civil structures: >=58m long tunnel, open freeway interchange, underground garage */}
@@ -918,7 +920,7 @@ export function SceneCanvas({
                   <TaiwanStructuresRig
                     roadGeometry={roadGeometry}
                     scenario={scenario}
-                    theme={theme}
+                    theme={sceneTheme}
                   />
                 )}
 
@@ -927,7 +929,7 @@ export function SceneCanvas({
                   <BuildingMassing
                     roadGeometry={roadGeometry}
                     scenario={scenario}
-                    theme={theme}
+                    theme={sceneTheme}
                     climate={activeClimate}
                   />
                 )}
@@ -940,7 +942,7 @@ export function SceneCanvas({
                   roadGeometry={roadGeometry}
                   actors={actors}
                   dimensions={dimensions}
-                  theme={theme}
+                  theme={sceneTheme}
                 />
 
                 {/* Clipped GLSL blind-spot occlusion wedges */}
@@ -950,7 +952,7 @@ export function SceneCanvas({
                   actors={actors}
                   dimensions={dimensions}
                   climate={activeClimate}
-                  theme={theme}
+                  theme={sceneTheme}
                   frame={frame}
                 />
 
@@ -962,7 +964,7 @@ export function SceneCanvas({
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}
-                    theme={theme}
+                    theme={sceneTheme}
                     variantKey={sceneVariantKey}
                   />
                   <VehicleModels
@@ -972,7 +974,7 @@ export function SceneCanvas({
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}
-                    theme={theme}
+                    theme={sceneTheme}
                     variantKey={sceneVariantKey}
                     onHoverEntity={onHoverEntity}
                   />
@@ -983,7 +985,7 @@ export function SceneCanvas({
                     dimensions={dimensions}
                     palette={palette}
                     climate={activeClimate}
-                    theme={theme}
+                    theme={sceneTheme}
                     variantKey={sceneVariantKey}
                     onHoverEntity={onHoverEntity}
                   />
@@ -995,7 +997,7 @@ export function SceneCanvas({
                   actors={actors}
                   dimensions={dimensions}
                   climate={activeClimate}
-                  theme={theme}
+                  theme={sceneTheme}
                   frame={frame}
                 />
               </>
@@ -1007,9 +1009,9 @@ export function SceneCanvas({
       {/* Ultra-slim GLB loading progress hairline (zero black-screen flicker) */}
       <GlbProgressBar />
 
-      {/* Safe-Area clamped HTML HUD overlay for metric annotations */}
+      {/* Safe-Area clamped HTML HUD overlay for metric annotations (locked to scene config) */}
       <SafeAreaHudOverlay
-        theme={theme}
+        theme={sceneTheme}
         visible={overlays.meters && Boolean(roadGeometry)}
       />
     </div>

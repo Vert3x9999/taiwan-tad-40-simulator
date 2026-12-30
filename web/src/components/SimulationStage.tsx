@@ -19,6 +19,7 @@ import {
   resolveSignalPhase,
 } from '../scene/signalPhaseController';
 import { annotateScenarioActors } from '../scene/taiwanTrafficRules';
+import { SIMULATION_SCENE_VISUAL_CONFIG } from '../scene/sceneVisualConfig';
 import { resolveScenarioCapabilities } from '../utils/scenarioCapabilities';
 import {
   ENTITY_TYPE_LABELS,
@@ -1711,18 +1712,17 @@ export function SimulationStage({
           data-testid="scenario-viewport"
           className="relative min-w-0 min-h-[54dvh] lg:min-h-0 lg:h-full flex flex-col overflow-hidden"
         >
-          {/* 3D WebGL Metric Canvas */}
+          {/* 3D WebGL Metric Canvas — Architecturally Decoupled from UI Dark/Light Theme */}
           <div
             ref={canvasWrapRef}
             data-testid="stage-canvas-wrap"
-            data-canvas-theme={theme}
+            data-scene-config={SIMULATION_SCENE_VISUAL_CONFIG.id}
             data-lenis-prevent
             onPointerMove={handleCanvasPointerMove}
-            style={{ backgroundColor: theme === 'dark' ? '#292E33' : '#D8D3C9' }}
+            style={{ backgroundColor: SIMULATION_SCENE_VISUAL_CONFIG.viewportBg }}
             className="relative flex-1 min-h-[46dvh] lg:min-h-0 min-w-0 overflow-hidden"
           >
             <MemoSceneCanvas
-              theme={theme}
               cameraMode={cameraMode}
               overlays={overlays}
               scenario={scenario}
@@ -1736,20 +1736,23 @@ export function SimulationStage({
               onRegisterCapture={handleRegisterCapture}
             />
 
-            {/* Top-Left Compact Safe-Area HUD (Status / Weather / Signal / Clear Width — never blocks center lane) */}
-            <div className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[min(340px,calc(100%-24px))]">
-              <div className="px-2.5 py-1 rounded-[9px] tad-glass text-[var(--color-text-primary)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full">
-                <span className="font-semibold tabular-nums text-[var(--color-brand-orange)]">
+            {/* Top-Left Viewport-Native Engineering Telemetry HUD (locked to 3D viewport palette, unaffected by UI Dark/Light) */}
+            <div
+              data-testid="viewport-telemetry-hud"
+              className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[min(360px,calc(100%-24px))]"
+            >
+              <div className="tad-viewport-hud px-2.5 py-1 rounded-[4px] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full">
+                <span className="font-semibold tabular-nums text-[#E5D2A7] tracking-[0.06em]">
                   {code}
                 </span>
-                <span className="opacity-35">|</span>
-                <span>{cameraMode === 'fsd' ? '3D' : cameraMode.toUpperCase()}</span>
-                <span className="opacity-35">|</span>
-                <span className="text-[var(--color-text-secondary)]">{activePolicyShort}</span>
+                <span className="text-[#8E7347]">/</span>
+                <span className="text-[#EDE8DE]">{cameraMode === 'fsd' ? '3D' : cameraMode.toUpperCase()}</span>
+                <span className="text-[#565A62]">|</span>
+                <span className="text-[#C7C2B8]">{activePolicyShort}</span>
                 {typeof clearWidthM === 'number' && (
                   <>
-                    <span className="opacity-35">|</span>
-                    <span className="tabular-nums text-[var(--color-text-secondary)]">
+                    <span className="text-[#565A62]">|</span>
+                    <span className="tabular-nums text-[#C7C2B8]">
                       {clearWidthM.toFixed(2)}m
                     </span>
                   </>
@@ -1757,10 +1760,10 @@ export function SimulationStage({
               </div>
 
               {weatherText && (
-                <div className="px-2.5 py-1 rounded-[9px] tad-glass text-[var(--color-text-secondary)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]">
-                  <span className="shrink-0">{t('railWeatherLabel')}</span>
-                  <span className="opacity-35">|</span>
-                  <span className="text-[var(--color-text-primary)]">{weatherText}</span>
+                <div className="tad-viewport-hud px-2.5 py-1 rounded-[4px] text-[#B8B2A5] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]">
+                  <span className="shrink-0 text-[#C8AE7D]">{t('railWeatherLabel')}</span>
+                  <span className="text-[#565A62]">|</span>
+                  <span className="text-[#EDE8DE]">{weatherText}</span>
                 </div>
               )}
 
@@ -1769,16 +1772,16 @@ export function SimulationStage({
                   data-testid="hud-signal-phase"
                   data-primary-aspect={hudSignalPhase.primary}
                   data-cross-aspect={hudSignalPhase.cross}
-                  className="px-2.5 py-1 rounded-[9px] tad-glass text-[var(--color-text-primary)] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]"
+                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] text-[#EDE8DE] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]"
                 >
                   {hudSignalPhase.isAllRed ? (
                     <span
                       className="inline-flex items-center gap-1.5 font-semibold"
-                      style={{ color: 'var(--status-danger)' }}
+                      style={{ color: '#E05252' }}
                     >
                       <span
                         className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: 'var(--status-danger)' }}
+                        style={{ backgroundColor: '#E05252' }}
                       />
                       <span>{t('hudSignalAllRed')}</span>
                     </span>
@@ -1790,16 +1793,16 @@ export function SimulationStage({
                           style={{
                             backgroundColor:
                               hudSignalPhase.primary === 'GREEN'
-                                ? 'var(--status-safe)'
+                                ? '#38A169'
                                 : hudSignalPhase.primary === 'YELLOW'
-                                  ? 'var(--status-warn)'
-                                  : 'var(--status-danger)',
+                                  ? '#D69E2E'
+                                  : '#E05252',
                           }}
                         />
-                        <span className="text-[var(--color-text-secondary)]">
+                        <span className="text-[#B8B2A5]">
                           {t('hudSignalPrimary')}
                         </span>
-                        <span className="font-semibold">
+                        <span className="font-semibold text-[#EDE8DE]">
                           {hudSignalPhase.primary === 'GREEN'
                             ? t('hudSignalGreen')
                             : hudSignalPhase.primary === 'YELLOW'
@@ -1807,23 +1810,23 @@ export function SimulationStage({
                               : t('hudSignalRed')}
                         </span>
                       </span>
-                      <span className="opacity-35">|</span>
+                      <span className="text-[#565A62]">|</span>
                       <span className="inline-flex items-center gap-1">
                         <span
                           className="w-2 h-2 rounded-full"
                           style={{
                             backgroundColor:
                               hudSignalPhase.cross === 'GREEN'
-                                ? 'var(--status-safe)'
+                                ? '#38A169'
                                 : hudSignalPhase.cross === 'YELLOW'
-                                  ? 'var(--status-warn)'
-                                  : 'var(--status-danger)',
+                                  ? '#D69E2E'
+                                  : '#E05252',
                           }}
                         />
-                        <span className="text-[var(--color-text-secondary)]">
+                        <span className="text-[#B8B2A5]">
                           {t('hudSignalCross')}
                         </span>
-                        <span className="font-semibold">
+                        <span className="font-semibold text-[#EDE8DE]">
                           {hudSignalPhase.cross === 'GREEN'
                             ? t('hudSignalGreen')
                             : hudSignalPhase.cross === 'YELLOW'
@@ -1838,8 +1841,8 @@ export function SimulationStage({
 
               {hasDeadlock && (
                 <div
-                  className="px-2.5 py-1 rounded-[9px] tad-glass w-fit"
-                  style={{ color: 'var(--status-danger)' }}
+                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-semibold"
+                  style={{ color: '#E05252' }}
                 >
                   {t('hudDeadlockPrefix')}
                   {uiFrame?.wait_edges.length}
@@ -1849,15 +1852,15 @@ export function SimulationStage({
 
               {egoEhmiActive && (
                 <div
-                  className="px-2.5 py-1 rounded-[9px] tad-glass w-fit"
-                  style={{ color: 'var(--status-warn)' }}
+                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-semibold"
+                  style={{ color: '#D69E2E' }}
                 >
                   {t('hudEhmiActive')}
                 </div>
               )}
             </div>
 
-            {/* Canvas Legend Panel */}
+            {/* Canvas Legend Panel (viewport-native obsidian glass) */}
             <AnimatePresence>
               {legendOpen && !hoveredEntity && (
                 <motion.div
@@ -1867,94 +1870,92 @@ export function SimulationStage({
                   exit={{ opacity: 0, y: -4, scale: 0.98 }}
                   transition={MOTION_SPRING}
                   data-testid="canvas-legend-panel"
-                  className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-[212px] rounded-[10px] tad-glass px-3 py-2.5 space-y-1.5 font-mono-tech text-[10px]"
+                  className="tad-viewport-hud absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-[216px] rounded-[4px] px-3 py-2.5 space-y-1.5 font-mono-tech text-[10.5px]"
                 >
-                  <div className="text-[9.5px] tracking-[0.14em] text-[var(--color-gold)] uppercase pb-1 border-b border-[var(--color-border-subtle)]">
+                  <div className="text-[10px] tracking-[0.14em] text-[#C8AE7D] uppercase pb-1 border-b border-white/10">
                     {t('legendTitle')}
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-primary)]">
-                    <span className="w-3 h-2 shrink-0 rounded-[2px] border border-[var(--color-border-strong)] bg-[#EDF1F6]" />
+                  <div className="flex items-center gap-2 text-[#EDE8DE]">
+                    <span className="w-3 h-2 shrink-0 rounded-[1px] border border-white/30 bg-[#EDF1F6]" />
                     <span>{t('legendHero')}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
-                    <span className="w-3 h-2 shrink-0 rounded-[2px] border border-[var(--color-border)] bg-[#8E97A6]" />
+                  <div className="flex items-center gap-2 text-[#C7C2B8]">
+                    <span className="w-3 h-2 shrink-0 rounded-[1px] border border-white/20 bg-[#8E97A6]" />
                     <span>{t('legendFleet')}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
-                    <span className="w-3 h-2 shrink-0 rounded-[2px] border border-[#8E4A4D]/70 bg-[#8E4A4D]/35" />
+                  <div className="flex items-center gap-2 text-[#C7C2B8]">
+                    <span className="w-3 h-2 shrink-0 rounded-[1px] border border-[#8E4A4D]/70 bg-[#8E4A4D]/35" />
                     <span>{t('legendBlindSpots')}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
+                  <div className="flex items-center gap-2 text-[#C7C2B8]">
                     <span
                       className="w-3 h-[2.5px] shrink-0 rounded-full"
-                      style={{ backgroundColor: theme === 'dark' ? '#64A4D8' : '#3A78B4' }}
+                      style={{ backgroundColor: SIMULATION_SCENE_VISUAL_CONFIG.pathProceedColor }}
                     />
                     <span>{t('legendPathProceed')}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
-                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[var(--status-warn)]" />
+                  <div className="flex items-center gap-2 text-[#C7C2B8]">
+                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[#D69E2E]" />
                     <span>{t('legendPathYield')}</span>
                   </div>
-                  <div className="flex items-center gap-2 text-[var(--color-text-secondary)]">
-                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[var(--status-danger)]" />
+                  <div className="flex items-center gap-2 text-[#C7C2B8]">
+                    <span className="w-3 h-[2.5px] shrink-0 rounded-full bg-[#E05252]" />
                     <span>{t('legendPathHold')}</span>
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* Edge-Flipping Floating Hover Tooltip */}
+            {/* Edge-Flipping Floating Hover Tooltip (viewport-native obsidian glass) */}
             {hoveredEntity && hoveredLiveInfo && (
               <div
                 ref={tooltipRef}
                 data-testid="entity-hover-tooltip"
                 style={tooltipPosStyle}
-                className="pointer-events-none absolute z-30 w-[228px] max-w-[calc(100%-32px)] rounded-[10px] tad-glass px-3.5 py-2.5 font-mono-tech text-[11px]"
+                className="tad-viewport-hud pointer-events-none absolute z-30 w-[232px] max-w-[calc(100%-32px)] rounded-[4px] px-3.5 py-2.5 font-mono-tech text-[11px]"
               >
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--color-border-subtle)]">
-                  <span className="text-[var(--color-text-primary)] font-medium break-words">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                  <span className="text-[#EDE8DE] font-medium break-words">
                     {pickText(locale, hoveredEntity.label_en, hoveredEntity.label, hoveredEntity.id)}
                   </span>
-                  <span className="text-[10px] uppercase text-[var(--color-text-muted)] shrink-0">
+                  <span className="text-[10px] uppercase text-[#C8AE7D] shrink-0">
                     {ENTITY_TYPE_LABELS[locale][hoveredEntity.type] ?? hoveredEntity.type}
                   </span>
                 </div>
                 <div className="mt-2 space-y-1 text-[11px]">
                   <div className="flex justify-between gap-3">
-                    <span className="text-[var(--color-text-secondary)] shrink-0">
+                    <span className="text-[#B8B2A5] shrink-0">
                       {t('hoverSpeed')}
                     </span>
                     <span
                       data-testid={
                         hoveredLiveInfo.isEgo ? 'hover-ego-speed' : 'hover-entity-speed'
                       }
-                      className="text-[var(--color-text-primary)] tabular-nums text-right"
+                      className="text-[#EDE8DE] tabular-nums text-right"
                     >
                       {hoveredLiveInfo.speedText}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-[var(--color-text-secondary)]">{t('hoverState')}</span>
+                    <span className="text-[#B8B2A5]">{t('hoverState')}</span>
                     <span
                       style={{
                         color:
                           hoveredLiveInfo.state === 'deadlock'
-                            ? 'var(--status-danger)'
+                            ? '#E05252'
                             : hoveredLiveInfo.state === 'yielding'
-                              ? 'var(--status-warn)'
-                              : 'var(--color-text-primary)',
+                              ? '#D69E2E'
+                              : '#EDE8DE',
                       }}
                     >
                       {MOTION_STATE_LABELS[locale][hoveredLiveInfo.state] ?? hoveredLiveInfo.state}
                     </span>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <span className="text-[var(--color-text-secondary)]">{t('hoverEhmi')}</span>
+                    <span className="text-[#B8B2A5]">{t('hoverEhmi')}</span>
                     <span
                       style={{
-                        color: hoveredLiveInfo.ehmi
-                          ? 'var(--status-warn)'
-                          : 'var(--color-text-muted)',
+                        color: hoveredLiveInfo.ehmi ? '#D69E2E' : '#8E8A81',
                       }}
                     >
                       {hoveredLiveInfo.ehmi ? t('hoverEhmiOn') : t('hoverEhmiOff')}
@@ -1964,10 +1965,10 @@ export function SimulationStage({
               </div>
             )}
 
-            {/* Loading / Error Overlay */}
+            {/* Loading / Error Overlay (viewport-native) */}
             {(loading || loadError) && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[var(--color-bg)]/40">
-                <div className="px-4 py-2 rounded-[10px] tad-glass font-mono-tech text-[11px] text-[var(--color-text-secondary)]">
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#141517]/45">
+                <div className="tad-viewport-hud px-4 py-2 rounded-[4px] font-mono-tech text-[11px] text-[#C7C2B8]">
                   {loadError
                     ? `${t('trajectoryErrorPrefix')}${code}${t('trajectoryErrorMid')}${loadError}${t('trajectoryErrorSuffix')}`
                     : `${t('loadingTrajectoryPrefix')}${code}${t('loadingTrajectorySuffix')}`}
@@ -2026,7 +2027,7 @@ export function SimulationStage({
             ref={railAsideRef}
             data-testid="telemetry-rail"
             data-lenis-prevent
-            className="surface-matte-stone border-x-0 border-b-0 border-t lg:border-t-0 lg:border-l border-[var(--color-border)] lg:h-full lg:min-h-0 lg:overflow-y-auto overflow-x-hidden tad-scroll min-w-0 max-w-full"
+            className="surface-matte-stone !shadow-none border-x-0 border-b-0 border-t lg:border-t-0 lg:border-l border-[var(--color-border)] lg:h-full lg:min-h-0 lg:overflow-y-auto overflow-x-hidden tad-scroll min-w-0 max-w-full"
           >
             <ScenarioControlPanel
               code={code}

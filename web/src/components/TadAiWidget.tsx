@@ -719,9 +719,9 @@ export function TadAiWidget({
   const humanFallbackText = describeFallbackReason(lastFallbackReason, locale);
   const dockPositionClass =
     simulatorDock === 'rail-open'
-      ? 'bottom-4 right-4 lg:bottom-[112px] 2xl:bottom-[76px] lg:right-[calc(clamp(310px,24vw,368px)+16px)]'
+      ? 'bottom-4 right-4 lg:bottom-[118px] 2xl:bottom-[84px] lg:right-[calc(clamp(310px,24vw,368px)+16px)]'
       : simulatorDock === 'rail-closed'
-        ? 'bottom-4 right-4 lg:bottom-[112px] 2xl:bottom-[76px] lg:right-4'
+        ? 'bottom-4 right-4 lg:bottom-[118px] 2xl:bottom-[84px] lg:right-4'
         : 'bottom-4 right-4';
   const panelMaxHeightClass =
     simulatorDock !== 'none'

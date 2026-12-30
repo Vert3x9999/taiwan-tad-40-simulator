@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useT } from '../i18n/dict';
+import { TadBrandMark } from './TadBrandMark';
 import type { ThemeMode } from '../types/tad';
 
 export type NavSectionId =
@@ -67,25 +68,34 @@ export function TopNav({
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-200 border-x-0 border-t-0 ${
         scrolled
           ? 'tad-glass border-b border-[var(--color-border)]'
-          : 'bg-[var(--color-bg)]/82 backdrop-blur-md border-b border-[var(--color-border-subtle)]'
+          : 'bg-[var(--color-bg)]/88 backdrop-blur-md border-b border-[var(--color-border-subtle)]'
       }`}
     >
-      <div className="max-w-[1320px] h-14 mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-        {/* Left: Brand Mark */}
+      {/* Subtle 1px brushed champagne architectural crest */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 inset-x-0 h-px opacity-70"
+        style={{
+          background:
+            'linear-gradient(90deg, transparent 5%, var(--color-bronze) 24%, var(--color-gold-highlight) 50%, var(--color-bronze) 76%, transparent 95%)',
+        }}
+      />
+
+      <div className="max-w-[1320px] h-14 mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        {/* Left: Proprietary TAD / 40 Engineering Atelier Mark */}
         <button
           type="button"
           onClick={() => handleNavClick('hero')}
           aria-label={t('navScrollTopAria')}
-          className="inline-flex items-center gap-2.5 text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] hover:text-[var(--accent-functional)] transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center hover:opacity-90 transition-opacity duration-150 cursor-pointer shrink-0"
         >
-          <span className="w-2 h-2 rounded-full bg-[var(--accent-functional)] shrink-0" />
-          <span>TAD Taiwan</span>
+          <TadBrandMark variant="nav" />
         </button>
 
-        {/* Center: Editorial Navigation Links (Desktop >= lg) */}
+        {/* Center: Architectural Hairline-Underlined Navigation (Zero Pill Clutter) */}
         <nav
           aria-label={isEn ? 'Primary Navigation' : '主導覽列'}
-          className="hidden lg:flex items-center gap-1 text-[13px] font-medium"
+          className="hidden lg:flex items-center h-full gap-1 text-[13.5px]"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = viewMode === 'editorial' && activeSection === item.id;
@@ -96,66 +106,70 @@ export function TopNav({
                 data-testid={`nav-link-${item.id}`}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleNavClick(item.id)}
-                className={`relative px-3 py-1.5 rounded-[8px] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] cursor-pointer whitespace-nowrap ${
+                className={`relative h-full px-3.5 inline-flex items-center transition-colors duration-200 cursor-pointer whitespace-nowrap ${
                   isActive
-                    ? 'text-[var(--text-primary)] font-semibold'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                    ? 'text-[var(--color-text-primary)] font-semibold'
+                    : 'text-[var(--color-text-secondary)] font-normal hover:text-[var(--color-text-primary)]'
                 }`}
               >
+                <span className="relative z-10">{isEn ? item.en : item.zh}</span>
                 {isActive && (
                   <motion.span
                     layoutId="topnav-active-pill"
-                    transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
-                    className="pointer-events-none absolute inset-0 rounded-[8px] bg-[var(--bg-surface-elevated)] border border-[var(--accent-metallic-hairline)]"
-                  >
-                    <span className="absolute bottom-0 inset-x-3 h-[1.5px] rounded-full bg-[var(--accent-functional)]" />
-                  </motion.span>
+                    transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.85 }}
+                    className="pointer-events-none absolute bottom-0 inset-x-2 h-[2px]"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, var(--color-bronze), var(--color-gold-highlight), var(--color-brand-orange))',
+                    }}
+                  />
                 )}
-                <span className="relative z-10">{isEn ? item.en : item.zh}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Right: Utility Controls + Primary CTA */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenCommandPalette}
-            data-testid="open-cmdk"
-            aria-label={t('navOpenCmdkAria')}
-            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap"
-          >
-            <Search className="w-3.5 h-3.5 shrink-0" />
-            <kbd className="font-mono-tech text-[10.5px] text-[var(--text-muted)]">⌘K</kbd>
-          </button>
+        {/* Right: Flush Hairline-Joined Utility Strip + Sharp Chamfered CTA */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex items-center h-8 rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface-inset)] divide-x divide-[var(--color-border)] overflow-hidden">
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              data-testid="open-cmdk"
+              aria-label={t('navOpenCmdkAria')}
+              className="hidden sm:inline-flex items-center gap-1.5 h-full px-2.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150 cursor-pointer whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
+              <kbd className="font-mono-tech text-[11px] text-[var(--color-text-muted)]">⌘K</kbd>
+            </button>
 
-          <button
-            type="button"
-            onClick={(e) => onToggleTheme(e.currentTarget)}
-            data-testid="theme-toggle"
-            aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap text-[12.5px] font-medium"
-          >
-            {theme === 'dark' ? (
-              <Moon className="w-3.5 h-3.5 shrink-0" />
-            ) : (
-              <Sun className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="hidden md:inline">
-              {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={(e) => onToggleTheme(e.currentTarget)}
+              data-testid="theme-toggle"
+              aria-label={theme === 'dark' ? t('navThemeToLightAria') : t('navThemeToDarkAria')}
+              className="inline-flex items-center gap-1.5 h-full px-2.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150 cursor-pointer whitespace-nowrap text-[12px] font-medium"
+            >
+              {theme === 'dark' ? (
+                <Moon className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
+              )}
+              <span className="hidden md:inline">
+                {theme === 'dark' ? t('navThemeDark') : t('navThemeLight')}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={toggleLocale}
-            data-testid="lang-toggle"
-            aria-label={t('navLangAria')}
-            className="inline-flex items-center h-8 px-2 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.98] transition-all duration-200 cursor-pointer whitespace-nowrap font-mono-tech text-[11.5px]"
-          >
-            {t('navLangLabel')}
-          </button>
+            <button
+              type="button"
+              onClick={toggleLocale}
+              data-testid="lang-toggle"
+              aria-label={t('navLangAria')}
+              className="inline-flex items-center h-full px-2.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors duration-150 cursor-pointer whitespace-nowrap font-mono-tech text-[11.5px] font-medium"
+            >
+              {t('navLangLabel')}
+            </button>
+          </div>
 
           <button
             type="button"
@@ -164,10 +178,10 @@ export function TopNav({
               setMobileMenuOpen(false);
               onEnterSimulator();
             }}
-            className={`inline-flex items-center gap-1.5 h-8 px-3 sm:px-3.5 rounded-[8px] text-[12.5px] font-semibold active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[4px] text-[12.5px] font-semibold tracking-[0.01em] active:scale-[0.98] transition-all duration-150 cursor-pointer whitespace-nowrap ${
               viewMode === 'simulator'
-                ? 'bg-[var(--accent-functional-soft)] text-[var(--accent-functional)] border border-[var(--accent-functional)]/35'
-                : 'bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)]'
+                ? 'bg-[var(--color-brand-orange-soft)] text-[var(--color-brand-orange)] border border-[var(--color-brand-orange)]/45'
+                : 'bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)]'
             }`}
           >
             <span>
@@ -189,14 +203,14 @@ export function TopNav({
             aria-expanded={mobileMenuOpen}
             aria-label={isEn ? 'Toggle navigation menu' : '開啟導覽選單'}
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/70 text-[var(--text-primary)] active:scale-[0.96] transition-all cursor-pointer shrink-0"
+            className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface-inset)] text-[var(--color-text-primary)] active:scale-[0.96] transition-all cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Clean Mobile Slide-Down Menu Drawer */}
+      {/* Clean Architectural Mobile Slide-Down Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
@@ -205,8 +219,8 @@ export function TopNav({
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:hidden border-t border-[var(--border-hairline)] bg-[var(--bg-surface-solid)] px-4 py-3 space-y-1"
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:hidden border-t border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 space-y-0.5"
           >
             {NAV_ITEMS.map((item) => {
               const isActive = viewMode === 'editorial' && activeSection === item.id;
@@ -215,29 +229,31 @@ export function TopNav({
                   key={item.id}
                   type="button"
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full min-h-[44px] px-3 rounded-[8px] flex items-center justify-between text-left text-[14px] transition-colors cursor-pointer ${
+                  className={`w-full min-h-[44px] px-3 flex items-center justify-between text-left text-[14px] border-l-2 transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                      ? 'border-l-[var(--color-brand-orange)] bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] font-semibold'
+                      : 'border-l-transparent text-[var(--color-text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--color-text-primary)]'
                   }`}
                 >
                   <span>{isEn ? item.en : item.zh}</span>
                   {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
+                    <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase tad-champagne-text">
+                      ACTIVE
+                    </span>
                   )}
                 </button>
               );
             })}
-            <div className="pt-2 mt-2 border-t border-[var(--border-hairline)] flex items-center gap-2">
+            <div className="pt-2.5 mt-2 border-t border-[var(--color-border-subtle)] flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   onOpenCommandPalette();
                 }}
-                className="flex-1 min-h-[44px] px-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="flex-1 min-h-[42px] px-3 rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface-inset)] text-[var(--color-text-secondary)] text-[13px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Search className="w-3.5 h-3.5" />
+                <Search className="w-3.5 h-3.5 text-[var(--color-gold)]" />
                 <span>{isEn ? 'Search 40 Scenarios (⌘K)' : '搜尋 40 情境 (⌘K)'}</span>
               </button>
             </div>

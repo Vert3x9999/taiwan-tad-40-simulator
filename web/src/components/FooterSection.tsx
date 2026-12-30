@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { OFFICIAL_BASELINES } from '../data/trafficIntelligence';
 import { useT } from '../i18n/dict';
+import { TadBrandMark } from './TadBrandMark';
 import type { NavSectionId } from './TopNav';
 
 export interface FooterSectionProps {
@@ -26,10 +27,7 @@ export function FooterSection({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
           {/* Brand & Mission */}
           <div className="md:col-span-5 space-y-3 min-w-0">
-            <div className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[var(--text-primary)]">
-              <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)]" />
-              <span>TAD Taiwan</span>
-            </div>
+            <TadBrandMark variant="nav" />
             <p className="text-[13px] text-[var(--text-secondary)] leading-[1.75] max-w-[44ch]">
               {isEn
                 ? 'Taiwan 40-Scenario Metric Physics & Road-Safety Interactive Research Workbench. Built around 1:1 2025 Model Y dimensions and authentic Taiwan urban, rural, and highway traffic rules.'
