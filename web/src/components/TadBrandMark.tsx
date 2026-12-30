@@ -1,17 +1,15 @@
 import { useId } from 'react';
 
 export interface TadBrandMarkProps {
-  variant?: 'nav' | 'header' | 'editorial';
+  variant?: 'nav' | 'header' | 'editorial' | 'footer';
   subtitle?: string;
 }
 
 /**
- * TAD AUTOMOTIVE ENGINEERING — Minimalist Proprietary Geometric Identity
+ * TAD / 40 — Minimalist Geometric Intersection Identity
  *
- * Rooted strictly in Taiwan 4-way road geometry & EGO trajectory locus:
- * - Clean architectural crosshair + directional vector
- * - Crisp Manrope + IBM Plex Mono typographic lockup (`TAD / 40`)
- * - Zero third-party automaker logo imitation; zero flashy sci-fi chrome
+ * Rooted strictly in Taiwan 4-way road geometry & forward trajectory vector.
+ * Zero automaker logo imitation; zero decorative chrome.
  */
 export function TadBrandMark({ variant = 'nav', subtitle }: TadBrandMarkProps) {
   const uid = useId().replace(/:/g, '');
@@ -36,14 +34,12 @@ export function TadBrandMark({ variant = 'nav', subtitle }: TadBrandMarkProps) {
         stroke="var(--color-border-strong)"
         strokeWidth="1.2"
       />
-      {/* 4-Way Road Axes */}
       <path
         d="M12 3.5V8.5M12 15.5V20.5M3.5 12H8.5M15.5 12H20.5"
         stroke="var(--color-text-secondary)"
         strokeWidth="1.15"
         strokeLinecap="square"
       />
-      {/* EGO Forward Trajectory Vector */}
       <path
         d="M12 15V9.25M9.75 11.25L12 9L14.25 11.25"
         stroke="var(--color-brand-orange)"
@@ -68,7 +64,7 @@ export function TadBrandMark({ variant = 'nav', subtitle }: TadBrandMarkProps) {
           {subtitle && (
             <>
               <span aria-hidden="true" className="w-4 h-px bg-[var(--color-border-strong)] shrink-0" />
-              <span className="font-mono-tech text-[11px] font-normal tracking-[0.1em] text-[var(--color-text-secondary)]">
+              <span className="font-mono-tech text-[11px] font-normal tracking-[0.12em] uppercase text-[var(--color-text-secondary)]">
                 {subtitle}
               </span>
             </>
@@ -82,17 +78,17 @@ export function TadBrandMark({ variant = 'nav', subtitle }: TadBrandMarkProps) {
     <span className="inline-flex items-center gap-2.5 select-none whitespace-nowrap shrink-0">
       {glyph(variant === 'header' ? 18 : 20)}
       <span className="inline-flex items-baseline gap-1.5">
-        <span className="font-display font-semibold text-[14.5px] tracking-[0.14em] text-[var(--color-text-primary)]">
+        <span className="font-display font-semibold text-[15px] tracking-[0.16em] text-[var(--color-text-primary)]">
           TAD
         </span>
         <span className="font-mono-tech text-[11px] text-[var(--color-border-strong)]">/</span>
-        <span className="font-mono-tech font-medium text-[12.5px] tracking-[0.06em] text-[var(--color-gold)] tabular-nums">
+        <span className="font-mono-tech font-medium text-[13px] tracking-[0.06em] text-[var(--color-gold)] tabular-nums">
           40
         </span>
       </span>
-      {variant === 'nav' && (
-        <span className="hidden md:inline font-mono-tech text-[10px] font-normal tracking-[0.18em] uppercase text-[var(--color-text-muted)] pl-2 border-l border-[var(--color-border)]">
-          TAIWAN
+      {variant === 'footer' && (
+        <span className="font-mono-tech text-[10.5px] font-normal tracking-[0.18em] uppercase text-[var(--color-text-muted)] pl-2.5 border-l border-[var(--color-border)]">
+          PRECISION IN MOTION.
         </span>
       )}
     </span>

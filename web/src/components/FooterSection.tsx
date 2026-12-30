@@ -14,7 +14,7 @@ export interface FooterSectionProps {
 }
 
 /**
- * 08. FOOTER — Complete Brand Introduction, 8-Section Navigation & Official Sources
+ * 07. FOOTER — Clean Architectural Brand Colophon & Verified Sources
  */
 export function FooterSection({
   theme,
@@ -30,24 +30,24 @@ export function FooterSection({
   return (
     <footer
       data-testid="site-footer"
-      className="bg-[var(--color-bg-secondary)] border-t border-[var(--color-border)]"
+      className="bg-[var(--color-bg)] border-t border-[var(--color-border)]"
     >
       {/* Subtle 2px Localized Stone Accent Top Hairline */}
       <div
         aria-hidden="true"
-        className="tad-marble-strip h-[2px] w-full opacity-50"
+        className="tad-marble-strip h-[2px] w-full opacity-45"
         style={{ backgroundImage: `url(${marbleTexture})` }}
       />
 
-      <div className="max-w-[1380px] mx-auto px-5 sm:px-8 py-16">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10 py-16">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
           {/* Brand & Mission */}
           <div className="md:col-span-5 space-y-3.5 min-w-0">
-            <TadBrandMark variant="nav" />
+            <TadBrandMark variant="footer" />
             <p className="text-[13.5px] text-[var(--color-text-secondary)] leading-[1.8] max-w-[44ch]">
               {isEn
-                ? 'Taiwan 40-Scenario Metric Physics & Road-Safety Interactive Research Platform. Built around 1:1 2025 Model Y dimensions and authentic Taiwan urban, rural, and highway traffic rules.'
-                : '台灣 40 情境道路物理模擬與輔助駕駛風險研究平台。以 2025 Model Y 實車 1:1 尺度與台灣在地交通規則打造，協助大眾與研究者直覺檢視 Level 2 輔助駕駛邊界。'}
+                ? 'Taiwan Road Scenarios & Physics Simulation Platform. Built on 1:1 2025 Model Y dimensions and authentic Taiwan urban, rural, and highway road engineering.'
+                : '台灣道路情境與物理模擬平台。以 2025 Model Y 實車 1:1 尺度與台灣真實道路工程基準建置，協助大眾與研究者直覺檢視 Level 2 輔助駕駛邊界。'}
             </p>
           </div>
 
@@ -72,7 +72,7 @@ export function FooterSection({
                   onClick={() => onNavigateSection('about')}
                   className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  {isEn ? 'About TAD' : '認識 TAD'}
+                  {isEn ? 'Understanding TAD' : '認識平台'}
                 </button>
               </li>
               <li>
@@ -81,7 +81,7 @@ export function FooterSection({
                   onClick={() => onNavigateSection('simulation')}
                   className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  {isEn ? 'The Simulation' : '3D 物理模擬'}
+                  {isEn ? 'Simulation Experience' : '3D 模擬體驗'}
                 </button>
               </li>
               <li>
@@ -90,7 +90,7 @@ export function FooterSection({
                   onClick={() => onNavigateSection('scenarios')}
                   className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  {isEn ? '40 Scenarios' : '40 情境探索'}
+                  {isEn ? '40 Road Scenarios' : '情境探索'}
                 </button>
               </li>
               <li>
@@ -99,7 +99,7 @@ export function FooterSection({
                   onClick={() => onNavigateSection('how-it-works')}
                   className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  {isEn ? 'How It Works' : '操作流程'}
+                  {isEn ? 'How It Works' : '使用指南'}
                 </button>
               </li>
               <li>
@@ -108,16 +108,7 @@ export function FooterSection({
                   onClick={() => onNavigateSection('intelligence')}
                   className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
                 >
-                  {isEn ? 'Road Intelligence' : '道路安全與法規'}
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigateSection('social-pulse')}
-                  className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
-                >
-                  {isEn ? 'Social Pulse' : '社群觀點'}
+                  {isEn ? 'Road Intelligence' : '道路安全資訊'}
                 </button>
               </li>
               <li>
@@ -176,7 +167,7 @@ export function FooterSection({
         </div>
 
         {/* Legal & Educational Disclaimer Bar */}
-        <div className="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-col md:flex-row md:items-center justify-between gap-4 text-[12px] text-[var(--color-text-muted)] leading-relaxed">
+        <div className="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-col md:flex-row md:items-center justify-between gap-4 text-[12px] text-[var(--color-text-muted)] leading-relaxed pr-12">
           <p className="max-w-[82ch]">
             {isEn
               ? 'Disclaimer: TAD Taiwan is an independent spatial-physics & road-safety research platform and is not affiliated with Tesla, Inc. The 2025 Model Y (4.79 × 1.92 m) serves solely as a public physical dimension benchmark. All consumer ADAS systems in Taiwan remain SAE Level 2; drivers bear full legal responsibility.'

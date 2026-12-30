@@ -129,23 +129,32 @@ export function TrafficIntelligenceSection({
     <section
       id="intelligence"
       data-testid="traffic-intelligence-section"
-      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
+      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-[68px]"
     >
-      <div className="max-w-[1380px] mx-auto px-5 sm:px-8">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10">
         {/* Masthead Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--color-border)]">
           <div className="max-w-[62ch]">
-            <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '06 · ROAD INTELLIGENCE' : '06 · 道路安全與法規動態'}
+            <div className="font-mono-tech text-[11.5px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
+              {isEn ? '06 · ROAD INTELLIGENCE' : '06 · 道路安全資訊'}
             </div>
             <h2
-              className={`mt-4 ${
-                isEn ? 'font-display' : 'font-editorial-serif'
-              } font-medium text-[clamp(1.75rem,2.9vw,2.5rem)] text-[var(--color-text-primary)] leading-[1.26] tracking-[-0.015em]`}
+              className={`mt-4 font-display ${
+                isEn ? 'font-medium' : 'font-normal'
+              } text-[clamp(1.85rem,3vw,2.65rem)] text-[var(--color-text-primary)] leading-[1.24] tracking-[-0.02em]`}
             >
-              {isEn
-                ? 'Official Taiwan legal baselines and live traffic intelligence.'
-                : '台灣官方常設法規基準，結合即時道安新聞追蹤。'}
+              {isEn ? (
+                <>
+                  Official Taiwan road-safety baselines
+                  <br className="hidden sm:inline" /> and traffic law references.
+                </>
+              ) : (
+                <>
+                  台灣官方道路安全基準，
+                  <br className="hidden sm:inline" />
+                  與交通法規參考。
+                </>
+              )}
             </h2>
           </div>
 
@@ -470,37 +479,25 @@ export function TrafficIntelligenceSection({
               </div>
             </div>
           ) : (
-            /* Honest Degraded Notice — Clean Open Hairline Strip (Zero Fake Headlines) */
+            /* Quiet Honest Offline Source Note — Calm Editorial Hairline (Zero Fake Headlines) */
             <div
               data-testid="news-degraded-notice"
-              className="pl-4 border-l-2 border-l-[var(--color-gold)] py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px] text-[var(--color-text-muted)]"
             >
-              <div className="min-w-0">
-                <div className="text-[14px] font-medium text-[var(--color-text-primary)]">
-                  {isEn
-                    ? 'Live RSS news feed is currently in offline fallback mode.'
-                    : '即時 RSS 新聞來源目前處於離線降級模式（絕不以假新聞填充）。'}
-                </div>
-                <p className="mt-1 text-[13px] text-[var(--color-text-secondary)] leading-relaxed max-w-[68ch]">
-                  {isEn
-                    ? 'On Vercel production, /api/tad-news fetches live Taiwan road-safety headlines with 30-minute CDN caching. All official Taiwan references above remain available.'
-                    : '於 Vercel 正式環境部署後，/api/tad-news 會透過伺服器端抓取台灣 Google News RSS 並提供 30 分鐘快取；離線期間上方官方基準皆可正常檢視與提問。'}
-                </p>
-                {fetchedAt && (
-                  <div className="mt-1 font-mono-tech text-[11px] text-[var(--color-text-muted)] tabular-nums">
-                    {isEn ? 'Last check: ' : '最後檢查：'}
-                    {fetchedAt}
-                  </div>
-                )}
-              </div>
+              <p className="max-w-[74ch] leading-relaxed">
+                {isEn
+                  ? 'Displaying verified official Taiwan legal baselines. Live Google News Taiwan RSS synchronizes automatically on production; zero synthetic headlines are ever generated.'
+                  : '目前呈現經核實之台灣官方常設法規與道安基準；正式站環境會自動同步台灣即時道安 RSS，離線期間不生成任何虛構新聞。'}
+                {fetchedAt ? ` (${fetchedAt})` : ''}
+              </p>
 
               <button
                 type="button"
                 onClick={() => void fetchNews()}
-                className="self-start sm:self-center inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[4px] border border-[var(--color-border-strong)] text-[12.5px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer shrink-0"
+                className="self-start sm:self-center inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>{isEn ? 'Retry' : '重試連線'}</span>
+                <span>{isEn ? 'Check RSS' : '檢查即時來源'}</span>
               </button>
             </div>
           )}

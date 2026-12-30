@@ -439,14 +439,12 @@
 /* Typography Utilities (REG-036: keep line-height >= 1.18, never 1.08) */
 .font-display {
   font-family: var(--font-sans-ui);
-  font-weight: 500;
   letter-spacing: -0.015em;
-  line-height: 1.24;
+  line-height: 1.22;
 }
 
 .font-editorial-serif {
   font-family: var(--font-serif-editorial);
-  font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.24;
 }

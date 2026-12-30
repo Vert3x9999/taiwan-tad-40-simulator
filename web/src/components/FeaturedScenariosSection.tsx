@@ -18,63 +18,50 @@ export interface FeaturedScenariosSectionProps {
   onOpenCommandPalette: () => void;
 }
 
-const CURATED_PICKS: ReadonlyArray<{
+const LEAD_CODE = 'S15';
+
+const CURATED_GALLERY: ReadonlyArray<{
   code: string;
-  tagZh: string;
-  tagEn: string;
-  riskZh: string;
-  riskEn: string;
+  titleZh: string;
+  titleEn: string;
+  oneLineZh: string;
+  oneLineEn: string;
 }> = [
   {
     code: 'S01',
-    tagZh: '標準大十字路口',
-    tagEn: 'Urban 4-Way Junction',
-    riskZh: '綠燈起步時機車停等區與兩段式待轉區交織，觀察號誌同步與橫向煞停。',
-    riskEn: 'Scooter stop-box launch meets two-stage left-turn weaving under live 3–5 aspect signals.',
-  },
-  {
-    code: 'S15',
-    tagZh: '國道出口回堵',
-    tagEn: 'Freeway Spillback',
-    riskZh: '外側下交流道車陣溢流主線，對照右側 3.00 m 路肩邊界與提早變道時機。',
-    riskEn: 'Exit queue spills onto mainline lanes beside the 3.00 m right shoulder—testing early lane-change timing.',
+    titleZh: '標準多燈大十字路口',
+    titleEn: 'Standard Taiwan 4-Way Junction',
+    oneLineZh: '綠燈起步時機車停等區與兩段式待轉區交織，驗證懸臂號誌與橫向煞停。',
+    oneLineEn: 'Scooter stop-box launch and two-stage left-turn weaving under live cantilever signals.',
   },
   {
     code: 'S25',
-    tagZh: '前方車禍繞行',
-    tagEn: 'Crash Bypass',
-    riskZh: '事故車閃雙黃燈與三角錐縮減車道，測試輕微／中度／重大三級封道與借道讓行。',
-    riskEn: 'Hazard-flashing crash vehicles & cone taper—compare minor, moderate, and severe lane-closure bypasses.',
-  },
-  {
-    code: 'S30',
-    tagZh: '救護車鳴笛避讓',
-    tagEn: 'Emergency Yield',
-    riskZh: '緊急車輛從後方高速接近，觀察合法靠右亮右方向燈讓道與零壓庇護島軌跡。',
-    riskEn: 'Approaching siren ambulance triggers lawful right-signal pull-over without clipping refuge islands.',
+    titleZh: '前方車禍封道繞行',
+    titleEn: 'Crash Lane-Closure Bypass',
+    oneLineZh: '雙黃閃燈事故車與導流錐陣列，比較輕、中、重度封道借道策略。',
+    oneLineEn: 'Hazard-flashing crash vehicles and cones testing multi-level lane closure bypasses.',
   },
   {
     code: 'S31',
-    tagZh: '傳統市集混流',
-    tagEn: 'Market Mixed Flow',
-    riskZh: '攤棚外推壓縮淨寬至 4.20 m，行人側跨、推車與機車鑽縫構成嚴重動態遮擋盲區。',
-    riskEn: 'Protruding stalls narrow clearance to 4.20 m with dynamic pedestrian, stroller, and scooter occlusion.',
+    titleZh: '傳統市集高密度混流',
+    titleEn: 'Traditional Market Mixed Flow',
+    oneLineZh: '攤棚壓縮通行淨寬，行人側跨與機車鑽縫構成動態視線盲區。',
+    oneLineEn: 'Protruding stalls narrow clearance with dense pedestrian and scooter occlusion.',
   },
   {
     code: 'S40',
-    tagZh: '3.05 m 極窄農路',
-    tagEn: '3.05 m Farm Lane',
-    riskZh: '單車寬鄉間農路正面會車，一鍵切換「對方配合／對方拒讓」驗證倒車破局策略。',
-    riskEn: 'Single-width rural lane head-on encounter—toggle yielding vs. non-yielding opponent to test backoff.',
+    titleZh: '3.05 m 極窄農路會車',
+    titleEn: '3.05 m Rural Farm Lane',
+    oneLineZh: '無避車彎單車寬農路正面交會，切換對方配合或拒讓驗證倒車破局。',
+    oneLineEn: 'Single-width rural lane encounter testing yielding vs. non-yielding backoff.',
   },
 ];
 
 /**
- * 04. 40 SCENARIOS — Curated Real-3D Showcase + Supporting 2D Engineering Plan Toggle
+ * 04. 40 ROAD SCENARIOS — Asymmetric Lead Specimen (3D + 2D Plan Toggle) + Frameless 4-Up Editorial Gallery
  *
- * Presents 6 iconic Taiwan conflicts with genuine 3D engine visuals by default,
- * demoting the 2D schematic canvas to a purposeful engineering plan view toggle,
- * plus an on-demand full 40-scenario catalog.
+ * Shows curated flagship Taiwan conflicts with ID, title, one-sentence summary, and
+ * direct simulation entry, plus an expandable full 40-scenario catalog on demand.
  */
 export function FeaturedScenariosSection({
   theme,
@@ -88,52 +75,55 @@ export function FeaturedScenariosSection({
 }: FeaturedScenariosSectionProps) {
   const { locale } = useT();
   const isEn = locale === 'en';
-  const [selectedCode, setSelectedCode] = useState<string>('S01');
   const [stageView, setStageView] = useState<'3d' | 'plan'>('3d');
 
-  const curatedEntries = useMemo(
-    () =>
-      CURATED_PICKS.map((pick) => ({
-        ...pick,
-        meta: scenarios.find((s) => s.code === pick.code) ?? null,
-      })),
+  const leadMeta = useMemo(
+    () => scenarios.find((s) => s.code === LEAD_CODE) ?? null,
     [scenarios]
   );
+  const leadGeometry = roadGeometries[LEAD_CODE] ?? null;
+  const leadStill = SCENARIO_3D_STILLS[LEAD_CODE];
+  const leadWidth =
+    leadGeometry?.metadata?.clear_width_m ??
+    leadMeta?.road_blueprint?.clear_width_m ??
+    leadMeta?.road_spec?.clear_width_m;
 
-  const activePick =
-    curatedEntries.find((c) => c.code === selectedCode) ?? curatedEntries[0];
-  const activeGeometry = roadGeometries[activePick.code] ?? null;
-  const activeStill = SCENARIO_3D_STILLS[activePick.code] ?? SCENARIO_3D_STILLS.S01;
-  const clearWidth =
-    activeGeometry?.metadata?.clear_width_m ??
-    activePick.meta?.road_blueprint?.clear_width_m ??
-    activePick.meta?.road_spec?.clear_width_m;
-
-  const activeTitle = activePick.meta
-    ? pickText(locale, activePick.meta.name_en, activePick.meta.name, activePick.code)
-    : activePick.code;
+  const leadTitle = leadMeta
+    ? pickText(locale, leadMeta.name_en, leadMeta.name, 'Freeway Exit Queue Spillback')
+    : isEn
+      ? 'Freeway Exit Queue Spillback'
+      : '國道下交流道排隊回堵與外側匯出交織';
 
   return (
     <section
       id="scenarios"
       data-testid="featured-scenarios-section"
-      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
+      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-[68px]"
     >
-      <div className="max-w-[1380px] mx-auto px-5 sm:px-8">
-        {/* Top Row: Calm Editorial Title + Full-40 & Search Triggers */}
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-10">
+        {/* Header Row */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-[60ch]">
-            <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '04 · 40 SCENARIOS' : '04 · 40 種台灣真實路況'}
+            <div className="font-mono-tech text-[11.5px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
+              {isEn ? '04 · 40 ROAD SCENARIOS' : '04 · 精選情境與完整目錄'}
             </div>
             <h2
-              className={`mt-4 ${
-                isEn ? 'font-display' : 'font-editorial-serif'
-              } font-medium text-[clamp(1.75rem,2.9vw,2.5rem)] text-[var(--color-text-primary)] leading-[1.26] tracking-[-0.015em]`}
+              className={`mt-4 font-display ${
+                isEn ? 'font-medium' : 'font-normal'
+              } text-[clamp(1.85rem,3vw,2.65rem)] text-[var(--color-text-primary)] leading-[1.24] tracking-[-0.02em]`}
             >
-              {isEn
-                ? 'Six iconic Taiwan conflicts. Forty complete scenarios.'
-                : '從六大代表路況切入，完整收錄 40 種台灣情境。'}
+              {isEn ? (
+                <>
+                  Five iconic Taiwan conflicts.
+                  <br className="hidden sm:inline" /> Forty complete road scenarios.
+                </>
+              ) : (
+                <>
+                  從五個代表性路況切入，
+                  <br className="hidden sm:inline" />
+                  完整涵蓋 40 種情境。
+                </>
+              )}
             </h2>
           </div>
 
@@ -141,7 +131,7 @@ export function FeaturedScenariosSection({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[4px] text-[13px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-[3px] text-[13px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />
               <span>{isEn ? 'Search ⌘K' : '搜尋 ⌘K'}</span>
@@ -151,7 +141,7 @@ export function FeaturedScenariosSection({
               data-testid="toggle-all-40-btn"
               aria-expanded={allScenariosOpen}
               onClick={onToggleAllScenarios}
-              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-[4px] border border-[var(--color-border-strong)] text-[13px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-[3px] border border-[var(--color-border-strong)] text-[13.5px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
             >
               <span>
                 {allScenariosOpen
@@ -160,7 +150,7 @@ export function FeaturedScenariosSection({
                     : '收合全部 40 情境'
                   : isEn
                     ? `Browse All ${scenarios.length || 40} Scenarios`
-                    : `探索全部 ${scenarios.length || 40} 種情境`}
+                    : `檢視全部 ${scenarios.length || 40} 種情境`}
               </span>
               {allScenariosOpen ? (
                 <ChevronUp className="w-4 h-4 shrink-0" />
@@ -171,175 +161,187 @@ export function FeaturedScenariosSection({
           </div>
         </div>
 
-        {/* Wide Specimen Stage: 8-Col Visual (3D Default / 2D Plan Toggle) + 4-Col Editorial Spec */}
-        <div className="mt-12 border-t border-[var(--color-border)] pt-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-8 min-w-0">
-              <div className="relative aspect-[16/10] w-full rounded-[6px] overflow-hidden border border-[var(--color-border)] bg-[#14171E]">
-                {stageView === '3d' ? (
-                  <div
-                    onClick={() => onSelectScenario(activePick.code)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onSelectScenario(activePick.code);
-                      }
-                    }}
-                    aria-label={`${activePick.code} ${activeTitle}`}
-                    className="w-full h-full cursor-pointer"
-                  >
-                    <AnimatePresence mode="wait">
-                      <motion.img
-                        key={`sc-${activePick.code}`}
-                        src={activeStill.src}
-                        alt={isEn ? activeStill.altEn : activeStill.altZh}
-                        loading="lazy"
-                        initial={{ opacity: 0.35 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0.35 }}
-                        transition={{ duration: 0.3 }}
-                        className="w-full h-full object-cover object-center"
-                      />
-                    </AnimatePresence>
-                  </div>
-                ) : (
-                  <div
-                    onClick={() => onSelectScenario(activePick.code)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onSelectScenario(activePick.code);
-                      }
-                    }}
-                    aria-label={`${activePick.code} 2D Engineering Plan`}
-                    className="w-full h-full cursor-pointer bg-[var(--color-bg)]"
-                  >
-                    <ScenarioPreviewCanvas
-                      theme={theme}
-                      scenario={activePick.meta}
-                      roadGeometry={activeGeometry}
-                    />
-                  </div>
-                )}
-
-                {/* Subtle Top-Right Mode Switch: 3D Scene vs 2D Engineering Plan */}
-                <div className="absolute top-3.5 right-3.5 z-10 inline-flex items-center rounded-[4px] bg-black/65 backdrop-blur-md border border-white/15 p-0.5 text-[11.5px]">
-                  <button
-                    type="button"
-                    data-testid="scenario-stage-view-3d"
-                    onClick={() => setStageView('3d')}
-                    className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer ${
-                      stageView === '3d'
-                        ? 'bg-[#F2EFEA] text-[#111214] font-medium'
-                        : 'text-[#F2EFEA]/80 hover:text-white'
-                    }`}
-                  >
-                    {isEn ? '3D Scene' : '3D 實景'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="scenario-stage-view-plan"
-                    onClick={() => setStageView('plan')}
-                    className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer ${
-                      stageView === 'plan'
-                        ? 'bg-[#F2EFEA] text-[#111214] font-medium'
-                        : 'text-[#F2EFEA]/80 hover:text-white'
-                    }`}
-                  >
-                    {isEn ? '2D Plan' : '工程平面圖'}
-                  </button>
+        {/* LEAD ASYMMETRIC SPECIMEN (S01: 8-Col Visual with 3D / 2D Engineering Plan Switch + 4-Col Spec) */}
+        <div className="mt-12 pt-10 border-t border-[var(--color-border)] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-8 min-w-0">
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[2px] border border-[var(--color-border)] bg-[#1B1E24]">
+              {stageView === '3d' ? (
+                <div
+                  onClick={() => onSelectScenario(LEAD_CODE)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectScenario(LEAD_CODE);
+                    }
+                  }}
+                  aria-label={`${LEAD_CODE} ${leadTitle}`}
+                  className="w-full h-full cursor-pointer group"
+                >
+                  <img
+                    src={leadStill.src}
+                    alt={isEn ? leadStill.altEn : leadStill.altZh}
+                    loading="lazy"
+                    className="w-full h-full object-cover object-center group-hover:scale-[1.015] transition-transform duration-500"
+                  />
                 </div>
-              </div>
-            </div>
+              ) : (
+                <div
+                  onClick={() => onSelectScenario(LEAD_CODE)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectScenario(LEAD_CODE);
+                    }
+                  }}
+                  aria-label={`${LEAD_CODE} 2D Engineering Plan`}
+                  className="w-full h-full cursor-pointer bg-[var(--color-bg)]"
+                >
+                  <ScenarioPreviewCanvas
+                    theme={theme}
+                    scenario={leadMeta}
+                    roadGeometry={leadGeometry}
+                  />
+                </div>
+              )}
 
-            {/* Right 4-Column Quiet Editorial Spec & Launch CTA */}
-            <div className="lg:col-span-4 min-w-0 space-y-5">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-tech text-[12px]">
-                <span className="text-[var(--color-gold)] font-medium tabular-nums">
-                  {activePick.code}
-                </span>
-                <span className="text-[var(--color-text-muted)]">·</span>
-                <span className="text-[var(--color-text-secondary)]">
-                  {isEn ? activePick.tagEn : activePick.tagZh}
-                </span>
-                {typeof clearWidth === 'number' && (
-                  <>
-                    <span className="text-[var(--color-text-muted)]">·</span>
-                    <span className="text-[var(--color-text-primary)] tabular-nums">
-                      {clearWidth.toFixed(2)} m
-                    </span>
-                  </>
-                )}
-              </div>
-
-              <h3 className="text-[22px] sm:text-[24px] font-medium text-[var(--color-text-primary)] leading-[1.35] tracking-[-0.015em]">
-                {activeTitle}
-              </h3>
-
-              <p className="text-[14.5px] font-normal text-[var(--color-text-secondary)] leading-[1.8]">
-                {isEn ? activePick.riskEn : activePick.riskZh}
-              </p>
-
-              <div className="pt-2">
+              {/* Minimal Top-Right Mode Switch: 3D Scene vs Supporting 2D Engineering Plan */}
+              <div className="absolute top-3.5 right-3.5 z-10 inline-flex items-center rounded-[2px] bg-[#111214]/80 border border-white/15 p-0.5 text-[11.5px]">
                 <button
                   type="button"
-                  data-testid={`featured-launch-${activePick.code}`}
-                  onClick={() => onSelectScenario(activePick.code)}
-                  className="inline-flex items-center gap-2 h-11 px-6 rounded-[4px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-medium active:scale-[0.98] transition-colors cursor-pointer"
+                  data-testid="scenario-stage-view-3d"
+                  onClick={() => setStageView('3d')}
+                  className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
+                    stageView === '3d'
+                      ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                      : 'text-[#F2EFEA]/80 hover:text-white'
+                  }`}
                 >
-                  <span>
-                    {isEn ? `Launch ${activePick.code} in 3D` : `進入 ${activePick.code} 3D 模擬`}
-                  </span>
-                  <ArrowUpRight className="w-4 h-4 shrink-0" />
+                  {isEn ? '3D Scene' : '3D 實景'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="scenario-stage-view-plan"
+                  onClick={() => setStageView('plan')}
+                  className={`px-2.5 py-1 rounded-[2px] transition-colors cursor-pointer ${
+                    stageView === 'plan'
+                      ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                      : 'text-[#F2EFEA]/80 hover:text-white'
+                  }`}
+                >
+                  {isEn ? '2D Plan' : '工程平面圖'}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Horizontal 6-Scenario Minimalist Selection Strip */}
-          <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-[var(--color-border)]">
-            {curatedEntries.map((item) => {
-              const isSelected = item.code === activePick.code;
-              return (
-                <button
-                  key={item.code}
-                  type="button"
-                  data-testid={`featured-pick-${item.code}`}
-                  onClick={() => setSelectedCode(item.code)}
-                  className={`relative pt-4 pb-3 pr-4 text-left transition-colors cursor-pointer min-w-0 ${
-                    isSelected
-                      ? 'text-[var(--color-text-primary)]'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
-                  }`}
-                >
-                  {isSelected && (
-                    <span className="absolute top-[-1px] inset-x-0 right-4 h-[2px] bg-[var(--color-brand-orange)]" />
-                  )}
-                  <div
-                    className={`font-mono-tech text-[11.5px] tabular-nums ${
-                      isSelected ? 'text-[var(--color-gold)] font-medium' : ''
-                    }`}
-                  >
-                    {item.code}
-                  </div>
-                  <div
-                    className={`mt-1 text-[13.5px] truncate ${
-                      isSelected ? 'font-medium text-[var(--color-text-primary)]' : 'font-normal'
-                    }`}
-                  >
-                    {isEn ? item.tagEn : item.tagZh}
-                  </div>
-                </button>
-              );
-            })}
+          <div className="lg:col-span-4 min-w-0 space-y-5">
+            <div className="flex items-center gap-3 font-mono-tech text-[12px]">
+              <span className="text-[var(--color-gold)] font-medium tabular-nums">{LEAD_CODE}</span>
+              <span className="text-[var(--color-text-muted)]">·</span>
+              <span className="text-[var(--color-text-secondary)]">
+                {isEn ? 'Freeway Exit Spillback' : '國道交流道示範'}
+              </span>
+              {typeof leadWidth === 'number' && (
+                <>
+                  <span className="text-[var(--color-text-muted)]">·</span>
+                  <span className="text-[var(--color-text-primary)] tabular-nums">
+                    {leadWidth.toFixed(2)} m
+                  </span>
+                </>
+              )}
+            </div>
+
+            <h3 className="text-[22px] sm:text-[24px] font-medium text-[var(--color-text-primary)] leading-[1.35] tracking-[-0.015em]">
+              {leadTitle}
+            </h3>
+
+            <p className="text-[14.5px] font-normal text-[var(--color-text-secondary)] leading-[1.8]">
+              {isEn
+                ? 'Exit queue spills onto mainline lanes beside the 3.00 m rightmost shoulder under dusk rain—testing early lane changes and braking waves.'
+                : '外側下交流道車陣排隊回堵溢流至主線，在黃昏雨幕下對照右側 3.00 m 路肩邊界、提早變道時機與煞車波浪反應。'}
+            </p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                data-testid="featured-launch-S15"
+                onClick={() => onSelectScenario(LEAD_CODE)}
+                className="inline-flex items-center gap-2 h-11 px-6 rounded-[3px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-medium active:scale-[0.985] transition-colors cursor-pointer"
+              >
+                <span>{isEn ? 'Enter S15 Simulation' : '進入 S15 模擬'}</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Expandable Complete 40-Scenario Catalog */}
+        {/* SECONDARY FRAMELESS 4-SCENARIO EDITORIAL GALLERY (Zero Rounded Card Boxes) */}
+        <div className="mt-14 pt-12 border-t border-[var(--color-border)] grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-x-7 gap-y-10">
+          {CURATED_GALLERY.map((item) => {
+            const still = SCENARIO_3D_STILLS[item.code] ?? SCENARIO_3D_STILLS.S01;
+            const meta = scenarios.find((s) => s.code === item.code);
+            const title = meta
+              ? pickText(locale, meta.name_en, meta.name, item.titleEn)
+              : isEn
+                ? item.titleEn
+                : item.titleZh;
+            return (
+              <article
+                key={item.code}
+                data-testid={`featured-pick-${item.code}`}
+                className="group min-w-0 flex flex-col justify-between"
+              >
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectScenario(item.code)}
+                    aria-label={`${item.code} ${title}`}
+                    className="block w-full aspect-[16/10] overflow-hidden rounded-[2px] border border-[var(--color-border)] bg-[#1B1E24] cursor-pointer"
+                  >
+                    <img
+                      src={still.src}
+                      alt={isEn ? still.altEn : still.altZh}
+                      loading="lazy"
+                      className="w-full h-full object-cover object-center group-hover:scale-[1.025] transition-transform duration-500"
+                    />
+                  </button>
+
+                  <div className="mt-4 flex items-baseline justify-between gap-2">
+                    <span className="font-mono-tech text-[12px] font-medium text-[var(--color-gold)] tabular-nums">
+                      {item.code}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-1.5 text-[16px] font-medium text-[var(--color-text-primary)] leading-snug">
+                    {isEn ? item.titleEn : item.titleZh}
+                  </h3>
+
+                  <p className="mt-2 text-[13.5px] font-normal text-[var(--color-text-secondary)] leading-[1.72]">
+                    {isEn ? item.oneLineEn : item.oneLineZh}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-[var(--color-border-subtle)]">
+                  <button
+                    type="button"
+                    data-testid={`featured-launch-${item.code}`}
+                    onClick={() => onSelectScenario(item.code)}
+                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-text-primary)] hover:text-[var(--color-brand-orange)] transition-colors cursor-pointer"
+                  >
+                    <span>{isEn ? 'Enter Simulation' : '進入模擬'}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* EXPANDABLE FULL 40-SCENARIO CATALOG */}
         <AnimatePresence initial={false}>
           {allScenariosOpen && (
             <motion.div
