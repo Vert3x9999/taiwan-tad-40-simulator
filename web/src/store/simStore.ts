@@ -251,7 +251,7 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   setCameraMode: (cameraMode) => set({ cameraMode }),
   overlays: {
     obb: false,
-    lanes: true,
+    lanes: false,
     occlusion: true,
     meters: true,
   },

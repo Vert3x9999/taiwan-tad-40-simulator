@@ -236,6 +236,52 @@ export function resolveSignalPhase(
       phaseLabel = 'ALL_RED';
       remainingSec = cycle - tMod;
     }
+  } else if (code === 'S38') {
+    // S38 Hospital ER mid-block signalized pedestrian crosswalk (28.0s cycle, >= 1.0s ALL_RED clearance):
+    // 0..4.0s Vehicle Green -> 4.0..5.5s Yellow -> 5.5..6.5s ALL_RED
+    // -> 6.5..17.5s Pedestrian Green (11.0s) -> 17.5..19.5s Pedestrian Flash (2.0s)
+    // -> 19.5..20.5s ALL_RED -> 20.5..28.0s Vehicle Green
+    const cycle = 28.0;
+    const tMod = ((safeT % cycle) + cycle) % cycle;
+
+    if (tMod < 4.0) {
+      primary = 'GREEN';
+      cross = 'RED';
+      phaseLabel = 'PRIMARY_GREEN';
+      remainingSec = 4.0 - tMod;
+    } else if (tMod < 5.5) {
+      primary = 'YELLOW';
+      cross = 'RED';
+      phaseLabel = 'PRIMARY_YELLOW';
+      remainingSec = 5.5 - tMod;
+    } else if (tMod < 6.5) {
+      primary = 'RED';
+      cross = 'RED';
+      isAllRed = true;
+      phaseLabel = 'ALL_RED';
+      remainingSec = 6.5 - tMod;
+    } else if (tMod < 17.5) {
+      primary = 'RED';
+      cross = 'GREEN';
+      phaseLabel = 'PED_CROSS_GREEN';
+      remainingSec = 17.5 - tMod;
+    } else if (tMod < 19.5) {
+      primary = 'RED';
+      cross = 'YELLOW';
+      phaseLabel = 'PED_CROSS_FLASH';
+      remainingSec = 19.5 - tMod;
+    } else if (tMod < 20.5) {
+      primary = 'RED';
+      cross = 'RED';
+      isAllRed = true;
+      phaseLabel = 'ALL_RED';
+      remainingSec = 20.5 - tMod;
+    } else {
+      primary = 'GREEN';
+      cross = 'RED';
+      phaseLabel = 'PRIMARY_GREEN';
+      remainingSec = cycle - tMod;
+    }
   } else {
     // S01 (4-way standard intersection) & all straight-through EGO-green signalized corridors:
     // primaryAxis is GREEN during EGO's transit while crossAxis is 100% RED.

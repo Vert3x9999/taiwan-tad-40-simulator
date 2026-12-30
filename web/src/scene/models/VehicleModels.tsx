@@ -101,28 +101,40 @@ function HeadlightGroundCone({
   length,
   width,
   strong,
+  isTwoWheeler = false,
   matRef,
 }: {
   length: number;
   width: number;
   strong: boolean;
+  isTwoWheeler?: boolean;
   matRef?: React.RefObject<THREE.MeshBasicMaterial | null>;
 }) {
   const beamTex = useMemo(() => getHeadlightBeamTexture(), []);
-  const reach = strong ? 8.2 : 5.8;
+  const reach = isTwoWheeler ? (strong ? 4.2 : 3.0) : strong ? 8.2 : 5.8;
+  const beamWidth = isTwoWheeler
+    ? Math.max(width * 1.9, 1.35)
+    : Math.max(width * 2.05, 3.2);
+  const baseOpacity = isTwoWheeler
+    ? strong
+      ? 0.09
+      : 0.06
+    : strong
+      ? 0.13
+      : 0.08;
   return (
     <mesh
       rotation={[-Math.PI / 2, 0, 0]}
       position={[length * 0.5 + reach * 0.5 - 0.1, 0.019, 0]}
       renderOrder={1}
     >
-      <planeGeometry args={[reach, Math.max(width * 2.05, 3.2)]} />
+      <planeGeometry args={[reach, beamWidth]} />
       <meshBasicMaterial
         ref={matRef}
         map={beamTex ?? undefined}
         color="#FFF5DC"
         transparent
-        opacity={strong ? 0.13 : 0.08}
+        opacity={baseOpacity}
         blending={THREE.AdditiveBlending}
         depthWrite={false}
       />
@@ -301,7 +313,13 @@ function DynamicGlbVehicleActor({
     climate.time_of_day === 'night_urban' ||
     climate.time_of_day === 'night_glare' ||
     climate.time_of_day === 'tunnel_transition';
-  const baseBeamOpacity = isStrongBeam ? 0.13 : 0.08;
+  const baseBeamOpacity = isTwoWheeler
+    ? isStrongBeam
+      ? 0.09
+      : 0.06
+    : isStrongBeam
+      ? 0.13
+      : 0.08;
 
   // Hard reset cached fade materials whenever model/actor mounts or switches (zero residual ghost cars!)
   useEffect(() => {
@@ -432,21 +450,24 @@ function DynamicGlbVehicleActor({
     prevTimeRef.current = simT;
     prevSpeedRef.current = ent.speed;
 
-    // Subtle two-wheeler turn roll pivoted cleanly at ground contact line (y = 0)
+    // Subtle two-wheeler turn roll pivoted cleanly at ground contact line (y = 0); upright steady when stopped
     if (leanRef.current && isTwoWheeler) {
-      const speedFactor = THREE.MathUtils.clamp(Math.abs(ent.speed) / 4.5, 0, 1);
-      const targetRoll = THREE.MathUtils.clamp(
-        -ent.steer * 0.42 * speedFactor,
-        -0.22,
-        0.22
-      );
-      const microBob =
-        speedFactor > 0.05
-          ? Math.sin(wallT * 8.5 + ent.phase) * 0.012 * speedFactor
-          : 0;
-      leanRef.current.rotation.x +=
-        (targetRoll - leanRef.current.rotation.x) * 0.22;
-      leanRef.current.rotation.z = microBob;
+      const absSpeed = Math.abs(ent.speed);
+      if (absSpeed < 0.08) {
+        leanRef.current.rotation.x *= 0.72;
+        leanRef.current.rotation.z *= 0.72;
+      } else {
+        const speedFactor = THREE.MathUtils.clamp(absSpeed / 4.5, 0, 1);
+        const targetRoll = THREE.MathUtils.clamp(
+          -ent.steer * 0.42 * speedFactor,
+          -0.22,
+          0.22
+        );
+        const microBob = Math.sin(wallT * 8.5 + ent.phase) * 0.012 * speedFactor;
+        leanRef.current.rotation.x +=
+          (targetRoll - leanRef.current.rotation.x) * 0.22;
+        leanRef.current.rotation.z = microBob;
+      }
     }
 
     // Single authoritative vehicle light state resolver (shared by EGO & all NPCs)
@@ -615,6 +636,7 @@ function DynamicGlbVehicleActor({
           length={L}
           width={W}
           strong={isStrongBeam}
+          isTwoWheeler={isTwoWheeler}
           matRef={beamMatRef}
         />
       )}
@@ -640,30 +662,48 @@ function DynamicGlbVehicleActor({
       {actor.type !== 'bicycle' && (
         <>
           <group ref={turnLeftGroupRef} visible={false} name="micro-turn-left">
-            {[L * 0.478, -L * 0.478].map((xOff, idx) => (
-              <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), -W * 0.39]}>
-                <boxGeometry args={[0.018, 0.042, 0.1]} />
-                <meshStandardMaterial
-                  color="#FF981A"
-                  emissive="#FF8C00"
-                  emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
-                  toneMapped={false}
-                />
-              </mesh>
-            ))}
+            {[L * (isTwoWheeler ? 0.44 : 0.478), -L * (isTwoWheeler ? 0.44 : 0.478)].map(
+              (xOff, idx) => (
+                <mesh
+                  key={idx}
+                  position={[
+                    xOff,
+                    isTwoWheeler ? 0.72 : Math.min(0.8, H * 0.41),
+                    -W * (isTwoWheeler ? 0.28 : 0.39),
+                  ]}
+                >
+                  <boxGeometry args={[0.018, 0.042, isTwoWheeler ? 0.065 : 0.1]} />
+                  <meshStandardMaterial
+                    color="#FF981A"
+                    emissive="#FF8C00"
+                    emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
+                    toneMapped={false}
+                  />
+                </mesh>
+              )
+            )}
           </group>
           <group ref={turnRightGroupRef} visible={false} name="micro-turn-right">
-            {[L * 0.478, -L * 0.478].map((xOff, idx) => (
-              <mesh key={idx} position={[xOff, Math.min(0.8, H * 0.41), W * 0.39]}>
-                <boxGeometry args={[0.018, 0.042, 0.1]} />
-                <meshStandardMaterial
-                  color="#FF981A"
-                  emissive="#FF8C00"
-                  emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
-                  toneMapped={false}
-                />
-              </mesh>
-            ))}
+            {[L * (isTwoWheeler ? 0.44 : 0.478), -L * (isTwoWheeler ? 0.44 : 0.478)].map(
+              (xOff, idx) => (
+                <mesh
+                  key={idx}
+                  position={[
+                    xOff,
+                    isTwoWheeler ? 0.72 : Math.min(0.8, H * 0.41),
+                    W * (isTwoWheeler ? 0.28 : 0.39),
+                  ]}
+                >
+                  <boxGeometry args={[0.018, 0.042, isTwoWheeler ? 0.065 : 0.1]} />
+                  <meshStandardMaterial
+                    color="#FF981A"
+                    emissive="#FF8C00"
+                    emissiveIntensity={theme === 'light' ? 2.55 : 2.25}
+                    toneMapped={false}
+                  />
+                </mesh>
+              )
+            )}
           </group>
         </>
       )}

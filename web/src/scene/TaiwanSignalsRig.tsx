@@ -220,6 +220,39 @@ function getPedGreenManTex(): THREE.CanvasTexture | null {
   });
 }
 
+function getPedRedManTex(): THREE.CanvasTexture | null {
+  return getSignalCanvasTex('sig_ped_red_man', 128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#0A0E14';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#FF3E3A';
+    ctx.strokeStyle = '#FF3E3A';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Head
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.24, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Standing torso & closed legs (Taiwan "Little Red Man" 小紅人)
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.35);
+    ctx.lineTo(w * 0.5, h * 0.63);
+    // Arms down at sides
+    ctx.moveTo(w * 0.5, h * 0.41);
+    ctx.lineTo(w * 0.36, h * 0.59);
+    ctx.moveTo(w * 0.5, h * 0.41);
+    ctx.lineTo(w * 0.64, h * 0.59);
+    // Standing straight legs
+    ctx.moveTo(w * 0.44, h * 0.63);
+    ctx.lineTo(w * 0.43, h * 0.86);
+    ctx.moveTo(w * 0.56, h * 0.63);
+    ctx.lineTo(w * 0.57, h * 0.86);
+    ctx.stroke();
+  });
+}
+
 function getRailBarrierStripeTex(): THREE.CanvasTexture | null {
   return getSignalCanvasTex('sig_rail_barrier_stripes', 256, 32, (ctx, w, h) => {
     ctx.fillStyle = '#EAECEF';
@@ -466,26 +499,78 @@ function FlashingYellowRedSignal({
 
 function PedestrianSignalLamp({
   item,
+  roadGeometry,
+  scenario,
   theme,
 }: {
   item: TwSignalItem;
+  roadGeometry: RoadGeometry;
+  scenario?: ScenarioMeta | null;
   theme: ThemeMode;
 }) {
   const greenMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const topMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const greenManTex = useMemo(() => getPedGreenManTex(), []);
+  const redManTex = useMemo(() => getPedRedManTex(), []);
 
   const pos = physToThree(item.x, item.y, 0);
   const poleColor = theme === 'dark' ? '#6A7384' : '#6C7380';
   const flashStart = item.flashing_start_s ?? 5.5;
   const cycleS = item.cycle_s ?? 10.0;
   const lpiWindow = item.phase_offset_s ?? 4.0;
+  const syncToPhase = Boolean(item.sync_to_signal_phase);
 
   useFrame(() => {
-    const t = useSimStore.getState().liveFrame?.t ?? 0;
+    const store = useSimStore.getState();
+    const t = store.liveFrame?.t ?? 0;
     const gMat = greenMatRef.current;
     const tMat = topMatRef.current;
     if (!gMat || !tMat) return;
+
+    if (syncToPhase) {
+      const liveSig = store.liveSignalPhase;
+      const snap =
+        liveSig && liveSig.active && Math.abs(liveSig.simTime - t) < 0.05
+          ? liveSig
+          : resolveSignalPhase(t, scenario, roadGeometry);
+
+      const pedAspect = snap.cross;
+      if (pedAspect === 'GREEN') {
+        if (gMat.map !== greenManTex) {
+          gMat.map = greenManTex;
+          gMat.emissiveMap = greenManTex;
+          gMat.needsUpdate = true;
+        }
+        gMat.emissive.set('#2FE58A');
+        gMat.emissiveIntensity = 2.25;
+        tMat.emissive.set('#2FE58A');
+        tMat.emissiveIntensity = 0.55;
+      } else if (pedAspect === 'YELLOW') {
+        // 2Hz flashing Little Green Man clearance warning
+        const blink = Math.sin(t * Math.PI * 4.0) > 0;
+        if (gMat.map !== greenManTex) {
+          gMat.map = greenManTex;
+          gMat.emissiveMap = greenManTex;
+          gMat.needsUpdate = true;
+        }
+        gMat.emissive.set('#2FE58A');
+        gMat.emissiveIntensity = blink ? 2.25 : 0.14;
+        tMat.emissive.set('#F5A63B');
+        tMat.emissiveIntensity = blink ? 1.8 : 0.3;
+      } else {
+        // Red Standing Man (Do Not Walk)
+        if (gMat.map !== redManTex) {
+          gMat.map = redManTex;
+          gMat.emissiveMap = redManTex;
+          gMat.needsUpdate = true;
+        }
+        gMat.emissive.set('#FF3E3A');
+        gMat.emissiveIntensity = 2.15;
+        tMat.emissive.set('#FF3E3A');
+        tMat.emissiveIntensity = 1.45;
+      }
+      return;
+    }
 
     let greenIntensity = 1.65;
     let amberIntensity = 0.25;
@@ -1188,9 +1273,20 @@ function buildStandardCantileverSignals(
     return list;
   }
 
-  // Straight urban signalized corridors & school/commercial crosswalk arterials
-  const cwX = cws.length > 0 ? cws[0].x : hasTwoStage ? 18.8 : 4.0;
-  const aspects: 3 | 4 | 5 = isWideArterial || hasOffsetLeft ? 4 : 3;
+  // Straight urban signalized corridors & school/commercial/hospital crosswalk arterials
+  const greenCwMark = marks.find((m) => m.kind === 'green_crosswalk_refuge');
+  const cwX =
+    cws.length > 0
+      ? cws[0].x
+      : greenCwMark
+        ? greenCwMark.x
+        : hasTwoStage
+          ? 18.8
+          : 4.0;
+  // Mid-block hospital crosswalk (S38) has no cross street: use 3-aspect (R/Y/G) heads without left-turn arrows!
+  const aspects: 3 | 4 | 5 =
+    code === 'S38' ? 3 : isWideArterial || hasOffsetLeft ? 4 : 3;
+  const xOffsetPastCrosswalk = code === 'S38' ? 2.9 : 2.4;
   const roadZh =
     code === 'S21' || code === 'S19' || code === 'S28'
       ? '南京東路'
@@ -1227,7 +1323,7 @@ function buildStandardCantileverSignals(
   return [
     {
       id: `${code}_corr_e`,
-      x: Math.min(b.maxX - 2.5, cwX + 2.4),
+      x: Math.min(b.maxX - 2.5, cwX + xOffsetPastCrosswalk),
       y: poleYBot,
       heading: 0,
       armDirZ: -1, // reaches North (+Y -> -Z) over eastbound lanes
@@ -1241,7 +1337,7 @@ function buildStandardCantileverSignals(
     },
     {
       id: `${code}_corr_w`,
-      x: Math.max(b.minX + 2.5, cwX - 2.4),
+      x: Math.max(b.minX + 2.5, cwX - xOffsetPastCrosswalk),
       y: poleYTop,
       heading: Math.PI,
       armDirZ: -1, // reaches South (-Y) over westbound lanes
@@ -1306,7 +1402,15 @@ export function TaiwanSignalsRig({
           case 'flashing_ped_signal':
           case 'exclusive_ped_phase':
           case 'leading_ped_interval':
-            return <PedestrianSignalLamp key={key} item={item} theme={theme} />;
+            return (
+              <PedestrianSignalLamp
+                key={key}
+                item={item}
+                roadGeometry={roadGeometry}
+                scenario={scenario}
+                theme={theme}
+              />
+            );
           case 'rail_crossing':
             return <RailCrossingSignal key={key} item={item} theme={theme} />;
           default:

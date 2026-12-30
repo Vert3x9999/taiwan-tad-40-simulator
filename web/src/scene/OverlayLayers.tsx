@@ -163,7 +163,7 @@ function buildPolygonOutlineGeometry(
   return geom;
 }
 
-/** Build hairline DASHED lane centerlines + subtle directional chevrons (no solid road-spanning bars). */
+/** Build hairline DASHED lane centerlines + subtle directional chevrons, cleanly clipped outside crosswalks & yellow boxes. */
 function buildDashedLaneGeometry(
   roadGeometry: RoadGeometry,
   elevation: number,
@@ -172,6 +172,48 @@ function buildDashedLaneGeometry(
 ): THREE.BufferGeometry | null {
   const pos: number[] = [];
   const period = dashLen + gapLen;
+
+  // Collect crosswalk & yellow-box keep-clear zones so diagnostic guides never slice across road markings
+  const keepClearBoxes: Array<{
+    x: number;
+    y: number;
+    cos: number;
+    sin: number;
+    hl: number;
+    hw: number;
+  }> = [];
+  for (const cw of roadGeometry.crosswalks ?? []) {
+    keepClearBoxes.push({
+      x: cw.x,
+      y: cw.y,
+      cos: Math.cos(cw.heading || 0),
+      sin: Math.sin(cw.heading || 0),
+      hl: (cw.length || 3.8) * 0.5 + 0.35,
+      hw: (cw.width || 12.0) * 0.5 + 0.35,
+    });
+  }
+  for (const m of roadGeometry.tw_markings ?? []) {
+    if (m.kind !== 'green_crosswalk_refuge' && m.kind !== 'yellow_box_junction') continue;
+    keepClearBoxes.push({
+      x: m.x,
+      y: m.y,
+      cos: Math.cos(m.heading || 0),
+      sin: Math.sin(m.heading || 0),
+      hl: (m.length || 3.8) * 0.5 + 0.35,
+      hw: (m.width || 12.0) * 0.5 + 0.35,
+    });
+  }
+  const insideKeepClear = (px: number, py: number): boolean => {
+    for (let i = 0; i < keepClearBoxes.length; i++) {
+      const b = keepClearBoxes[i];
+      const dx = px - b.x;
+      const dy = py - b.y;
+      const u = Math.abs(dx * b.cos + dy * b.sin);
+      const w = Math.abs(-dx * b.sin + dy * b.cos);
+      if (u <= b.hl && w <= b.hw) return true;
+    }
+    return false;
+  };
 
   for (const lane of roadGeometry.lanes ?? []) {
     const pts = lane.centerline;
@@ -206,17 +248,25 @@ function buildDashedLaneGeometry(
             const sy1 = ay + uy * localPos;
             const sx2 = ax + ux * (localPos + step);
             const sy2 = ay + uy * (localPos + step);
-            const p1 = physToThree(
-              sx1,
-              sy1,
-              getRoadElevationPhys(sx1, sy1, roadGeometry) + elevation
-            );
-            const p2 = physToThree(
-              sx2,
-              sy2,
-              getRoadElevationPhys(sx2, sy2, roadGeometry) + elevation
-            );
-            pos.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+            const midX = (sx1 + sx2) * 0.5;
+            const midY = (sy1 + sy2) * 0.5;
+            if (
+              !insideKeepClear(midX, midY) &&
+              !insideKeepClear(sx1, sy1) &&
+              !insideKeepClear(sx2, sy2)
+            ) {
+              const p1 = physToThree(
+                sx1,
+                sy1,
+                getRoadElevationPhys(sx1, sy1, roadGeometry) + elevation
+              );
+              const p2 = physToThree(
+                sx2,
+                sy2,
+                getRoadElevationPhys(sx2, sy2, roadGeometry) + elevation
+              );
+              pos.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+            }
           }
           const adv = Math.max(step, 1e-4);
           localPos += adv;

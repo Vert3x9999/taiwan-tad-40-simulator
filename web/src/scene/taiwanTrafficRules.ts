@@ -340,7 +340,7 @@ export function extractCrosswalkZones(
   roadGeometry: RoadGeometry | null | undefined
 ): CrosswalkZone[] {
   const cws = roadGeometry?.crosswalks ?? [];
-  return cws.map((cw, i) => ({
+  const zones: CrosswalkZone[] = cws.map((cw, i) => ({
     id: `cw_${i}`,
     x: cw.x,
     y: cw.y,
@@ -350,6 +350,25 @@ export function extractCrosswalkZones(
     halfLen: (cw.length || 3.8) * 0.5,
     halfWid: (cw.width || 6.0) * 0.5,
   }));
+  const twMarks = roadGeometry?.tw_markings ?? [];
+  for (let i = 0; i < twMarks.length; i++) {
+    const m = twMarks[i];
+    if (m.kind !== 'green_crosswalk_refuge') continue;
+    const dup = zones.some((z) => Math.hypot(z.x - m.x, z.y - m.y) < 1.2);
+    if (dup) continue;
+    const h = m.heading || 0;
+    zones.push({
+      id: m.id ?? `tw_cw_${i}`,
+      x: m.x,
+      y: m.y,
+      heading: h,
+      cos: Math.cos(h),
+      sin: Math.sin(h),
+      halfLen: (m.length || 3.8) * 0.5,
+      halfWid: (m.width || 12.0) * 0.5,
+    });
+  }
+  return zones;
 }
 
 /**

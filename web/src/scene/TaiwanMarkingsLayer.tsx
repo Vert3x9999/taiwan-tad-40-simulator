@@ -16,6 +16,12 @@ import {
   getRoadElevationPhys,
   physToThree,
 } from './coords';
+import {
+  computeZebraStripeOffsets,
+  TAIWAN_MARKING_Z_LAYERS,
+  TAIWAN_ROAD_MARKING_SPECS,
+  validateRoadTextMarking,
+} from './TaiwanRoadMarkingLibrary';
 
 export interface TaiwanMarkingsLayerProps {
   roadGeometry: RoadGeometry;
@@ -24,9 +30,9 @@ export interface TaiwanMarkingsLayerProps {
   overlays?: OverlayFlags;
 }
 
-/** Authoritative Z-layer elevation for Taiwan road markings (0.006 base < 0.009 TW < 0.015 contact AO). */
-const MARKING_Y = 0.009;
-const MARKING_Y_TOP = 0.0096;
+/** Authoritative Z-layer elevations sourced from TaiwanRoadMarkingLibrary. */
+const MARKING_Y = TAIWAN_MARKING_Z_LAYERS.yellowBox;
+const MARKING_Y_TOP = TAIWAN_MARKING_Z_LAYERS.textAndBoxes;
 
 interface TwPalette {
   paintWhite: string;
@@ -573,13 +579,17 @@ function TwoStageTurnBox({
   // Taiwan standard proportion: width (long side parallel to rear crosswalk) >= 1.5x length (short side depth)
   const width = item.width ?? 4.6;
   const length = item.length ?? 2.0;
+  const validatedLabel = useMemo(() => {
+    const check = validateRoadTextMarking(item.label || '待轉區');
+    return check.valid ? check.normalized : '待轉區';
+  }, [item.label]);
   const boxTex = useMemo(
-    () => getTwoStageTurnBoxTexture(theme, item.label || '待轉區'),
-    [theme, item.label]
+    () => getTwoStageTurnBoxTexture(theme, validatedLabel),
+    [theme, validatedLabel]
   );
   const signTex = useMemo(() => getTwoStageSignTexture(theme), [theme]);
 
-  const pos = physToThree(item.x, item.y, MARKING_Y);
+  const pos = physToThree(item.x, item.y, MARKING_Y_TOP);
   const showPoleSign = item.sign_pos !== undefined && item.sign_pos !== null;
 
   // Roadside pole with blue circular two-stage turn sign facing oncoming traffic
@@ -601,7 +611,10 @@ function TwoStageTurnBox({
       {/* Upright non-mirrored ground marking: arrow & 「待轉區」 strictly aligned with cross-street green launch heading */}
       <group position={pos} rotation={[0, item.heading, 0]}>
         <group rotation={[0, -Math.PI / 2, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.textAndBoxes}
+          >
             <planeGeometry args={[width, length]} />
             <meshBasicMaterial
               map={boxTex ?? undefined}
@@ -917,7 +930,7 @@ function YellowBoxJunction({
     <mesh
       name={`tw-yellow-box-${item.id ?? 'grid'}`}
       geometry={geom}
-      renderOrder={1}
+      renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.yellowBox}
     >
       <meshBasicMaterial
         color={pal.yellowBox}
@@ -925,16 +938,17 @@ function YellowBoxJunction({
         opacity={pal.yellowBoxAlpha}
         depthWrite={false}
         polygonOffset
-        polygonOffsetFactor={-1}
-        polygonOffsetUnits={-1}
+        polygonOffsetFactor={-2}
+        polygonOffsetUnits={-2}
       />
     </mesh>
   );
 }
 
 /**
- * Recessed green crosswalk (3.80m depth, 0.40m zebra stripes).
- * Road Overhaul Rule: ZERO crosswalk center islands — continuous unobstructed zebra stripes across all lanes.
+ * Recessed green crosswalk (Art. 185: 3.80m length, 0.40m zebra stripes, 0.40m uniform gap).
+ * Uses strict renderOrder separation (green backing = 1, white zebra stripes = 3) so Three.js
+ * alpha-sorting NEVER paints the green backing over north-side white zebra stripes from 2.5D views.
  */
 function GreenCrosswalkRefuge({
   item,
@@ -944,29 +958,36 @@ function GreenCrosswalkRefuge({
   theme: ThemeMode;
 }) {
   const pal = TW_PALETTES[theme];
-  const length = Math.max(3.8, item.length ?? 3.8);
+  const length = Math.max(
+    TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultLengthM,
+    item.length ?? TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultLengthM
+  );
   const width = item.width ?? 10.5;
+  const stripeW = TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.stripeWidthM;
 
-  const stripeOffsets = useMemo(() => {
-    const stripeW = 0.4;
-    const pitch = 0.8;
-    const count = Math.max(2, Math.floor(width / pitch));
-    const total = count * stripeW + (count - 1) * (pitch - stripeW);
-    const out: number[] = [];
-    for (let i = 0; i < count; i++) {
-      out.push(-total * 0.5 + stripeW * 0.5 + i * pitch);
-    }
-    return out;
-  }, [width]);
+  const stripeOffsets = useMemo(
+    () =>
+      computeZebraStripeOffsets(
+        width,
+        stripeW,
+        TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultGapM
+      ),
+    [width, stripeW]
+  );
 
-  const pos = physToThree(item.x, item.y, MARKING_Y);
+  const pos = physToThree(item.x, item.y, TAIWAN_MARKING_Z_LAYERS.greenCrosswalkBacking);
+  const stripeLift =
+    TAIWAN_MARKING_Z_LAYERS.zebraStripes - TAIWAN_MARKING_Z_LAYERS.greenCrosswalkBacking;
 
   return (
     <group name={`tw-green-crosswalk-${item.id ?? 'cw'}`}>
-      {/* Green recessed anti-skid crosswalk backing */}
+      {/* Green recessed anti-skid crosswalk backing (renderOrder = 1) */}
       <group position={pos} rotation={[0, item.heading, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
-          <planeGeometry args={[length + 0.35, width + 0.25]} />
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.greenCrosswalkBacking}
+        >
+          <planeGeometry args={[length + 0.35, width]} />
           <meshBasicMaterial
             color={pal.greenCrosswalk}
             transparent
@@ -977,23 +998,23 @@ function GreenCrosswalkRefuge({
             polygonOffsetUnits={-1}
           />
         </mesh>
-        {/* Worn white 0.40m zebra stripes above green backing */}
+        {/* Crisp Art. 185 white 0.40m zebra stripes strictly ABOVE green backing (renderOrder = 3) */}
         {stripeOffsets.map((zOff, idx) => (
           <mesh
             key={idx}
             rotation={[-Math.PI / 2, 0, 0]}
-            position={[0, 0.0007, zOff]}
-            renderOrder={1}
+            position={[0, stripeLift, zOff]}
+            renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.zebraStripes}
           >
-            <planeGeometry args={[length, 0.4]} />
+            <planeGeometry args={[length, stripeW]} />
             <meshBasicMaterial
               color={pal.paintWhite}
               transparent
-              opacity={pal.paintWhiteAlpha}
+              opacity={Math.max(0.92, pal.paintWhiteAlpha)}
               depthWrite={false}
               polygonOffset
-              polygonOffsetFactor={-1}
-              polygonOffsetUnits={-1}
+              polygonOffsetFactor={-3}
+              polygonOffsetUnits={-3}
             />
           </mesh>
         ))}

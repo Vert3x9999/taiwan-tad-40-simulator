@@ -1813,11 +1813,19 @@ export function SimulationStage({
                               }}
                             />
                             <span>
-                              {t('hudSignalCross')}{' '}
+                              {hudSignalPhase.phaseLabel.startsWith('PED_') || code === 'S38'
+                                ? locale === 'en'
+                                  ? 'Ped'
+                                  : '行人'
+                                : t('hudSignalCross')}{' '}
                               {hudSignalPhase.cross === 'GREEN'
                                 ? t('hudSignalGreen')
                                 : hudSignalPhase.cross === 'YELLOW'
-                                  ? t('hudSignalYellow')
+                                  ? hudSignalPhase.phaseLabel.startsWith('PED_') || code === 'S38'
+                                    ? locale === 'en'
+                                      ? 'Flash'
+                                      : '閃綠'
+                                    : t('hudSignalYellow')
                                   : t('hudSignalRed')}
                             </span>
                           </span>

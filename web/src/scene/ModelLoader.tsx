@@ -304,6 +304,14 @@ export const TRAFFIC_METALLIC_PALETTE = [
   '#556070',
 ] as const;
 
+/** Authentic Taiwan urban scooter finish variants (Pearl White, Slate Silver, Sage Graphite, Warm Titanium). */
+export const SCOOTER_METALLIC_PALETTE = [
+  '#E4E8EE',
+  '#8D96A4',
+  '#5F6E72',
+  '#A6A298',
+] as const;
+
 function hashVariantIndex(seed?: string): number {
   if (!seed) return 0;
   let h = 2166136261 >>> 0;
@@ -456,12 +464,17 @@ function getThemedClayMaterial(
   if (!tier) return src;
 
   const spec = CLAY_THEME_OVERRIDES[theme][tier];
+  const isScooter = modelKey === 'scooter_rider' && tier === 'traffic_sedan';
   const useVariant =
     (tier === 'traffic_sedan' || tier === 'heavy') && Boolean(variantSeed);
   const vIdx = useVariant ? hashVariantIndex(variantSeed) : -1;
   const resolvedColor =
-    vIdx >= 0 ? TRAFFIC_METALLIC_PALETTE[vIdx] : spec.color;
-  const cacheKey = `${theme}:${tier}:${vIdx}`;
+    vIdx >= 0
+      ? isScooter
+        ? SCOOTER_METALLIC_PALETTE[vIdx]
+        : TRAFFIC_METALLIC_PALETTE[vIdx]
+      : spec.color;
+  const cacheKey = `${theme}:${tier}:${isScooter ? 'scoot' : 'car'}:${vIdx}`;
   let perSrc = themedClayMaterialCache.get(src);
   if (!perSrc) {
     perSrc = new Map<string, THREE.Material>();

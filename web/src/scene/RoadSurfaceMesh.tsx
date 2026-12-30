@@ -15,6 +15,12 @@ import {
   hasRoadSlopeGrade,
   physToThree,
 } from './coords';
+import {
+  computeZebraStripeOffsets,
+  deduplicateRoadMarkings,
+  TAIWAN_MARKING_Z_LAYERS,
+  TAIWAN_ROAD_MARKING_SPECS,
+} from './TaiwanRoadMarkingLibrary';
 import { type ScenePalette } from './themePalette';
 import { getRoadWeatherSurface } from './WeatherClimateRig';
 
@@ -634,28 +640,33 @@ function CrosswalkMesh({
   palette: ScenePalette;
   roughness: number;
 }) {
-  // Rule 1 exact Taiwan zebra crosswalk standard: stripe 0.40m, gap 0.40m, depth 3.80m
-  const cwDepth = Math.max(3.8, spec.length || 3.8);
-  const stripeW = spec.stripe_width || 0.4;
-  const stripeGap = spec.stripe_gap || 0.4;
-  const pitch = stripeW + stripeGap;
-  const count = Math.max(1, Math.floor((spec.width + stripeGap) / pitch));
-  const totalSpan = count * stripeW + (count - 1) * stripeGap;
+  // Art. 185 Taiwan zebra crosswalk standard via TaiwanRoadMarkingLibrary: stripe 0.40m, gap 0.40-0.80m uniform, depth 3.80m
+  const cwDepth = Math.max(
+    TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultLengthM,
+    spec.length || TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultLengthM
+  );
+  const stripeW = Math.max(
+    TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.stripeWidthM,
+    spec.stripe_width || TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.stripeWidthM
+  );
+  const stripeGap = spec.stripe_gap || TAIWAN_ROAD_MARKING_SPECS.ZEBRA_CROSSWALK.defaultGapM;
 
-  const offsets = useMemo(() => {
-    const arr: number[] = [];
-    for (let i = 0; i < count; i++) {
-      arr.push(-totalSpan * 0.5 + stripeW * 0.5 + i * pitch);
-    }
-    return arr;
-  }, [count, totalSpan, stripeW, pitch]);
+  const offsets = useMemo(
+    () => computeZebraStripeOffsets(spec.width, stripeW, stripeGap),
+    [spec.width, stripeW, stripeGap]
+  );
 
-  const pos = physToThree(spec.x, spec.y, 0.0058);
+  const pos = physToThree(spec.x, spec.y, TAIWAN_MARKING_Z_LAYERS.greenCrosswalkBacking);
   const thermoRough = Math.max(0.22, roughness * 0.52);
 
   return (
     <group position={pos} rotation={[0, spec.heading, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0, 0]}
+        renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.greenCrosswalkBacking}
+        receiveShadow
+      >
         <planeGeometry args={[cwDepth + 0.25, spec.width + 0.2]} />
         <meshStandardMaterial
           color={palette.crosswalkBand}
@@ -667,12 +678,13 @@ function CrosswalkMesh({
           polygonOffsetUnits={-1}
         />
       </mesh>
-      {/* Thermoplastic zebra stripes at base marking layer y = 0.006m */}
+      {/* Thermoplastic zebra stripes strictly above backing (renderOrder=3 prevents alpha-sort washout) */}
       {offsets.map((zOff, idx) => (
         <mesh
           key={idx}
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.0004, zOff]}
+          position={[0, TAIWAN_MARKING_Z_LAYERS.zebraStripes - TAIWAN_MARKING_Z_LAYERS.greenCrosswalkBacking, zOff]}
+          renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.zebraStripes}
           receiveShadow
         >
           <planeGeometry args={[cwDepth, stripeW]} />
@@ -682,8 +694,8 @@ function CrosswalkMesh({
             metalness={0.04}
             depthWrite={false}
             polygonOffset
-            polygonOffsetFactor={-1}
-            polygonOffsetUnits={-1}
+            polygonOffsetFactor={-3}
+            polygonOffsetUnits={-3}
           />
         </mesh>
       ))}
@@ -925,14 +937,14 @@ export function RoadSurfaceMesh({
     return list;
   }, [roadGeometry]);
 
-  // 4. Base thermoplastic road markings (exact Z-layer y = 0.006m, depthWrite: false, polygonOffsetFactor: -1)
-  // Supports explicit Taiwan double-yellow solid lines (0.10m width, 0.10m gap -> +-0.10m offset) and 4m/6m dashed lines
+  // 4. Base thermoplastic road markings via TaiwanRoadMarkingLibrary (deduplicated, statutory widths & Z-layers)
   const markingGeoms = useMemo(() => {
     const grouped: Record<RoadMarking['kind'], Point2D[][]> = {
       solid: [],
       double_yellow: [],
       dashed: [],
       stop_line: [],
+      road_edge: [],
       curb: [],
       red_line: [],
       gore_hatch: [],
@@ -982,11 +994,16 @@ export function RoadSurfaceMesh({
         return [pt[0] + (-dy / l) * shift, pt[1] + (dx / l) * shift];
       });
 
-    for (const m of roadGeometry.markings ?? []) {
+    const dedupedMarkings = deduplicateRoadMarkings(roadGeometry.markings);
+    for (const m of dedupedMarkings) {
       if (!m.points || m.points.length < 2) continue;
       if (m.kind === 'double_yellow' || (m.kind === 'solid' && isNearCenterAxis(m.points))) {
-        // Authentic Taiwan double-yellow solid line: 0.10m line width, 0.10m gap -> +-0.10m center offset
-        doubleYellow.push(offsetPoly(m.points, -0.1), offsetPoly(m.points, 0.1));
+        // Art. 181 Taiwan double-yellow solid line: 0.10m line width, 0.10m gap -> +-0.10m center offset
+        const halfSep =
+          (TAIWAN_ROAD_MARKING_SPECS.YELLOW_CENTER_LINE.widthM +
+            TAIWAN_ROAD_MARKING_SPECS.YELLOW_CENTER_LINE.doubleGapM) *
+          0.5;
+        doubleYellow.push(offsetPoly(m.points, -halfSep), offsetPoly(m.points, halfSep));
       } else if (grouped[m.kind]) {
         grouped[m.kind].push(m.points);
       }
@@ -994,26 +1011,51 @@ export function RoadSurfaceMesh({
 
     return {
       solid: applySlopeElevationToGeometry(
-        buildPolylineRibbonGeometry(grouped.solid, 0.12, 0.006),
+        buildPolylineRibbonGeometry(
+          grouped.solid,
+          TAIWAN_ROAD_MARKING_SPECS.WHITE_LANE_LINE.widthM,
+          TAIWAN_MARKING_Z_LAYERS.laneLine
+        ),
         roadGeometry
       ),
       double_yellow: applySlopeElevationToGeometry(
-        buildPolylineRibbonGeometry(doubleYellow, 0.1, 0.0061),
+        buildPolylineRibbonGeometry(
+          doubleYellow,
+          TAIWAN_ROAD_MARKING_SPECS.YELLOW_CENTER_LINE.widthM,
+          TAIWAN_MARKING_Z_LAYERS.centerLine
+        ),
         roadGeometry
       ),
       dashed: applySlopeElevationToGeometry(
-        buildPolylineRibbonGeometry(grouped.dashed, 0.1, 0.006, {
-          dashLen: 4.0,
-          gapLen: 6.0,
-        }),
+        buildPolylineRibbonGeometry(
+          grouped.dashed,
+          TAIWAN_ROAD_MARKING_SPECS.WHITE_LANE_LINE.widthM,
+          TAIWAN_MARKING_Z_LAYERS.laneLine,
+          {
+            dashLen: TAIWAN_ROAD_MARKING_SPECS.WHITE_LANE_LINE.dashM,
+            gapLen: TAIWAN_ROAD_MARKING_SPECS.WHITE_LANE_LINE.gapM,
+          }
+        ),
         roadGeometry
       ),
       stop_line: applySlopeElevationToGeometry(
-        buildPolylineRibbonGeometry(grouped.stop_line, 0.35, 0.0062),
+        buildPolylineRibbonGeometry(
+          grouped.stop_line,
+          TAIWAN_ROAD_MARKING_SPECS.STOP_LINE.defaultWidthM,
+          TAIWAN_MARKING_Z_LAYERS.stopLine
+        ),
+        roadGeometry
+      ),
+      road_edge: applySlopeElevationToGeometry(
+        buildPolylineRibbonGeometry(
+          grouped.road_edge,
+          TAIWAN_ROAD_MARKING_SPECS.ROAD_EDGE_LINE.widthM,
+          TAIWAN_MARKING_Z_LAYERS.roadEdge
+        ),
         roadGeometry
       ),
       curb: applySlopeElevationToGeometry(
-        buildPolylineRibbonGeometry(grouped.curb, 0.15, 0.0058),
+        buildPolylineRibbonGeometry(grouped.curb, 0.15, TAIWAN_MARKING_Z_LAYERS.curbLine),
         roadGeometry
       ),
       red_line: applySlopeElevationToGeometry(
@@ -1249,16 +1291,33 @@ export function RoadSurfaceMesh({
           />
         </mesh>
       )}
+      {!isSpiral3D && markingGeoms.road_edge && (
+        <mesh geometry={markingGeoms.road_edge} receiveShadow>
+          <meshStandardMaterial
+            color={palette.markingPrimary}
+            roughness={thermoplasticRoughness}
+            metalness={0.04}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      )}
       {!isSpiral3D && markingGeoms.stop_line && (
-        <mesh geometry={markingGeoms.stop_line} receiveShadow>
+        <mesh
+          geometry={markingGeoms.stop_line}
+          renderOrder={TAIWAN_MARKING_Z_LAYERS.renderOrder.stopLine}
+          receiveShadow
+        >
           <meshStandardMaterial
             color={palette.markingPrimary}
             roughness={thermoplasticRoughness}
             metalness={0.05}
             depthWrite={false}
             polygonOffset
-            polygonOffsetFactor={-1}
-            polygonOffsetUnits={-1}
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
           />
         </mesh>
       )}

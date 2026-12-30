@@ -167,6 +167,7 @@ export interface TwSignalItem {
     switch_s?: number;
   }>;
   signal_role?: 'yellow' | 'red' | 'ped' | 'rail' | 'gantry';
+  sync_to_signal_phase?: boolean;
   [key: string]: unknown;
 }
 
@@ -520,6 +521,7 @@ export type MarkingKind =
   | 'double_yellow'
   | 'dashed'
   | 'stop_line'
+  | 'road_edge'
   | 'curb'
   | 'red_line'
   | 'gore_hatch';

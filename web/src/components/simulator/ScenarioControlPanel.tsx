@@ -216,6 +216,8 @@ export function ScenarioControlPanel({
         crossColor: 'var(--status-danger)',
       };
     }
+    const isPedMidblock =
+      hudSignalPhase.phaseLabel.startsWith('PED_') || code === 'S38';
     const pText =
       hudSignalPhase.primary === 'GREEN'
         ? t('hudSignalGreen')
@@ -226,12 +228,16 @@ export function ScenarioControlPanel({
       hudSignalPhase.cross === 'GREEN'
         ? t('hudSignalGreen')
         : hudSignalPhase.cross === 'YELLOW'
-          ? t('hudSignalYellow')
+          ? isPedMidblock
+            ? isEn
+              ? 'Flash'
+              : '閃綠'
+            : t('hudSignalYellow')
           : t('hudSignalRed');
     return {
       active: true,
       primaryLabel: `${isEn ? 'Primary' : '主向'} ${pText}`,
-      crossLabel: `${isEn ? 'Cross' : '橫向'} ${cText}`,
+      crossLabel: `${isPedMidblock ? (isEn ? 'Ped' : '行人') : isEn ? 'Cross' : '橫向'} ${cText}`,
       primaryColor:
         hudSignalPhase.primary === 'GREEN'
           ? 'var(--status-safe)'
@@ -718,8 +724,8 @@ export function ScenarioControlPanel({
           <div className="divide-y divide-[var(--color-border-subtle)] text-[12.5px]">
             {(
               [
-                ['obb', isEn ? 'OBB Bounds' : 'OBB 碰撞框'],
-                ['lanes', isEn ? 'Lane Guides' : '車道導引'],
+                ['obb', isEn ? 'OBB Bounds (Debug)' : 'OBB 碰撞框（診斷）'],
+                ['lanes', isEn ? 'Lane Guides (Debug)' : '車道導引（診斷）'],
                 ['occlusion', isEn ? 'Blind Spots' : '視線盲區'],
                 ['meters', isEn ? 'Metric Scale' : '公尺標尺'],
               ] as const
