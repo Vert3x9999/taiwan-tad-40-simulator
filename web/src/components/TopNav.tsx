@@ -11,7 +11,8 @@ export type NavSectionId =
   | 'simulation'
   | 'scenarios'
   | 'how-it-works'
-  | 'intelligence';
+  | 'intelligence'
+  | 'community';
 
 export interface TopNavProps {
   theme: ThemeMode;
@@ -25,9 +26,10 @@ export interface TopNavProps {
 
 const NAV_ITEMS: Array<{ id: NavSectionId; zh: string; en: string }> = [
   { id: 'hero', zh: '首頁', en: 'Home' },
-  { id: 'about', zh: '認識平台', en: 'Platform' },
+  { id: 'about', zh: '認識 TAD', en: 'About' },
   { id: 'scenarios', zh: '情境探索', en: 'Scenarios' },
-  { id: 'intelligence', zh: '道路安全資訊', en: 'Road Safety' },
+  { id: 'intelligence', zh: '道路安全資訊', en: 'Intelligence' },
+  { id: 'community', zh: '社群觀點', en: 'Community' },
   { id: 'how-it-works', zh: '使用指南', en: 'Guide' },
 ];
 

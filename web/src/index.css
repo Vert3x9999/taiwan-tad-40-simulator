@@ -1,35 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif: "Manrope", "Noto Serif TC", "Noto Sans TC", Georgia, serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "IBM Plex Sans TC", "Inter Tight", "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Inter Tight", "IBM Plex Sans TC", "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 :root,
 :root[data-theme="dark"],
 .dark {
   /* ==========================================================================
-     TYPOGRAPHY, SPACING & RADIUS DESIGN TOKENS (Centralized Scale)
+     CENTRALIZED TYPOGRAPHY, SPACING, BORDER & MOTION DESIGN TOKENS
+     - English Display / Headings: Inter Tight (500 / 600 / 700, Latin WOFF2)
+     - Traditional Chinese Primary: IBM Plex Sans TC (400 / 450 / 500 / 600 / 700, split WOFF2)
+     - Traditional Chinese Fallback: Noto Sans TC
+     - Technical Data & Telemetry: IBM Plex Mono (tabular-nums)
      ========================================================================== */
-  --font-sans-en: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans-ui: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans-zh: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif-editorial: "Noto Serif TC", "Manrope", Georgia, serif;
-  --font-mono-data: "IBM Plex Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-sans: var(--font-sans-ui);
-  --font-serif: var(--font-serif-editorial);
-  --font-mono: var(--font-mono-data);
+  --font-display: "Inter Tight", "IBM Plex Sans TC", "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "IBM Plex Sans TC", "Inter Tight", "Noto Sans TC", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Typography Scale */
-  --text-hero: clamp(2.5rem, 3.6vw, 3rem);         /* 40–48px */
-  --text-page: clamp(2rem, 3vw, 2.5rem);           /* 32–40px */
-  --text-section: clamp(1.5rem, 2.4vw, 2rem);      /* 24–32px */
-  --text-panel: clamp(1.125rem, 1.4vw, 1.375rem);  /* 18–22px */
-  --text-body: 0.96875rem;                         /* 15.5px */
-  --text-secondary-size: 0.84375rem;               /* 13.5px */
-  --text-tech: 0.78125rem;                         /* 12.5px */
-  --text-data-size: 0.9375rem;                     /* 15px */
+  /* Unified Legacy Aliases -> Single Typography Source of Truth */
+  --font-sans-en: var(--font-display);
+  --font-sans-ui: var(--font-body);
+  --font-sans-zh: var(--font-body);
+  --font-serif-editorial: var(--font-display);
+  --font-mono-data: var(--font-mono);
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
+
+  /* Modern Product Typography Scale (Desktop 52-64 / 36-46 / 28-38 / 18-22 / 16-17 / 13.5px) */
+  --type-hero-desktop: clamp(3.25rem, 4.1vw, 3.875rem);  /* 52-62px */
+  --type-hero-mobile: clamp(2.125rem, 8.2vw, 2.625rem);  /* 34-42px */
+  --type-page: clamp(2.25rem, 3vw, 2.875rem);            /* 36-46px */
+  --type-section: clamp(1.75rem, 2.45vw, 2.375rem);      /* 28-38px */
+  --type-panel: clamp(1.125rem, 1.35vw, 1.375rem);       /* 18-22px */
+  --type-body: 1rem;                                     /* 16px */
+  --type-support: 0.84375rem;                            /* 13.5px */
+  --text-hero: var(--type-hero-desktop);
+  --text-page: var(--type-page);
+  --text-section: var(--type-section);
+  --text-panel: var(--type-panel);
+  --text-body: var(--type-body);
+  --text-secondary-size: var(--type-support);
+  --text-tech: 0.78125rem;
+  --text-data-size: 0.9375rem;
 
   /* Spacing Scale (4 / 8 / 12 / 16 / 24 / 32 / 40 / 48 / 64 / 80px) */
   --space-1: 4px;
@@ -434,19 +449,101 @@
   background-size: 180px 180px;
   z-index: 0;
 }
+/* Reusable Modern Design System Primitives (Button / Input / Empty / Skeleton) */
+.tad-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 3px;
+  background-color: var(--color-brand-orange);
+  color: var(--accent-ink);
+  font-weight: 500;
+  transition: background-color 160ms var(--ease-out-expo), transform 140ms var(--ease-out-expo);
+  cursor: pointer;
+}
+.tad-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-brand-orange-hover);
+}
+.tad-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.tad-btn-primary:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.tad-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 3px;
+  border: 1px solid var(--color-border-strong);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  transition: background-color 160ms var(--ease-out-expo), border-color 160ms var(--ease-out-expo), transform 140ms var(--ease-out-expo);
+  cursor: pointer;
+}
+.tad-btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+}
+.tad-btn-secondary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.tad-input {
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.tad-input:focus {
+  outline: none;
+  border-color: var(--color-brand-orange);
+}
+
+.tad-empty-state {
+  border-left: 2px solid var(--color-border-strong);
+  padding: 0.75rem 0 0.75rem 1rem;
+  color: var(--color-text-secondary);
+}
+
+.tad-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 0%,
+    var(--color-surface-secondary) 50%,
+    var(--color-surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: tad-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes tad-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 }
 
 /* Typography Utilities (REG-036: keep line-height >= 1.18, never 1.08) */
 .font-display {
-  font-family: var(--font-sans-ui);
-  letter-spacing: -0.015em;
+  font-family: var(--font-display);
+  letter-spacing: -0.012em;
   line-height: 1.22;
 }
 
 .font-editorial-serif {
-  font-family: var(--font-serif-editorial);
-  letter-spacing: 0.01em;
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
   line-height: 1.24;
+}
+
+.font-body {
+  font-family: var(--font-body);
+  line-height: 1.65;
 }
 
 .font-mono-tech {

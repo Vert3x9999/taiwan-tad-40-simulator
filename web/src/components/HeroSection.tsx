@@ -100,45 +100,41 @@ export function HeroSection({
           >
             {/* Clean Brand Eyebrow */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-mono-tech text-[12px] font-medium tracking-[0.18em] uppercase text-[var(--color-gold)]">
+              <span className="font-mono-tech text-[12px] font-medium tracking-[0.16em] uppercase text-[var(--color-gold)]">
                 TAD / {totalScenarios || 40}
               </span>
               <span aria-hidden="true" className="w-5 h-px bg-[var(--color-border-strong)]" />
-              <span className="font-mono-tech text-[11px] font-normal tracking-[0.16em] uppercase text-[var(--color-text-muted)]">
-                PRECISION IN MOTION.
+              <span className="font-display text-[11.5px] font-medium tracking-[0.12em] uppercase text-[var(--color-text-muted)]">
+                TAIWAN AUTOMOTIVE &amp; DRIVING SIMULATION
               </span>
             </div>
 
-            <div className="mt-2 text-[12.5px] font-normal text-[var(--color-text-muted)]">
-              {isEn ? 'Taiwan Road Scenarios & Physics Platform' : '台灣道路情境與物理模擬平台'}
-            </div>
-
-            {/* Monumental Authoritative Headline (48–54px on 1440px; crisp 400 weight for zh-TW, 500 for EN) */}
+            {/* Monumental Authoritative Headline (52–60px Desktop / 36–40px Mobile, Inter Tight + IBM Plex Sans TC) */}
             <h1
               className={`mt-5 lg:mt-6 font-display ${
-                isEn ? 'font-medium' : 'font-normal'
-              } text-[2.05rem] sm:text-[2.6rem] lg:text-[2.75rem] xl:text-[3.3rem] text-[var(--color-text-primary)] leading-[1.2] tracking-[-0.024em]`}
+                isEn ? 'font-semibold tracking-[-0.028em]' : 'font-medium tracking-[-0.01em]'
+              } text-[2.25rem] sm:text-[2.75rem] lg:text-[3.1rem] xl:text-[3.5rem] text-[var(--color-text-primary)] leading-[1.2]`}
             >
               {isEn ? (
                 <>
-                  See Taiwan roads.
+                  Turn road scenarios
                   <br />
-                  Understand ADAS limits.
+                  into observable physics.
                 </>
               ) : (
                 <>
-                  看見台灣路況，
+                  讓道路情境，
                   <br />
-                  理解輔助駕駛邊界。
+                  成為可觀察的模擬。
                 </>
               )}
             </h1>
 
-            {/* Concise Plain-Language Subtitle */}
-            <p className="mt-5 text-[15px] sm:text-[16px] font-normal text-[var(--color-text-secondary)] max-w-[38ch] leading-[1.8]">
+            {/* Concise Plain-Language Subtitle (16–17px, IBM Plex Sans TC, readable line length) */}
+            <p className="mt-5 text-[15.5px] sm:text-[16.5px] font-normal text-[var(--color-text-secondary)] max-w-[38ch] leading-[1.68]">
               {isEn
-                ? 'Built on 40 Taiwan road scenarios using 1:1 3D physics simulation to explore vehicle dynamics and driving risks.'
-                : '以 40 種台灣道路情境為基礎，透過 3D 物理模擬，探索不同交通環境下的車輛動態與駕駛風險。'}
+                ? 'Explore vehicle dynamics and assisted-driving challenges across 40 Taiwan road scenarios through 1:1 3D physics simulation.'
+                : '透過 40 種台灣道路情境與 3D 物理模擬，探索不同交通環境下的車輛動態與輔助駕駛挑戰。'}
             </p>
 
             {/* Mobile-Only 3D Visual Placement (Right between Subtitle & CTAs for natural thumb ergonomics) */}

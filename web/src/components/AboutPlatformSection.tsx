@@ -42,24 +42,24 @@ export function AboutPlatformSection({ theme }: AboutPlatformSectionProps) {
         {/* TOP ASYMMETRIC EDITORIAL OPENING (7 cols Headline / 5 cols Plain-Language Purpose) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-end">
           <div className="lg:col-span-7 min-w-0">
-            <div className="font-mono-tech text-[11.5px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '02 · UNDERSTANDING TAD' : '02 · 認識平台'}
+            <div className="font-mono-tech text-[11.5px] tracking-[0.18em] uppercase text-[var(--color-gold)]">
+              {isEn ? '02 · ABOUT TAD' : '02 · 認識 TAD'}
             </div>
             <h2
               className={`mt-4 font-display ${
-                isEn ? 'font-medium' : 'font-normal'
-              } text-[clamp(1.85rem,3vw,2.65rem)] text-[var(--color-text-primary)] leading-[1.24] tracking-[-0.02em]`}
+                isEn ? 'font-semibold tracking-[-0.024em]' : 'font-medium tracking-[-0.01em]'
+              } text-[clamp(1.75rem,2.75vw,2.45rem)] text-[var(--color-text-primary)] leading-[1.24]`}
             >
               {isEn ? (
                 <>
-                  Making road scenarios
-                  <br className="hidden sm:inline" /> observable physical simulations.
+                  A 1:1 road physics platform
+                  <br className="hidden sm:inline" /> built for Taiwan streets.
                 </>
               ) : (
                 <>
-                  讓道路情境，
+                  專為台灣真實路況打造的
                   <br className="hidden sm:inline" />
-                  成為可以觀察的物理模擬。
+                  1:1 物理模擬研究台。
                 </>
               )}
             </h2>

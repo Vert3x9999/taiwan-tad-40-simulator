@@ -7,6 +7,7 @@ import { AboutPlatformSection } from './components/AboutPlatformSection';
 import { SimulationShowcaseSection } from './components/SimulationShowcaseSection';
 import { FeaturedScenariosSection } from './components/FeaturedScenariosSection';
 import { TrafficIntelligenceSection } from './components/TrafficIntelligenceSection';
+import { CommunitySection } from './components/CommunitySection';
 import { HowItWorksSection } from './components/HowItWorksSection';
 import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
@@ -119,6 +120,7 @@ export function App() {
       'scenarios',
       'how-it-works',
       'intelligence',
+      'community',
     ];
     const onScroll = () => {
       const scrollY = window.scrollY + 140;
@@ -491,6 +493,12 @@ export function App() {
               <TrafficIntelligenceSection
                 onAskAi={handleAskAiExternal}
                 onSelectScenario={handleSelectScenario}
+                onJumpOpenData={handleJumpOpenData}
+              />
+
+              <CommunitySection
+                onAskAi={handleAskAiExternal}
+                onEnterSimulator={handleEnterSimulator}
               />
             </>
           ) : (

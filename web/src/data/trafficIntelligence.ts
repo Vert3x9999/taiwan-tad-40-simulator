@@ -12,6 +12,7 @@ export interface OfficialBaselineItem {
   summaryEn: string;
   sourceZh: string;
   sourceEn: string;
+  verifiedDate: string;
   href: string;
   relatedCodes: readonly string[];
 }
@@ -48,6 +49,7 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
       'All consumer driver-assistance systems in Taiwan (including Tesla TAD / Autopilot) are classified as SAE Level 2. Drivers must continuously monitor traffic, remain ready to take over immediately, and bear full legal responsibility.',
     sourceZh: '全國法規資料庫（交通部主管）',
     sourceEn: 'Laws & Regulations Database of the Republic of China (MOTC)',
+    verifiedDate: '2026-12',
     href: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=K0040012',
     relatedCodes: ['S01', 'S15', 'S34'],
   },
@@ -63,6 +65,7 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
       'Establishes Taiwan’s statutory approval, safety-driver, insurance, and incident-reporting framework for real-road autonomous vehicle experimentation, informing this workbench’s 40-scenario stress-test scope.',
     sourceZh: '全國法規資料庫（經濟部／交通部）',
     sourceEn: 'Laws & Regulations Database of the Republic of China (MOEA / MOTC)',
+    verifiedDate: '2026-12',
     href: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=J0030143',
     relatedCodes: ['S07', 'S14', 'S30'],
   },
@@ -78,6 +81,7 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
       'Official MOTC Road Safety & Highway Bureau baselines covering crosswalk yielding, two-stage scooter left turns, and freeway crash-attenuator awareness.',
     sourceZh: '交通部道安總動員（對接公路局）',
     sourceEn: 'MOTC Road Safety Portal & Highway Bureau (Taiwan)',
+    verifiedDate: '2026-12',
     href: 'https://roadsafety.tw/',
     relatedCodes: ['S22', 'S24', 'S31'],
   },
@@ -93,6 +97,7 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
       'As of 2026, all consumer Tesla models delivered in Taiwan remain SAE Level 2 driver-assistance systems (outright NT$222,000 FSD purchase discontinued); hands-off autonomy is not legally permitted.',
     sourceZh: '財團法人車輛安全審驗中心（VSCC）',
     sourceEn: 'Vehicle Safety Certification Center (VSCC Taiwan)',
+    verifiedDate: '2026-12',
     href: 'https://www.vscc.org.tw/',
     relatedCodes: ['S01', 'S20', 'S40'],
   },

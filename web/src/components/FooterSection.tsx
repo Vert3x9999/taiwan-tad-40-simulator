@@ -114,6 +114,15 @@ export function FooterSection({
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigateSection('community')}
+                  className="hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'Community & Feedback' : '社群觀點與回饋'}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={onEnterSimulator}
                   className="text-[var(--color-brand-orange)] font-medium hover:text-[var(--color-brand-orange-hover)] transition-colors cursor-pointer"
                 >
@@ -159,6 +168,17 @@ export function FooterSection({
                   className="inline-flex items-center gap-1.5 hover:text-[var(--color-text-primary)] transition-colors"
                 >
                   <span>{isEn ? '3D Asset & Model Licenses' : '3D 車隊與場景模型授權清單'}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0 opacity-65" />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/Vert3x9999/taiwan-tad-40-simulator/issues/new"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 hover:text-[var(--color-brand-orange)] transition-colors"
+                >
+                  <span>{isEn ? 'Report an Issue / Suggest Scenario' : '問題回報與路況建議（GitHub）'}</span>
                   <ExternalLink className="w-3 h-3 shrink-0 opacity-65" />
                 </a>
               </li>

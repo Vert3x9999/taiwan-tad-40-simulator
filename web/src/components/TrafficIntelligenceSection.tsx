@@ -12,6 +12,7 @@ import { useT } from '../i18n/dict';
 export interface TrafficIntelligenceSectionProps {
   onAskAi: (prompt: string) => void;
   onSelectScenario: (code: string) => void;
+  onJumpOpenData?: () => void;
 }
 
 function isLocalStaticHost(): boolean {
@@ -46,6 +47,7 @@ function formatNewsDate(pubDate: string, locale: 'zh-TW' | 'en'): string {
 export function TrafficIntelligenceSection({
   onAskAi,
   onSelectScenario,
+  onJumpOpenData,
 }: TrafficIntelligenceSectionProps) {
   const { locale } = useT();
   const isEn = locale === 'en';
@@ -208,8 +210,13 @@ export function TrafficIntelligenceSection({
               data-testid={`official-baseline-${leadBaseline.id}`}
               className="lg:col-span-5 lg:pr-8 lg:border-r lg:border-[var(--color-border)] space-y-5"
             >
-              <div className="font-mono-tech text-[11px] tracking-[0.12em] uppercase text-[var(--color-gold)]">
-                {isEn ? leadBaseline.tagEn : leadBaseline.tagZh}
+              <div className="flex items-center justify-between gap-2 font-mono-tech text-[11px] tracking-[0.12em] uppercase">
+                <span className="text-[var(--color-gold)]">
+                  {isEn ? leadBaseline.tagEn : leadBaseline.tagZh}
+                </span>
+                <span className="text-[var(--color-text-muted)] tabular-nums">
+                  {leadBaseline.verifiedDate}
+                </span>
               </div>
               <h3 className="font-display font-medium text-[22px] sm:text-[24px] text-[var(--color-text-primary)] leading-[1.35] tracking-[-0.015em]">
                 {isEn ? leadBaseline.titleEn : leadBaseline.titleZh}
@@ -287,7 +294,7 @@ export function TrafficIntelligenceSection({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-tech text-[11px] tracking-[0.1em] uppercase text-[var(--color-gold)]">
-                      {tag}
+                      {tag} · <span className="text-[var(--color-text-muted)] tabular-nums">{item.verifiedDate}</span>
                     </span>
                     <div className="flex flex-wrap items-center gap-3 font-mono-tech text-[11.5px]">
                       {item.relatedCodes.map((code) => (
@@ -500,6 +507,34 @@ export function TrafficIntelligenceSection({
                 <span>{isEn ? 'Check RSS' : '檢查即時來源'}</span>
               </button>
             </div>
+          )}
+        </div>
+
+        {/* Tier 3: Wynnpool-Inspired Factual Platform Verification & Release Status Bar */}
+        <div
+          data-testid="platform-status-strip"
+          className="mt-10 pt-6 border-t border-[var(--color-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-[12.5px]"
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-mono-tech text-[11.5px] text-[var(--color-text-secondary)] tabular-nums">
+            <span className="inline-flex items-center gap-2 text-[var(--color-text-primary)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-safe)]" />
+              <span>{isEn ? '40/40 Zero-Overlap Verified' : '40/40 物理零碰撞驗證'}</span>
+            </span>
+            <span>{isEn ? '160 Benchmark Runs' : '160 組公開基準軌跡'}</span>
+            <span>{isEn ? 'Model Y 4.79×1.92m GLB' : '2025 Model Y 1:1 GLB'}</span>
+            <span className="text-[var(--color-text-muted)]">
+              {isEn ? 'Baseline 2026-12' : '資料基準 2026-12'}
+            </span>
+          </div>
+
+          {onJumpOpenData && (
+            <button
+              type="button"
+              onClick={onJumpOpenData}
+              className="self-start lg:self-center inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--color-text-primary)] hover:text-[var(--color-brand-orange)] transition-colors cursor-pointer shrink-0"
+            >
+              <span>{isEn ? 'View All Benchmark Data ↗' : '檢視全部公開基準數據 ↗'}</span>
+            </button>
           )}
         </div>
       </div>

@@ -87,8 +87,8 @@ export function TadBrandMark({ variant = 'nav', subtitle }: TadBrandMarkProps) {
         </span>
       </span>
       {variant === 'footer' && (
-        <span className="font-mono-tech text-[10.5px] font-normal tracking-[0.18em] uppercase text-[var(--color-text-muted)] pl-2.5 border-l border-[var(--color-border)]">
-          PRECISION IN MOTION.
+        <span className="font-display text-[11px] font-medium tracking-[0.12em] uppercase text-[var(--color-text-muted)] pl-2.5 border-l border-[var(--color-border)]">
+          TAIWAN AUTOMOTIVE &amp; DRIVING SIMULATION
         </span>
       )}
     </span>

@@ -288,7 +288,7 @@ export function ScenarioControlPanel({
           )}
         </div>
 
-        <h2 className="text-[15px] font-medium text-[var(--color-text-primary)] leading-[1.45] tracking-[-0.01em] break-words">
+        <h2 className="font-display text-[16px] font-medium text-[var(--color-text-primary)] leading-[1.45] tracking-[-0.01em] break-words">
           {scenarioTitle}
         </h2>
 
@@ -340,7 +340,7 @@ export function ScenarioControlPanel({
             </div>
 
             <div className="flex items-baseline gap-2">
-              <span className="font-mono-tech text-[34px] font-normal tracking-[-0.03em] leading-none text-[var(--color-text-primary)] tabular-nums">
+              <span className="font-display text-[38px] font-medium tracking-[-0.03em] leading-none text-[var(--color-text-primary)] tabular-nums">
                 {speedParsed.kmhText}
               </span>
               <span className="font-mono-tech text-[12px] font-normal text-[var(--color-text-secondary)]">

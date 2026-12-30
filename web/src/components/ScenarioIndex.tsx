@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
+import { SCENARIO_3D_STILLS } from '../data/scenarioVisuals';
 import { formatRoadClass, pickText, useT, type DictKey } from '../i18n/dict';
 import type { HighwaySubcategory, RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
@@ -172,13 +173,15 @@ export function ScenarioIndex({
   const { t, locale } = useT();
   const [filter, setFilter] = useState<CategoryFilterId>('all');
   const [hwSubFilter, setHwSubFilter] = useState<HighwaySubcategory | null>(null);
+  const [sortBy, setSortBy] = useState<'code' | 'width_asc' | 'category'>('code');
+  const [previewMode, setPreviewMode] = useState<'3d' | 'plan'>('3d');
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
   const filteredScenarios = useMemo(() => {
     const def = FILTERS.find((f) => f.id === filter) ?? FILTERS[0];
     const q = searchQuery.trim().toLowerCase();
-    return scenarios.filter((sc) => {
+    const list = scenarios.filter((sc) => {
       if (!def.match(sc)) return false;
       if (hwSubFilter && sc.highway_subcategory !== hwSubFilter) return false;
       if (q) {
@@ -187,7 +190,30 @@ export function ScenarioIndex({
       }
       return true;
     });
-  }, [scenarios, filter, hwSubFilter, searchQuery]);
+
+    if (sortBy === 'width_asc') {
+      return [...list].sort((a, b) => {
+        const wa =
+          roadGeometries[a.code]?.metadata?.clear_width_m ??
+          a.road_blueprint?.clear_width_m ??
+          a.road_spec?.clear_width_m ??
+          99;
+        const wb =
+          roadGeometries[b.code]?.metadata?.clear_width_m ??
+          b.road_blueprint?.clear_width_m ??
+          b.road_spec?.clear_width_m ??
+          99;
+        return wa - wb || a.code.localeCompare(b.code);
+      });
+    }
+    if (sortBy === 'category') {
+      return [...list].sort(
+        (a, b) =>
+          (a.category || '').localeCompare(b.category || '') || a.code.localeCompare(b.code)
+      );
+    }
+    return list;
+  }, [scenarios, filter, hwSubFilter, searchQuery, sortBy, roadGeometries]);
 
   const activePreview = useMemo<ScenarioMeta | null>(() => {
     if (hoveredCode) {
@@ -294,7 +320,25 @@ export function ScenarioIndex({
             </h2>
           </div>
 
-          <div className="w-full lg:w-72 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+            <select
+              data-testid="index-sort-select"
+              aria-label={locale === 'en' ? 'Sort scenarios' : '排序情境'}
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'code' | 'width_asc' | 'category')}
+              className="tad-input h-9 px-3 text-[12.5px] font-normal cursor-pointer"
+            >
+              <option value="code">
+                {locale === 'en' ? 'Sort: ID (S01–S40)' : '排序：依編號 S01–S40'}
+              </option>
+              <option value="width_asc">
+                {locale === 'en' ? 'Sort: Narrowest Road' : '排序：最窄淨寬優先'}
+              </option>
+              <option value="category">
+                {locale === 'en' ? 'Sort: Category Group' : '排序：依情境分類'}
+              </option>
+            </select>
+
             <input
               id="index-scenario-search"
               name="scenarioSearch"
@@ -307,7 +351,7 @@ export function ScenarioIndex({
               }}
               aria-label={locale === 'en' ? 'Search 40 scenarios by code or keyword' : '依題號或關鍵字搜尋 40 情境'}
               placeholder={locale === 'en' ? 'Filter 40 scenarios (e.g. S30, bridge)…' : '搜尋 40 情境（如 S30、夜市、國道）…'}
-              className="w-full h-9 px-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+              className="tad-input w-full sm:w-64 h-9 px-3 text-[12.5px] placeholder:text-[var(--text-muted)]"
             />
           </div>
         </div>
@@ -505,19 +549,18 @@ export function ScenarioIndex({
           <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20">
             {activePreview ? (
               <div
-                style={{ boxShadow: 'var(--shadow-panel)' }}
-                className="rounded-[14px] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] bg-[var(--bg-surface-solid)] overflow-hidden transition-colors duration-200"
+                className="rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden transition-colors duration-200"
                 data-testid="scenario-preview-panel"
               >
                 {/* Top Metadata Hairline */}
-                <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
-                  <span className="text-[var(--text-primary)] truncate tabular-nums">
+                <div className="px-4 py-2.5 border-b border-[var(--color-border)] flex items-center justify-between gap-2 font-mono-tech text-[11px]">
+                  <span className="text-[var(--color-text-primary)] truncate tabular-nums">
                     {activePreview.code} // {previewHeaderMeta}
                   </span>
                   <span
                     className={`shrink-0 ${
                       activePreview.is_official_scope
-                        ? 'text-[var(--text-secondary)]'
+                        ? 'text-[var(--color-text-secondary)]'
                         : 'text-[var(--status-warn)]'
                     }`}
                   >
@@ -525,13 +568,51 @@ export function ScenarioIndex({
                   </span>
                 </div>
 
-                {/* High-DPI 2D Schematic Canvas */}
-                <div className="relative aspect-[16/10] w-full border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden">
-                  <ScenarioPreviewCanvas
-                    theme={theme}
-                    scenario={activePreview}
-                    roadGeometry={previewGeometry}
-                  />
+                {/* Real 3D Still (when captured) or Live 1:1 Engineering Plan Canvas */}
+                <div className="relative aspect-[16/10] w-full border-b border-[var(--color-border)] bg-[var(--color-bg)] overflow-hidden">
+                  {SCENARIO_3D_STILLS[activePreview.code] && previewMode === '3d' ? (
+                    <img
+                      src={SCENARIO_3D_STILLS[activePreview.code].src}
+                      alt={
+                        locale === 'en'
+                          ? SCENARIO_3D_STILLS[activePreview.code].altEn
+                          : SCENARIO_3D_STILLS[activePreview.code].altZh
+                      }
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <ScenarioPreviewCanvas
+                      theme={theme}
+                      scenario={activePreview}
+                      roadGeometry={previewGeometry}
+                    />
+                  )}
+                  {SCENARIO_3D_STILLS[activePreview.code] && (
+                    <div className="absolute top-2.5 right-2.5 z-10 inline-flex items-center rounded-[2px] bg-[#111214]/80 border border-white/15 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMode('3d')}
+                        className={`px-2 py-0.5 rounded-[2px] cursor-pointer ${
+                          previewMode === '3d'
+                            ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                            : 'text-[#F2EFEA]/80 hover:text-white'
+                        }`}
+                      >
+                        {locale === 'en' ? '3D' : '3D 實景'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMode('plan')}
+                        className={`px-2 py-0.5 rounded-[2px] cursor-pointer ${
+                          previewMode === 'plan'
+                            ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                            : 'text-[#F2EFEA]/80 hover:text-white'
+                        }`}
+                      >
+                        {locale === 'en' ? '2D' : '2D 平面'}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Metric Specs & Citation */}
