@@ -33,20 +33,31 @@ interface BuildingInstanceSpec {
 
 const THEME_BUILDING_STYLE: Record<
   ThemeMode,
-  { fill: string; fillOpacity: number; edge: string; edgeOpacity: number }
+  {
+    fill: string;
+    highlight: string;
+    window: string;
+    fillOpacity: number;
+    edge: string;
+    edgeOpacity: number;
+  }
 > = {
   dark: {
-    // Refined graphite concrete & dark stone massing (harmonized with Portoro studio)
-    fill: '#262628',
-    fillOpacity: 0.94,
-    edge: '#474440',
-    edgeOpacity: 0.58,
+    // Run 1 Dark 3D Architectural Concrete: Main #353C43 | Lit Face #444C54 | Window #69737C
+    fill: '#353C43',
+    highlight: '#444C54',
+    window: '#69737C',
+    fillOpacity: 0.95,
+    edge: '#505860',
+    edgeOpacity: 0.60,
   },
   light: {
-    // Warm architectural limestone-concrete massing (distinct from #DED9CE backdrop & #7D7B76 asphalt)
-    fill: '#CFC9BC',
+    // Run 1 Light 3D Limestone Concrete: Main #C7C2B8 | Lit Face #D8D2C8 | Window #858D92
+    fill: '#C7C2B8',
+    highlight: '#D8D2C8',
+    window: '#858D92',
     fillOpacity: 0.96,
-    edge: '#ABA394',
+    edge: '#ABA497',
     edgeOpacity: 0.64,
   },
 };
@@ -95,6 +106,8 @@ const BUILDING_FILL_VERTEX_SHADER = /* glsl */ `
 
 const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
+  uniform vec3 uHighlightColor;
+  uniform vec3 uWindowColor;
   uniform float uBaseOpacity;
   uniform float uIsDark;
   uniform float uNightWindows;
@@ -149,14 +162,14 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
     vec3 keyDir = normalize(vec3(0.45, 0.78, 0.42));
     float ndl = max(0.0, dot(n, keyDir));
     float hemi = n.y * 0.5 + 0.5;
-    float shade = mix(0.76, 1.08, hemi * 0.62 + ndl * 0.38);
+    float litFactor = clamp(hemi * 0.55 + ndl * 0.45, 0.0, 1.0);
+
+    vec3 col = mix(uColor * 0.92, uHighlightColor, litFactor);
 
     // Subtle Taiwan qilou ground arcade recess shadow (y in [0.0, 0.34])
     if (vLocalPos.y < 0.34 && vLocalPos.y >= -0.01) {
-      shade *= mix(0.84, 0.76, uIsDark);
+      col *= mix(0.86, 0.80, uIsDark);
     }
-
-    vec3 col = uColor * shade;
 
     // Rooftop parapet rim & darker inner roof deck (y > 0.945)
     if (ln.y > 0.75) {
@@ -197,15 +210,15 @@ const BUILDING_FILL_FRAGMENT_SHADER = /* glsl */ `
         float h = hash21(cell + vec2(bSeed * 1.37 + faceId * 7.13, bSeed * 2.11));
         float h2 = hash21(cell + vec2(7.1 + faceId, bSeed * 3.17));
 
-        // Architectural recessed smoked bronze-charcoal glazing (warm stone harmony)
-        vec3 darkGlass = mix(vec3(0.34, 0.33, 0.30), vec3(0.068, 0.065, 0.060), uIsDark);
+        // Architectural recessed glazing calibrated to theme window tone (#69737C Dark / #858D92 Light)
+        vec3 baseGlass = uWindowColor * mix(0.95, 0.72, uIsDark * uNightWindows);
         // Clean uniform warm-amber interior windows at night/dusk in Dark theme
-        vec3 warmLit = vec3(0.76, 0.60, 0.36) * (0.82 + 0.18 * h2);
+        vec3 warmLit = vec3(0.78, 0.62, 0.38) * (0.82 + 0.18 * h2);
         float litProb = uNightWindows * uIsDark * 0.28;
         float isLit = step(1.0 - litProb, h);
 
-        vec3 winCol = mix(darkGlass, warmLit, isLit);
-        col = mix(col, winCol, winMask * 0.92);
+        vec3 winCol = mix(baseGlass, warmLit, isLit);
+        col = mix(col, winCol, winMask * 0.88);
       }
     }
 
@@ -955,6 +968,8 @@ export function BuildingMassing({
       fragmentShader: BUILDING_FILL_FRAGMENT_SHADER,
       uniforms: {
         uColor: { value: new THREE.Color(style.fill) },
+        uHighlightColor: { value: new THREE.Color(style.highlight) },
+        uWindowColor: { value: new THREE.Color(style.window) },
         uBaseOpacity: { value: 1.0 },
         uIsDark: { value: theme === 'dark' ? 1.0 : 0.0 },
         uNightWindows: { value: nightWindowStrength },
@@ -980,6 +995,8 @@ export function BuildingMassing({
 
   useEffect(() => {
     fillMaterial.uniforms.uColor.value.set(style.fill);
+    fillMaterial.uniforms.uHighlightColor.value.set(style.highlight);
+    fillMaterial.uniforms.uWindowColor.value.set(style.window);
     fillMaterial.uniforms.uBaseOpacity.value = 1.0;
     fillMaterial.uniforms.uIsDark.value = theme === 'dark' ? 1.0 : 0.0;
     fillMaterial.uniforms.uNightWindows.value = nightWindowStrength;

@@ -1,26 +1,37 @@
 import { create } from 'zustand';
+import { resolveScenarioCapabilities } from '../utils/scenarioCapabilities';
 import type {
   CameraMode,
   ClimateProfile,
+  CrashSeverityMode,
   EhmiOverrideMode,
   HoveredEntity,
   Locale,
   LoopMode,
+  MarketPeriod,
+  OpponentMode,
   OverlayFlags,
+  ParkingDensityMode,
   PlaybackSpeed,
   PolicyId,
   ProjectedHudAnnotation,
   QualityMode,
   ResolvedQuality,
+  RoadGeometry,
   ScenarioDeepLinkPreset,
+  ScenarioMeta,
+  ScenarioTrajectoryFile,
   SignalPhaseSnapshot,
   SimFrame,
   TelemetrySnapshot,
   TrajectoryActor,
+  WeatherOverrideMode,
+  WorkzoneScaleMode,
 } from '../types/tad';
 
 const LOCALE_STORAGE_KEY = 'tad-locale';
 const QUALITY_STORAGE_KEY = 'tad-quality';
+const SIDEBAR_STORAGE_KEY = 'tad-sidebar-open';
 
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'zh-TW';
@@ -44,6 +55,18 @@ function readInitialQuality(): QualityMode {
   return 'auto';
 }
 
+function readInitialSidebarOpen(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved === 'false') return false;
+    if (saved === 'true') return true;
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
 function applyLocaleDom(locale: Locale) {
   if (typeof document === 'undefined') return;
   document.documentElement.lang = locale === 'en' ? 'en' : 'zh-Hant';
@@ -54,23 +77,23 @@ function applyLocaleDom(locale: Locale) {
 }
 
 export interface SimStoreState {
-  // Persisted UI locale
+  // =========================================================================
+  // 1. GLOBAL PERSISTENT PREFERENCES (Preserved across Theme & Scenario Sx→Sy)
+  // =========================================================================
   locale: Locale;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
 
-  // Scenario & view controls
-  activeCode: string;
-  setActiveCode: (code: string) => void;
-  policy: PolicyId;
-  setPolicy: (policy: PolicyId) => void;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
+  toggleSidebar: () => void;
+
   cameraMode: CameraMode;
   setCameraMode: (mode: CameraMode) => void;
   overlays: OverlayFlags;
   setOverlays: (overlays: OverlayFlags) => void;
   toggleOverlay: (key: keyof OverlayFlags) => void;
 
-  // Adaptive quality & performance telemetry
   qualityMode: QualityMode;
   setQualityMode: (mode: QualityMode) => void;
   cycleQualityMode: () => void;
@@ -81,7 +104,14 @@ export interface SimStoreState {
   ecoAutoTriggered: boolean;
   setEcoAutoTriggered: (triggered: boolean) => void;
 
-  // Playback & signal controls
+  // =========================================================================
+  // 2. SCENARIO-SCOPED EPHEMERAL STATE (Atomically reset on Sx→Sy / Reset)
+  //    Strictly preserved on Dark <-> Light theme toggles!
+  // =========================================================================
+  activeCode: string;
+  setActiveCode: (code: string) => void;
+  policy: PolicyId;
+  setPolicy: (policy: PolicyId) => void;
   playing: boolean;
   setPlaying: (playing: boolean) => void;
   speed: PlaybackSpeed;
@@ -96,6 +126,7 @@ export interface SimStoreState {
   setPlayheadSec: (sec: number) => void;
   duration: number;
   setDuration: (sec: number) => void;
+
   detectRate: number;
   setDetectRate: (v: number) => void;
   misreadRate: number;
@@ -103,22 +134,61 @@ export interface SimStoreState {
   ehmiOverride: EhmiOverrideMode;
   setEhmiOverride: (m: EhmiOverrideMode) => void;
 
+  weatherOverride: WeatherOverrideMode;
+  setWeatherOverride: (m: WeatherOverrideMode) => void;
+  marketPeriod: MarketPeriod;
+  setMarketPeriod: (m: MarketPeriod) => void;
+  parkingDensity: ParkingDensityMode;
+  setParkingDensity: (m: ParkingDensityMode) => void;
+  crashSeverity: CrashSeverityMode;
+  setCrashSeverity: (m: CrashSeverityMode) => void;
+  opponentMode: OpponentMode;
+  setOpponentMode: (m: OpponentMode) => void;
+  workzoneScale: WorkzoneScaleMode;
+  setWorkzoneScale: (m: WorkzoneScaleMode) => void;
+
+  activeClimate: ClimateProfile | null;
+  setActiveClimate: (climate: ClimateProfile | null) => void;
+  /** Incremented ONLY on scenario switch or explicit reset (NEVER on theme toggle) */
+  cameraResetNonce: number;
+  bumpCameraResetNonce: () => void;
+
+  /**
+   * Atomic scenario lifecycle transition (Sx -> Sy):
+   * - Resets playhead to 0, autoSlowMo to false, speed to 1
+   * - Clears prior scenario overrides & special capability modes
+   * - Applies new scenario's defaults (and any matching deep-link preset)
+   * - Preserves global preferences (sidebarOpen, locale, qualityMode, theme)
+   */
+  switchScenarioAtomic: (
+    scenario: ScenarioMeta | null,
+    trajectory?: ScenarioTrajectoryFile | null,
+    roadGeometry?: RoadGeometry | null,
+    preset?: ScenarioDeepLinkPreset | null
+  ) => void;
+
+  /**
+   * Atomically restores the active scenario back to its factory defaults
+   * (playhead 0, default policy, default weather/sliders/capabilities, re-center camera).
+   */
+  resetScenarioParams: (
+    scenario: ScenarioMeta | null,
+    trajectory?: ScenarioTrajectoryFile | null,
+    roadGeometry?: RoadGeometry | null
+  ) => void;
+
   // Unified reactive telemetry snapshot (written at <=20Hz or immediately on pause/scrub)
   telemetrySnapshot: TelemetrySnapshot | null;
   setTelemetrySnapshot: (snap: TelemetrySnapshot | null) => void;
 
-  // Single authoritative traffic signal phase state machine output:
-  // `liveSignalPhase` is mutated in-place for zero-re-render useFrame consumers;
-  // `hudSignalPhase` updates reactively only when visible aspect/phase changes.
+  // =========================================================================
+  // 3. HIGH-FREQUENCY IMPERATIVE FRAME STATE (Zero React re-render mutation)
+  // =========================================================================
   liveSignalPhase: SignalPhaseSnapshot | null;
   setLiveSignalPhase: (snap: SignalPhaseSnapshot | null) => void;
   hudSignalPhase: SignalPhaseSnapshot | null;
   setHudSignalPhase: (snap: SignalPhaseSnapshot | null) => void;
 
-  // Active climate & imperative high-frequency frame data
-  // (read via useSimStore.getState() inside useFrame => zero React re-renders)
-  activeClimate: ClimateProfile | null;
-  setActiveClimate: (climate: ClimateProfile | null) => void;
   liveActors: TrajectoryActor[];
   liveFrame: SimFrame | null;
   livePolicyFrames: SimFrame[];
@@ -145,8 +215,10 @@ export interface SimStoreState {
 const initialLocale = readInitialLocale();
 applyLocaleDom(initialLocale);
 const initialQuality = readInitialQuality();
+const initialSidebarOpen = readInitialSidebarOpen();
 
 export const useSimStore = create<SimStoreState>((set, get) => ({
+  // 1. Global Persistent Preferences
   locale: initialLocale,
   setLocale: (locale) => {
     try {
@@ -162,10 +234,19 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
     get().setLocale(next);
   },
 
-  activeCode: 'S31',
-  setActiveCode: (activeCode) => set({ activeCode }),
-  policy: 'ehmi_intent',
-  setPolicy: (policy) => set({ policy }),
+  sidebarOpen: initialSidebarOpen,
+  setSidebarOpen: (sidebarOpen) => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(sidebarOpen));
+    } catch {
+      // ignore
+    }
+    set({ sidebarOpen });
+  },
+  toggleSidebar: () => {
+    get().setSidebarOpen(!get().sidebarOpen);
+  },
+
   cameraMode: '2.5d',
   setCameraMode: (cameraMode) => set({ cameraMode }),
   overlays: {
@@ -213,6 +294,11 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   setEcoAutoTriggered: (ecoAutoTriggered) =>
     set((s) => (s.ecoAutoTriggered === ecoAutoTriggered ? s : { ecoAutoTriggered })),
 
+  // 2. Scenario-Scoped Ephemeral State
+  activeCode: 'S01',
+  setActiveCode: (activeCode) => set({ activeCode }),
+  policy: 'ehmi_intent',
+  setPolicy: (policy) => set({ policy }),
   playing: true,
   setPlaying: (playing) => set({ playing }),
   speed: 1,
@@ -231,10 +317,11 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
             ? 'once'
             : 'all',
     })),
-  playheadSec: 2.8,
+  playheadSec: 0,
   setPlayheadSec: (playheadSec) => set({ playheadSec }),
-  duration: 12.0,
+  duration: 18.0,
   setDuration: (duration) => set({ duration }),
+
   detectRate: 0.85,
   setDetectRate: (detectRate) => set({ detectRate }),
   misreadRate: 0.08,
@@ -242,12 +329,70 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
   ehmiOverride: 'auto',
   setEhmiOverride: (ehmiOverride) => set({ ehmiOverride }),
 
+  weatherOverride: 'default',
+  setWeatherOverride: (weatherOverride) => set({ weatherOverride }),
+  marketPeriod: 'morning',
+  setMarketPeriod: (marketPeriod) => set({ marketPeriod }),
+  parkingDensity: 'high',
+  setParkingDensity: (parkingDensity) => set({ parkingDensity }),
+  crashSeverity: 'moderate',
+  setCrashSeverity: (crashSeverity) => set({ crashSeverity }),
+  opponentMode: 'yielding',
+  setOpponentMode: (opponentMode) => set({ opponentMode }),
+  workzoneScale: 'single_side',
+  setWorkzoneScale: (workzoneScale) => set({ workzoneScale }),
+
+  activeClimate: null,
+  setActiveClimate: (activeClimate) => set({ activeClimate }),
+  cameraResetNonce: 0,
+  bumpCameraResetNonce: () => set((s) => ({ cameraResetNonce: s.cameraResetNonce + 1 })),
+
+  switchScenarioAtomic: (scenario, trajectory, roadGeometry, preset) => {
+    const caps = resolveScenarioCapabilities(scenario, trajectory, roadGeometry);
+    const dp = scenario?.default_params;
+    const matchPreset = preset && scenario && preset.code === scenario.code ? preset : null;
+
+    const nextDetect =
+      matchPreset?.detectRate ??
+      (typeof dp?.signal_detect_rate === 'number' ? dp.signal_detect_rate : 0.85);
+    const nextMisread =
+      matchPreset?.misreadRate ??
+      (typeof dp?.signal_misread_rate === 'number' ? dp.signal_misread_rate : 0.08);
+
+    set((s) => ({
+      activeCode: scenario?.code ?? s.activeCode,
+      policy: matchPreset?.policy ?? scenario?.default_policy ?? 'ehmi_intent',
+      playheadSec: 0,
+      playing: matchPreset?.pauseForFrameStep ? false : true,
+      speed: 1,
+      autoSlowMo: matchPreset?.autoSlowMo ?? false,
+      loopMode: matchPreset?.loopMode ?? 'all',
+      detectRate: nextDetect,
+      misreadRate: nextMisread,
+      ehmiOverride: matchPreset?.ehmiOverride ?? 'auto',
+      weatherOverride: matchPreset?.weatherOverride ?? 'default',
+      marketPeriod: matchPreset?.marketPeriod ?? caps.defaultMarketPeriod,
+      parkingDensity: matchPreset?.parkingDensity ?? caps.defaultDensityMode,
+      crashSeverity: matchPreset?.crashSeverity ?? caps.defaultCrashSeverity,
+      opponentMode: matchPreset?.opponentMode ?? caps.defaultOpponentMode,
+      workzoneScale: matchPreset?.workzoneScale ?? caps.defaultWorkzoneScale,
+      activeClimate: scenario?.climate_profile ?? null,
+      hoveredEntity: null,
+      cameraResetNonce: s.cameraResetNonce + 1,
+      ...(matchPreset?.cameraMode ? { cameraMode: matchPreset.cameraMode } : {}),
+    }));
+  },
+
+  resetScenarioParams: (scenario, trajectory, roadGeometry) => {
+    get().switchScenarioAtomic(scenario, trajectory, roadGeometry, null);
+  },
+
   telemetrySnapshot: null,
   setTelemetrySnapshot: (telemetrySnapshot) => set({ telemetrySnapshot }),
 
+  // 3. High-Frequency Imperative Frame State (Zero React re-render mutation)
   liveSignalPhase: null,
   setLiveSignalPhase: (liveSignalPhase) => {
-    // Mutate in place (no set()) so useFrame signal heads never trigger React re-renders.
     get().liveSignalPhase = liveSignalPhase;
   },
   hudSignalPhase: null,
@@ -270,14 +415,11 @@ export const useSimStore = create<SimStoreState>((set, get) => ({
       return { hudSignalPhase: next };
     }),
 
-  activeClimate: null,
-  setActiveClimate: (activeClimate) => set({ activeClimate }),
   liveActors: [],
   liveFrame: null,
   livePolicyFrames: [],
   liveDt: 0.1,
   setLiveSnapshot: (liveFrame, liveActors, policyFrames, dt) => {
-    // Mutate in place (no set()) so useFrame consumers via getState() never trigger React re-renders.
     const state = get();
     state.liveFrame = liveFrame;
     if (liveActors !== undefined) state.liveActors = liveActors;

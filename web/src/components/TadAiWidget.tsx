@@ -156,6 +156,7 @@ function describeFallbackReason(reason: string | null, locale: Locale): string {
 interface TadAiWidgetProps {
   scenarios: ScenarioMeta[];
   activeCode: string;
+  simulatorDock?: 'none' | 'rail-open' | 'rail-closed';
   onApplyPreset: (preset: ScenarioDeepLinkPreset) => void;
   onExecuteUiAction?: (action: AiUiActionType) => void;
   onScrollToSection?: (selector: string) => void;
@@ -243,6 +244,7 @@ function shortModelName(raw?: string): string {
 export function TadAiWidget({
   scenarios,
   activeCode,
+  simulatorDock = 'none',
   onApplyPreset,
   onExecuteUiAction,
   onScrollToSection,
@@ -715,11 +717,22 @@ export function TadAiWidget({
   };
 
   const humanFallbackText = describeFallbackReason(lastFallbackReason, locale);
+  const dockPositionClass =
+    simulatorDock === 'rail-open'
+      ? 'bottom-4 right-4 lg:bottom-[112px] 2xl:bottom-[76px] lg:right-[calc(clamp(310px,24vw,368px)+16px)]'
+      : simulatorDock === 'rail-closed'
+        ? 'bottom-4 right-4 lg:bottom-[112px] 2xl:bottom-[76px] lg:right-4'
+        : 'bottom-4 right-4';
+  const panelMaxHeightClass =
+    simulatorDock !== 'none'
+      ? 'max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(540px,calc(100svh-140px))] lg:max-h-[min(500px,calc(100svh-240px))] 2xl:max-h-[min(580px,calc(100svh-180px))]'
+      : 'max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(580px,calc(100svh-120px))]';
 
   return (
     <div
       data-testid="tad-ai-widget-root"
-      className="fixed bottom-[88px] right-3 md:bottom-5 md:right-5 z-[65] flex flex-col items-end pointer-events-none"
+      data-simulator-dock={simulatorDock}
+      className={`fixed ${dockPositionClass} z-[65] flex flex-col items-end pointer-events-none transition-[right,bottom] duration-200`}
     >
       {/* Matte Frosted Engineering AI Drawer */}
       <AnimatePresence>
@@ -732,8 +745,7 @@ export function TadAiWidget({
             transition={{ type: 'spring', stiffness: 380, damping: 32, mass: 0.9 }}
             data-testid="tad-ai-panel"
             data-lenis-prevent
-            style={{ boxShadow: 'var(--shadow-panel)' }}
-            className="tad-specular-top pointer-events-auto mb-3 w-[min(420px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 max-h-[min(460px,calc(100svh-160px))] md:max-h-[min(580px,calc(100svh-120px))] rounded-2xl flex flex-col border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] overflow-hidden origin-bottom-right"
+            className={`surface-matte-stone tad-specular-top pointer-events-auto mb-3 w-[min(420px,calc(100vw-24px))] max-w-[calc(100vw-24px)] min-w-0 ${panelMaxHeightClass} rounded-[14px] flex flex-col text-[var(--color-text-primary)] overflow-hidden origin-bottom-right`}
           >
           {/* Clean Header */}
           <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] space-y-2 min-w-0">
@@ -836,7 +848,7 @@ export function TadAiWidget({
                 {/* Human-readable Connection Diagnostics Box */}
                 <div
                   data-testid="ai-diagnostics-box"
-                  className="px-3 py-2.5 rounded-[10px] bg-[var(--bg-surface-solid)] border border-[var(--border-hairline)] text-[11.5px] space-y-1.5 min-w-0"
+                  className="surface-inset px-3 py-2.5 rounded-[10px] text-[11.5px] space-y-1.5 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <span className="text-[var(--text-secondary)] shrink-0">{t('aiDiagModeLabel')}</span>
@@ -882,7 +894,7 @@ export function TadAiWidget({
                     value={colabUrl}
                     onChange={(e) => setColabUrl(e.target.value)}
                     placeholder={t('aiColabUrlPlaceholder')}
-                    className="w-full min-w-0 px-3 py-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-mono-tech text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                    className="surface-inset w-full min-w-0 px-3 py-1.5 rounded-[8px] font-mono-tech text-[11.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-orange)]"
                   />
                 </div>
 
@@ -898,7 +910,7 @@ export function TadAiWidget({
                     value={colabToken}
                     onChange={(e) => setColabToken(e.target.value)}
                     placeholder={t('aiColabTokenPlaceholder')}
-                    className="w-full min-w-0 px-3 py-1.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] font-mono-tech text-[11.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                    className="surface-inset w-full min-w-0 px-3 py-1.5 rounded-[8px] font-mono-tech text-[11.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-orange)]"
                   />
                 </div>
 
@@ -1133,7 +1145,7 @@ export function TadAiWidget({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t('aiPlaceholder')}
-              className="flex-1 min-w-0 h-9 px-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[12.5px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+              className="surface-inset flex-1 min-w-0 h-9 px-3 rounded-[8px] text-[12.5px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-brand-orange)]"
             />
             <button
               type="submit"
@@ -1166,10 +1178,10 @@ export function TadAiWidget({
             return next;
           });
         }}
-        className={`pointer-events-auto group relative w-[46px] h-[46px] rounded-full tad-glass flex items-center justify-center active:scale-[0.96] cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`surface-brushed-metal pointer-events-auto group relative w-[46px] h-[46px] rounded-full flex items-center justify-center active:scale-[0.96] cursor-pointer transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           open
-            ? 'border-[var(--accent-functional)] text-[var(--accent-functional)]'
-            : 'border-[var(--accent-metallic-hairline)] text-[var(--text-primary)] hover:border-[var(--accent-functional)] hover:text-[var(--accent-functional)]'
+            ? 'border-[var(--color-brand-orange)] text-[var(--color-brand-orange)]'
+            : 'text-[var(--color-text-primary)] hover:border-[var(--color-brand-orange)] hover:text-[var(--color-brand-orange)]'
         }`}
       >
         {open ? <X className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}

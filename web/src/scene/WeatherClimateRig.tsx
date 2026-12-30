@@ -208,146 +208,146 @@ function getLightingPreset(timeOfDay: TimeOfDay, weather: WeatherKind, theme: Th
   const base: Record<TimeOfDay, LightingPreset> = {
     dawn_low_sun: {
       sunOffset: [48, 14, 18],
-      sunColor: '#FFD19E',
-      sunIntensityMult: 1.32,
-      ambientColor: '#EAE2F2',
-      ambientMult: 1.24,
-      hemiSky: '#F7E5D4',
-      hemiGround: isDark ? '#3A3E4E' : '#CFC6BD',
-      hemiMult: 1.24,
-      fillColor: '#B8CEF0',
-      fillMult: 1.18,
-      bgTint: isDark ? '#242A38' : '#E6E4E2',
-      bgTintWeight: isDark ? 0.55 : 0.42,
-      lightformerTop: '#F5E4D4',
-      lightformerKey: '#FFD4A4',
-      lightformerRim: '#A8BFE6',
-      lightformerIntensity: isDark ? 1.7 : 1.18,
-      exposure: 1.1,
+      sunColor: '#FFD7AA',
+      sunIntensityMult: 1.28,
+      ambientColor: '#EDE6DC',
+      ambientMult: 1.20,
+      hemiSky: '#F5E7D6',
+      hemiGround: isDark ? '#353B40' : '#CBC4B8',
+      hemiMult: 1.20,
+      fillColor: '#D6CBB8',
+      fillMult: 1.12,
+      bgTint: isDark ? '#2B3035' : '#DCD5C9',
+      bgTintWeight: isDark ? 0.35 : 0.32,
+      lightformerTop: '#F5E7D6',
+      lightformerKey: '#FFD7AA',
+      lightformerRim: '#C5C8CE',
+      lightformerIntensity: isDark ? 1.62 : 1.16,
+      exposure: isDark ? 1.08 : 1.04,
     },
     noon_harsh: {
       sunOffset: [16, 54, 14],
-      sunColor: '#FFFDF7',
-      sunIntensityMult: 1.48,
-      ambientColor: '#F2F4FA',
-      ambientMult: 1.36,
-      hemiSky: '#F7F8FA',
-      hemiGround: isDark ? '#424B5C' : '#D2D6DE',
-      hemiMult: 1.34,
-      fillColor: '#D6E4F8',
-      fillMult: 1.15,
-      bgTint: isDark ? '#1C222E' : '#DDE2EA',
-      bgTintWeight: isDark ? 0.42 : 0.0,
-      lightformerTop: '#F7F8FA',
+      sunColor: '#FFFDF6',
+      sunIntensityMult: isDark ? 1.38 : 1.34,
+      ambientColor: '#F3EFE6',
+      ambientMult: isDark ? 1.28 : 1.24,
+      hemiSky: '#F4F0E8',
+      hemiGround: isDark ? '#343A40' : '#CDC7BC',
+      hemiMult: isDark ? 1.26 : 1.22,
+      fillColor: '#DDD6C9',
+      fillMult: 1.10,
+      bgTint: isDark ? '#292E33' : '#D8D3C9',
+      bgTintWeight: 0.0,
+      lightformerTop: '#F4F0E8',
       lightformerKey: '#FFFBF0',
-      lightformerRim: '#CEDEF4',
-      lightformerIntensity: isDark ? 1.85 : 1.24,
-      exposure: 1.12,
+      lightformerRim: '#D8D2C8',
+      lightformerIntensity: isDark ? 1.72 : 1.20,
+      exposure: isDark ? 1.08 : 1.04,
     },
     dusk_rush: {
       sunOffset: [-42, 14, 24],
-      sunColor: '#FFAC72',
-      sunIntensityMult: 1.12,
-      ambientColor: '#CCC0DE',
+      sunColor: '#FFB37C',
+      sunIntensityMult: 1.10,
+      ambientColor: '#D6CEC4',
       ambientMult: 1.02,
-      hemiSky: '#E0B2A4',
-      hemiGround: isDark ? '#2A2838' : '#C2B7BC',
+      hemiSky: '#E0C0B0',
+      hemiGround: isDark ? '#2D3034' : '#C4BCB0',
       hemiMult: 1.04,
-      fillColor: '#98ACE0',
-      fillMult: 1.12,
-      bgTint: isDark ? '#21202E' : '#D8D6DC',
-      bgTintWeight: isDark ? 0.60 : 0.50,
-      lightformerTop: '#DEC0CC',
-      lightformerKey: '#FFB580',
-      lightformerRim: '#8BA2D8',
-      lightformerIntensity: isDark ? 1.4 : 1.04,
-      exposure: 1.04,
+      fillColor: '#B8B5B0',
+      fillMult: 1.08,
+      bgTint: isDark ? '#26292E' : '#D2CCC1',
+      bgTintWeight: isDark ? 0.45 : 0.40,
+      lightformerTop: '#E2C9BC',
+      lightformerKey: '#FFB985',
+      lightformerRim: '#B4B0AA',
+      lightformerIntensity: isDark ? 1.38 : 1.04,
+      exposure: 1.03,
     },
     night_urban: {
       sunOffset: [-22, 34, -20],
-      sunColor: '#9BB6EB',
-      sunIntensityMult: isDark ? 0.76 : 0.80,
-      ambientColor: '#96A6CF',
+      sunColor: '#B5C0CE',
+      sunIntensityMult: isDark ? 0.78 : 0.82,
+      ambientColor: '#AAB2BC',
       ambientMult: isDark ? 0.94 : 0.88,
-      hemiSky: '#8DA4D9',
-      hemiGround: isDark ? '#222636' : '#A4AAB8',
-      hemiMult: isDark ? 0.96 : 0.84,
-      fillColor: '#D6D3CE',
+      hemiSky: '#A4AEBA',
+      hemiGround: isDark ? '#24282C' : '#B5AFA4',
+      hemiMult: isDark ? 0.94 : 0.84,
+      fillColor: '#D6D0C4',
       fillMult: 0.82,
-      bgTint: isDark ? '#131722' : '#CBD2DF',
-      bgTintWeight: isDark ? 0.65 : 0.60,
-      lightformerTop: '#8FA4D6',
-      lightformerKey: '#E2DFD9',
-      lightformerRim: '#7D92C7',
-      lightformerIntensity: isDark ? 1.18 : 0.90,
+      bgTint: isDark ? '#202428' : '#C9C4BA',
+      bgTintWeight: isDark ? 0.55 : 0.48,
+      lightformerTop: '#A8B2BE',
+      lightformerKey: '#E2DCD0',
+      lightformerRim: '#949CA6',
+      lightformerIntensity: isDark ? 1.18 : 0.92,
       exposure: 1.02,
     },
     night_glare: {
       sunOffset: [-18, 30, -24],
-      sunColor: '#90ACE6',
-      sunIntensityMult: isDark ? 0.68 : 0.74,
-      ambientColor: '#8696C4',
-      ambientMult: isDark ? 0.86 : 0.82,
-      hemiSky: '#7E94CC',
-      hemiGround: isDark ? '#1F2333' : '#9CA2B2',
+      sunColor: '#ACB8C8',
+      sunIntensityMult: isDark ? 0.72 : 0.76,
+      ambientColor: '#A0A8B4',
+      ambientMult: isDark ? 0.88 : 0.82,
+      hemiSky: '#98A4B2',
+      hemiGround: isDark ? '#212529' : '#AFA99E',
       hemiMult: isDark ? 0.88 : 0.80,
-      fillColor: '#D4D4D6',
+      fillColor: '#D4CFC4',
       fillMult: 0.78,
-      bgTint: isDark ? '#121620' : '#C5CDDC',
-      bgTintWeight: isDark ? 0.72 : 0.65,
-      lightformerTop: '#8096CC',
-      lightformerKey: '#E6E6EA',
-      lightformerRim: '#7C90C4',
-      lightformerIntensity: isDark ? 1.15 : 0.88,
-      exposure: 0.98,
+      bgTint: isDark ? '#1E2226' : '#C4BEB4',
+      bgTintWeight: isDark ? 0.62 : 0.52,
+      lightformerTop: '#9AA6B4',
+      lightformerKey: '#E5DFD4',
+      lightformerRim: '#8E98A4',
+      lightformerIntensity: isDark ? 1.14 : 0.88,
+      exposure: 0.99,
     },
     tunnel_transition: {
       sunOffset: [24, 38, 18],
       sunColor: '#F5EDE0',
       sunIntensityMult: 0.84,
-      ambientColor: '#B8C0D0',
-      ambientMult: 0.82,
-      hemiSky: '#CCD4E2',
-      hemiGround: isDark ? '#1E222E' : '#B5BAC4',
+      ambientColor: '#C2BCB2',
+      ambientMult: 0.84,
+      hemiSky: '#D2CCC2',
+      hemiGround: isDark ? '#25292E' : '#BEB8AC',
       hemiMult: 0.84,
       fillColor: '#FFE5BD',
-      fillMult: 1.05,
-      bgTint: isDark ? '#151923' : '#D3D7DF',
-      bgTintWeight: isDark ? 0.55 : 0.50,
+      fillMult: 1.04,
+      bgTint: isDark ? '#23272B' : '#CFC9BE',
+      bgTintWeight: isDark ? 0.45 : 0.42,
       lightformerTop: '#FFF4DE',
-      lightformerKey: '#E2E9F5',
+      lightformerKey: '#E6E0D4',
       lightformerRim: '#FFD9A8',
-      lightformerIntensity: isDark ? 1.25 : 1.05,
-      exposure: 0.94,
+      lightformerIntensity: isDark ? 1.24 : 1.04,
+      exposure: 0.96,
     },
   };
 
   const preset = { ...base[timeOfDay] };
 
-  // Weather atmospheric damping
+  // Weather atmospheric damping (harmonized with Portoro #292E33 / Calacatta #D8D3C9)
   if (weather === 'heavy_downpour') {
-    preset.sunIntensityMult *= 0.62;
+    preset.sunIntensityMult *= 0.64;
     preset.ambientMult *= 0.9;
-    preset.bgTint = isDark ? '#171D29' : '#CFD6E0';
-    preset.bgTintWeight = Math.max(preset.bgTintWeight, isDark ? 0.68 : 0.65);
+    preset.bgTint = isDark ? '#24292E' : '#CBC6BC';
+    preset.bgTintWeight = Math.max(preset.bgTintWeight, isDark ? 0.55 : 0.52);
   } else if (weather === 'dense_fog') {
-    preset.sunIntensityMult *= 0.65;
-    preset.ambientMult *= 1.18;
-    preset.hemiMult *= 1.18;
-    preset.bgTint = isDark ? '#28313F' : '#D8DFE8';
-    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.88);
+    preset.sunIntensityMult *= 0.66;
+    preset.ambientMult *= 1.16;
+    preset.hemiMult *= 1.16;
+    preset.bgTint = isDark ? '#343A40' : '#D5D0C6';
+    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.78);
   } else if (weather === 'light_rain') {
-    preset.sunIntensityMult *= 0.78;
-    preset.bgTint = isDark ? '#161B26' : '#D8DDE6';
-    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.45);
+    preset.sunIntensityMult *= 0.80;
+    preset.bgTint = isDark ? '#262B30' : '#D1CCC2';
+    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.38);
   } else if (weather === 'humid_haze') {
-    preset.sunIntensityMult *= 0.86;
-    preset.bgTint = isDark ? '#191E29' : '#E1E3E6';
-    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.35);
+    preset.sunIntensityMult *= 0.88;
+    preset.bgTint = isDark ? '#282D32' : '#D6D1C7';
+    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.30);
   } else if (weather === 'windy_gust') {
-    preset.sunIntensityMult *= 0.82;
-    preset.bgTint = isDark ? '#161B26' : '#D8DDE6';
-    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.4);
+    preset.sunIntensityMult *= 0.84;
+    preset.bgTint = isDark ? '#262B30' : '#D1CCC2';
+    preset.bgTintWeight = Math.max(preset.bgTintWeight, 0.34);
   }
 
   return preset;

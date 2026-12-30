@@ -463,7 +463,7 @@ export function SafeAreaHudOverlay({
                 color: isLight ? '#292927' : '#E8E3D8',
                 backgroundColor: isLight
                   ? 'rgba(232, 227, 216, 0.92)'
-                  : 'rgba(27, 27, 28, 0.88)',
+                  : 'rgba(41, 46, 51, 0.88)',
                 backdropFilter: 'blur(8px)',
                 borderLeft: accentLeftBorder,
                 borderRadius: '4px',

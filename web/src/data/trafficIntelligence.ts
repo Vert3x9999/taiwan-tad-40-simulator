@@ -67,19 +67,34 @@ export const OFFICIAL_BASELINES: readonly OfficialBaselineItem[] = [
     relatedCodes: ['S07', 'S14', 'S30'],
   },
   {
-    id: 'tw-motc-roadsafety-2026',
-    tagZh: '官方常設參考 · 道安與現況',
-    tagEn: 'Official Baseline · Road Safety & 2026 Status',
-    titleZh: '交通部道安總動員 — 2026 台灣輔助駕駛與路口安全現況',
-    titleEn: 'MOTC Road Safety Portal — 2026 Taiwan ADAS & Junction Safety Baseline',
+    id: 'tw-motc-roadsafety-thb',
+    tagZh: '官方常設參考 · 道安與公路局',
+    tagEn: 'Official Baseline · MOTC & Highway Bureau',
+    titleZh: '交通部道安總動員與公路局 — 路口停讓與國道安全宣導基準',
+    titleEn: 'MOTC Road Safety Portal & Highway Bureau — Junction & Freeway Safety',
     summaryZh:
-      '整合交通部道安總動員與公路局官方宣導，強化路口停讓行人與國道緩衝車防撞意識。截至 2026 年基準，台灣市售 Tesla 全車系維持 Level 2 輔助駕駛（原 FSD 22.2 萬買斷制已停售），切勿誤信「可放手自駕」。',
+      '整合交通部道安總動員與公路局之路口行人停讓、機車兩段式待轉及國道施工緩衝車防撞宣導基準，協助用路人識別市區混流與高速路肩風險。',
     summaryEn:
-      'Official MOTC Road Safety & Highway Bureau portal covering crosswalk yielding and freeway attenuator-truck awareness. As of 2026, consumer Tesla vehicles in Taiwan remain SAE Level 2 supervised ADAS (the NT$222,000 outright FSD purchase option has been discontinued).',
-    sourceZh: '交通部道安總動員官方入口網',
-    sourceEn: 'MOTC Road Safety Portal (Taiwan)',
+      'Official MOTC Road Safety & Highway Bureau baselines covering crosswalk yielding, two-stage scooter left turns, and freeway crash-attenuator awareness.',
+    sourceZh: '交通部道安總動員（對接公路局）',
+    sourceEn: 'MOTC Road Safety Portal & Highway Bureau (Taiwan)',
     href: 'https://roadsafety.tw/',
     relatedCodes: ['S22', 'S24', 'S31'],
+  },
+  {
+    id: 'tw-tesla-l2-status-2026',
+    tagZh: '官方常設參考 · 2026 車系現況',
+    tagEn: 'Official Baseline · 2026 Taiwan Status',
+    titleZh: '2026 台灣市售特斯拉全車系 Level 2 現況與接管責任邊界',
+    titleEn: '2026 Taiwan Consumer Tesla Fleet Level 2 Status & Takeover Boundaries',
+    summaryZh:
+      '截至 2026 年基準，台灣核准市售之特斯拉全車系輔助駕駛均維持 SAE Level 2（原 22.2 萬 FSD 買斷選項已停售，高階系統須依主管機關審驗），行駛期間切勿誤信可放手自駕。',
+    summaryEn:
+      'As of 2026, all consumer Tesla models delivered in Taiwan remain SAE Level 2 driver-assistance systems (outright NT$222,000 FSD purchase discontinued); hands-off autonomy is not legally permitted.',
+    sourceZh: '財團法人車輛安全審驗中心（VSCC）',
+    sourceEn: 'Vehicle Safety Certification Center (VSCC Taiwan)',
+    href: 'https://www.vscc.org.tw/',
+    relatedCodes: ['S01', 'S20', 'S40'],
   },
 ];
 

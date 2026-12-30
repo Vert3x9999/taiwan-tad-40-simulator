@@ -45,13 +45,13 @@ interface TwPalette {
 
 const TW_PALETTES: Record<ThemeMode, TwPalette> = {
   dark: {
-    paintWhite: '#C8CFD8',
-    paintWhiteAlpha: 0.78,
+    paintWhite: '#D5D0C5',
+    paintWhiteAlpha: 0.86,
     yellowBox: '#C9A74C',
-    yellowBoxAlpha: 0.76,
+    yellowBoxAlpha: 0.78,
     greenCrosswalk: '#2F6E57',
-    greenCrosswalkAlpha: 0.8,
-    refugeConcrete: '#505663',
+    greenCrosswalkAlpha: 0.82,
+    refugeConcrete: '#464D53',
     poleMetal: '#7E8796',
     signBlue: '#1D5CA8',
     doorClay: '#929BA9',
@@ -59,13 +59,13 @@ const TW_PALETTES: Record<ThemeMode, TwPalette> = {
     doorAmber: '#F5A63B',
   },
   light: {
-    paintWhite: '#FFFFFF',
+    paintWhite: '#F1EDE3',
     paintWhiteAlpha: 0.96,
     yellowBox: '#C49A28',
-    yellowBoxAlpha: 0.86,
+    yellowBoxAlpha: 0.88,
     greenCrosswalk: '#2B7A5B',
     greenCrosswalkAlpha: 0.84,
-    refugeConcrete: '#B5B2A8',
+    refugeConcrete: '#C5BFB4',
     poleMetal: '#6B727E',
     signBlue: '#1A549C',
     doorClay: '#8D96A3',
@@ -151,7 +151,7 @@ function getTwoStageTurnBoxTexture(
   // Taiwan wide-front proportion: 2048x1024 horizontal canvas matching 4.60m (width parallel to rear crosswalk) x 2.00m (depth perp to crosswalk)
   // Top of canvas (y=0) points strictly along +heading (rider green-light launch direction); bottom (y=h) sits facing rear crosswalk.
   return getCachedTexture(`tw_two_stage_wide_2x1_${theme}_${label}`, 2048, 1024, (ctx, w, h) => {
-    const strokeCol = theme === 'light' ? '#FFFFFF' : pal.paintWhite;
+    const strokeCol = theme === 'light' ? '#F1EDE3' : pal.paintWhite;
     ctx.strokeStyle = strokeCol;
     ctx.fillStyle = strokeCol;
 

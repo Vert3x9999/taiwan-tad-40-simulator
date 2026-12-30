@@ -29,14 +29,14 @@ function resolveStudioEnvRecipe(
 ): StudioEnvRecipe {
   const isDark = theme === 'dark';
 
-  // Baseline Portoro / Calacatta Automotive Showroom 3-light softbox balance
-  let overheadColor = isDark ? '#F4EFE6' : '#F7F3EA';
-  let overheadIntensity = isDark ? 1.82 : 1.44;
+  // Baseline Portoro (#292E33) / Calacatta (#D8D3C9) Automotive Studio 3-light softbox balance
+  let overheadColor = isDark ? '#F4EFE6' : '#F6F2E9';
+  let overheadIntensity = isDark ? 1.78 : 1.40;
   let rimColor = isDark ? '#D2C8B6' : '#D5CEC0';
-  let rimIntensity = isDark ? 1.32 : 1.04;
-  let bounceColor = isDark ? '#45433F' : '#C2BBAE';
-  let bounceIntensity = isDark ? 0.56 : 0.72;
-  let exposure = 1.05;
+  let rimIntensity = isDark ? 1.30 : 1.02;
+  let bounceColor = isDark ? '#30363B' : '#DCD7CE';
+  let bounceIntensity = isDark ? 0.56 : 0.70;
+  let exposure = isDark ? 1.05 : 1.03;
 
   switch (climate.time_of_day) {
     case 'dawn_low_sun':

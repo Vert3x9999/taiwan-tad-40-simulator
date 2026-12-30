@@ -61,11 +61,24 @@
           "value": "public, max-age=86400"
         }
       ]
+    },
+    {
+      "source": "/og-cover.png",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "image/png"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|data/|assets/|models/|draco/|favicon\\.svg$).*)",
+      "source": "/((?!api/|data/|assets/|models/|draco/|favicon\\.svg$|og-cover\\.png$).*)",
       "destination": "/index.html"
     }
   ]

@@ -44,8 +44,8 @@ export function HowItWorksSection({
         },
         {
           step: '03',
-          title: '觀察與提問',
-          body: '切換 2D / 2.5D / FSD 視角觀察紅綠燈、方向燈與最小 TTC 變化，或直接點右下角 TAD 助理用白話追問與自動調參。',
+          title: '觀察 3D 模擬與詢問助理',
+          body: '切換 2D / 2.5D / 3D 視角觀察紅綠燈、方向燈與最小 TTC 變化，或直接點右下角 TAD 助理用白話追問與自動調參。',
         },
       ];
 
@@ -67,21 +67,25 @@ export function HowItWorksSection({
           </h2>
         </div>
 
-        {/* Clean 3-Step Editorial Horizontal Timeline (Champagne Metallic Step Numerals) */}
-        <ol className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
+        {/* Clean 3-Step Editorial Horizontal Axis (Champagne Metallic Step Numerals + Axis Line) */}
+        <ol className="relative mt-10 grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
           {steps.map((item) => (
             <li
               key={item.step}
-              className="pt-5 min-w-0"
-              style={{ borderTop: '1px solid var(--accent-metallic-hairline)' }}
+              className="relative pt-6 min-w-0"
+              style={{ borderTop: '1px solid var(--color-gold-hairline)' }}
             >
-              <div className="font-mono-tech text-[13px] font-semibold text-[var(--accent-metallic)] tabular-nums">
-                {item.step} —
+              <span
+                aria-hidden="true"
+                className="absolute -top-[4px] left-0 w-2 h-2 rounded-full bg-[var(--color-gold)]"
+              />
+              <div className="font-mono-tech text-[13px] font-semibold text-[var(--color-gold)] tabular-nums">
+                {item.step} / 03
               </div>
-              <h3 className="mt-2.5 text-[17px] font-semibold text-[var(--text-primary)]">
+              <h3 className="mt-2.5 text-[17px] font-semibold text-[var(--color-text-primary)]">
                 {item.title}
               </h3>
-              <p className="mt-2 text-[13.5px] text-[var(--text-secondary)] leading-[1.78]">
+              <p className="mt-2 text-[13.5px] text-[var(--color-text-secondary)] leading-[1.78]">
                 {item.body}
               </p>
             </li>

@@ -82,6 +82,24 @@ export function FooterSection({
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigateSection('how-it-works')}
+                  className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'How It Works' : '使用指南'}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigateSection('social-pulse')}
+                  className="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  {isEn ? 'TAD Social Pulse' : '社群觀點'}
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={onEnterSimulator}
                   className="text-[var(--accent-primary)] font-medium hover:brightness-110 transition-all cursor-pointer"
                 >

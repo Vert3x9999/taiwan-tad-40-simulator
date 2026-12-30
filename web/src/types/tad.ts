@@ -380,6 +380,34 @@ export interface LaneArrowSpec {
   arrow: 'straight' | 'straight_left' | 'straight_right' | 'straight_left_right' | 'left_only' | 'right_only' | 'none';
 }
 
+export interface ScenarioCapabilities {
+  /** Market / procession time-of-day toggle (morning vs night) */
+  hasMarketPeriod: boolean;
+  defaultMarketPeriod: MarketPeriod;
+  /** 3-level crash severity toggle (minor / moderate / severe) */
+  hasCrashSeverity: boolean;
+  defaultCrashSeverity: CrashSeverityMode;
+  /** Traffic or parking density toggle (low vs high) */
+  hasDensityMode: boolean;
+  defaultDensityMode: ParkingDensityMode;
+  /** Client-side actor thinning when low density is selected without baked density_modes */
+  supportsTrafficThinning: boolean;
+  /** Client-side stall/umbrella thinning for off-peak market scenarios */
+  supportsStallThinning: boolean;
+  /** Opponent attitude toggle (yielding vs non-yielding) */
+  hasOpponentMode: boolean;
+  defaultOpponentMode: OpponentMode;
+  /** Workzone / roadside obstruction scale toggle (single_side vs severe_block) */
+  hasWorkzoneScale: boolean;
+  defaultWorkzoneScale: WorkzoneScaleMode;
+  /** Client-side curbside warning cone augmentation for severe obstruction */
+  supportsCurbsideConeAugmentation: boolean;
+  /** Optional highway regime subcategory badge */
+  highwaySubcategory: HighwaySubcategory | null;
+  /** True when at least one scenario-specific capability control should mount in ScenarioCapabilitySlot */
+  hasAnySpecialControls: boolean;
+}
+
 export interface ScenarioMeta {
   id: string;
   code: string;
@@ -417,6 +445,8 @@ export interface ScenarioMeta {
   workzone_scales?: WorkzoneScaleMode[];
   default_workzone_scale?: WorkzoneScaleMode;
   highway_subcategory?: HighwaySubcategory;
+  /** Optional explicit data-driven capability declaration for ScenarioCapabilitySlot */
+  capabilities?: Partial<ScenarioCapabilities>;
   source_id?: string;
   source_title: string;
   source_title_en?: string;

@@ -456,7 +456,7 @@ export function ScenarioIndex({
                     damping: 32,
                     mass: 0.7,
                   }}
-                  className="w-full min-w-0 py-3 px-2 -mx-2 rounded-[8px] border-b border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] flex items-start sm:items-center gap-3 text-left cursor-pointer group focus:outline-none transition-colors duration-150"
+                  className="w-full min-w-0 py-3 px-2 -mx-2 rounded-[8px] border-b border-[var(--border-hairline)] hover:bg-[var(--bg-subtle)] flex items-start sm:items-center gap-3 text-left cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-orange)] transition-colors duration-150"
                 >
                   <span className="font-mono-tech text-[11px] text-[var(--text-muted)] w-6 shrink-0 tabular-nums pt-0.5 sm:pt-0">
                     {numLabel}

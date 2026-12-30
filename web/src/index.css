@@ -1,78 +1,140 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Manrope", "Noto Serif TC", "Noto Sans TC", Georgia, serif;
+  --font-mono: "IBM Plex Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root,
 :root[data-theme="dark"],
 .dark {
-  /* Luxury Automotive & Editorial Typography System */
+  /* ==========================================================================
+     TYPOGRAPHY, SPACING & RADIUS DESIGN TOKENS (Centralized Scale)
+     ========================================================================== */
+  --font-sans-en: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans-ui: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans-zh: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans-zh: "Noto Sans TC", "Manrope", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif-editorial: "Manrope", "Noto Serif TC", "Noto Sans TC", Georgia, serif;
   --font-mono-data: "IBM Plex Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-sans-ui);
+  --font-serif: var(--font-serif-editorial);
+  --font-mono: var(--font-mono-data);
+
+  /* Typography Scale */
+  --text-hero: clamp(2.5rem, 3.6vw, 3rem);         /* 40–48px */
+  --text-page: clamp(2rem, 3vw, 2.5rem);           /* 32–40px */
+  --text-section: clamp(1.5rem, 2.4vw, 2rem);      /* 24–32px */
+  --text-panel: clamp(1.125rem, 1.4vw, 1.375rem);  /* 18–22px */
+  --text-body: 0.96875rem;                         /* 15.5px */
+  --text-secondary-size: 0.84375rem;               /* 13.5px */
+  --text-tech: 0.78125rem;                         /* 12.5px */
+  --text-data-size: 0.9375rem;                     /* 15px */
+
+  /* Spacing Scale (4 / 8 / 12 / 16 / 24 / 32 / 40 / 48 / 64 / 80px) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* Restrained Architectural Radius Hierarchy (6 / 8 / 10–12 / 14px) */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
 
   /* Unified Motion Grammar */
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-fast: 180ms;
   --motion-base: 240ms;
 
-  /* Portoro Black Marble — 4-Tier Dark Stone Hierarchy (Zero #000000) */
-  --bg-canvas: #1B1B1C;
-  --bg-canvas-alt: #222324;
-  --bg-stone-deep: #202123;
-  --bg-surface: #292A2B;
-  --bg-surface-solid: #292A2B;
-  --bg-surface-secondary: #303132;
-  --bg-surface-elevated: #383939;
-  --bg-elevated: #383939;
-  --bg-surface-translucent: rgba(27, 27, 28, 0.88);
-  --bg-subtle: rgba(232, 227, 216, 0.045);
+  /* ==========================================================================
+     PORTORO OBSIDIAN DARK — CANONICAL SEMANTIC TOKENS (Zero #000000)
+     ========================================================================== */
+  --color-bg: #1B1B1C;
+  --color-bg-secondary: #222324;
+  --color-surface: #292A2B;
+  --color-surface-secondary: #303132;
+  --color-surface-elevated: #383939;
+  --color-surface-inset: #212223;
 
-  --text-primary: #E8E3D8;
-  --text-secondary: #BDB7AA;
-  --text-muted: #8F8D87;
+  --color-text-primary: #E8E3D8;
+  --color-text-secondary: #BDB7AA;
+  --color-text-muted: #97948E;
 
-  --border-default: #474440;
-  --border-hairline: #474440;
-  --border-subtle: rgba(232, 227, 216, 0.09);
-  --border-strong: #5E5A53;
+  --color-border: #474440;
+  --color-border-subtle: rgba(232, 227, 216, 0.09);
+  --color-border-strong: #5E5A53;
 
-  /* 3-Tone Gilded Champagne Metallic Hierarchy (Refinement & Precision ONLY) */
-  --gold-base: #B69A68;
-  --gold-light: #D1B987;
-  --gold-bronze: #91764D;
-  --accent-metallic: #B69A68;
-  --accent-metallic-hairline: rgba(182, 154, 104, 0.36);
-  --accent-metallic-soft: rgba(182, 154, 104, 0.14);
+  /* Track 2: Champagne Metallic (<= 5% — 1px specular hairlines, indices, ticks) */
+  --color-gold: #B69A68;
+  --color-gold-highlight: #D1B987;
+  --color-bronze: #91764D;
+  --color-gold-hairline: rgba(182, 154, 104, 0.36);
+  --color-gold-soft: rgba(182, 154, 104, 0.14);
 
-  /* TAD Brand Functional Orange (Primary CTAs & Active Actions ONLY) */
-  --accent-functional: #DF7326;
-  --accent-functional-hover: #EA843B;
-  --accent-functional-soft: rgba(223, 115, 38, 0.15);
+  /* Track 1: Brand Functional Orange (Primary CTAs & Active Focus ONLY) */
+  --color-brand-orange: #DF7326;
+  --color-brand-orange-hover: #EA843B;
+  --color-brand-orange-soft: rgba(223, 115, 38, 0.15);
   --accent-ink: #F5F1E8;
 
-  /* Unified Active Accent Aliases (eliminates off-brand blue collision) */
-  --accent-primary: var(--accent-functional);
-  --accent-primary-soft: var(--accent-functional-soft);
-  --accent: var(--accent-functional);
-  --accent-soft: var(--accent-functional-soft);
-
+  /* Track 3: High-Visibility Traffic Semantic Colors (Never overridden by gold) */
   --status-safe: #38A169;
   --status-warn: #D69E2E;
   --status-danger: #E05252;
-  --shadow-panel: 0 18px 42px -12px rgba(8, 8, 9, 0.56), 0 1px 0 0 rgba(209, 185, 135, 0.16) inset;
 
-  /* Authentic Portoro Marble Slab Surface */
-  --marble-slab-img: url("./assets/marble_portoro_dark.webp");
-  --marble-veil: rgba(27, 27, 28, 0.32);
-  --marble-panel-veil: rgba(36, 37, 39, 0.68);
-  --grain-opacity: 0.026;
+  /* Pluggable Stone Texture Hook (Anti-Fake-Marble: default none until verified static asset provided) */
+  --surface-marble-image: none;
+  --grain-opacity: 0.03;
+  --bg-surface-translucent: rgba(27, 27, 28, 0.88);
+  --bg-overlay-scrim: rgba(16, 16, 17, 0.62);
+  --bg-subtle: rgba(232, 227, 216, 0.045);
+  --shadow-panel: 0 18px 42px -12px rgba(8, 8, 9, 0.56), 0 1px 0 0 rgba(209, 185, 135, 0.14) inset;
+  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.38);
 
-  /* Legacy Token Aliases */
-  --bg: var(--bg-canvas);
-  --surface: var(--bg-surface);
+  /* Compatibility Aliases (Single Source of Truth -> --color-*) */
+  --bg-canvas: var(--color-bg);
+  --bg-canvas-alt: var(--color-bg-secondary);
+  --bg-stone-deep: var(--color-surface-inset);
+  --bg-surface: var(--color-surface);
+  --bg-surface-solid: var(--color-surface);
+  --bg-surface-secondary: var(--color-surface-secondary);
+  --bg-surface-elevated: var(--color-surface-elevated);
+  --bg-elevated: var(--color-surface-elevated);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --border-default: var(--color-border);
+  --border-hairline: var(--color-border);
+  --border-subtle: var(--color-border-subtle);
+  --border-strong: var(--color-border-strong);
+  --gold-base: var(--color-gold);
+  --gold-light: var(--color-gold-highlight);
+  --gold-bronze: var(--color-bronze);
+  --accent-metallic: var(--color-gold);
+  --accent-metallic-hairline: var(--color-gold-hairline);
+  --accent-metallic-soft: var(--color-gold-soft);
+  --accent-functional: var(--color-brand-orange);
+  --accent-functional-hover: var(--color-brand-orange-hover);
+  --accent-functional-soft: var(--color-brand-orange-soft);
+  --accent-primary: var(--color-brand-orange);
+  --accent-primary-soft: var(--color-brand-orange-soft);
+  --accent: var(--color-brand-orange);
+  --accent-soft: var(--color-brand-orange-soft);
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
   --surface-elevated: var(--bg-surface-translucent);
-  --border: var(--border-default);
-  --text: var(--text-primary);
-  --text-data: var(--text-primary);
+  --border: var(--color-border);
+  --text: var(--color-text-primary);
+  --text-data: var(--color-text-primary);
   --alert: var(--status-danger);
   --ehmi: var(--status-warn);
   --ok: var(--status-safe);
@@ -82,65 +144,86 @@
 
 :root[data-theme="light"],
 .light {
-  /* Calacatta Oro Marble — 4-Tier Warm Ivory Stone Hierarchy (Zero #FFFFFF) */
-  --bg-canvas: #DED9CE;
-  --bg-canvas-alt: #D7D1C5;
-  --bg-stone-deep: #E3DED2;
-  --bg-surface: #E8E3D8;
-  --bg-surface-solid: #E8E3D8;
-  --bg-surface-secondary: #E3DED2;
-  --bg-surface-elevated: #EEE9DF;
-  --bg-elevated: #E3DED2;
-  --bg-surface-translucent: rgba(222, 217, 206, 0.90);
-  --bg-subtle: rgba(41, 41, 39, 0.045);
+  /* ==========================================================================
+     CALACATTA LIMESTONE LIGHT — CANONICAL SEMANTIC TOKENS (Zero #FFFFFF)
+     ========================================================================== */
+  --color-bg: #DED9CE;
+  --color-bg-secondary: #D7D1C5;
+  --color-surface: #E8E3D8;
+  --color-surface-secondary: #DFD9CD;
+  --color-surface-elevated: #EEE9DF;
+  --color-surface-inset: #D6D0C4;
 
-  --text-primary: #292927;
-  --text-secondary: #62615B;
-  --text-muted: #858176;
+  --color-text-primary: #292927;
+  --color-text-secondary: #54534D;
+  --color-text-muted: #605D55;
 
-  --border-default: #C8C0B3;
-  --border-hairline: #C8C0B3;
-  --border-subtle: rgba(41, 41, 39, 0.09);
-  --border-strong: #B0A798;
+  --color-border: #C8C0B3;
+  --color-border-subtle: rgba(41, 41, 39, 0.09);
+  --color-border-strong: #B0A798;
 
-  /* 3-Tone Brushed Champagne & Antique Bronze Hierarchy */
-  --gold-base: #AA8D5D;
-  --gold-light: #C5AD82;
-  --gold-bronze: #91764D;
-  --accent-metallic: #AA8D5D;
-  --accent-metallic-hairline: rgba(170, 141, 93, 0.38);
-  --accent-metallic-soft: rgba(170, 141, 93, 0.14);
+  /* Track 2: Brushed Champagne & Antique Bronze (<= 5%) */
+  --color-gold: #AA8D5D;
+  --color-gold-highlight: #C5AD82;
+  --color-bronze: #91764D;
+  --color-gold-hairline: rgba(170, 141, 93, 0.38);
+  --color-gold-soft: rgba(170, 141, 93, 0.14);
 
-  /* TAD Brand Functional Orange (High-Contrast WCAG AA+) */
-  --accent-functional: #C45A14;
-  --accent-functional-hover: #A8490D;
-  --accent-functional-soft: rgba(196, 90, 20, 0.13);
+  /* Track 1: High-Contrast WCAG AA+ Brand Orange */
+  --color-brand-orange: #C45A14;
+  --color-brand-orange-hover: #A8490D;
+  --color-brand-orange-soft: rgba(196, 90, 20, 0.13);
   --accent-ink: #F5F1E8;
 
-  /* Unified Active Accent Aliases */
-  --accent-primary: var(--accent-functional);
-  --accent-primary-soft: var(--accent-functional-soft);
-  --accent: var(--accent-functional);
-  --accent-soft: var(--accent-functional-soft);
-
+  /* Track 3: High-Visibility Traffic Semantic Colors */
   --status-safe: #227A50;
   --status-warn: #AE7214;
   --status-danger: #C23B3B;
+
+  /* Pluggable Stone Texture Hook */
+  --surface-marble-image: none;
+  --grain-opacity: 0.026;
+  --bg-surface-translucent: rgba(222, 217, 206, 0.90);
+  --bg-overlay-scrim: rgba(41, 41, 39, 0.30);
+  --bg-subtle: rgba(41, 41, 39, 0.045);
   --shadow-panel: 0 14px 32px -12px rgba(41, 41, 39, 0.14), 0 1px 0 0 rgba(255, 251, 242, 0.62) inset;
+  --shadow-inset: inset 0 1px 2px rgba(41, 41, 39, 0.10);
 
-  /* Authentic Calacatta Oro Marble Slab Surface */
-  --marble-slab-img: url("./assets/marble_calacatta_light.webp");
-  --marble-veil: rgba(222, 217, 206, 0.24);
-  --marble-panel-veil: rgba(232, 227, 216, 0.68);
-  --grain-opacity: 0.022;
-
-  /* Legacy Token Aliases */
-  --bg: var(--bg-canvas);
-  --surface: var(--bg-surface);
+  /* Compatibility Aliases (Single Source of Truth -> --color-*) */
+  --bg-canvas: var(--color-bg);
+  --bg-canvas-alt: var(--color-bg-secondary);
+  --bg-stone-deep: var(--color-surface-inset);
+  --bg-surface: var(--color-surface);
+  --bg-surface-solid: var(--color-surface);
+  --bg-surface-secondary: var(--color-surface-secondary);
+  --bg-surface-elevated: var(--color-surface-elevated);
+  --bg-elevated: var(--color-surface-secondary);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --border-default: var(--color-border);
+  --border-hairline: var(--color-border);
+  --border-subtle: var(--color-border-subtle);
+  --border-strong: var(--color-border-strong);
+  --gold-base: var(--color-gold);
+  --gold-light: var(--color-gold-highlight);
+  --gold-bronze: var(--color-bronze);
+  --accent-metallic: var(--color-gold);
+  --accent-metallic-hairline: var(--color-gold-hairline);
+  --accent-metallic-soft: var(--color-gold-soft);
+  --accent-functional: var(--color-brand-orange);
+  --accent-functional-hover: var(--color-brand-orange-hover);
+  --accent-functional-soft: var(--color-brand-orange-soft);
+  --accent-primary: var(--color-brand-orange);
+  --accent-primary-soft: var(--color-brand-orange-soft);
+  --accent: var(--color-brand-orange);
+  --accent-soft: var(--color-brand-orange-soft);
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
   --surface-elevated: var(--bg-surface-translucent);
-  --border: var(--border-default);
-  --text: var(--text-primary);
-  --text-data: var(--text-primary);
+  --border: var(--color-border);
+  --text: var(--color-text-primary);
+  --text-data: var(--color-text-primary);
   --alert: var(--status-danger);
   --ehmi: var(--status-warn);
   --ok: var(--status-safe);
@@ -150,8 +233,8 @@
 
 @layer base {
   html {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
     font-family: var(--font-sans-ui);
     font-weight: 500;
     -webkit-font-smoothing: antialiased;
@@ -162,8 +245,8 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--color-bg);
+    color: var(--color-text-primary);
     font-family: var(--font-sans-zh);
     font-weight: 400;
     overflow-x: hidden;
@@ -171,62 +254,107 @@
 
   button:focus-visible,
   a:focus-visible,
-  input:focus-visible {
-    outline: 2px solid var(--accent-functional);
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-brand-orange);
     outline-offset: 2px;
   }
 
+  button:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
   ::selection {
-    background: var(--accent-functional);
+    background: var(--color-brand-orange);
     color: var(--accent-ink);
   }
 }
 
 /* ============================================================================
-   4-TIER LUXURY MATERIAL ARCHITECTURE (Disciplined, Non-Wallpaper Allocation)
-   Tier 1: .tad-marble-canvas   — Hero & primary architectural studio backdrops
-   Tier 2: .tad-marble-panel    — Select signature cards & editorial lead frames
-   Tier 3: .tad-stone-matte     — Honed matte stone for UI controls, rail, dock
-   Tier 4: .tad-specular-top / .tad-gold-divider — Multi-tone brushed champagne
+   5 REUSABLE STONE & METAL SURFACE CLASSES (Anti-Fake-Marble Discipline)
+   1) .surface-marble        — Layered stone tonal depth + 2.6%–3.0% SVG micro-grain
+                               + 1px champagne specular rim + --surface-marble-image hook
+   2) .surface-matte-stone   — Honed solid mineral panel for cards, rails & dock
+   3) .surface-brushed-metal — Satin directional metallic surface for accents/FAB
+   4) .surface-neutral       — Clean calm architectural stone base
+   5) .surface-inset         — Recessed tactile well for inputs & inactive controls
    ============================================================================ */
 
+@layer components {
+.surface-marble,
 .tad-marble-canvas {
-  background-color: var(--bg-canvas);
+  position: relative;
+  background-color: var(--color-bg);
   background-image:
-    linear-gradient(180deg, var(--marble-veil) 0%, var(--marble-veil) 100%),
-    var(--marble-slab-img);
-  background-size: cover;
+    var(--surface-marble-image),
+    radial-gradient(ellipse 85% 70% at 78% 18%, rgba(209, 185, 135, 0.05) 0%, transparent 62%),
+    linear-gradient(165deg, var(--color-bg-secondary) 0%, var(--color-bg) 56%, var(--color-surface-inset) 100%);
+  background-size: cover, 100% 100%, 100% 100%;
   background-position: center;
-  background-repeat: no-repeat;
 }
 
-.tad-marble-panel {
-  background-color: var(--bg-surface);
-  background-image:
-    linear-gradient(155deg, var(--marble-panel-veil) 0%, var(--bg-surface) 78%),
-    var(--marble-slab-img);
-  background-size: cover;
-  background-position: center;
-  border: 1px solid var(--border-default);
-  box-shadow: var(--shadow-panel);
+.surface-marble::after,
+.tad-marble-canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 180px 180px;
+  z-index: 0;
 }
 
+.surface-matte-stone,
 .tad-stone-matte,
-.tad-mineral-panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-default);
+.tad-mineral-panel,
+.tad-marble-panel {
+  position: relative;
+  background-color: var(--color-surface);
+  background-image:
+    var(--surface-marble-image),
+    linear-gradient(160deg, var(--color-surface-elevated) 0%, var(--color-surface) 38%, var(--color-surface) 100%);
+  background-size: cover, 100% 100%;
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
+}
+
+.surface-brushed-metal {
+  position: relative;
+  background-color: var(--color-surface-elevated);
+  background-image: linear-gradient(
+    135deg,
+    rgba(209, 185, 135, 0.08) 0%,
+    rgba(209, 185, 135, 0.02) 48%,
+    rgba(145, 118, 77, 0.07) 100%
+  );
+  border: 1px solid var(--color-gold-hairline);
+  box-shadow: var(--shadow-panel);
+}
+
+.surface-neutral {
+  background-color: var(--color-bg-secondary);
+  border-color: var(--color-border);
+}
+
+.surface-inset {
+  background-color: var(--color-surface-inset);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-inset);
 }
 
 .tad-glass {
   background-color: var(--bg-surface-translucent);
   backdrop-filter: blur(14px) saturate(120%);
   -webkit-backdrop-filter: blur(14px) saturate(120%);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
 }
 
-/* Multi-tone brushed champagne-bronze 1px top specular catch */
+/* 1px Top Champagne-Bronze Specular Hairline (<= 5% metallic trim) */
 .tad-specular-top,
 .tad-gold-rim {
   position: relative;
@@ -243,9 +371,9 @@
   background: linear-gradient(
     90deg,
     transparent 4%,
-    var(--gold-bronze) 22%,
-    var(--gold-light) 48%,
-    var(--gold-base) 74%,
+    var(--color-bronze) 22%,
+    var(--color-gold-highlight) 48%,
+    var(--color-gold) 74%,
     transparent 96%
   );
   opacity: 0.78;
@@ -257,14 +385,14 @@
   height: 1px;
   background: linear-gradient(
     90deg,
-    var(--gold-bronze) 0%,
-    var(--gold-light) 40%,
-    var(--accent-metallic-hairline) 72%,
+    var(--color-bronze) 0%,
+    var(--color-gold-highlight) 40%,
+    var(--color-gold-hairline) 72%,
     transparent 100%
   );
 }
 
-/* Ultra-fine procedural stone micro-grain for honed matte sections */
+/* Ultra-fine procedural stone micro-grain utility */
 .tad-mineral-grain {
   position: relative;
 }
@@ -280,8 +408,9 @@
   background-size: 180px 180px;
   z-index: 0;
 }
+}
 
-/* Typography System */
+/* Typography Utilities (REG-036: keep line-height >= 1.18, never 1.08) */
 .font-display {
   font-family: var(--font-sans-ui);
   font-weight: 600;
@@ -289,7 +418,6 @@
   line-height: 1.18;
 }
 
-/* Selective Editorial Serif (Hero H1 & major brand section headings ONLY — never in sim UI) */
 .font-editorial-serif {
   font-family: var(--font-serif-editorial);
   font-weight: 600;
@@ -341,10 +469,10 @@ input[type="range"].tad-slider::-webkit-slider-runnable-track {
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    var(--gold-base) 0%,
-    var(--accent-functional) var(--slider-pct, 0%),
-    var(--border-strong) var(--slider-pct, 0%),
-    var(--border-strong) 100%
+    var(--color-gold) 0%,
+    var(--color-brand-orange) var(--slider-pct, 0%),
+    var(--color-border-strong) var(--slider-pct, 0%),
+    var(--color-border-strong) 100%
   );
 }
 
@@ -355,8 +483,8 @@ input[type="range"].tad-slider::-webkit-slider-thumb {
   height: 12px;
   margin-top: -4.5px;
   border-radius: 9999px;
-  background: var(--text-primary);
-  border: 2px solid var(--bg-surface-solid);
+  background: var(--color-text-primary);
+  border: 2px solid var(--color-surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -364,38 +492,38 @@ input[type="range"].tad-slider::-webkit-slider-thumb {
 input[type="range"].tad-slider:hover::-webkit-slider-thumb,
 input[type="range"].tad-slider:active::-webkit-slider-thumb,
 input[type="range"].tad-slider:focus-visible::-webkit-slider-thumb {
-  background: var(--accent-functional);
+  background: var(--color-brand-orange);
   transform: scale(1.18);
-  box-shadow: 0 0 0 4px var(--accent-functional-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 4px var(--color-brand-orange-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 input[type="range"].tad-slider::-moz-range-track {
   height: 3px;
   border-radius: 9999px;
-  background: var(--border-strong);
+  background: var(--color-border-strong);
 }
 
 input[type="range"].tad-slider::-moz-range-progress {
   height: 3px;
   border-radius: 9999px;
-  background: var(--accent-functional);
+  background: var(--color-brand-orange);
 }
 
 input[type="range"].tad-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: var(--text-primary);
-  border: 2px solid var(--bg-surface-solid);
+  background: var(--color-text-primary);
+  border: 2px solid var(--color-surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 input[type="range"].tad-slider:hover::-moz-range-thumb,
 input[type="range"].tad-slider:active::-moz-range-thumb {
-  background: var(--accent-functional);
+  background: var(--color-brand-orange);
   transform: scale(1.18);
-  box-shadow: 0 0 0 4px var(--accent-functional-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 0 0 4px var(--color-brand-orange-soft), 0 2px 6px rgba(0, 0, 0, 0.28);
 }
 
 /* Subtle custom scrollbars for telemetry rail & cmdk */
@@ -409,7 +537,7 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
 }
 
 .tad-scroll::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: var(--color-border-strong);
   border-radius: 9999px;
 }
 
@@ -428,13 +556,8 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(16, 16, 17, 0.60);
+  background: var(--bg-overlay-scrim);
   backdrop-filter: blur(8px);
-}
-
-:root[data-theme="light"] [cmdk-overlay],
-.light [cmdk-overlay] {
-  background: rgba(41, 41, 39, 0.26);
 }
 
 [cmdk-group-heading] {
@@ -442,7 +565,7 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--gold-base);
+  color: var(--color-gold);
   padding: 12px 16px 6px;
 }
 
@@ -452,15 +575,15 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
 }
 
 [cmdk-item][data-selected="true"] {
-  background-color: var(--bg-surface-elevated);
-  color: var(--text-primary);
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-primary);
 }
 
 /* Restrained 600ms AI Auto-Apply Focus Highlight */
 @keyframes tad-ai-focus-pulse {
   0% {
-    box-shadow: 0 0 0 2px var(--gold-base), 0 0 0 6px var(--accent-metallic-soft);
-    background-color: var(--accent-metallic-soft);
+    box-shadow: 0 0 0 2px var(--color-gold), 0 0 0 6px var(--color-gold-soft);
+    background-color: var(--color-gold-soft);
   }
   100% {
     box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent;
@@ -469,7 +592,7 @@ input[type="range"].tad-slider:active::-moz-range-thumb {
 }
 
 .tad-ai-highlight {
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   animation: tad-ai-focus-pulse 600ms var(--ease-out-expo) forwards;
 }
 

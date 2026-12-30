@@ -57,6 +57,7 @@ export interface SceneCanvasProps {
   frame: SimFrame | null;
   dimensions: DimensionsConfig | null;
   onHoverEntity: (info: HoveredEntity | null) => void;
+  onRegisterCapture?: (fn: (() => HTMLCanvasElement | null) | null) => void;
   climate?: ClimateProfile | null;
   sceneVariantKey?: string;
 }
@@ -244,6 +245,7 @@ function SmoothCameraRig({
   orbitTargetRef,
 }: SmoothCameraRigProps) {
   const { camera, size, gl } = useThree();
+  const cameraResetNonce = useSimStore((s) => s.cameraResetNonce);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const initializedRef = useRef(false);
 
@@ -324,7 +326,7 @@ function SmoothCameraRig({
     }
 
     transitioningRef.current = true;
-  }, [camera, cameraMode, scenarioCode, goal, transitioningRef, orbitTargetRef]);
+  }, [camera, cameraMode, scenarioCode, cameraResetNonce, goal, transitioningRef, orbitTargetRef]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.16);
@@ -656,6 +658,45 @@ function SceneAuditBridge({
   return null;
 }
 
+/**
+ * Controlled synchronous WebGL capture bridge (Anti-Black-Screen).
+ * Executes `gl.setRenderTarget(null); gl.render(scene, camera)` and copies the framebuffer
+ * inside the exact same synchronous JS call stack so captures preserve live theme, camera,
+ * vehicle pose, and timestamp without interrupting playback or returning black frames.
+ */
+function CaptureBridge({
+  onRegisterCapture,
+}: {
+  onRegisterCapture?: (fn: (() => HTMLCanvasElement | null) | null) => void;
+}) {
+  const { gl, scene, camera } = useThree();
+
+  useEffect(() => {
+    if (!onRegisterCapture) return;
+    const captureSync = (): HTMLCanvasElement | null => {
+      try {
+        gl.setRenderTarget(null);
+        gl.render(scene, camera);
+        const src = gl.domElement;
+        if (!src || src.width === 0 || src.height === 0) return null;
+        const snapshot = document.createElement('canvas');
+        snapshot.width = src.width;
+        snapshot.height = src.height;
+        const ctx = snapshot.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(src, 0, 0);
+        return snapshot;
+      } catch {
+        return null;
+      }
+    };
+    onRegisterCapture(captureSync);
+    return () => onRegisterCapture(null);
+  }, [gl, scene, camera, onRegisterCapture]);
+
+  return null;
+}
+
 export function SceneCanvas({
   theme,
   cameraMode,
@@ -666,6 +707,7 @@ export function SceneCanvas({
   frame,
   dimensions,
   onHoverEntity,
+  onRegisterCapture,
   climate,
   sceneVariantKey = '',
 }: SceneCanvasProps) {
@@ -834,6 +876,8 @@ export function SceneCanvas({
             cameraTransitioningRef={cameraTransitioningRef}
             orbitTargetRef={orbitTargetRef}
           />
+
+          <CaptureBridge onRegisterCapture={onRegisterCapture} />
 
           {isStructureShowcase ? (
             <TaiwanStructuresShowcase theme={theme} />

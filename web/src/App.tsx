@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowLeft, Database, Search } from 'lucide-react';
 import Lenis from 'lenis';
 import { TopNav, type NavSectionId } from './components/TopNav';
 import { HeroSection } from './components/HeroSection';
@@ -8,6 +7,7 @@ import { AboutPlatformSection } from './components/AboutPlatformSection';
 import { FeaturedScenariosSection } from './components/FeaturedScenariosSection';
 import { TrafficIntelligenceSection } from './components/TrafficIntelligenceSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
+import { SocialPulseSection } from './components/SocialPulseSection';
 import { SimulationStage } from './components/SimulationStage';
 import { OpenDataSection } from './components/OpenDataSection';
 import { FooterSection } from './components/FooterSection';
@@ -15,10 +15,12 @@ import { CommandPalette } from './components/CommandPalette';
 import { TadAiWidget } from './components/TadAiWidget';
 import type { AiUiActionType } from './data/siteKnowledgeBase';
 import { useThemeTransition } from './hooks/useThemeTransition';
-import { useT } from './i18n/dict';
 import { useSimStore } from './store/simStore';
+import {
+  resolveScenarioRouteFromLocation,
+  syncBrowserUrlForView,
+} from './utils/scenarioUrl';
 import type {
-  CameraMode,
   DimensionsConfig,
   OverlayFlags,
   PolicyId,
@@ -33,64 +35,57 @@ const DATA_BASE = `${import.meta.env.BASE_URL}data/`;
 
 type ViewMode = 'editorial' | 'simulator';
 
-function getInitialViewMode(): ViewMode {
-  if (typeof window === 'undefined') return 'editorial';
-  const params = new URLSearchParams(window.location.search);
-  if (
-    params.get('view') === 'sim' ||
-    params.get('showcase') === 'tw-structures' ||
-    window.location.hash === '#stage'
-  ) {
-    return 'simulator';
-  }
-  return 'editorial';
-}
-
 export function App() {
   const { theme, toggleTheme } = useThemeTransition();
-  const { locale } = useT();
-  const isEn = locale === 'en';
+
+  const initialRoute = useMemo(() => resolveScenarioRouteFromLocation(), []);
 
   const [catalog, setCatalog] = useState<ScenariosCatalog | null>(null);
   const [roadGeometries, setRoadGeometries] = useState<RoadGeometriesMap>({});
   const [dimensions, setDimensions] = useState<DimensionsConfig | null>(null);
   const [sampleResults, setSampleResults] = useState<SampleResultsFile | null>(null);
 
-  const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialRoute.viewMode);
   const [activeSection, setActiveSection] = useState<NavSectionId>('hero');
   const [allScenariosOpen, setAllScenariosOpen] = useState(false);
   const [openDataVisible, setOpenDataVisible] = useState(false);
 
-  const [activeCode, setActiveCode] = useState<string>('S31');
-  const [policy, setPolicy] = useState<PolicyId>('ehmi_intent');
-  const [cameraMode, setCameraMode] = useState<CameraMode>('2.5d');
-  const [overlays, setOverlays] = useState<OverlayFlags>({
-    obb: false,
-    lanes: true,
-    occlusion: true,
-    meters: true,
-  });
+  const [activeCode, setActiveCode] = useState<string>(initialRoute.code);
+  const [invalidScenarioCode, setInvalidScenarioCode] = useState<string | null>(
+    initialRoute.invalidRequestedCode
+  );
+  const policy = useSimStore((s) => s.policy);
+  const setPolicy = useSimStore((s) => s.setPolicy);
+  const cameraMode = useSimStore((s) => s.cameraMode);
+  const setCameraMode = useSimStore((s) => s.setCameraMode);
+  const overlays = useSimStore((s) => s.overlays);
+  const setOverlays = useSimStore((s) => s.setOverlays);
+  const sidebarOpen = useSimStore((s) => s.sidebarOpen);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [queuedAiPrompt, setQueuedAiPrompt] = useState<{ id: number; text: string } | null>(null);
 
   const lenisRef = useRef<Lenis | null>(null);
 
-  // Keep shared simStore in sync for 3D / HUD consumers
+  // Keep shared simStore activeCode & browser URL (/?scenario=SXX) in sync
   useEffect(() => {
     useSimStore.getState().setActiveCode(activeCode);
   }, [activeCode]);
 
   useEffect(() => {
-    useSimStore.getState().setPolicy(policy);
-  }, [policy]);
+    syncBrowserUrlForView(viewMode, activeCode, 'replace');
+  }, [viewMode, activeCode]);
 
+  // Support browser Back / Forward across /?scenario=SXX and /
   useEffect(() => {
-    useSimStore.getState().setCameraMode(cameraMode);
-  }, [cameraMode]);
-
-  useEffect(() => {
-    useSimStore.getState().setOverlays(overlays);
-  }, [overlays]);
+    const onPopState = () => {
+      const resolved = resolveScenarioRouteFromLocation();
+      setViewMode(resolved.viewMode);
+      setActiveCode(resolved.code);
+      setInvalidScenarioCode(resolved.invalidRequestedCode);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Initialize Lenis smooth scroll cleanly
   useEffect(() => {
@@ -117,7 +112,14 @@ export function App() {
   // Track active editorial section for sticky TopNav highlight
   useEffect(() => {
     if (viewMode !== 'editorial') return;
-    const ids: NavSectionId[] = ['hero', 'about', 'scenarios', 'intelligence', 'how-it-works'];
+    const ids: NavSectionId[] = [
+      'hero',
+      'about',
+      'scenarios',
+      'intelligence',
+      'how-it-works',
+      'social-pulse',
+    ];
     const onScroll = () => {
       const scrollY = window.scrollY + 140;
       let current: NavSectionId = 'hero';
@@ -278,15 +280,19 @@ export function App() {
 
   const handleSelectScenario = useCallback(
     (code: string) => {
+      setInvalidScenarioCode(null);
       setActiveCode(code);
       setViewMode('simulator');
+      syncBrowserUrlForView('simulator', code, 'push');
       window.setTimeout(() => scrollToSelector(0), 50);
     },
     [scrollToSelector]
   );
 
   const handleSelectScenarioInStage = useCallback((code: string) => {
+    setInvalidScenarioCode(null);
     setActiveCode(code);
+    syncBrowserUrlForView('simulator', code, 'replace');
   }, []);
 
   const handleInspectRun = useCallback(
@@ -301,8 +307,11 @@ export function App() {
 
   const handleJumpOpenData = useCallback(() => {
     setOpenDataVisible(true);
-    window.setTimeout(() => scrollToSelector('#open-data'), 100);
-  }, [scrollToSelector]);
+    if (viewMode !== 'editorial') {
+      setViewMode('editorial');
+    }
+    window.setTimeout(() => scrollToSelector('#open-data'), 120);
+  }, [viewMode, scrollToSelector]);
 
   const handleJumpFullIndex = useCallback(() => {
     setAllScenariosOpen(true);
@@ -315,7 +324,7 @@ export function App() {
   }, [viewMode, scrollToSelector]);
 
   const handleToggleOverlay = useCallback((key: keyof OverlayFlags) => {
-    setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
+    useSimStore.getState().toggleOverlay(key);
   }, []);
 
   const handleAskAiExternal = useCallback((prompt: string) => {
@@ -343,13 +352,14 @@ export function App() {
         preset.occlusion !== undefined ||
         preset.meters !== undefined
       ) {
-        setOverlays((prev) => ({
-          ...prev,
+        const cur = store.overlays;
+        setOverlays({
+          ...cur,
           ...(preset.obb !== undefined ? { obb: preset.obb } : {}),
           ...(preset.lanes !== undefined ? { lanes: preset.lanes } : {}),
           ...(preset.occlusion !== undefined ? { occlusion: preset.occlusion } : {}),
           ...(preset.meters !== undefined ? { meters: preset.meters } : {}),
-        }));
+        });
       }
       if (preset.autoSlowMo !== undefined) {
         store.setAutoSlowMo(preset.autoSlowMo);
@@ -396,7 +406,7 @@ export function App() {
           setCmdOpen(true);
           break;
         case 'toggle_obb':
-          setOverlays((prev) => ({ ...prev, obb: !prev.obb }));
+          useSimStore.getState().toggleOverlay('obb');
           setViewMode('simulator');
           window.setTimeout(() => scrollToSelector(0), 50);
           break;
@@ -430,15 +440,17 @@ export function App() {
         data-view-mode={viewMode}
         className="min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]"
       >
-        <TopNav
-          theme={theme}
-          viewMode={viewMode}
-          activeSection={activeSection}
-          onNavigateSection={handleNavigateSection}
-          onEnterSimulator={handleEnterSimulator}
-          onToggleTheme={toggleTheme}
-          onOpenCommandPalette={() => setCmdOpen(true)}
-        />
+        {viewMode === 'editorial' && (
+          <TopNav
+            theme={theme}
+            viewMode={viewMode}
+            activeSection={activeSection}
+            onNavigateSection={handleNavigateSection}
+            onEnterSimulator={handleEnterSimulator}
+            onToggleTheme={toggleTheme}
+            onOpenCommandPalette={() => setCmdOpen(true)}
+          />
+        )}
 
         <main>
           {viewMode === 'editorial' ? (
@@ -475,49 +487,14 @@ export function App() {
                 onStartSimulator={handleEnterSimulator}
                 onOpenDataToggle={handleJumpOpenData}
               />
+
+              <SocialPulseSection
+                onAskAi={handleAskAiExternal}
+                onEnterSimulator={handleEnterSimulator}
+              />
             </>
           ) : (
-            <div data-testid="simulator-workspace-view" className="tad-marble-canvas pt-14">
-              {/* Focused Simulator Context Strip (Honed Matte Stone) */}
-              <div className="border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95">
-                <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center justify-between gap-3 text-[12px]">
-                  <button
-                    type="button"
-                    data-testid="back-to-editorial-btn"
-                    onClick={() => handleNavigateSection('hero')}
-                    className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isEn ? 'Back to Overview' : '返回平台首頁'}</span>
-                  </button>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setCmdOpen(true)}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <Search className="w-3 h-3" />
-                      <span className="hidden sm:inline">
-                        {isEn ? 'All 40 Scenarios' : '40 情境切換'}
-                      </span>
-                      <kbd className="font-mono-tech text-[10px] text-[var(--text-muted)]">⌘K</kbd>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleJumpOpenData}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[8px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
-                    >
-                      <Database className="w-3 h-3" />
-                      <span className="hidden sm:inline">
-                        {isEn ? 'Open Data' : '公開數據'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
+            <div data-testid="simulator-workspace-view">
               <SimulationStage
                 theme={theme}
                 scenario={activeScenario}
@@ -533,13 +510,18 @@ export function App() {
                 onToggleOverlay={handleToggleOverlay}
                 onSelectScenario={handleSelectScenarioInStage}
                 onOpenCommandPalette={() => setCmdOpen(true)}
+                onBackHome={() => handleNavigateSection('hero')}
+                onToggleTheme={toggleTheme}
+                onAskAi={handleAskAiExternal}
+                invalidRequestedCode={invalidScenarioCode}
+                onDismissInvalidCode={() => setInvalidScenarioCode(null)}
               />
             </div>
           )}
 
           {/* On-Demand Open Benchmark Data & Sim-to-Real Reconciliation */}
           <AnimatePresence initial={false}>
-            {openDataVisible && (
+            {viewMode === 'editorial' && openDataVisible && (
               <motion.div
                 key="open-data-drawer"
                 initial={{ opacity: 0, y: 8 }}
@@ -558,11 +540,13 @@ export function App() {
           </AnimatePresence>
         </main>
 
-        <FooterSection
-          onNavigateSection={handleNavigateSection}
-          onEnterSimulator={handleEnterSimulator}
-          onJumpOpenData={handleJumpOpenData}
-        />
+        {viewMode === 'editorial' && (
+          <FooterSection
+            onNavigateSection={handleNavigateSection}
+            onEnterSimulator={handleEnterSimulator}
+            onJumpOpenData={handleJumpOpenData}
+          />
+        )}
 
         <CommandPalette
           open={cmdOpen}
@@ -574,9 +558,10 @@ export function App() {
           overlays={overlays}
           onSelectScenario={handleSelectScenario}
           onToggleTheme={() => toggleTheme()}
-          onToggleCameraMode={() =>
-            setCameraMode((m) => (m === '2.5d' ? 'fsd' : m === 'fsd' ? '2d' : '2.5d'))
-          }
+          onToggleCameraMode={() => {
+            const cur = useSimStore.getState().cameraMode;
+            setCameraMode(cur === '2.5d' ? 'fsd' : cur === 'fsd' ? '2d' : '2.5d');
+          }}
           onToggleOverlay={handleToggleOverlay}
           onJumpIndex={handleJumpFullIndex}
           onJumpOpenData={handleJumpOpenData}
@@ -585,6 +570,13 @@ export function App() {
         <TadAiWidget
           scenarios={scenarios}
           activeCode={activeCode}
+          simulatorDock={
+            viewMode === 'simulator'
+              ? sidebarOpen
+                ? 'rail-open'
+                : 'rail-closed'
+              : 'none'
+          }
           onApplyPreset={handleApplyAiPreset}
           onExecuteUiAction={handleExecuteAiUiAction}
           onScrollToSection={handleAiScrollToSection}

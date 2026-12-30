@@ -1,10 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { useT } from '../i18n/dict';
 import type { ThemeMode } from '../types/tad';
 
-export type NavSectionId = 'hero' | 'about' | 'scenarios' | 'intelligence' | 'how-it-works';
+export type NavSectionId =
+  | 'hero'
+  | 'about'
+  | 'scenarios'
+  | 'intelligence'
+  | 'social-pulse'
+  | 'how-it-works';
 
 export interface TopNavProps {
   theme: ThemeMode;
@@ -21,6 +27,7 @@ const NAV_ITEMS: Array<{ id: NavSectionId; zh: string; en: string }> = [
   { id: 'about', zh: '認識平台', en: 'Platform' },
   { id: 'scenarios', zh: '情境模擬', en: 'Scenarios' },
   { id: 'intelligence', zh: '道路安全資訊', en: 'Safety & Law' },
+  { id: 'social-pulse', zh: '社群觀點', en: 'Social Pulse' },
   { id: 'how-it-works', zh: '使用指南', en: 'Guide' },
 ];
 
@@ -36,6 +43,17 @@ export function TopNav({
   const { t, locale, toggleLocale } = useT();
   const isEn = locale === 'en';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 12;
+      setScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleNavClick = (id: NavSectionId) => {
     setMobileMenuOpen(false);
@@ -45,7 +63,12 @@ export function TopNav({
   return (
     <header
       data-testid="top-nav"
-      className="fixed top-0 inset-x-0 z-50 tad-glass border-x-0 border-t-0"
+      data-scrolled={scrolled ? 'true' : 'false'}
+      className={`fixed top-0 inset-x-0 z-50 transition-all duration-200 border-x-0 border-t-0 ${
+        scrolled
+          ? 'tad-glass border-b border-[var(--color-border)]'
+          : 'bg-[var(--color-bg)]/82 backdrop-blur-md border-b border-[var(--color-border-subtle)]'
+      }`}
     >
       <div className="max-w-[1320px] h-14 mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
         {/* Left: Brand Mark */}
