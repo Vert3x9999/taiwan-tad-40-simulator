@@ -84,16 +84,20 @@ export function SocialPulseSection({
     <section
       id="social-pulse"
       data-testid="social-pulse-section"
-      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
+      className="bg-[var(--color-bg)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
     >
       <div className="max-w-[1380px] mx-auto px-5 sm:px-8">
         {/* Header + Borderless Underline Filter Tabs */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[var(--color-border)]">
           <div className="max-w-[60ch]">
             <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '05 · TAD SOCIAL PULSE' : '05 · TAD Social Pulse 社群觀點'}
+              {isEn ? '07 · SOCIAL PULSE' : '07 · TAD Social Pulse 社群觀點'}
             </div>
-            <h2 className="mt-4 font-display font-medium text-[clamp(1.85rem,3.3vw,2.75rem)] text-[var(--color-text-primary)] leading-[1.2] tracking-[-0.02em]">
+            <h2
+              className={`mt-4 ${
+                isEn ? 'font-display' : 'font-editorial-serif'
+              } font-medium text-[clamp(1.75rem,2.9vw,2.5rem)] text-[var(--color-text-primary)] leading-[1.26] tracking-[-0.015em] [text-wrap:balance]`}
+            >
               {isEn
                 ? 'Verified public perspectives—never fabricated.'
                 : '社群觀點與實測討論，只收錄真實公開來源。'}

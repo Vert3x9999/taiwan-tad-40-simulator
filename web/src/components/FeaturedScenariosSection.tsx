@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
 import { ScenarioIndex } from './ScenarioIndex';
+import { SCENARIO_3D_STILLS } from '../data/scenarioVisuals';
 import { pickText, useT } from '../i18n/dict';
 import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
@@ -69,8 +70,11 @@ const CURATED_PICKS: ReadonlyArray<{
 ];
 
 /**
- * Storytelling Band 2 — Full-Width Cinematic Scenario Stage & Minimalist 6-Track Rail
- * Distinct composition from Band 1: edge-to-edge live scenario canvas with clean horizontal index strip.
+ * 04. 40 SCENARIOS — Curated Real-3D Showcase + Supporting 2D Engineering Plan Toggle
+ *
+ * Presents 6 iconic Taiwan conflicts with genuine 3D engine visuals by default,
+ * demoting the 2D schematic canvas to a purposeful engineering plan view toggle,
+ * plus an on-demand full 40-scenario catalog.
  */
 export function FeaturedScenariosSection({
   theme,
@@ -85,6 +89,7 @@ export function FeaturedScenariosSection({
   const { locale } = useT();
   const isEn = locale === 'en';
   const [selectedCode, setSelectedCode] = useState<string>('S01');
+  const [stageView, setStageView] = useState<'3d' | 'plan'>('3d');
 
   const curatedEntries = useMemo(
     () =>
@@ -98,6 +103,7 @@ export function FeaturedScenariosSection({
   const activePick =
     curatedEntries.find((c) => c.code === selectedCode) ?? curatedEntries[0];
   const activeGeometry = roadGeometries[activePick.code] ?? null;
+  const activeStill = SCENARIO_3D_STILLS[activePick.code] ?? SCENARIO_3D_STILLS.S01;
   const clearWidth =
     activeGeometry?.metadata?.clear_width_m ??
     activePick.meta?.road_blueprint?.clear_width_m ??
@@ -111,19 +117,23 @@ export function FeaturedScenariosSection({
     <section
       id="scenarios"
       data-testid="featured-scenarios-section"
-      className="bg-[var(--color-bg)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
+      className="bg-[var(--color-bg-secondary)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
     >
       <div className="max-w-[1380px] mx-auto px-5 sm:px-8">
-        {/* Top Row: Calm Title + Quiet Full-40 & Search Triggers */}
+        {/* Top Row: Calm Editorial Title + Full-40 & Search Triggers */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-[60ch]">
             <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '02 · 40 TAIWAN ROAD SCENARIOS' : '02 · 40 種台灣真實路況'}
+              {isEn ? '04 · 40 SCENARIOS' : '04 · 40 種台灣真實路況'}
             </div>
-            <h2 className="mt-4 font-display font-medium text-[clamp(1.85rem,3.3vw,2.75rem)] text-[var(--color-text-primary)] leading-[1.2] tracking-[-0.02em]">
+            <h2
+              className={`mt-4 ${
+                isEn ? 'font-display' : 'font-editorial-serif'
+              } font-medium text-[clamp(1.75rem,2.9vw,2.5rem)] text-[var(--color-text-primary)] leading-[1.26] tracking-[-0.015em]`}
+            >
               {isEn
                 ? 'Six iconic Taiwan conflicts. Forty complete scenarios.'
-                : '六大代表路況切入，完整收錄 40 種台灣情境。'}
+                : '從六大代表路況切入，完整收錄 40 種台灣情境。'}
             </h2>
           </div>
 
@@ -161,33 +171,94 @@ export function FeaturedScenariosSection({
           </div>
         </div>
 
-        {/* Full-Width Frameless Live Scenario Stage */}
+        {/* Wide Specimen Stage: 8-Col Visual (3D Default / 2D Plan Toggle) + 4-Col Editorial Spec */}
         <div className="mt-12 border-t border-[var(--color-border)] pt-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* Wide 8-Column Live Geometry Stage */}
-            <div
-              onClick={() => onSelectScenario(activePick.code)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectScenario(activePick.code);
-                }
-              }}
-              aria-label={`${activePick.code} ${activeTitle}`}
-              className="lg:col-span-8 relative h-[280px] sm:h-[360px] lg:h-[420px] w-full cursor-pointer overflow-hidden"
-            >
-              <ScenarioPreviewCanvas
-                theme={theme}
-                scenario={activePick.meta}
-                roadGeometry={activeGeometry}
-              />
+            <div className="lg:col-span-8 min-w-0">
+              <div className="relative aspect-[16/10] w-full rounded-[6px] overflow-hidden border border-[var(--color-border)] bg-[#14171E]">
+                {stageView === '3d' ? (
+                  <div
+                    onClick={() => onSelectScenario(activePick.code)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectScenario(activePick.code);
+                      }
+                    }}
+                    aria-label={`${activePick.code} ${activeTitle}`}
+                    className="w-full h-full cursor-pointer"
+                  >
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={`sc-${activePick.code}`}
+                        src={activeStill.src}
+                        alt={isEn ? activeStill.altEn : activeStill.altZh}
+                        loading="lazy"
+                        initial={{ opacity: 0.35 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0.35 }}
+                        transition={{ duration: 0.3 }}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </AnimatePresence>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => onSelectScenario(activePick.code)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectScenario(activePick.code);
+                      }
+                    }}
+                    aria-label={`${activePick.code} 2D Engineering Plan`}
+                    className="w-full h-full cursor-pointer bg-[var(--color-bg)]"
+                  >
+                    <ScenarioPreviewCanvas
+                      theme={theme}
+                      scenario={activePick.meta}
+                      roadGeometry={activeGeometry}
+                    />
+                  </div>
+                )}
+
+                {/* Subtle Top-Right Mode Switch: 3D Scene vs 2D Engineering Plan */}
+                <div className="absolute top-3.5 right-3.5 z-10 inline-flex items-center rounded-[4px] bg-black/65 backdrop-blur-md border border-white/15 p-0.5 text-[11.5px]">
+                  <button
+                    type="button"
+                    data-testid="scenario-stage-view-3d"
+                    onClick={() => setStageView('3d')}
+                    className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer ${
+                      stageView === '3d'
+                        ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                        : 'text-[#F2EFEA]/80 hover:text-white'
+                    }`}
+                  >
+                    {isEn ? '3D Scene' : '3D 實景'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="scenario-stage-view-plan"
+                    onClick={() => setStageView('plan')}
+                    className={`px-2.5 py-1 rounded-[3px] transition-colors cursor-pointer ${
+                      stageView === 'plan'
+                        ? 'bg-[#F2EFEA] text-[#111214] font-medium'
+                        : 'text-[#F2EFEA]/80 hover:text-white'
+                    }`}
+                  >
+                    {isEn ? '2D Plan' : '工程平面圖'}
+                  </button>
+                </div>
+              </div>
             </div>
 
             {/* Right 4-Column Quiet Editorial Spec & Launch CTA */}
             <div className="lg:col-span-4 min-w-0 space-y-5">
-              <div className="flex items-center gap-3 font-mono-tech text-[12px]">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono-tech text-[12px]">
                 <span className="text-[var(--color-gold)] font-medium tabular-nums">
                   {activePick.code}
                 </span>
@@ -209,7 +280,7 @@ export function FeaturedScenariosSection({
                 {activeTitle}
               </h3>
 
-              <p className="text-[14.5px] font-normal text-[var(--color-text-secondary)] leading-[1.78]">
+              <p className="text-[14.5px] font-normal text-[var(--color-text-secondary)] leading-[1.8]">
                 {isEn ? activePick.riskEn : activePick.riskZh}
               </p>
 
@@ -220,14 +291,16 @@ export function FeaturedScenariosSection({
                   onClick={() => onSelectScenario(activePick.code)}
                   className="inline-flex items-center gap-2 h-11 px-6 rounded-[4px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-medium active:scale-[0.98] transition-colors cursor-pointer"
                 >
-                  <span>{isEn ? `Launch ${activePick.code} in 3D` : `進入 ${activePick.code} 3D 模擬`}</span>
+                  <span>
+                    {isEn ? `Launch ${activePick.code} in 3D` : `進入 ${activePick.code} 3D 模擬`}
+                  </span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Horizontal 6-Scenario Minimalist Selection Strip (Zero Stacked Card Boxes) */}
+          {/* Horizontal 6-Scenario Minimalist Selection Strip */}
           <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-[var(--color-border)]">
             {curatedEntries.map((item) => {
               const isSelected = item.code === activePick.code;

@@ -14,8 +14,8 @@
      ========================================================================== */
   --font-sans-en: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans-ui: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans-zh: "Noto Sans TC", "Manrope", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif-editorial: "Manrope", "Noto Serif TC", "Noto Sans TC", Georgia, serif;
+  --font-sans-zh: "Manrope", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif-editorial: "Noto Serif TC", "Manrope", Georgia, serif;
   --font-mono-data: "IBM Plex Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-sans: var(--font-sans-ui);
   --font-serif: var(--font-serif-editorial);
@@ -242,7 +242,7 @@
     background-color: var(--color-bg);
     color: var(--color-text-primary);
     font-family: var(--font-sans-ui);
-    font-weight: 500;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -325,6 +325,14 @@
   position: relative;
   background-color: var(--color-surface-secondary);
   border: 1px solid var(--color-border-subtle);
+}
+
+/* Restrained localized marble brand accent strip (thin hairline / header inlay ONLY, never full-bleed) */
+.tad-marble-strip {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .surface-brushed-metal {
@@ -431,16 +439,16 @@
 /* Typography Utilities (REG-036: keep line-height >= 1.18, never 1.08) */
 .font-display {
   font-family: var(--font-sans-ui);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.18;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
 }
 
 .font-editorial-serif {
   font-family: var(--font-serif-editorial);
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  line-height: 1.22;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.24;
 }
 
 .font-mono-tech {

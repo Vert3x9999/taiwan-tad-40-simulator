@@ -229,6 +229,7 @@ interface SmoothCameraRigProps {
   bounds: RoadBounds;
   transitioningRef: React.MutableRefObject<boolean>;
   orbitTargetRef: React.MutableRefObject<THREE.Vector3>;
+  showcaseCamLockRef: React.MutableRefObject<boolean>;
 }
 
 /**
@@ -242,6 +243,7 @@ function SmoothCameraRig({
   bounds,
   transitioningRef,
   orbitTargetRef,
+  showcaseCamLockRef,
 }: SmoothCameraRigProps) {
   const { camera, size, gl } = useThree();
   const cameraResetNonce = useSimStore((s) => s.cameraResetNonce);
@@ -330,6 +332,19 @@ function SmoothCameraRig({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.16);
     const controls = controlsRef.current;
+
+    if (showcaseCamLockRef.current) {
+      if (controls && controls.enabled) {
+        controls.enabled = false;
+      }
+      return;
+    }
+    if (controls) {
+      const shouldEnable = cameraMode !== 'fsd';
+      if (controls.enabled !== shouldEnable) {
+        controls.enabled = shouldEnable;
+      }
+    }
 
     // Tesla FSD Chase Camera: pulled back 9.5m behind Model Y center (height 3.65m, looking 8.4m ahead at -0.85m)
     // so full rear bumper, rear wheels, and ground contact shadow sit cleanly >=110px above the two-tier floating dock.
@@ -476,12 +491,14 @@ function SceneAuditBridge({
   cameraMode,
   cameraTransitioningRef,
   orbitTargetRef,
+  showcaseCamLockRef,
 }: {
   scenarioCode: string;
   presetKey: CameraPresetKey;
   cameraMode: CameraMode;
   cameraTransitioningRef: React.MutableRefObject<boolean>;
   orbitTargetRef: React.MutableRefObject<THREE.Vector3>;
+  showcaseCamLockRef: React.MutableRefObject<boolean>;
 }) {
   const { scene, camera, gl } = useThree();
   useEffect(() => {
@@ -646,14 +663,46 @@ function SceneAuditBridge({
         Number(orbitTargetRef.current.z.toFixed(2)),
       ],
     });
+    win.__TAD_SET_SHOWCASE_CAM__ = (
+      cfg: { pos: [number, number, number]; target: [number, number, number]; fov?: number } | null
+    ) => {
+      if (!cfg) {
+        showcaseCamLockRef.current = false;
+        return;
+      }
+      showcaseCamLockRef.current = true;
+      cameraTransitioningRef.current = false;
+      camera.up.set(0, 1, 0);
+      camera.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+      if (camera instanceof THREE.PerspectiveCamera) {
+        camera.fov = cfg.fov ?? 36;
+        camera.updateProjectionMatrix();
+      }
+      orbitTargetRef.current.set(cfg.target[0], cfg.target[1], cfg.target[2]);
+      camera.lookAt(cfg.target[0], cfg.target[1], cfg.target[2]);
+      camera.updateMatrixWorld();
+      gl.setRenderTarget(null);
+      gl.render(scene, camera);
+    };
+    win.__TAD_CAPTURE_RAW_PNG__ = (): string | null => {
+      try {
+        gl.setRenderTarget(null);
+        gl.render(scene, camera);
+        return gl.domElement.toDataURL('image/png');
+      } catch {
+        return null;
+      }
+    };
     return () => {
       delete win.__TAD_SCENE_AUDIT__;
       delete win.__TAD_PROJECT_ENTITIES__;
       delete win.__TAD_STAGE1_AUDIT__;
       delete win.__TAD_STAGE2_AUDIT__;
       delete win.__TAD_CAMERA_AUDIT__;
+      delete win.__TAD_SET_SHOWCASE_CAM__;
+      delete win.__TAD_CAPTURE_RAW_PNG__;
     };
-  }, [scene, camera, gl, scenarioCode, presetKey, cameraMode, cameraTransitioningRef, orbitTargetRef]);
+  }, [scene, camera, gl, scenarioCode, presetKey, cameraMode, cameraTransitioningRef, orbitTargetRef, showcaseCamLockRef]);
   return null;
 }
 
@@ -735,6 +784,7 @@ export function SceneCanvas({
   const [remountKey, setRemountKey] = useState(0);
   const cameraTransitioningRef = useRef<boolean>(false);
   const orbitTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const showcaseCamLockRef = useRef<boolean>(false);
   const resolvedQuality = useSimStore((s) => s.resolvedQuality);
   const effectiveLowPower = lowPower || resolvedQuality === 'eco';
 
@@ -869,6 +919,7 @@ export function SceneCanvas({
             bounds={bounds}
             transitioningRef={cameraTransitioningRef}
             orbitTargetRef={orbitTargetRef}
+            showcaseCamLockRef={showcaseCamLockRef}
           />
 
           <SceneAuditBridge
@@ -877,6 +928,7 @@ export function SceneCanvas({
             cameraMode={cameraMode}
             cameraTransitioningRef={cameraTransitioningRef}
             orbitTargetRef={orbitTargetRef}
+            showcaseCamLockRef={showcaseCamLockRef}
           />
 
           <CaptureBridge onRegisterCapture={onRegisterCapture} />

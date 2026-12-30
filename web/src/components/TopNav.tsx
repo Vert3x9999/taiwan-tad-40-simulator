@@ -8,10 +8,11 @@ import type { ThemeMode } from '../types/tad';
 export type NavSectionId =
   | 'hero'
   | 'about'
+  | 'simulation'
   | 'scenarios'
+  | 'how-it-works'
   | 'intelligence'
-  | 'social-pulse'
-  | 'how-it-works';
+  | 'social-pulse';
 
 export interface TopNavProps {
   theme: ThemeMode;
@@ -25,11 +26,11 @@ export interface TopNavProps {
 
 const NAV_ITEMS: Array<{ id: NavSectionId; zh: string; en: string }> = [
   { id: 'hero', zh: '首頁', en: 'Home' },
-  { id: 'about', zh: '認識 TAD', en: 'Platform' },
-  { id: 'scenarios', zh: '情境模擬', en: 'Scenarios' },
-  { id: 'intelligence', zh: '安全與法規', en: 'Safety & Law' },
+  { id: 'about', zh: '認識 TAD', en: 'About' },
+  { id: 'simulation', zh: '3D 模擬', en: 'Simulation' },
+  { id: 'scenarios', zh: '40 情境', en: 'Scenarios' },
+  { id: 'intelligence', zh: '安全與法規', en: 'Intelligence' },
   { id: 'social-pulse', zh: '社群觀點', en: 'Social Pulse' },
-  { id: 'how-it-works', zh: '使用指南', en: 'Guide' },
 ];
 
 /**
@@ -74,7 +75,7 @@ export function TopNav({
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
         scrolled
           ? 'bg-[var(--bg-surface-translucent)] backdrop-blur-xl border-b border-[var(--color-border)]'
-          : 'bg-transparent border-b border-transparent'
+          : 'bg-[var(--color-bg)]/88 backdrop-blur-md border-b border-[var(--color-border-subtle)]'
       }`}
     >
       <div className="max-w-[1380px] h-[54px] mx-auto px-5 sm:px-8 flex items-center justify-between gap-4">

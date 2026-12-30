@@ -4,6 +4,7 @@ import Lenis from 'lenis';
 import { TopNav, type NavSectionId } from './components/TopNav';
 import { HeroSection } from './components/HeroSection';
 import { AboutPlatformSection } from './components/AboutPlatformSection';
+import { SimulationShowcaseSection } from './components/SimulationShowcaseSection';
 import { FeaturedScenariosSection } from './components/FeaturedScenariosSection';
 import { TrafficIntelligenceSection } from './components/TrafficIntelligenceSection';
 import { HowItWorksSection } from './components/HowItWorksSection';
@@ -115,9 +116,10 @@ export function App() {
     const ids: NavSectionId[] = [
       'hero',
       'about',
+      'simulation',
       'scenarios',
-      'intelligence',
       'how-it-works',
+      'intelligence',
       'social-pulse',
     ];
     const onScroll = () => {
@@ -465,7 +467,12 @@ export function App() {
                 onSelectScenario={handleSelectScenario}
               />
 
-              <AboutPlatformSection />
+              <AboutPlatformSection theme={theme} />
+
+              <SimulationShowcaseSection
+                onSelectScenario={handleSelectScenario}
+                onStartSimulator={handleEnterSimulator}
+              />
 
               <FeaturedScenariosSection
                 theme={theme}
@@ -478,14 +485,14 @@ export function App() {
                 onOpenCommandPalette={() => setCmdOpen(true)}
               />
 
-              <TrafficIntelligenceSection
-                onAskAi={handleAskAiExternal}
-                onSelectScenario={handleSelectScenario}
-              />
-
               <HowItWorksSection
                 onStartSimulator={handleEnterSimulator}
                 onOpenDataToggle={handleJumpOpenData}
+              />
+
+              <TrafficIntelligenceSection
+                onAskAi={handleAskAiExternal}
+                onSelectScenario={handleSelectScenario}
               />
 
               <SocialPulseSection
@@ -542,6 +549,7 @@ export function App() {
 
         {viewMode === 'editorial' && (
           <FooterSection
+            theme={theme}
             onNavigateSection={handleNavigateSection}
             onEnterSimulator={handleEnterSimulator}
             onJumpOpenData={handleJumpOpenData}

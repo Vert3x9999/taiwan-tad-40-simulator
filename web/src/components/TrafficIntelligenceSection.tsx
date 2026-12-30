@@ -136,9 +136,13 @@ export function TrafficIntelligenceSection({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--color-border)]">
           <div className="max-w-[62ch]">
             <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
-              {isEn ? '03 · SAFETY & REGULATION' : '03 · 道路安全與法規動態'}
+              {isEn ? '06 · ROAD INTELLIGENCE' : '06 · 道路安全與法規動態'}
             </div>
-            <h2 className="mt-4 font-display font-medium text-[clamp(1.85rem,3.3vw,2.75rem)] text-[var(--color-text-primary)] leading-[1.2] tracking-[-0.02em]">
+            <h2
+              className={`mt-4 ${
+                isEn ? 'font-display' : 'font-editorial-serif'
+              } font-medium text-[clamp(1.75rem,2.9vw,2.5rem)] text-[var(--color-text-primary)] leading-[1.26] tracking-[-0.015em]`}
+            >
               {isEn
                 ? 'Official Taiwan legal baselines and live traffic intelligence.'
                 : '台灣官方常設法規基準，結合即時道安新聞追蹤。'}
