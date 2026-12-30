@@ -56,52 +56,52 @@
   --motion-base: 240ms;
 
   /* ==========================================================================
-     TAD AUTOMOTIVE ENGINEERING ATELIER — OBSIDIAN & GRAPHITE DARK (Zero #000000)
-     Honed basalt/graphite matte stone + authentic brushed champagne metal
+     TAD AUTOMOTIVE ENGINEERING — MATURE GRAPHITE DARK (uiTheme = 'dark')
+     Graphite black + matte basalt + warm white text + restrained champagne titanium
      ========================================================================== */
-  --color-bg: #141517;
-  --color-bg-secondary: #1A1B1E;
-  --color-surface: #202226;
-  --color-surface-secondary: #272A2F;
-  --color-surface-elevated: #2E3238;
-  --color-surface-inset: #17181B;
+  --color-bg: #111214;
+  --color-bg-secondary: #151619;
+  --color-surface: #181A1D;
+  --color-surface-secondary: #1F2126;
+  --color-surface-elevated: #272A30;
+  --color-surface-inset: #131417;
 
-  --color-text-primary: #EFECE5;
-  --color-text-secondary: #BDB8AE;
-  --color-text-muted: #989389;
+  --color-text-primary: #F2EFEA;
+  --color-text-secondary: #AEABA4;
+  --color-text-muted: #86837C;
 
-  --color-border: #353840;
-  --color-border-subtle: rgba(239, 236, 229, 0.085);
-  --color-border-strong: #4C505A;
+  --color-border: rgba(242, 239, 234, 0.10);
+  --color-border-subtle: rgba(242, 239, 234, 0.055);
+  --color-border-strong: rgba(242, 239, 234, 0.18);
 
-  /* Track 2: Authentic Brushed Champagne & Antique Bronze (<= 5% — hairlines, indices, ticks) */
-  --color-gold: #C8AE7D;
-  --color-gold-highlight: #E7D5AE;
-  --color-bronze: #8E7347;
-  --color-gold-hairline: rgba(200, 174, 125, 0.38);
-  --color-gold-soft: rgba(200, 174, 125, 0.12);
-  --metallic-champagne: linear-gradient(122deg, #967B4E 0%, #DFC89A 38%, #F2E4C4 52%, #B59867 78%, #82683F 100%);
-  --metallic-sheen-surface: linear-gradient(135deg, rgba(231, 213, 174, 0.11) 0%, rgba(200, 174, 125, 0.03) 48%, rgba(142, 115, 71, 0.09) 100%);
+  /* Track 2: Restrained Champagne Titanium (sparingly on index marks & ticks only) */
+  --color-gold: #C2B295;
+  --color-gold-highlight: #DDD0B7;
+  --color-bronze: #8A7A5E;
+  --color-gold-hairline: rgba(194, 178, 149, 0.24);
+  --color-gold-soft: rgba(194, 178, 149, 0.10);
+  --metallic-champagne: linear-gradient(120deg, #A9997C 0%, #D9CCB3 52%, #9C8C70 100%);
+  --metallic-sheen-surface: linear-gradient(180deg, rgba(242, 239, 234, 0.03) 0%, transparent 100%);
 
-  /* Track 1: Brand Functional Signal Orange (Primary CTAs & Active Focus ONLY) */
-  --color-brand-orange: #DF7326;
-  --color-brand-orange-hover: #EA843B;
-  --color-brand-orange-soft: rgba(223, 115, 38, 0.14);
-  --accent-ink: #F5F1E8;
+  /* Track 1: TAD Signal Orange (Primary CTA & Active Detent ONLY) */
+  --color-brand-orange: #E27227;
+  --color-brand-orange-hover: #ED8138;
+  --color-brand-orange-soft: rgba(226, 114, 39, 0.13);
+  --accent-ink: #F7F4EE;
 
-  /* Track 3: High-Visibility Traffic Semantic Colors (Never overridden by champagne) */
+  /* Track 3: Traffic Semantic Colors */
   --status-safe: #38A169;
   --status-warn: #D69E2E;
   --status-danger: #E05252;
 
-  /* Honed Matte Stone Surface System (Zero full-bleed marble wallpaper) */
+  /* Matte Architectural Surfaces (Zero full-bleed marble wallpaper) */
   --surface-marble-image: none;
-  --grain-opacity: 0.024;
-  --bg-surface-translucent: rgba(20, 21, 23, 0.90);
-  --bg-overlay-scrim: rgba(14, 15, 18, 0.68);
-  --bg-subtle: rgba(239, 236, 229, 0.04);
-  --shadow-panel: 0 18px 42px -14px rgba(8, 9, 11, 0.62), 0 1px 0 0 rgba(231, 213, 174, 0.12) inset;
-  --shadow-inset: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+  --grain-opacity: 0.014;
+  --bg-surface-translucent: rgba(17, 18, 20, 0.86);
+  --bg-overlay-scrim: rgba(10, 11, 13, 0.68);
+  --bg-subtle: rgba(242, 239, 234, 0.04);
+  --shadow-panel: 0 16px 36px -14px rgba(0, 0, 0, 0.52);
+  --shadow-inset: none;
 
   /* Compatibility Aliases (Single Source of Truth -> --color-*) */
   --bg-canvas: var(--color-bg);
@@ -148,52 +148,52 @@
 :root[data-theme="light"],
 .light {
   /* ==========================================================================
-     TAD AUTOMOTIVE ENGINEERING ATELIER — LIMESTONE & WARM GRAY LIGHT (Zero #FFFFFF)
-     Honed travertine limestone + satin antique bronze / champagne metal
+     TAD AUTOMOTIVE ENGINEERING — IVORY STONE LIGHT (uiTheme = 'light')
+     Ivory gray + warm off-white + pale stone + deep graphite text + antique bronze
      ========================================================================== */
-  --color-bg: #EAE6DF;
-  --color-bg-secondary: #E1DCD3;
-  --color-surface: #F2EFE9;
-  --color-surface-secondary: #E7E2D9;
-  --color-surface-elevated: #F7F5F0;
-  --color-surface-inset: #DDD7CD;
+  --color-bg: #F3F1ED;
+  --color-bg-secondary: #ECE9E3;
+  --color-surface: #F9F8F5;
+  --color-surface-secondary: #F0EDE7;
+  --color-surface-elevated: #FCFBF9;
+  --color-surface-inset: #E8E5DE;
 
-  --color-text-primary: #222220;
-  --color-text-secondary: #504F49;
-  --color-text-muted: #5E5B53;
+  --color-text-primary: #18191B;
+  --color-text-secondary: #53534F;
+  --color-text-muted: #66655F;
 
-  --color-border: #CEC7BB;
-  --color-border-subtle: rgba(34, 34, 32, 0.09);
-  --color-border-strong: #B3AA9B;
+  --color-border: rgba(24, 25, 27, 0.10);
+  --color-border-subtle: rgba(24, 25, 27, 0.06);
+  --color-border-strong: rgba(24, 25, 27, 0.18);
 
-  /* Track 2: Satin Brushed Champagne & Antique Bronze (<= 5%) */
-  --color-gold: #9A7D4A;
-  --color-gold-highlight: #C9AE79;
-  --color-bronze: #70572F;
-  --color-gold-hairline: rgba(154, 125, 74, 0.42);
-  --color-gold-soft: rgba(154, 125, 74, 0.13);
-  --metallic-champagne: linear-gradient(122deg, #6E552F 0%, #B2935C 40%, #D2B886 56%, #886D3F 82%, #634C29 100%);
-  --metallic-sheen-surface: linear-gradient(135deg, rgba(178, 147, 92, 0.12) 0%, rgba(210, 184, 134, 0.03) 48%, rgba(112, 87, 47, 0.08) 100%);
+  /* Track 2: Restrained Antique Bronze (sparingly on index marks & ticks only) */
+  --color-gold: #8C7654;
+  --color-gold-highlight: #AE9773;
+  --color-bronze: #6E5B3E;
+  --color-gold-hairline: rgba(140, 118, 84, 0.26);
+  --color-gold-soft: rgba(140, 118, 84, 0.10);
+  --metallic-champagne: linear-gradient(120deg, #6E5B3E 0%, #9E8762 52%, #6E5B3E 100%);
+  --metallic-sheen-surface: linear-gradient(180deg, rgba(24, 25, 27, 0.02) 0%, transparent 100%);
 
-  /* Track 1: High-Contrast WCAG AA+ Brand Orange */
-  --color-brand-orange: #C45A14;
-  --color-brand-orange-hover: #A8490D;
-  --color-brand-orange-soft: rgba(196, 90, 20, 0.12);
-  --accent-ink: #F5F1E8;
+  /* Track 1: High-Contrast TAD Signal Orange */
+  --color-brand-orange: #C85B14;
+  --color-brand-orange-hover: #AF4C0D;
+  --color-brand-orange-soft: rgba(200, 91, 20, 0.11);
+  --accent-ink: #FAF8F4;
 
-  /* Track 3: High-Visibility Traffic Semantic Colors */
-  --status-safe: #227A50;
-  --status-warn: #AE7214;
+  /* Track 3: Traffic Semantic Colors */
+  --status-safe: #1F7A4D;
+  --status-warn: #A86D12;
   --status-danger: #C23B3B;
 
-  /* Honed Matte Stone Surface System (Zero full-bleed marble wallpaper) */
+  /* Matte Architectural Surfaces (Zero full-bleed marble wallpaper) */
   --surface-marble-image: none;
-  --grain-opacity: 0.022;
-  --bg-surface-translucent: rgba(234, 230, 223, 0.92);
-  --bg-overlay-scrim: rgba(34, 34, 32, 0.34);
-  --bg-subtle: rgba(34, 34, 32, 0.042);
-  --shadow-panel: 0 14px 32px -12px rgba(34, 34, 32, 0.12), 0 1px 0 0 rgba(255, 253, 248, 0.72) inset;
-  --shadow-inset: inset 0 1px 2px rgba(34, 34, 32, 0.09);
+  --grain-opacity: 0.012;
+  --bg-surface-translucent: rgba(249, 248, 245, 0.88);
+  --bg-overlay-scrim: rgba(24, 25, 27, 0.34);
+  --bg-subtle: rgba(24, 25, 27, 0.04);
+  --shadow-panel: 0 12px 28px -12px rgba(24, 25, 27, 0.12);
+  --shadow-inset: none;
 
   /* Compatibility Aliases (Single Source of Truth -> --color-*) */
   --bg-canvas: var(--color-bg);
@@ -316,8 +316,6 @@
 .tad-marble-panel {
   position: relative;
   background-color: var(--color-surface);
-  background-image:
-    linear-gradient(168deg, var(--color-surface-elevated) 0%, var(--color-surface) 32%, var(--color-surface) 100%);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
 }
@@ -326,36 +324,48 @@
 .tad-stone-plate {
   position: relative;
   background-color: var(--color-surface-secondary);
-  background-image:
-    radial-gradient(ellipse 75% 55% at 88% 12%, var(--color-gold-soft) 0%, transparent 66%),
-    linear-gradient(155deg, var(--color-surface-elevated) 0%, var(--color-surface) 58%, var(--color-surface-secondary) 100%);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-subtle);
 }
 
 .surface-brushed-metal {
   position: relative;
   background-color: var(--color-surface-elevated);
-  background-image: var(--metallic-sheen-surface);
-  border: 1px solid var(--color-gold-hairline);
+  border: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
 }
 
-/* Authentic Brushed Champagne Metallic Text for TAD / 40 & Scenario Identifiers */
+/* Restrained Champagne Titanium Accent Text */
 .tad-champagne-text {
-  background-image: var(--metallic-champagne);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--color-gold);
 }
 
-/* Viewport-Native Obsidian HUD (100% decoupled from webpage UI Light/Dark theme) */
+/* Viewport-Native Obsidian HUD (100% decoupled from webpage uiTheme) */
 .tad-viewport-hud {
-  background-color: rgba(20, 22, 26, 0.84);
-  backdrop-filter: blur(12px) saturate(115%);
-  -webkit-backdrop-filter: blur(12px) saturate(115%);
-  border: 1px solid rgba(200, 174, 125, 0.28);
-  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45), 0 1px 0 0 rgba(231, 213, 174, 0.16) inset;
-  color: #EDE8DE;
+  background-color: rgba(17, 18, 20, 0.74);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+  border: 1px solid rgba(242, 239, 234, 0.12);
+  color: #F2EFEA;
+}
+
+/* Subtle Specular Top Rim (restrained hairline, zero flashy gold chrome) */
+.tad-specular-top,
+.tad-gold-rim {
+  position: relative;
+}
+
+.tad-specular-top::before,
+.tad-gold-rim::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--color-border-subtle);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 2;
 }
 
 /* Precision Engineering Measurement Tick Ruler (Timeline & Telemetry Gauges) */
@@ -389,48 +399,15 @@
 
 .tad-glass {
   background-color: var(--bg-surface-translucent);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(115%);
+  -webkit-backdrop-filter: blur(14px) saturate(115%);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-panel);
 }
 
-/* 1px Top Champagne-Bronze Specular Hairline (<= 5% metallic trim) */
-.tad-specular-top,
-.tad-gold-rim {
-  position: relative;
-}
-
-.tad-specular-top::before,
-.tad-gold-rim::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 4%,
-    var(--color-bronze) 22%,
-    var(--color-gold-highlight) 48%,
-    var(--color-gold) 74%,
-    transparent 96%
-  );
-  opacity: 0.78;
-  pointer-events: none;
-  z-index: 2;
-}
-
 .tad-gold-divider {
   height: 1px;
-  background: linear-gradient(
-    90deg,
-    var(--color-bronze) 0%,
-    var(--color-gold-highlight) 40%,
-    var(--color-gold-hairline) 72%,
-    transparent 100%
-  );
+  background: var(--color-border);
 }
 
 /* Ultra-fine procedural stone micro-grain utility */

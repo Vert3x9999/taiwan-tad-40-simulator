@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import { HeroShader } from './HeroShader';
+import { ArrowUpRight } from 'lucide-react';
 import { ScenarioPreviewCanvas } from './ScenarioPreviewCanvas';
-import { TadBrandMark } from './TadBrandMark';
 import { pickText, useT } from '../i18n/dict';
 import type { RoadGeometriesMap, ScenarioMeta, ThemeMode } from '../types/tad';
 
@@ -21,7 +19,7 @@ const FEATURED_TABS = [
   {
     code: 'S01',
     shortZh: '十字路口待轉',
-    shortEn: '4-Way Turn Box',
+    shortEn: '4-Way Junction',
     fallbackTitleZh: '標準台灣多燈大十字路口',
     fallbackTitleEn: 'Standard Taiwan 4-Way Junction',
   },
@@ -42,12 +40,19 @@ const FEATURED_TABS = [
   {
     code: 'S40',
     shortZh: '極窄農路會車',
-    shortEn: '3.05m Farm Road',
+    shortEn: '3.05m Farm Lane',
     fallbackTitleZh: '鄉間極窄農路對向會車',
     fallbackTitleEn: '3.05m Rural Farm Road Yield',
   },
 ] as const;
 
+/**
+ * TAD AUTOMOTIVE ENGINEERING — Full-Viewport Tesla-Inspired Product Hero
+ *
+ * The 1:1 live Taiwan road geometry & moving vehicle simulation IS the hero stage—
+ * floating edge-to-edge on an infinite matte cyclorama with zero boxed cards,
+ * bold restrained typography, dual CTAs, and a minimal bottom specimen selector.
+ */
 export function HeroSection({
   theme,
   totalScenarios,
@@ -57,7 +62,7 @@ export function HeroSection({
   onStartSimulator,
   onSelectScenario,
 }: HeroSectionProps) {
-  const { t, locale } = useT();
+  const { locale } = useT();
   const isEn = locale === 'en';
   const [previewCode, setPreviewCode] = useState<string>('S01');
 
@@ -82,257 +87,159 @@ export function HeroSection({
   return (
     <section
       id="hero"
-      className="tad-marble-canvas relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden border-b border-[var(--color-border)]"
+      className="relative min-h-[92svh] bg-[var(--color-bg)] flex flex-col justify-between pt-20 pb-8 sm:pt-24 sm:pb-10 overflow-hidden border-b border-[var(--color-border)]"
     >
-      {/* Subtle automotive road-dynamics geometry overlay (no full-bleed marble wallpaper) */}
-      <div className="absolute inset-0 z-[1] pointer-events-auto opacity-85">
-        <HeroShader theme={theme} />
+      {/* 1. TOP CENTERED AUTOMOTIVE MONUMENTAL HEADER */}
+      <div className="relative z-20 max-w-[1100px] w-full mx-auto px-5 sm:px-8 text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <div className="font-mono-tech text-[11.5px] font-medium tracking-[0.24em] uppercase text-[var(--color-gold)]">
+            TAD / {totalScenarios || 40} · AUTOMOTIVE ENGINEERING
+          </div>
+
+          <h1 className="mt-4 font-display font-semibold text-[clamp(2.15rem,4.5vw,3.75rem)] text-[var(--color-text-primary)] leading-[1.18] tracking-[-0.025em]">
+            {isEn ? (
+              <>
+                See Taiwan road risks.
+                <br className="hidden sm:inline" /> Understand Level 2 limits.
+              </>
+            ) : (
+              <>看見台灣路況，理解輔助駕駛邊界。</>
+            )}
+          </h1>
+
+          <p className="mt-4 mx-auto text-[15px] sm:text-[16px] font-normal text-[var(--color-text-secondary)] max-w-[54ch] leading-[1.72]">
+            {isEn
+              ? '1:1 metric 3D road physics calibrated to the 2025 Model Y (4.79 × 1.92 m) across 40 real Taiwan traffic conflicts.'
+              : '以 2025 Model Y（4.79 × 1.92 m）實車比例打造的 40 情境 3D 道路物理模擬平台。'}
+          </p>
+
+          {/* Clean Tesla-Style Dual CTA Row */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
+            <button
+              type="button"
+              data-testid="hero-start-sim"
+              onClick={onStartSimulator}
+              className="min-w-[168px] h-11 px-7 rounded-[4px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-medium active:scale-[0.98] transition-colors cursor-pointer"
+            >
+              {isEn ? 'Start Simulation' : '開始模擬'}
+            </button>
+
+            <button
+              type="button"
+              data-testid="hero-learn-more"
+              onClick={onJumpAbout}
+              className="min-w-[168px] h-11 px-7 rounded-[4px] border border-[var(--color-border-strong)] bg-transparent hover:bg-[var(--bg-subtle)] text-[var(--color-text-primary)] text-[14px] font-medium active:scale-[0.98] transition-colors cursor-pointer"
+            >
+              {isEn ? 'About TAD' : '認識 TAD'}
+            </button>
+          </div>
+        </motion.div>
       </div>
 
-      {/* Controlled asymmetric matte stone veil keeping left editorial typography ultra-legible */}
-      <div
-        className="absolute inset-0 z-[2] pointer-events-none"
-        style={{
-          background:
-            theme === 'dark'
-              ? 'radial-gradient(ellipse 58% 78% at 22% 48%, rgba(20,21,23,0.92) 0%, rgba(20,21,23,0.62) 55%, rgba(20,21,23,0.14) 100%)'
-              : 'radial-gradient(ellipse 58% 78% at 22% 48%, rgba(234,230,223,0.94) 0%, rgba(234,230,223,0.62) 55%, rgba(234,230,223,0.12) 100%)',
+      {/* 2. CENTER IMMERSIVE FULL-WIDTH LIVE 1:1 ROAD GEOMETRY PRODUCT STAGE (ZERO BOX WRAPPER) */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.65, delay: 0.08 }}
+        data-testid="hero-architecture-card"
+        onClick={() => onSelectScenario(previewCode)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectScenario(previewCode);
+          }
         }}
-      />
+        aria-label={`${previewCode} ${activeTitle}`}
+        className="relative z-10 w-full max-w-[1380px] mx-auto my-4 sm:my-6 h-[300px] sm:h-[380px] lg:h-[440px] cursor-pointer group"
+      >
+        <ScenarioPreviewCanvas
+          theme={theme}
+          scenario={activeScenario}
+          roadGeometry={activeGeometry}
+        />
 
-      {/* Asymmetric 5 / 7 Automotive Engineering Atelier Split */}
-      <div className="relative z-10 max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left 5 Columns: Architectural Editorial Hierarchy */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-5 min-w-0"
+        {/* Quiet Edge Vignette Blending Cyclorama Seamlessly into Page */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              theme === 'dark'
+                ? 'radial-gradient(ellipse 84% 82% at 50% 50%, transparent 58%, #111214 100%)'
+                : 'radial-gradient(ellipse 84% 82% at 50% 50%, transparent 58%, #F3F1ED 100%)',
+          }}
+        />
+      </motion.div>
+
+      {/* 3. BOTTOM FLOATING MINIMALIST SPECIMEN SELECTOR & ENGINEERING DATUM */}
+      <div className="relative z-20 max-w-[1380px] w-full mx-auto px-5 sm:px-8">
+        <div className="pt-5 border-t border-[var(--color-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* 4-Scenario Minimalist Specimen Switcher */}
+          <div
+            role="tablist"
+            data-testid="hero-preview-tabs"
+            aria-label={isEn ? 'Featured road previews' : '精選道路預覽'}
+            className="flex flex-wrap items-center gap-x-6 gap-y-2"
           >
-            <div className="mb-5">
-              <TadBrandMark
-                variant="editorial"
-                subtitle={
-                  isEn
-                    ? 'SCENARIO 01—40 · TAIWAN ROAD PHYSICS ATELIER'
-                    : 'SCENARIO 01—40 · 台灣道路工程物理研究台'
-                }
-              />
-            </div>
-
-            <h1 className="font-editorial-serif font-bold text-[clamp(2.4rem,3.6vw,3.05rem)] text-[var(--color-text-primary)] leading-[1.22] tracking-[-0.015em]">
-              {isEn ? (
-                <>
-                  See Taiwan road risks.
-                  <br />
-                  Understand Level 2 limits.
-                </>
-              ) : (
-                <>
-                  看見台灣路況，
-                  <br />
-                  理解輔助駕駛邊界。
-                </>
-              )}
-            </h1>
-
-            <p className="mt-5 text-[15px] lg:text-[15.5px] text-[var(--color-text-secondary)] max-w-[40ch] leading-[1.82] font-normal">
-              {isEn
-                ? 'Built to 1:1 metric scale around the 2025 Model Y (4.79 × 1.92 m) and 40 real Taiwan road scenarios—turning traffic risks from abstract guidelines into observable, interactive physics.'
-                : '以 2025 Model Y（4.79 × 1.92 m）與台灣真實道路尺度打造的 40 情境 3D 物理模擬台，讓道路風險不再只是紙上規範，而是可量測、可調參的工程實證。'}
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                data-testid="hero-start-sim"
-                onClick={onStartSimulator}
-                className="inline-flex items-center gap-2 h-11 px-6 rounded-[4px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-semibold tracking-[0.01em] active:scale-[0.98] transition-all duration-150 cursor-pointer"
-              >
-                <span>{isEn ? 'Start Simulation' : '開始模擬'}</span>
-                <ArrowUpRight className="w-4 h-4 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                data-testid="hero-learn-more"
-                onClick={onJumpAbout}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-[4px] border border-[var(--color-border-strong)] bg-[var(--color-surface)] text-[14px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-surface-elevated)] hover:border-[var(--color-gold-hairline)] active:scale-[0.98] transition-all duration-150 cursor-pointer"
-              >
-                <span>{isEn ? 'About Platform' : '認識平台'}</span>
-                <ArrowDownRight className="w-4 h-4 text-[var(--color-gold)] shrink-0" />
-              </button>
-            </div>
-
-            {/* Calibrated Engineering Benchmark Ledger (Brushed Champagne Hairlines + Scale Ticks) */}
-            <div className="mt-9 max-w-[448px]">
-              <div className="tad-gold-divider w-full" />
-              <div className="tad-scale-ticks h-2 w-full opacity-75" />
-              <div className="pt-4 grid grid-cols-3 gap-4">
-                <div>
-                  <div className="font-mono-tech text-[20px] font-semibold text-[var(--color-text-primary)] tabular-nums leading-none">
-                    {totalScenarios}
-                    <span className="text-[11px] font-normal text-[var(--color-gold)] ml-1">
-                      {isEn ? 'SC' : '種'}
-                    </span>
-                  </div>
-                  <div className="text-[12px] text-[var(--color-text-secondary)] mt-1.5 font-medium">
-                    {isEn ? 'Taiwan Scenarios' : '台灣真實情境'}
-                  </div>
-                </div>
-                <div className="pl-4 border-l border-[var(--color-border)]">
-                  <div className="font-mono-tech text-[20px] font-semibold text-[var(--color-text-primary)] tabular-nums leading-none">
-                    4.79
-                    <span className="text-[11px] font-normal text-[var(--color-gold)] ml-0.5">
-                      m
-                    </span>
-                  </div>
-                  <div className="text-[12px] text-[var(--color-text-secondary)] mt-1.5 font-medium">
-                    {isEn ? 'Model Y 1:1 Scale' : 'Model Y 1:1 比例'}
-                  </div>
-                </div>
-                <div className="pl-4 border-l border-[var(--color-border)]">
-                  <div className="font-mono-tech text-[20px] font-semibold tad-champagne-text tabular-nums leading-none">
-                    L2
-                  </div>
-                  <div className="text-[12px] text-[var(--color-text-secondary)] mt-1.5 font-medium">
-                    {isEn ? 'Driver-Supervised' : '輔助駕駛邊界'}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Right 7 Columns: Framed Engineering Plan Plate (Sharp Architectural Geometry) */}
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-7 min-w-0"
-          >
-            <div
-              data-testid="hero-architecture-card"
-              className="surface-matte-stone tad-specular-top rounded-[4px] overflow-hidden transition-colors duration-200 hover:border-[var(--color-border-strong)]"
-            >
-              {/* Localized Stone-Accent Engineering Plate Header */}
-              <div
-                data-testid="hero-preview-header"
-                className="tad-stone-plate border-x-0 border-t-0 px-4 sm:px-5 py-3 flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-mono-tech text-[10px] tracking-[0.14em] uppercase text-[var(--color-text-muted)] shrink-0 hidden sm:inline">
-                    PLATE
-                  </span>
-                  <span className="font-mono-tech text-[13px] font-semibold tad-champagne-text shrink-0 tabular-nums">
-                    {previewCode}
-                  </span>
-                  <span className="h-3.5 w-px bg-[var(--color-border)] shrink-0" />
-                  <span className="text-[13.5px] font-semibold text-[var(--color-text-primary)] truncate">
-                    {activeTitle}
-                  </span>
-                  {typeof clearWidth === 'number' && (
-                    <span className="hidden sm:inline font-mono-tech text-[11.5px] text-[var(--color-text-secondary)] shrink-0 tabular-nums">
-                      · {clearWidth.toFixed(2)}m
-                    </span>
-                  )}
-                </div>
-
+            {FEATURED_TABS.map((tab) => {
+              const selected = tab.code === previewCode;
+              return (
                 <button
+                  key={tab.code}
                   type="button"
-                  onClick={() => onSelectScenario(previewCode)}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--color-brand-orange)] hover:text-[var(--color-brand-orange-hover)] transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0"
+                  role="tab"
+                  data-testid={`hero-tab-${tab.code}`}
+                  aria-selected={selected}
+                  onClick={() => setPreviewCode(tab.code)}
+                  className={`relative pb-1.5 inline-flex items-baseline gap-2 text-left transition-colors cursor-pointer ${
+                    selected
+                      ? 'text-[var(--color-text-primary)] font-medium'
+                      : 'text-[var(--color-text-muted)] font-normal hover:text-[var(--color-text-primary)]'
+                  }`}
                 >
-                  <span>{t('heroLiveLaunch')}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                  <span
+                    className={`font-mono-tech text-[11.5px] tabular-nums ${
+                      selected ? 'text-[var(--color-gold)] font-medium' : ''
+                    }`}
+                  >
+                    {tab.code}
+                  </span>
+                  <span className="text-[13px]">{isEn ? tab.shortEn : tab.shortZh}</span>
+                  {selected && (
+                    <motion.span
+                      layoutId="hero-tab-indicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.85 }}
+                      className="absolute bottom-0 inset-x-0 h-[1.5px] bg-[var(--color-brand-orange)]"
+                    />
+                  )}
                 </button>
-              </div>
+              );
+            })}
+          </div>
 
-              {/* Real Live 1:1 Animated Shapely Road Geometry Canvas */}
-              <div
-                onClick={() => onSelectScenario(previewCode)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectScenario(previewCode);
-                  }
-                }}
-                aria-label={`${previewCode} ${activeTitle}`}
-                className="relative h-[250px] sm:h-[310px] lg:h-[340px] w-full cursor-pointer group"
-              >
-                {/* Architectural corner registration reticles */}
-                <span aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 z-10 w-2.5 h-2.5 border-t border-l border-[var(--color-gold-hairline)]" />
-                <span aria-hidden="true" className="pointer-events-none absolute top-2.5 right-2.5 z-10 w-2.5 h-2.5 border-t border-r border-[var(--color-gold-hairline)]" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 w-2.5 h-2.5 border-b border-l border-[var(--color-gold-hairline)]" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 w-2.5 h-2.5 border-b border-r border-[var(--color-gold-hairline)]" />
-
-                <ScenarioPreviewCanvas
-                  theme={theme}
-                  scenario={activeScenario}
-                  roadGeometry={activeGeometry}
-                />
-              </div>
-
-              {/* Flush Architectural 4-Scenario Specimen Selector Rail */}
-              <div
-                role="tablist"
-                data-testid="hero-preview-tabs"
-                aria-label={t('heroLiveTabsAria')}
-                className="grid grid-cols-2 sm:grid-cols-4 bg-[var(--color-surface-inset)] border-t border-[var(--color-border)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-border)]"
-              >
-                {FEATURED_TABS.map((tab) => {
-                  const selected = tab.code === previewCode;
-                  return (
-                    <button
-                      key={tab.code}
-                      type="button"
-                      role="tab"
-                      data-testid={`hero-tab-${tab.code}`}
-                      aria-selected={selected}
-                      onClick={() => setPreviewCode(tab.code)}
-                      className={`relative px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer min-w-0 ${
-                        selected ? '' : 'hover:bg-[var(--color-surface)]/70'
-                      }`}
-                    >
-                      {selected && (
-                        <motion.span
-                          layoutId="hero-tab-indicator"
-                          transition={{ type: 'spring', stiffness: 400, damping: 34, mass: 0.85 }}
-                          className="pointer-events-none absolute inset-0 bg-[var(--color-surface-elevated)]"
-                        >
-                          <span
-                            className="absolute top-0 inset-x-0 h-[2px]"
-                            style={{
-                              background:
-                                'linear-gradient(90deg, var(--color-bronze), var(--color-gold-highlight), var(--color-brand-orange))',
-                            }}
-                          />
-                        </motion.span>
-                      )}
-                      <div
-                        className={`relative z-10 font-mono-tech text-[11px] font-semibold tabular-nums tracking-[0.06em] ${
-                          selected ? 'tad-champagne-text' : 'text-[var(--color-text-muted)]'
-                        }`}
-                      >
-                        {tab.code}
-                      </div>
-                      <div
-                        className={`relative z-10 text-[12.5px] mt-0.5 truncate ${
-                          selected
-                            ? 'text-[var(--color-text-primary)] font-semibold'
-                            : 'text-[var(--color-text-secondary)] font-normal'
-                        }`}
-                      >
-                        {isEn ? tab.shortEn : tab.shortZh}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </motion.div>
+          {/* Right: Active Datum & Direct Launch Link */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
+            <span className="font-mono-tech text-[var(--color-text-muted)] tabular-nums">
+              4.79 × 1.92 m ·{' '}
+              {typeof clearWidth === 'number' ? `${clearWidth.toFixed(2)} m` : '1:1 METRIC'} · L2
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectScenario(previewCode)}
+              className="inline-flex items-center gap-1 font-medium text-[var(--color-text-primary)] hover:text-[var(--color-brand-orange)] transition-colors cursor-pointer"
+            >
+              <span>
+                {isEn ? `Open ${previewCode} in 3D` : `進入 ${previewCode} 3D 模擬`}
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          </div>
         </div>
       </div>
     </section>

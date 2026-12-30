@@ -68,6 +68,10 @@ const CURATED_PICKS: ReadonlyArray<{
   },
 ];
 
+/**
+ * Storytelling Band 2 — Full-Width Cinematic Scenario Stage & Minimalist 6-Track Rail
+ * Distinct composition from Band 1: edge-to-edge live scenario canvas with clean horizontal index strip.
+ */
 export function FeaturedScenariosSection({
   theme,
   scenarios,
@@ -82,12 +86,14 @@ export function FeaturedScenariosSection({
   const isEn = locale === 'en';
   const [selectedCode, setSelectedCode] = useState<string>('S01');
 
-  const curatedEntries = useMemo(() => {
-    return CURATED_PICKS.map((pick) => {
-      const meta = scenarios.find((s) => s.code === pick.code) ?? null;
-      return { ...pick, meta };
-    });
-  }, [scenarios]);
+  const curatedEntries = useMemo(
+    () =>
+      CURATED_PICKS.map((pick) => ({
+        ...pick,
+        meta: scenarios.find((s) => s.code === pick.code) ?? null,
+      })),
+    [scenarios]
+  );
 
   const activePick =
     curatedEntries.find((c) => c.code === selectedCode) ?? curatedEntries[0];
@@ -105,46 +111,46 @@ export function FeaturedScenariosSection({
     <section
       id="scenarios"
       data-testid="featured-scenarios-section"
-      className="py-20 lg:py-24 border-b border-[var(--border-hairline)] scroll-mt-16"
+      className="bg-[var(--color-bg)] py-24 lg:py-32 border-b border-[var(--color-border)] scroll-mt-14"
     >
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[var(--border-default)]">
-          <div className="max-w-[58ch]">
-            <div className="font-mono-tech text-[11px] tracking-[0.16em] uppercase text-[var(--accent-metallic)]">
-              {isEn ? '02 // Scenario Explorer' : '02 // 精選代表情境'}
+      <div className="max-w-[1380px] mx-auto px-5 sm:px-8">
+        {/* Top Row: Calm Title + Quiet Full-40 & Search Triggers */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-[60ch]">
+            <div className="font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[var(--color-gold)]">
+              {isEn ? '02 · 40 TAIWAN ROAD SCENARIOS' : '02 · 40 種台灣真實路況'}
             </div>
-            <h2 className="font-editorial-serif text-[clamp(1.65rem,2.7vw,2.15rem)] text-[var(--text-primary)] mt-3 leading-[1.26]">
+            <h2 className="mt-4 font-display font-medium text-[clamp(1.85rem,3.3vw,2.75rem)] text-[var(--color-text-primary)] leading-[1.2] tracking-[-0.02em]">
               {isEn
-                ? 'Start with 6 iconic Taiwan road conflicts—or explore all 40.'
-                : '先從 6 個最具代表性的台灣路況開始，隨時展開全部 40 題。'}
+                ? 'Six iconic Taiwan conflicts. Forty complete scenarios.'
+                : '六大代表路況切入，完整收錄 40 種台灣情境。'}
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[4px] text-[13px] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
             >
               <Search className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Quick Search ⌘K' : '快速搜尋 ⌘K'}</span>
+              <span>{isEn ? 'Search ⌘K' : '搜尋 ⌘K'}</span>
             </button>
             <button
               type="button"
               data-testid="toggle-all-40-btn"
               aria-expanded={allScenariosOpen}
               onClick={onToggleAllScenarios}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[12.5px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-4 rounded-[4px] border border-[var(--color-border-strong)] text-[13px] font-medium text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
             >
               <span>
                 {allScenariosOpen
                   ? isEn
                     ? 'Hide Full 40 Catalog'
-                    : '收合全部 40 情境目錄'
+                    : '收合全部 40 情境'
                   : isEn
                     ? `Browse All ${scenarios.length || 40} Scenarios`
-                    : `查看全部 ${scenarios.length || 40} 個情境`}
+                    : `探索全部 ${scenarios.length || 40} 種情境`}
               </span>
               {allScenariosOpen ? (
                 <ChevronUp className="w-4 h-4 shrink-0" />
@@ -155,129 +161,112 @@ export function FeaturedScenariosSection({
           </div>
         </div>
 
-        {/* Asymmetric Featured Spotlight (Left 7 cols) + 6-Row Editorial Selector (Right 5 cols) */}
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left 7 Columns: Live 1:1 Spotlight Preview */}
-          <div className="lg:col-span-7 min-w-0">
-            <div className="tad-marble-panel tad-specular-top rounded-[14px] overflow-hidden">
-              <div className="px-5 py-3 border-b border-[var(--border-default)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface-secondary)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-mono-tech text-[12px] font-semibold text-[var(--accent-functional)] tabular-nums">
-                    {activePick.code}
-                  </span>
-                  <span className="text-[12px] text-[var(--text-secondary)]">
-                    {isEn ? activePick.tagEn : activePick.tagZh}
-                  </span>
-                </div>
+        {/* Full-Width Frameless Live Scenario Stage */}
+        <div className="mt-12 border-t border-[var(--color-border)] pt-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Wide 8-Column Live Geometry Stage */}
+            <div
+              onClick={() => onSelectScenario(activePick.code)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectScenario(activePick.code);
+                }
+              }}
+              aria-label={`${activePick.code} ${activeTitle}`}
+              className="lg:col-span-8 relative h-[280px] sm:h-[360px] lg:h-[420px] w-full cursor-pointer overflow-hidden"
+            >
+              <ScenarioPreviewCanvas
+                theme={theme}
+                scenario={activePick.meta}
+                roadGeometry={activeGeometry}
+              />
+            </div>
+
+            {/* Right 4-Column Quiet Editorial Spec & Launch CTA */}
+            <div className="lg:col-span-4 min-w-0 space-y-5">
+              <div className="flex items-center gap-3 font-mono-tech text-[12px]">
+                <span className="text-[var(--color-gold)] font-medium tabular-nums">
+                  {activePick.code}
+                </span>
+                <span className="text-[var(--color-text-muted)]">·</span>
+                <span className="text-[var(--color-text-secondary)]">
+                  {isEn ? activePick.tagEn : activePick.tagZh}
+                </span>
                 {typeof clearWidth === 'number' && (
-                  <span className="font-mono-tech text-[11.5px] text-[var(--text-secondary)] tabular-nums">
-                    {isEn ? 'Clearance ' : '通行淨寬 '}
-                    <strong className="text-[var(--text-primary)]">{clearWidth.toFixed(2)}</strong>
-                    <span className="text-[var(--text-muted)] ml-0.5">m</span>
-                  </span>
+                  <>
+                    <span className="text-[var(--color-text-muted)]">·</span>
+                    <span className="text-[var(--color-text-primary)] tabular-nums">
+                      {clearWidth.toFixed(2)} m
+                    </span>
+                  </>
                 )}
               </div>
 
-              <div
-                onClick={() => onSelectScenario(activePick.code)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectScenario(activePick.code);
-                  }
-                }}
-                aria-label={`${activePick.code} ${activeTitle}`}
-                className="relative aspect-[16/10] w-full cursor-pointer border-b border-[var(--border-default)]"
-              >
-                <ScenarioPreviewCanvas
-                  theme={theme}
-                  scenario={activePick.meta}
-                  roadGeometry={activeGeometry}
-                />
-              </div>
+              <h3 className="text-[22px] sm:text-[24px] font-medium text-[var(--color-text-primary)] leading-[1.35] tracking-[-0.015em]">
+                {activeTitle}
+              </h3>
 
-              <div className="p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="text-[17px] font-semibold text-[var(--text-primary)] leading-snug">
-                    {activeTitle}
-                  </h3>
-                  <p className="mt-1.5 text-[13.5px] text-[var(--text-secondary)] leading-relaxed max-w-[52ch]">
-                    {isEn ? activePick.riskEn : activePick.riskZh}
-                  </p>
-                </div>
+              <p className="text-[14.5px] font-normal text-[var(--color-text-secondary)] leading-[1.78]">
+                {isEn ? activePick.riskEn : activePick.riskZh}
+              </p>
 
+              <div className="pt-2">
                 <button
                   type="button"
                   data-testid={`featured-launch-${activePick.code}`}
                   onClick={() => onSelectScenario(activePick.code)}
-                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-[8px] bg-[var(--accent-functional)] hover:bg-[var(--accent-functional-hover)] text-[var(--accent-ink)] text-[13px] font-semibold active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 h-11 px-6 rounded-[4px] bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] text-[14px] font-medium active:scale-[0.98] transition-colors cursor-pointer"
                 >
-                  <span>{isEn ? 'Launch 3D' : '進入 3D 模擬'}</span>
+                  <span>{isEn ? `Launch ${activePick.code} in 3D` : `進入 ${activePick.code} 3D 模擬`}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Right 5 Columns: Crisp 6-Item Editorial Index */}
-          <div className="lg:col-span-5 min-w-0 divide-y divide-[var(--border-subtle)] border-y border-[var(--border-default)]">
+          {/* Horizontal 6-Scenario Minimalist Selection Strip (Zero Stacked Card Boxes) */}
+          <div className="mt-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-[var(--color-border)]">
             {curatedEntries.map((item) => {
               const isSelected = item.code === activePick.code;
-              const title = item.meta
-                ? pickText(locale, item.meta.name_en, item.meta.name, item.code)
-                : item.code;
               return (
-                <div
+                <button
                   key={item.code}
-                  className={`py-3.5 px-3 -mx-3 rounded-[10px] transition-colors duration-200 flex items-start justify-between gap-3 ${
+                  type="button"
+                  data-testid={`featured-pick-${item.code}`}
+                  onClick={() => setSelectedCode(item.code)}
+                  className={`relative pt-4 pb-3 pr-4 text-left transition-colors cursor-pointer min-w-0 ${
                     isSelected
-                      ? 'bg-[var(--bg-surface)] border-l-2 border-l-[var(--gold-base)]'
-                      : 'hover:bg-[var(--bg-subtle)]'
+                      ? 'text-[var(--color-text-primary)]'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
                   }`}
                 >
-                  <button
-                    type="button"
-                    data-testid={`featured-pick-${item.code}`}
-                    onClick={() => setSelectedCode(item.code)}
-                    className="flex-1 min-w-0 text-left cursor-pointer"
+                  {isSelected && (
+                    <span className="absolute top-[-1px] inset-x-0 right-4 h-[2px] bg-[var(--color-brand-orange)]" />
+                  )}
+                  <div
+                    className={`font-mono-tech text-[11.5px] tabular-nums ${
+                      isSelected ? 'text-[var(--color-gold)] font-medium' : ''
+                    }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mono-tech text-[11.5px] font-semibold tabular-nums ${
-                          isSelected ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {item.code}
-                      </span>
-                      <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                        {isEn ? item.tagEn : item.tagZh}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-[14px] font-semibold text-[var(--text-primary)] leading-snug break-words">
-                      {title}
-                    </div>
-                    <p className="mt-1 text-[12px] text-[var(--text-secondary)] leading-relaxed line-clamp-2">
-                      {isEn ? item.riskEn : item.riskZh}
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectScenario(item.code)}
-                    aria-label={`${isEn ? 'Simulate' : '模擬'} ${item.code}`}
-                    className="mt-1 w-8 h-8 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-elevated)]/70 text-[var(--text-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] inline-flex items-center justify-center shrink-0 active:scale-[0.96] transition-all cursor-pointer"
+                    {item.code}
+                  </div>
+                  <div
+                    className={`mt-1 text-[13.5px] truncate ${
+                      isSelected ? 'font-medium text-[var(--color-text-primary)]' : 'font-normal'
+                    }`}
                   >
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    {isEn ? item.tagEn : item.tagZh}
+                  </div>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Expandable Complete 40-Scenario Explorer */}
+        {/* Expandable Complete 40-Scenario Catalog */}
         <AnimatePresence initial={false}>
           {allScenariosOpen && (
             <motion.div
@@ -286,7 +275,7 @@ export function FeaturedScenariosSection({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 4 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-12 pt-10 border-t border-[var(--border-strong)]"
+              className="mt-14 pt-12 border-t border-[var(--color-border)]"
             >
               <ScenarioIndex
                 theme={theme}

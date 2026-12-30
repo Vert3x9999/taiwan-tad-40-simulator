@@ -62,12 +62,12 @@ const SPEEDS: readonly PlaybackSpeed[] = [0.5, 1, 1.5, 2];
 const MOTION_SPRING = { type: 'spring' as const, stiffness: 420, damping: 34, mass: 0.85 };
 
 /**
- * TAD AUTOMOTIVE ENGINEERING ATELIER — Unified Transport & Optics Console (Shared by S01–S40)
+ * TAD AUTOMOTIVE ENGINEERING — Minimalist Precision Playback Console (Shared by S01–S40)
  *
- * Replaces scattered floating buttons with a single architectural hardware console:
- * - Brushed champagne top hairline crest
- * - Calibrated engineering timeline deck with ruler ticks & digital chronometer readout
- * - 3 flush hairline-joined modules: Transport Deck | Pacing Deck | Optics & Layers Deck
+ * Distinct functional hierarchy (never identical button soup):
+ * - Focal circular TAD Orange Play/Pause anchor + quiet borderless step/replay glyphs
+ * - Open frameless precision timeline track with digital chronometers & milestone dots
+ * - Quiet typographic speed / slow-mo / optics (2D·2.5D·3D) / layers controls
  */
 export function BottomTimelineBar({
   playing,
@@ -152,13 +152,13 @@ export function BottomTimelineBar({
     <div
       data-testid="telemetry-scrubber-dock"
       data-ai-highlighted={aiHighlighted ? 'true' : undefined}
-      className={`surface-matte-stone tad-specular-top !shadow-none relative shrink-0 z-20 w-full min-h-[68px] border-x-0 border-b-0 border-t border-[var(--color-border)] px-3 sm:px-4 py-2.5 ${
+      className={`bg-[var(--color-surface)] relative shrink-0 z-20 w-full min-h-[60px] border-t border-[var(--color-border)] px-3 sm:px-5 py-2.5 ${
         !sidebarOpen ? 'lg:pr-[76px]' : ''
-      } flex flex-col justify-center gap-2 font-mono-tech text-[11.5px] ${
+      } flex flex-col justify-center font-mono-tech text-[11.5px] ${
         aiHighlighted ? 'tad-ai-highlight' : ''
       }`}
     >
-      {/* Completion Status Plate floating cleanly >= 14px above console (REG-022) */}
+      {/* Completion Status Floating Indicator (>= 14px above console, REG-022) */}
       <AnimatePresence>
         {completionHold && (
           <motion.div
@@ -172,7 +172,7 @@ export function BottomTimelineBar({
             className="tad-viewport-hud pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-4 z-30 px-3.5 py-1.5 rounded-[4px] font-mono-tech text-[11px] flex items-center gap-2.5 whitespace-nowrap max-w-[calc(100vw-24px)]"
           >
             <span
-              className="font-semibold"
+              className="font-medium"
               style={{
                 color:
                   resolvedEndState === 'deadlock_timeout'
@@ -185,19 +185,18 @@ export function BottomTimelineBar({
               ● {formatEndState(locale, resolvedEndState)} ({duration.toFixed(1)}s)
             </span>
             {finalMinClearanceM !== null && (
-              <span className="text-[#C7C2B8] tabular-nums hidden sm:inline">
-                / {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)}m
+              <span className="text-[#F2EFEA]/75 tabular-nums hidden sm:inline">
+                · {t('simCompleteMinClearance')} {finalMinClearanceM.toFixed(2)}m
               </span>
             )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Unified Architectural Console Row */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 w-full min-w-0">
-        {/* MODULE 1: Flush Machined Transport Housing (Play | Prev | Next | Replay | Loop) */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 w-full min-w-0">
+        {/* 1. TRANSPORT: Focal Circular Play/Pause + Quiet Step / Replay / Loop Controls */}
         <div
-          className="surface-inset inline-flex items-center h-9 rounded-[4px] divide-x divide-[var(--color-border)] overflow-hidden shrink-0 order-2 2xl:order-1"
+          className="flex items-center gap-1 shrink-0 order-2 2xl:order-1"
           title={t('dockShortcutsHint')}
         >
           <button
@@ -207,11 +206,7 @@ export function BottomTimelineBar({
             title={t('dockPlayTitle')}
             aria-label={t('dockPlayTitle')}
             onClick={onTogglePlay}
-            className={`h-full min-w-[40px] px-3 inline-flex items-center justify-center cursor-pointer active:scale-[0.97] transition-colors duration-150 ${
-              playing && !completionHold
-                ? 'bg-[var(--color-brand-orange)] text-[var(--accent-ink)] font-semibold'
-                : 'bg-[var(--color-surface-elevated)] text-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-soft)] font-semibold'
-            }`}
+            className="w-9 h-9 rounded-full bg-[var(--color-brand-orange)] hover:bg-[var(--color-brand-orange-hover)] text-[var(--accent-ink)] inline-flex items-center justify-center font-semibold cursor-pointer active:scale-[0.96] transition-all shrink-0 mr-1"
           >
             {playing && !completionHold ? t('dockPause') : t('dockPlay')}
           </button>
@@ -222,7 +217,7 @@ export function BottomTimelineBar({
             title={t('dockPrevFrameTitle')}
             aria-label={t('dockPrevFrameTitle')}
             onClick={() => onStepFrame(-1)}
-            className="h-full px-2.5 inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+            className="h-8 w-7 rounded-[4px] inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             {t('dockPrevFrame')}
           </button>
@@ -233,7 +228,7 @@ export function BottomTimelineBar({
             title={t('dockNextFrameTitle')}
             aria-label={t('dockNextFrameTitle')}
             onClick={() => onStepFrame(1)}
-            className="h-full px-2.5 inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+            className="h-8 w-7 rounded-[4px] inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             {t('dockNextFrame')}
           </button>
@@ -244,7 +239,7 @@ export function BottomTimelineBar({
             title={t('dockReplayTitle')}
             aria-label={t('dockReplayTitle')}
             onClick={onReplay}
-            className="h-full px-2.5 inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
+            className="h-8 w-7 rounded-[4px] inline-flex items-center justify-center text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer transition-colors"
           >
             {t('dockReplay')}
           </button>
@@ -254,34 +249,32 @@ export function BottomTimelineBar({
             data-testid="loop-mode-toggle"
             data-loop-mode={loopMode}
             onClick={onCycleLoopMode}
-            className={`h-full px-2.5 inline-flex items-center justify-center text-[11px] whitespace-nowrap cursor-pointer transition-colors ${
+            className={`h-7 px-2 rounded-[4px] inline-flex items-center justify-center text-[11px] font-sans whitespace-nowrap cursor-pointer transition-colors ${
               loopMode === 'conflict'
-                ? 'bg-[var(--color-brand-orange-soft)] text-[var(--color-brand-orange)] font-semibold'
+                ? 'text-[var(--color-brand-orange)] font-medium bg-[var(--color-brand-orange-soft)]'
                 : loopMode === 'once'
-                  ? 'bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] font-medium'
-                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
+                  ? 'text-[var(--color-text-primary)] font-medium bg-[var(--bg-subtle)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
             {loopLabel}
           </button>
         </div>
 
-        {/* MODULE 2: Digital Chronometer & Calibrated Scrubber Deck */}
-        <div className="flex items-center gap-2.5 flex-1 basis-[260px] min-w-[200px] order-1 2xl:order-2">
-          <div className="flex items-baseline gap-1 shrink-0 tabular-nums">
-            <span
-              data-testid="playhead-current"
-              className="text-[13px] font-semibold text-[var(--color-text-primary)] min-w-[42px]"
-            >
-              {playheadSec.toFixed(1).padStart(4, '0')}
-              <span className="text-[10.5px] font-normal text-[var(--color-gold)] ml-0.5">s</span>
-            </span>
-          </div>
+        {/* 2. OPEN PRECISION TIMELINE TRACK (No Box Frame — Pure Chronometers + Scrubber) */}
+        <div className="flex items-center gap-3 flex-1 basis-[260px] min-w-[200px] order-1 2xl:order-2">
+          <span
+            data-testid="playhead-current"
+            className="text-[12.5px] font-medium text-[var(--color-text-primary)] tabular-nums shrink-0 min-w-[40px]"
+          >
+            {playheadSec.toFixed(1).padStart(4, '0')}
+            <span className="text-[10.5px] font-normal text-[var(--color-text-muted)] ml-0.5">s</span>
+          </span>
 
           <div
             onPointerMove={onScrubberPointerMove}
             onPointerLeave={onScrubberPointerLeave}
-            className="surface-inset tad-scale-ticks relative flex-1 min-w-[80px] h-9 px-3 rounded-[4px] flex items-center"
+            className="relative flex-1 min-w-[80px] h-8 flex items-center"
           >
             {/* Conflict Window Band */}
             {conflictWindow.endPct > conflictWindow.startPct && (
@@ -289,27 +282,25 @@ export function BottomTimelineBar({
                 aria-hidden="true"
                 data-testid="timeline-conflict-band"
                 style={{
-                  left: `calc(${conflictWindow.startPct}% + 8px)`,
-                  width: `calc(${Math.max(1, conflictWindow.endPct - conflictWindow.startPct)}% - 16px)`,
+                  left: `${conflictWindow.startPct}%`,
+                  width: `${Math.max(1, conflictWindow.endPct - conflictWindow.startPct)}%`,
                 }}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2.5 bg-[var(--status-warn)]/22 border-x border-[var(--status-warn)]/55"
+                className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-2 bg-[var(--status-warn)]/20 border-x border-[var(--status-warn)]/50"
               />
             )}
 
-            {/* Floating Hover Timestamp + Nearest Event Preview */}
+            {/* Hover Timestamp Preview */}
             {timelineHover && (
               <div
                 data-testid="timeline-hover-preview"
-                style={{
-                  left: `${Math.max(14, Math.min(86, timelineHover.pct))}%`,
-                }}
-                className="pointer-events-none absolute -top-9 -translate-x-1/2 z-30 px-2.5 py-1 rounded-[4px] border border-[var(--color-gold-hairline)] bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] text-[10.5px] whitespace-nowrap flex items-center gap-1.5 shadow-md"
+                style={{ left: `${Math.max(14, Math.min(86, timelineHover.pct))}%` }}
+                className="pointer-events-none absolute -top-9 -translate-x-1/2 z-30 px-2.5 py-1 rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-primary)] text-[10.5px] whitespace-nowrap flex items-center gap-1.5 shadow-md"
               >
-                <span className="tabular-nums font-semibold tad-champagne-text">
+                <span className="tabular-nums font-medium text-[var(--color-gold)]">
                   {timelineHover.sec.toFixed(1)}s
                 </span>
-                <span className="opacity-35">/</span>
-                <span className="text-[var(--color-text-secondary)]">{timelineHover.label}</span>
+                <span className="opacity-35">·</span>
+                <span className="text-[var(--color-text-secondary)] font-sans">{timelineHover.label}</span>
               </div>
             )}
 
@@ -327,9 +318,9 @@ export function BottomTimelineBar({
               className="tad-slider relative z-10"
             />
 
-            {/* Clickable Milestone Markers */}
+            {/* Clickable Event Milestone Dots */}
             {milestoneTicks.length > 0 && (
-              <div className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 h-4 z-20">
+              <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-4 z-20">
                 {milestoneTicks.map((tick) => (
                   <button
                     key={`${tick.kind}-${tick.t.toFixed(2)}`}
@@ -355,56 +346,47 @@ export function BottomTimelineBar({
 
           <span
             data-testid="playhead-duration"
-            className="text-[var(--color-text-secondary)] tabular-nums shrink-0 text-[12px] text-right min-w-[44px]"
+            className="text-[12px] font-normal text-[var(--color-text-muted)] tabular-nums shrink-0 text-right min-w-[40px]"
           >
-            {duration.toFixed(1)}
-            <span className="text-[10.5px] text-[var(--color-text-muted)] ml-0.5 font-normal">
-              s
-            </span>
+            {duration.toFixed(1)}s
           </span>
         </div>
 
-        {/* MODULE 3: Flush Pacing Deck (Speed Bank + Conflict Slow-Mo Detent) */}
-        <div className="surface-inset inline-flex items-center h-9 rounded-[4px] divide-x divide-[var(--color-border)] overflow-hidden shrink-0 order-3">
-          <div className="inline-flex items-center h-full">
-            {SPEEDS.map((s) => {
-              const active = speed === s;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  data-testid={`speed-${s}`}
-                  aria-pressed={active}
-                  onClick={() => onChangeSpeed(s)}
-                  className={`relative h-full px-2.5 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer tabular-nums text-[11px] ${
-                    active
-                      ? 'text-[var(--color-text-primary)] font-semibold'
-                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="dock-speed-pill"
-                      transition={MOTION_SPRING}
-                      className="pointer-events-none absolute inset-0 bg-[var(--color-surface-elevated)]"
-                    >
-                      <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--color-brand-orange)]" />
-                    </motion.span>
-                  )}
-                  <span className="relative z-10">{s}×</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* 3. PACING: Quiet Typographic Speed + Conflict Slow-Mo */}
+        <div className="flex items-center gap-1 shrink-0 order-3">
+          {SPEEDS.map((s) => {
+            const active = speed === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                data-testid={`speed-${s}`}
+                aria-pressed={active}
+                onClick={() => onChangeSpeed(s)}
+                className={`relative h-7 px-2 rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer tabular-nums text-[11.5px] ${
+                  active
+                    ? 'text-[var(--color-text-primary)] font-semibold'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                <span>{s}×</span>
+                {active && (
+                  <span className="absolute bottom-0 inset-x-1.5 h-[1.5px] bg-[var(--color-brand-orange)]" />
+                )}
+              </button>
+            );
+          })}
+
+          <span aria-hidden="true" className="h-3.5 w-px bg-[var(--color-border)] mx-1 shrink-0" />
 
           <button
             type="button"
             data-testid="toggle-auto-slowmo"
             aria-pressed={autoSlowMo}
             onClick={onToggleAutoSlowMo}
-            className={`h-full px-2.5 inline-flex items-center justify-center text-[11px] whitespace-nowrap cursor-pointer transition-colors ${
+            className={`h-7 px-2 rounded-[4px] inline-flex items-center justify-center font-sans text-[11.5px] whitespace-nowrap cursor-pointer transition-colors ${
               autoSlowMo
-                ? 'bg-[var(--color-brand-orange-soft)] text-[var(--color-brand-orange)] font-semibold'
+                ? 'text-[var(--color-brand-orange)] font-medium bg-[var(--color-brand-orange-soft)]'
                 : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
@@ -412,156 +394,145 @@ export function BottomTimelineBar({
           </button>
         </div>
 
-        {/* MODULE 4: Flush Optics & Layers Deck (2D / 2.5D / 3D | Layers Menu) */}
-        <div className="flex items-center shrink-0 order-4 lg:ml-auto pr-[58px] lg:pr-0">
-          <div className="surface-inset inline-flex items-center h-9 rounded-[4px] divide-x divide-[var(--color-border)]">
-            <div className="inline-flex items-center h-full overflow-hidden rounded-l-[4px]">
-              {(
-                [
-                  ['2d', 'camera-2d', '2D (1)', '2D'],
-                  ['2.5d', 'camera-25d', '2.5D (2)', '2.5D'],
-                  [
-                    'fsd',
-                    'camera-fsd',
-                    isEn ? '3D Chase View (3)' : '3D 追尾視角 (3)',
-                    '3D',
-                  ],
-                ] as const
-              ).map(([modeKey, tid, titleStr, lbl]) => {
-                const active = cameraMode === modeKey;
-                return (
+        {/* 4. OPTICS (2D / 2.5D / 3D) & LAYERS */}
+        <div className="flex items-center gap-1 shrink-0 order-4 lg:ml-auto pr-[58px] lg:pr-0">
+          <span aria-hidden="true" className="hidden 2xl:block h-3.5 w-px bg-[var(--color-border)] mr-1.5 shrink-0" />
+
+          {(
+            [
+              ['2d', 'camera-2d', '2D (1)', '2D'],
+              ['2.5d', 'camera-25d', '2.5D (2)', '2.5D'],
+              ['fsd', 'camera-fsd', isEn ? '3D Chase View (3)' : '3D 追尾視角 (3)', '3D'],
+            ] as const
+          ).map(([modeKey, tid, titleStr, lbl]) => {
+            const active = cameraMode === modeKey;
+            return (
+              <button
+                key={modeKey}
+                type="button"
+                data-testid={tid}
+                aria-pressed={active}
+                title={titleStr}
+                onClick={() => onChangeCameraMode(modeKey)}
+                className={`relative h-7 px-2 rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer text-[11.5px] ${
+                  active
+                    ? 'text-[var(--color-text-primary)] font-semibold'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                <span>{lbl}</span>
+                {active && (
+                  <span className="absolute bottom-0 inset-x-1.5 h-[1.5px] bg-[var(--color-brand-orange)]" />
+                )}
+              </button>
+            );
+          })}
+
+          <span aria-hidden="true" className="h-3.5 w-px bg-[var(--color-border)] mx-1 shrink-0" />
+
+          <div ref={layersMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              data-testid="layers-toggle"
+              aria-expanded={layersOpen}
+              aria-haspopup="menu"
+              onClick={onToggleLayersOpen}
+              className={`h-7 px-2.5 rounded-[4px] inline-flex items-center justify-center font-sans text-[11.5px] whitespace-nowrap cursor-pointer transition-colors ${
+                layersOpen
+                  ? 'text-[var(--color-brand-orange)] font-medium bg-[var(--color-brand-orange-soft)]'
+                  : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              {t('dockLayers')}
+            </button>
+
+            <AnimatePresence>
+              {layersOpen && (
+                <motion.div
+                  key="layers-popover"
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  transition={MOTION_SPRING}
+                  data-testid="layers-popover"
+                  role="menu"
+                  className="surface-matte-stone absolute bottom-full right-0 mb-2 z-40 w-[212px] rounded-[6px] p-1.5 space-y-0.5 font-mono-tech text-[11px]"
+                >
+                  <div className="px-2 py-1.5 mb-0.5 border-b border-[var(--color-border)] text-[10px] tracking-[0.14em] text-[var(--color-text-muted)] uppercase">
+                    {t('dockLayersTitle')}
+                  </div>
+
+                  {(
+                    [
+                      ['obb', 'toggle-obb', overlays.obb ? t('dockObbOn') : t('dockObbOff')],
+                      ['lanes', 'toggle-lanes', overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')],
+                      [
+                        'occlusion',
+                        'toggle-occlusion',
+                        overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff'),
+                      ],
+                      [
+                        'meters',
+                        'toggle-meters',
+                        overlays.meters ? t('dockMetersOn') : t('dockMetersOff'),
+                      ],
+                    ] as const
+                  ).map(([key, tid, label]) => {
+                    const active = overlays[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        data-testid={tid}
+                        aria-pressed={active}
+                        onClick={() => onToggleOverlay(key)}
+                        className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--bg-subtle)] text-[var(--color-brand-orange)] font-medium'
+                            : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
+                        }`}
+                      >
+                        <span className="font-sans">{label}</span>
+                        <span className="text-[9.5px]">{active ? '●' : '○'}</span>
+                      </button>
+                    );
+                  })}
+
+                  <div className="my-1 border-t border-[var(--color-border)]" />
+
                   <button
-                    key={modeKey}
                     type="button"
-                    data-testid={tid}
-                    aria-pressed={active}
-                    title={titleStr}
-                    onClick={() => onChangeCameraMode(modeKey)}
-                    className={`relative h-full px-2.5 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer text-[11px] ${
-                      active
-                        ? 'text-[var(--color-text-primary)] font-semibold'
+                    data-testid="quality-toggle"
+                    data-quality-mode={qualityMode}
+                    data-resolved-quality={resolvedQuality}
+                    onClick={onCycleQualityMode}
+                    className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-left hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer ${
+                      qualityMode === 'eco' || resolvedQuality === 'eco'
+                        ? 'text-[var(--status-warn)] font-medium'
+                        : 'text-[var(--color-text-primary)]'
+                    }`}
+                  >
+                    <span className="font-sans">{qualityLabel}</span>
+                    <span className="text-[10px] text-[var(--color-text-muted)]">↻</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="toggle-legend"
+                    aria-pressed={legendOpen}
+                    onClick={onToggleLegend}
+                    className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center justify-between text-left transition-colors cursor-pointer ${
+                      legendOpen
+                        ? 'bg-[var(--bg-subtle)] text-[var(--color-brand-orange)] font-medium'
                         : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="dock-camera-pill"
-                        transition={MOTION_SPRING}
-                        className="pointer-events-none absolute inset-0 bg-[var(--color-surface-elevated)]"
-                      >
-                        <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--color-brand-orange)]" />
-                      </motion.span>
-                    )}
-                    <span className="relative z-10">{lbl}</span>
+                    <span className="font-sans">{legendOpen ? t('dockLegendOn') : t('dockLegendOff')}</span>
+                    <span className="text-[9.5px]">{legendOpen ? '●' : '○'}</span>
                   </button>
-                );
-              })}
-            </div>
-
-            <div ref={layersMenuRef} className="relative h-full shrink-0">
-              <button
-                type="button"
-                data-testid="layers-toggle"
-                aria-expanded={layersOpen}
-                aria-haspopup="menu"
-                onClick={onToggleLayersOpen}
-                className={`h-full px-3 inline-flex items-center justify-center text-[11px] whitespace-nowrap cursor-pointer transition-colors rounded-r-[4px] ${
-                  layersOpen
-                    ? 'bg-[var(--color-brand-orange-soft)] text-[var(--color-brand-orange)] font-semibold'
-                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                {t('dockLayers')}
-              </button>
-
-              <AnimatePresence>
-                {layersOpen && (
-                  <motion.div
-                    key="layers-popover"
-                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                    transition={MOTION_SPRING}
-                    data-testid="layers-popover"
-                    role="menu"
-                    className="surface-matte-stone tad-specular-top absolute bottom-full right-0 mb-2 z-40 w-[216px] rounded-[4px] p-1.5 space-y-0.5 font-mono-tech text-[11px]"
-                  >
-                    <div className="px-2 py-1.5 mb-0.5 border-b border-[var(--color-border)] text-[10px] tracking-[0.14em] tad-champagne-text font-semibold uppercase">
-                      {t('dockLayersTitle')}
-                    </div>
-
-                    {(
-                      [
-                        ['obb', 'toggle-obb', overlays.obb ? t('dockObbOn') : t('dockObbOff')],
-                        ['lanes', 'toggle-lanes', overlays.lanes ? t('dockLanesOn') : t('dockLanesOff')],
-                        [
-                          'occlusion',
-                          'toggle-occlusion',
-                          overlays.occlusion ? t('dockOcclusionOn') : t('dockOcclusionOff'),
-                        ],
-                        [
-                          'meters',
-                          'toggle-meters',
-                          overlays.meters ? t('dockMetersOn') : t('dockMetersOff'),
-                        ],
-                      ] as const
-                    ).map(([key, tid, label]) => {
-                      const active = overlays[key];
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          data-testid={tid}
-                          aria-pressed={active}
-                          onClick={() => onToggleOverlay(key)}
-                          className={`w-full px-2.5 py-1.5 rounded-[3px] flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
-                            active
-                              ? 'bg-[var(--color-surface-elevated)] text-[var(--color-brand-orange)] font-semibold'
-                              : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
-                          }`}
-                        >
-                          <span>{label}</span>
-                          <span className="text-[9.5px]">{active ? '●' : '○'}</span>
-                        </button>
-                      );
-                    })}
-
-                    <div className="my-1 border-t border-[var(--color-border)]" />
-
-                    <button
-                      type="button"
-                      data-testid="quality-toggle"
-                      data-quality-mode={qualityMode}
-                      data-resolved-quality={resolvedQuality}
-                      onClick={onCycleQualityMode}
-                      className={`w-full px-2.5 py-1.5 rounded-[3px] flex items-center justify-between text-left hover:bg-[var(--bg-subtle)] transition-colors duration-150 cursor-pointer ${
-                        qualityMode === 'eco' || resolvedQuality === 'eco'
-                          ? 'text-[var(--status-warn)] font-semibold'
-                          : 'text-[var(--color-text-primary)]'
-                      }`}
-                    >
-                      <span>{qualityLabel}</span>
-                      <span className="text-[10px] text-[var(--color-gold)]">↻</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="toggle-legend"
-                      aria-pressed={legendOpen}
-                      onClick={onToggleLegend}
-                      className={`w-full px-2.5 py-1.5 rounded-[3px] flex items-center justify-between text-left transition-colors duration-150 cursor-pointer ${
-                        legendOpen
-                          ? 'bg-[var(--color-surface-elevated)] text-[var(--color-brand-orange)] font-semibold'
-                          : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--bg-subtle)]'
-                      }`}
-                    >
-                      <span>{legendOpen ? t('dockLegendOn') : t('dockLegendOff')}</span>
-                      <span className="text-[9.5px]">{legendOpen ? '●' : '○'}</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

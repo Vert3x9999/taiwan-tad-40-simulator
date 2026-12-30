@@ -1736,126 +1736,118 @@ export function SimulationStage({
               onRegisterCapture={handleRegisterCapture}
             />
 
-            {/* Top-Left Viewport-Native Engineering Telemetry HUD (locked to 3D viewport palette, unaffected by UI Dark/Light) */}
+            {/* Top-Left Ultra-Clean Single-Line Viewport Telemetry Strip (decoupled from uiTheme, never crowds 3D scene) */}
             <div
               data-testid="viewport-telemetry-hud"
-              className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[min(360px,calc(100%-24px))]"
+              className="pointer-events-none absolute top-3 left-3 sm:top-4 sm:left-4 z-10 flex flex-col gap-1.5 font-mono-tech text-[11px] max-w-[calc(100%-24px)]"
             >
-              <div className="tad-viewport-hud px-2.5 py-1 rounded-[4px] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full">
-                <span className="font-semibold tabular-nums text-[#E5D2A7] tracking-[0.06em]">
+              <div className="tad-viewport-hud px-3 py-1.5 rounded-[4px] inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 w-fit max-w-full">
+                <span className="font-semibold tabular-nums text-[#F2EFEA] tracking-[0.04em]">
                   {code}
                 </span>
-                <span className="text-[#8E7347]">/</span>
-                <span className="text-[#EDE8DE]">{cameraMode === 'fsd' ? '3D' : cameraMode.toUpperCase()}</span>
-                <span className="text-[#565A62]">|</span>
-                <span className="text-[#C7C2B8]">{activePolicyShort}</span>
+                <span className="text-[#F2EFEA]/25">·</span>
+                <span className="text-[#F2EFEA]/85">
+                  {cameraMode === 'fsd' ? '3D' : cameraMode.toUpperCase()}
+                </span>
                 {typeof clearWidthM === 'number' && (
                   <>
-                    <span className="text-[#565A62]">|</span>
-                    <span className="tabular-nums text-[#C7C2B8]">
+                    <span className="text-[#F2EFEA]/25">·</span>
+                    <span className="tabular-nums text-[#C2B295]">
                       {clearWidthM.toFixed(2)}m
+                    </span>
+                  </>
+                )}
+                {weatherText && (
+                  <>
+                    <span className="hidden sm:inline text-[#F2EFEA]/25">·</span>
+                    <span className="hidden sm:inline text-[#F2EFEA]/80">{weatherText}</span>
+                  </>
+                )}
+                {hudSignalPhase?.active && (
+                  <>
+                    <span className="text-[#F2EFEA]/25">·</span>
+                    <span
+                      data-testid="hud-signal-phase"
+                      data-primary-aspect={hudSignalPhase.primary}
+                      data-cross-aspect={hudSignalPhase.cross}
+                      className="inline-flex items-center gap-2"
+                    >
+                      {hudSignalPhase.isAllRed ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-[#E05252]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#E05252]" />
+                          <span>{t('hudSignalAllRed')}</span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="inline-flex items-center gap-1 text-[#F2EFEA]/90">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{
+                                backgroundColor:
+                                  hudSignalPhase.primary === 'GREEN'
+                                    ? '#38A169'
+                                    : hudSignalPhase.primary === 'YELLOW'
+                                      ? '#D69E2E'
+                                      : '#E05252',
+                              }}
+                            />
+                            <span>
+                              {t('hudSignalPrimary')}{' '}
+                              {hudSignalPhase.primary === 'GREEN'
+                                ? t('hudSignalGreen')
+                                : hudSignalPhase.primary === 'YELLOW'
+                                  ? t('hudSignalYellow')
+                                  : t('hudSignalRed')}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[#F2EFEA]/75">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{
+                                backgroundColor:
+                                  hudSignalPhase.cross === 'GREEN'
+                                    ? '#38A169'
+                                    : hudSignalPhase.cross === 'YELLOW'
+                                      ? '#D69E2E'
+                                      : '#E05252',
+                              }}
+                            />
+                            <span>
+                              {t('hudSignalCross')}{' '}
+                              {hudSignalPhase.cross === 'GREEN'
+                                ? t('hudSignalGreen')
+                                : hudSignalPhase.cross === 'YELLOW'
+                                  ? t('hudSignalYellow')
+                                  : t('hudSignalRed')}
+                            </span>
+                          </span>
+                        </>
+                      )}
                     </span>
                   </>
                 )}
               </div>
 
-              {weatherText && (
-                <div className="tad-viewport-hud px-2.5 py-1 rounded-[4px] text-[#B8B2A5] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]">
-                  <span className="shrink-0 text-[#C8AE7D]">{t('railWeatherLabel')}</span>
-                  <span className="text-[#565A62]">|</span>
-                  <span className="text-[#EDE8DE]">{weatherText}</span>
-                </div>
-              )}
-
-              {hudSignalPhase?.active && (
-                <div
-                  data-testid="hud-signal-phase"
-                  data-primary-aspect={hudSignalPhase.primary}
-                  data-cross-aspect={hudSignalPhase.cross}
-                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] text-[#EDE8DE] inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 w-fit max-w-full text-[10.5px]"
-                >
-                  {hudSignalPhase.isAllRed ? (
-                    <span
-                      className="inline-flex items-center gap-1.5 font-semibold"
+              {(hasDeadlock || egoEhmiActive) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {hasDeadlock && (
+                    <div
+                      className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-medium text-[10.5px]"
                       style={{ color: '#E05252' }}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: '#E05252' }}
-                      />
-                      <span>{t('hudSignalAllRed')}</span>
-                    </span>
-                  ) : (
-                    <>
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{
-                            backgroundColor:
-                              hudSignalPhase.primary === 'GREEN'
-                                ? '#38A169'
-                                : hudSignalPhase.primary === 'YELLOW'
-                                  ? '#D69E2E'
-                                  : '#E05252',
-                          }}
-                        />
-                        <span className="text-[#B8B2A5]">
-                          {t('hudSignalPrimary')}
-                        </span>
-                        <span className="font-semibold text-[#EDE8DE]">
-                          {hudSignalPhase.primary === 'GREEN'
-                            ? t('hudSignalGreen')
-                            : hudSignalPhase.primary === 'YELLOW'
-                              ? t('hudSignalYellow')
-                              : t('hudSignalRed')}
-                        </span>
-                      </span>
-                      <span className="text-[#565A62]">|</span>
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="w-2 h-2 rounded-full"
-                          style={{
-                            backgroundColor:
-                              hudSignalPhase.cross === 'GREEN'
-                                ? '#38A169'
-                                : hudSignalPhase.cross === 'YELLOW'
-                                  ? '#D69E2E'
-                                  : '#E05252',
-                          }}
-                        />
-                        <span className="text-[#B8B2A5]">
-                          {t('hudSignalCross')}
-                        </span>
-                        <span className="font-semibold text-[#EDE8DE]">
-                          {hudSignalPhase.cross === 'GREEN'
-                            ? t('hudSignalGreen')
-                            : hudSignalPhase.cross === 'YELLOW'
-                              ? t('hudSignalYellow')
-                              : t('hudSignalRed')}
-                        </span>
-                      </span>
-                    </>
+                      {t('hudDeadlockPrefix')}
+                      {uiFrame?.wait_edges.length}
+                      {t('hudDeadlockSuffix')}
+                    </div>
                   )}
-                </div>
-              )}
-
-              {hasDeadlock && (
-                <div
-                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-semibold"
-                  style={{ color: '#E05252' }}
-                >
-                  {t('hudDeadlockPrefix')}
-                  {uiFrame?.wait_edges.length}
-                  {t('hudDeadlockSuffix')}
-                </div>
-              )}
-
-              {egoEhmiActive && (
-                <div
-                  className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-semibold"
-                  style={{ color: '#D69E2E' }}
-                >
-                  {t('hudEhmiActive')}
+                  {egoEhmiActive && (
+                    <div
+                      className="tad-viewport-hud px-2.5 py-1 rounded-[4px] w-fit font-medium text-[10.5px]"
+                      style={{ color: '#D69E2E' }}
+                    >
+                      {t('hudEhmiActive')}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -2027,7 +2019,7 @@ export function SimulationStage({
             ref={railAsideRef}
             data-testid="telemetry-rail"
             data-lenis-prevent
-            className="surface-matte-stone !shadow-none border-x-0 border-b-0 border-t lg:border-t-0 lg:border-l border-[var(--color-border)] lg:h-full lg:min-h-0 lg:overflow-y-auto overflow-x-hidden tad-scroll min-w-0 max-w-full"
+            className="bg-[var(--color-surface)] border-t lg:border-t-0 lg:border-l border-[var(--color-border)] lg:h-full lg:min-h-0 lg:overflow-y-auto overflow-x-hidden tad-scroll min-w-0 max-w-full"
           >
             <ScenarioControlPanel
               code={code}
